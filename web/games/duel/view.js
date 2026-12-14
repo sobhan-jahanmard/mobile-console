@@ -797,7 +797,7 @@ export function createView(canvas, opts = {}) {
 
   // ---- پله‌های کیفیت (برای GPU گوشی). میزبان وقتی استریم عقب می‌افته اول کیفیت رو کم می‌کنه، بعد نرخ فریم ----
   // 3: کامل (MSAA×4، bloom، بازتاب زمین) · 2: FXAA، بازتاب با تاری کمتر · 1: بدون بازتاب و bloom · 0: بدون پس‌پردازش
-  const QKEY = 'mc.q2.duel';
+  const QKEY = 'mc.q3.duel';   // نسخه‌ی ۳: کیفیت‌هایی که منطق قبلی بی‌دلیل کم کرده بود برمی‌گردن
   let quality = 3, ppOn = true;
   function applyQuality(q) {
     quality = q;

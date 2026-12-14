@@ -162,7 +162,14 @@ const CAP_LEVELS = [
   { fps: 30, pat: [1, 0] },
   { fps: 20, pat: [1, 0, 0] },
 ];
-const cap = { level: 0, tick: 0, pushed: 0, lastSrc: -1, behind: 0, lagHigh: 0, good: 0, gameId: null };
+const cap = {
+  level: 0, tick: 0, pushed: 0, lastSrc: -1, behind: 0, lagHigh: 0, good: 0, gameId: null,
+  gameSecs: 0,      // چند ثانیه از شروع صفحه‌ی بازی گذشته (چند ثانیه‌ی اول، لود و کامپایل شیدر، شمرده نمی‌شه)
+  renderAvg: 0,     // میانگین زمان ساخت هر فریم در ثانیه‌ی قبل (ms)
+  wait: 20,         // چند ثانیه تأخیر کم لازمه تا یه پله نرخ فریم بالا بره
+  upAt: 0,          // آخرین باری که نرخ فریم بالا رفت (ثانیه‌ی بازی)
+};
+const WARMUP_SECS = 6;
 // نسخه‌ی ۲: سطح‌های ذخیره‌شده‌ی قبلی (که هیچ‌وقت برنمی‌گشتن) نادیده گرفته می‌شن
 const capKey = () => `mc.cap2.${S.res}.${streamViewId || ''}`;
 function loadCapLevel() {
@@ -171,8 +178,12 @@ function loadCapLevel() {
 }
 function capDown(reason) {
   cap.good = 0;
-  // اول کیفیت تصویر بازی کم می‌شه، بعد نرخ فریم
-  if (streamView && streamView.lowerQuality && streamView.lowerQuality()) {
+  // اگه تازه نرخ فریم بالا رفته بود و دوباره نکشید، دفعه‌ی بعد دیرتر امتحان کن
+  if (cap.upAt && cap.gameSecs - cap.upAt < 20) cap.wait = Math.min(cap.wait * 2, 240);
+  cap.upAt = 0;
+  // فقط وقتی ساخت تصویر خودش کُنده (نه انکودر)، کیفیت تصویر کم می‌شه؛ وگرنه نرخ فریم
+  const budget = 1000 / CAP_LEVELS[cap.level].fps;
+  if (cap.renderAvg > budget * 0.6 && streamView && streamView.lowerQuality && streamView.lowerQuality()) {
     cap.behind = 0; cap.lagHigh = 0;
     console.log(`quality -> ${streamView.quality()} (${reason})`);
     return;
@@ -220,7 +231,7 @@ setInterval(async () => {
       stats.forEach((r) => {
         if (r.type === 'media-source' && r.kind === 'video' && typeof r.frames === 'number') {
           // فریم‌هایی که واقعاً به WebRTC رسیدن در برابر فریم‌هایی که فرستادیم
-          if (cap.lastSrc >= 0 && S.screen === 'game' && pushed > 10) {
+          if (cap.lastSrc >= 0 && S.screen === 'game' && cap.gameSecs > WARMUP_SECS && pushed > 10) {
             const got = r.frames - cap.lastSrc;
             if (got < pushed * 0.93) { if (++cap.behind >= 2) capDown(`source ${got}/${pushed}`); }
             else cap.behind = 0;
@@ -240,6 +251,8 @@ setInterval(async () => {
   let temp = '';
   try { if (window.AndroidBridge && window.AndroidBridge.batteryTemp) temp = `${window.AndroidBridge.batteryTemp().toFixed(1)}°C`; } catch (e) { /* old APK */ }
   const avg = perf.ticks ? perf.renderMs / perf.ticks : 0;
+  cap.renderAvg = avg;
+  cap.gameSecs = S.screen === 'game' ? cap.gameSecs + 1 : 0;
   const q = streamView && streamView.quality ? streamView.quality() : -1;
   const line = `${S.res}@${CAP_LEVELS[cap.level].fps}${q >= 0 ? ' q' + q : ''} · render ${avg.toFixed(1)}/${perf.renderMax.toFixed(1)}ms · ${perf.ticks}/s · ${enc} ${temp}`;
   const players = S.players.filter(p => p.connected).map(p => {
@@ -313,16 +326,18 @@ function onFrom(connId, msg) {
   if (msg.t === 'sync') { to(connId, { t: 'sync', c: msg.c, h: performance.now() }); return; }
   if (S.tvs.has(connId)) {
     if (msg.t === 'lag' && S.screen === 'game') {
+      if (cap.gameSecs <= WARMUP_SECS) return;
       if (msg.ms > 180) { if (++cap.lagHigh >= 3) capDown('tv lag ' + msg.ms); } else cap.lagHigh = 0;
-      // برگشت: ۲۰ ثانیه تأخیر کم ← یه پله نرخ فریم بالاتر؛ در ۶۰fps بعد از ۶۰ ثانیه یه پله کیفیت بالاتر
+      // برگشت: کیفیت (اگه ساخت تصویر جا داره) بعد از ۳۰ ثانیه تأخیر کم؛ نرخ فریم بعد از cap.wait ثانیه
       if (msg.ms < 120 && cap.behind === 0) {
         cap.good++;
-        if (cap.level > 0 && cap.good >= 20) {
-          cap.level--; cap.good = 0; localStorage.setItem(capKey(), cap.level);
-          console.log(`capture -> ${CAP_LEVELS[cap.level].fps}fps (recovered)`);
-        } else if (cap.level === 0 && cap.good >= 60 && streamView && streamView.raiseQuality) {
+        const roomy = cap.renderAvg < (1000 / CAP_LEVELS[cap.level].fps) * 0.35;
+        if (roomy && cap.good >= 30 && streamView && streamView.raiseQuality && streamView.raiseQuality()) {
           cap.good = 0;
-          if (streamView.raiseQuality()) console.log(`quality -> ${streamView.quality()} (recovered)`);
+          console.log(`quality -> ${streamView.quality()} (recovered)`);
+        } else if (cap.level > 0 && cap.good >= cap.wait) {
+          cap.level--; cap.good = 0; cap.upAt = cap.gameSecs; localStorage.setItem(capKey(), cap.level);
+          console.log(`capture -> ${CAP_LEVELS[cap.level].fps}fps (recovered)`);
         }
       } else if (msg.ms >= 120) cap.good = 0;
       return;
