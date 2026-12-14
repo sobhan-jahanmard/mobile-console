@@ -1,5 +1,14 @@
 # Mobile Console development handoff
 
+## Current focus: iOS host only
+
+Since 2026-12-14, development and testing target the **iOS host** only. Its app name is **Consolak**; the rest of the project will be renamed later. Android is parked. `web/` is shared, so keep the Android project building, but don't test or ship Android builds unless that changes.
+
+- **Build:** every push to `main` that touches `web/` or `ios/` runs the free GitHub Actions workflow `iOS build` (`.github/workflows/ios-build.yml`) on a macOS runner. It runs `npm run sync:ios`, generates an Xcode project from `ios/project.yml` with XcodeGen and builds an unsigned `.ipa`. The artifact is `MobileConsole-unsigned-ipa`. If the run fails with "job was not acquired", GitHub had no free Mac: rerun it.
+- **Install:** on Windows, Impactor (open source, `winget install CLARATION.Impactor.GUI`) signs the `.ipa` with a free Apple ID and installs it over USB. Apple Devices from the Microsoft Store provides the iPhone driver. A free Apple ID's signature expires after 7 days; reinstall the same `.ipa` to renew it.
+- **First run on the iPhone:** turn on Developer Mode, trust the Apple ID under VPN & Device Management, and allow local network access.
+- **Without a Mac:** debug from the host's on-screen errors, the TV stats overlay and `/api/info` (`"platform":"ios"`).
+
 ## Current baseline
 
 Android host 0.5.0, version code 10. The host runs the server and simulation in one app. The WebView opens `/host` automatically. A TV browser opens `/tv`, and the QR code opens `/` on each guest phone. The UI is Persian and right-to-left. Physical left and right, including side selection, remain screen-relative.
