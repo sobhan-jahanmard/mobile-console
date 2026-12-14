@@ -1,0 +1,103 @@
+# Mobile Console development handoff
+
+## Current baseline
+
+Android host 0.5.0, version code 10. The host runs the server and simulation in one app. The WebView opens `/host` automatically. A TV browser opens `/tv`, and the QR code opens `/` on each guest phone. The UI is Persian and right-to-left. Physical left and right, including side selection, remain screen-relative.
+
+The room supports the host plus three guests. Clash of Elements uses two active seats. The host may watch while two guests play. Use the live address displayed by the app. The screenshots below are examples from a Samsung A32 and a Chromium TV client.
+
+![Host menu pad](menu-pad.png)
+![TV menu](tv-menu.png)
+![Host game pad](game-pad.png)
+
+## Start here
+
+Edit **`web/`**. Gradle mirrors it into `android/app/src/main/assets/web/` on every build. Run `npm run sync:ios` to replace the generated `ios/web/` tree. Historical copies under `art/ninja_fire/game/backup/` are outside the build. Restoring an entire old web tree would overwrite newer work.
+
+| File | Responsibility |
+|---|---|
+| `web/host/menu.js` | Host-owned navigation, seat locks, ready checks, pause and rematch transitions |
+| `web/host/host.js` | Player connections, authoritative state, input validation, fixed 60 Hz simulation, adaptive capture and WebRTC senders |
+| `web/shared/console.js`, `console.css`, `labels.js` | Shared host and guest menu pad, player name editor, fullscreen, pause placement and menu text |
+| `web/shared/controller.js` | Multitouch stick, six gameplay buttons, keyboard and input release |
+| `web/c/ctrl.js` | Automatic guest connection, gesture suppression and input transmission |
+| `web/tv/` | Local menu rendering, join QR, status, results and streamed game video |
+| `web/shared/net.js`, `rtc.js` | Reconnecting WebSocket transport, WebRTC and video timing |
+| `web/games/index.json`, `web/games/duel/` | Active game list, manifest, simulation, Babylon renderer, models and portraits |
+| `server/dev-host.mjs` | Development HTTP server and relay. The Android and Swift hosts implement the same envelope |
+
+## State and messages
+
+```text
+catalog → sides → characters → ready → loading → game → results
+   ↕                                             ↕        │
+ guide                                         paused     └→ sides or catalog
+                                                 └→ catalog
+```
+
+- The host receives relay joins and sends `state` to TVs and a personalized `ui` to each guest. The local controller calls the same navigation function directly. Player names are untrusted text. Use textContent or escape them.
+- Menu commands use `{t:'nav', key, phase}`. The shared cursor controls the catalog, guide, quality, pause menu and results. Side aim and fighter selection belong to individual players. The first confirmation claims a side. A neutral confirmation takes the first free side.
+- The two occupied seats lock characters individually, then confirm readiness separately. Back unlocks or moves to the prior step. A new screen increments `phase`, invalidating delayed commands and asynchronous starts from a prior screen.
+- `roster()` returns left then right. Controller numbers are independent of seats. The host passes each character ID as `ch` to `createSim`. Both players may choose the same fighter. The current setup, TV guide and layout assume two seats and the duel controls. Extend those deliberately when adding another game type.
+- Gameplay messages use `{t:'in', x, y, b, phase}`. The button bits from low to high are punch, kick, guard, special, L1 and R1. Pause is a menu command, separate from the combat bitmask.
+- Players and the host may pause or resume. Pause stops simulation advancement and clears inputs. Losing a fighter or the last TV during a match pauses play. A returning guest uses the same tab's session ID. A disconnected fighter keeps their seat until reconnect or exit. Losing a seated controller during setup returns both players to side selection.
+- The TV renders menus locally. Only gameplay uses the WebRTC video track. The visible frame excludes the bottom timing strip. The latency sampler still reads it from the original stream. Press D or open `/tv?stats` for diagnostics. F toggles TV fullscreen.
+
+## Local build and tests
+
+Use Node 20 or later and a Chromium browser with WebGL. From the project root run the following in PowerShell.
+
+```powershell
+npm ci
+npm test
+npm run test:console
+npm run dev
+```
+
+The unit tests exercise menu transitions, disconnects, rematches and character persistence. The console test launches its own development server on ports 18570 and 18571, then opens a host, TV and guest. It drives touch controls, verifies the video stream, checks that a paused simulation stays frozen and reconnects a guest. Set `MC_TEST_PORT` to change its base port. By default it uses installed Chrome. Set `CHROMIUM_PATH` to a Chromium executable for a different installation.
+
+For manual testing, open `http://localhost:8080/host` on the server machine and use the printed URLs for the TV and guests. Keep the host tab foregrounded when measuring performance. The host's `window.__mc` exposes the session, inputs, simulation, senders and view for diagnostics.
+
+| Action | Keyboard |
+|---|---|
+| Move or navigate | WASD or arrows |
+| Confirm / back | Enter, Space or J / K, Backspace or Escape |
+| Punch, kick, guard, special | J, K, L, I |
+| L1 / R1 | U or Q / O or E |
+| Pause or resume | P |
+
+## Android over USB
+
+On this Windows workstation the SDK is in `D:\Android\sdk`. The app is `com.mobileconsole.host`. Check the device list before installing. The debug build replaces the same signed package and preserves app data.
+
+```powershell
+$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+$adb = "D:\Android\sdk\platform-tools\adb.exe"
+& $adb devices -l
+Push-Location android
+try {
+    .\gradlew.bat --offline assembleDebug
+    if ($LASTEXITCODE -ne 0) { throw "Gradle build failed" }
+    Copy-Item -LiteralPath app\build\outputs\apk\debug\app-debug.apk -Destination ..\dist\mobile-console-host.apk
+} finally {
+    Pop-Location
+}
+& $adb install -r dist\mobile-console-host.apk
+& $adb shell am start -W -n com.mobileconsole.host/.MainActivity
+```
+
+The offline build uses the existing Gradle cache. On a fresh machine configure `android/local.properties` and remove `--offline` for the first dependency download. Use `-s SERIAL` after adb when multiple devices are attached.
+
+For a phone-hosted test, connect the computer and phone to the same Wi-Fi. Read the current URL from the phone and omit the trailing `/tv`. The Android server tries several ports independently for HTTP and WebSocket. `/api/info` reports the active pair. Run the following against an idle app at the main menu. This test joins two guest controllers and plays a short match while the host watches.
+
+```powershell
+$env:MC_URL = Read-Host "Phone URL including http and port"
+try { npm run test:console } finally { Remove-Item Env:MC_URL }
+```
+
+## Before handing off
+
+1. Test a host playing against a guest as well as two guests. Check that the QR stays at the upper right and the pad appears without a join form.
+2. Reverse seats and switch fighters. Verify the names and picks in the match HUD. Confirm that one Ready press cannot start the match.
+3. Test simultaneous stick and action buttons. Tap the small top-center Pause button, reconnect a guest in the same tab, resume and exit.
+4. Run the tests, sync the iOS web copy, rebuild the APK and verify its assets match `web/`. The native iOS host and physical TV browser require separate hardware checks.

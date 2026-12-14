@@ -1,0 +1,134 @@
+// دسته‌ی بازی مهمان — در مرورگر گوشی (بدون نصب) اجرا می‌شه.
+import { connect } from '/shared/net.js';
+import { createController } from '/shared/console.js';
+
+const $ = (id) => document.getElementById(id);
+
+// ---------- قفل حرکت‌های مرورگر ----------
+// جایی که تمام‌صفحه نیست (مثلاً iPhone)، مرورگر نباید با دو بار زدن یا دو انگشت زوم کنه،
+// صفحه رو اسکرول/رفرش کنه یا با نگه داشتن منو باز کنه. Safari روی iPhone «user-scalable=no» رو
+// نادیده می‌گیره، برای همین اینجا با رویدادها جلوش گرفته می‌شه.
+(function lockGestures() {
+  const editable = (t) => t && t.closest && t.closest('input, textarea');
+  const stop = (e) => { if (e.cancelable) e.preventDefault(); };
+  const opt = { passive: false, capture: true };
+  // همه‌ی رویدادهای لمسی پیش‌فرض ندارن: نه زوم (دو بار زدن، دو انگشت، چند انگشت با هم)،
+  // نه اسکرول، نه رفرش. جوی‌استیک و دکمه‌های دسته با pointer کار می‌کنن که از این جدان؛
+  // فقط فیلد اسم آزاده تا کیبورد باز بشه.
+  for (const t of ['touchstart', 'touchmove']) {
+    document.addEventListener(t, (e) => { if (e.touches.length > 1 || !editable(e.target)) stop(e); }, opt);
+  }
+  document.addEventListener('touchend', (e) => {
+    if (editable(e.target) && e.touches.length === 0) return;
+    stop(e);
+    const touch = e.changedTouches[0];
+    const el = touch && document.elementFromPoint(touch.clientX, touch.clientY);
+    if (document.activeElement && editable(document.activeElement) && !editable(el)) document.activeElement.blur();
+  }, opt);
+  document.addEventListener('touchcancel', stop, opt);
+  for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, stop, opt);
+  document.addEventListener('dblclick', stop, opt);
+  document.addEventListener('wheel', (e) => { if (e.ctrlKey) stop(e); }, opt);
+  // منوی نگه داشتن، انتخاب متن، کشیدن تصویر
+  document.addEventListener('contextmenu', stop, opt);
+  document.addEventListener('selectstart', (e) => { if (!editable(e.target)) stop(e); }, opt);
+  document.addEventListener('dragstart', stop, opt);
+
+  // اگه با این حال زوم شد (مثلاً کیبورد فیلد اسم)، برگردون به اندازه‌ی عادی.
+  // iOS وقتی محتوای viewport عوض بشه، زوم رو تا maximum-scale (=1) برمی‌گردونه.
+  const vv = window.visualViewport;
+  const meta = document.querySelector('meta[name=viewport]');
+  const base = meta ? meta.content : '';
+  let flip = false;
+  function unzoom(force) {
+    if (!meta || editable(document.activeElement)) return;
+    const zoomed = vv ? vv.scale > 1.01 || vv.offsetTop > 1 || vv.offsetLeft > 1 : false;
+    if (!zoomed && !force) return;
+    flip = !flip;
+    meta.content = (flip ? 'initial-scale=1.0, ' : 'initial-scale=1, ') + base.replace(/initial-scale=[\d.]+,?\s*/, '');
+    window.scrollTo(0, 0);
+  }
+  // اگه مرورگر باز هم زوم کرد و برنگشت (بعضی iPhone ها با تنظیم دسترس‌پذیری، محدودیت زوم رو نادیده
+  // می‌گیرن): کل صفحه خودش رو به اندازه‌ی بخش دیده‌شده کوچیک و جابه‌جا می‌کنه، پس دسته کامل و درست
+  // دیده می‌شه و کار می‌کنه، حتی وقتی زوم مونده.
+  let fitKey = '';
+  function fitToVisual() {
+    if (!vv) return;
+    const s = vv.scale;
+    const zoomed = s > 1.01 && !editable(document.activeElement);
+    const key = zoomed ? `${s.toFixed(3)},${vv.offsetLeft.toFixed(1)},${vv.offsetTop.toFixed(1)}` : '';
+    if (key === fitKey) return;
+    fitKey = key;
+    const st = document.body.style;
+    if (zoomed) {
+      st.transformOrigin = '0 0';
+      st.transform = `translate(${vv.offsetLeft}px, ${vv.offsetTop}px) scale(${1 / s})`;
+      window.__uiScale = s;
+    } else {
+      st.transform = '';
+      window.__uiScale = 1;
+    }
+  }
+  const onView = () => { unzoom(); fitToVisual(); };
+  if (vv) { vv.addEventListener('resize', onView); vv.addEventListener('scroll', onView); }
+  document.addEventListener('focusout', () => setTimeout(() => { unzoom(true); fitToVisual(); }, 60));
+  window.addEventListener('orientationchange', () => setTimeout(() => { unzoom(true); fitToVisual(); }, 300));
+  setInterval(onView, 500);   // پشتیبان
+})();
+
+let phase, active = false, lastSent = 0, sendTimer;
+let latest = { x: 0, y: 0, b: 0 };
+const pad = createController({
+  navigate: key => net.send({ t: 'nav', key, phase }),
+  input(value) { latest = value; queueSend(); },
+  rename(name) {
+    localStorage.setItem('mc.name', name);
+    net.name = name;
+    net.send({ t: 'name', name });
+  },
+});
+
+const net = connect({
+  role: 'ctrl',
+  name: localStorage.getItem('mc.name') || '',
+  onStatus: s => { if (s === 'closed') offline('در حال اتصال دوباره…'); },
+  onMessage(m) {
+    switch (m.t) {
+      case 'hostgone': offline('اتصال میزبان قطع شد'); break;
+      case 'welcome': if (!m.hasHost) offline('میزبان وصل نیست'); break;
+      case 'ui':
+        if (m.screen === 'full') return offline('اتاق پر است. بعد از خالی شدن جا، صفحه را تازه کن.');
+        if (m.screen === 'replaced') return offline('این دسته در صفحه‌ی دیگری فعال است');
+        $('overlay').hidden = true;
+        if (phase !== m.phase) latest = { x: 0, y: 0, b: 0 };
+        phase = m.phase;
+        active = m.screen === 'game' && m.players.some(p => p.number === m.number && p.side !== null);
+        pad.update(m);
+        break;
+      case 'ping': net.send({ t: 'pong', ts: m.ts }); break;
+      case 'buzz': navigator.vibrate?.(Math.min(400, m.ms | 0)); break;
+    }
+  },
+});
+
+function offline(text) {
+  active = false;
+  pad.reset();
+  $('overlay').textContent = text;
+  $('overlay').hidden = false;
+}
+// ارسال ورودی: بلافاصله با تغییر، حداکثر هر ۱۵ms یک بار
+function queueSend() {
+  const now = performance.now();
+  if (now - lastSent >= 15) { flush(); return; }
+  if (!sendTimer) sendTimer = setTimeout(flush, 15 - (now - lastSent));
+}
+function flush() {
+  clearTimeout(sendTimer); sendTimer = null;
+  lastSent = performance.now();
+  if (active) net.send({ t: 'in', phase, ...latest });
+}
+// تکرار آخرین وضعیت، برای اطمینان
+setInterval(() => { if (active) flush(); }, 200);
+
+

@@ -1,0 +1,88 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { changeScreen, dropPlayer, navigate, resetPlayer, roster } from '../web/host/menu.js';
+import { createSim, ROSTER } from '../web/games/duel/sim.js';
+
+const game = JSON.parse(readFileSync(new URL('../web/games/duel/manifest.json', import.meta.url)));
+function room() {
+  const players = [1, 2, 3].map(number => resetPlayer({ number, connected: true, local: number === 1 }));
+  const s = { phase: 0, index: 0, games: [game], players };
+  changeScreen(s, 'catalog');
+  return [s, ...players.map(p => (key = 'ok') => navigate(s, p, key))];
+}
+
+test('guests share catalog navigation, then own only their side and fighter', () => {
+  const [s, host, a, b] = room();
+  a('down'); host();
+  assert.equal(s.screen, 'guide');
+  b('back'); b();
+  a('right'); a(); b('right'); b();
+  assert.equal(s.screen, 'sides');
+  b('left'); b();
+  assert.deepEqual(roster(s).map(p => p.number), [3, 2]);
+  host(); host('back');
+  assert.equal(s.screen, 'characters');
+  a('left'); a(); a('right'); a();
+  assert.equal(s.screen, 'characters');
+  assert.equal(s.players[1].character, 0);
+  b(); a(); host(); a();
+  assert.equal(s.screen, 'ready');
+  a('back'); b();
+  assert.equal(s.screen, 'ready');
+  assert.equal(a(), 'start');
+  assert.equal(b(), undefined);
+  assert.equal(s.screen, 'loading');
+});
+
+test('disconnect during setup cancels pending starts and removes ready flags', () => {
+  const [s, a, b] = room();
+  a(); a(); b(); a(); b(); a(); b();
+  assert.equal(s.screen, 'loading');
+  const phase = s.phase;
+  dropPlayer(s, s.players[1]);
+  assert.ok(s.phase > phase);
+  assert.equal(s.screen, 'sides');
+  assert.ok(s.players.every(p => !p.ready && !p.locked && p.side === null));
+});
+
+test('pause, reconnect, resume and exit preserve control of the match', () => {
+  const [s, a, b, watcher] = room();
+  a(); a(); b();
+  changeScreen(s, 'game');
+  watcher('pause');
+  assert.equal(s.screen, 'game');
+  b('pause'); watcher('down'); watcher();
+  assert.equal(s.screen, 'paused');
+  a();
+  assert.equal(s.screen, 'game');
+  s.players[1].connected = false;
+  dropPlayer(s, s.players[1]);
+  a();
+  assert.equal(s.screen, 'paused');
+  s.players[1].connected = true;
+  b('back');
+  assert.equal(s.screen, 'game');
+  a('pause'); b('down');
+  assert.equal(a(), 'stop');
+  assert.equal(s.screen, 'catalog');
+});
+
+test('selected characters persist across rounds, including mirror matches', () => {
+  assert.deepEqual(game.characters.map(c => c.id), ROSTER);
+  for (const picks of [['ember', 'frost'], ['ember', 'ember'], ['frost', 'frost']]) {
+    const sim = createSim({ players: picks.map((ch, id) => ({ id, ch })) });
+    for (let i = 0; i < 5000; i++) sim.step(1 / 60, {});
+    assert.equal(sim.snapshot().rd, 2);
+    assert.deepEqual(sim.snapshot().p.map(p => p.ch), picks);
+  }
+});
+
+test('rematch returns to side selection with clean slots', () => {
+  const [s, a, b] = room();
+  a(); a(); b();
+  changeScreen(s, 'results');
+  b();
+  assert.equal(s.screen, 'sides');
+  assert.deepEqual(roster(s), [undefined, undefined]);
+});

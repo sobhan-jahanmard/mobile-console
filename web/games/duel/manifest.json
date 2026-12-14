@@ -1,0 +1,26 @@
+{
+  "id": "duel",
+  "version": "0.3.0",
+  "name": "نبرد عناصر",
+  "nameEn": "Clash of Elements",
+  "description": "مبارزه‌ی سه‌بعدی دونفره: یخ‌زاد در برابر آتشبان. کمبو، پرتاب، ضدحمله، حرکت قدرتی (R1) و ضربه‌ی نهایی (L1+R1). دو راند ببر!",
+  "minPlayers": 2,
+  "maxPlayers": 2,
+  "colors": ["#5fd8ff", "#ff7a3a"],
+  "characters": [
+    { "id": "frost", "name": "یخ‌زاد", "skill": "تیغ یخ و ضدحمله", "image": "/games/duel/frost.webp", "color": "#77dbff" },
+    { "id": "ember", "name": "آتشبان", "skill": "گوی آتش و شعله‌ی صعودی", "image": "/games/duel/ember.webp", "color": "#ffae54" }
+  ],
+  "controller": {
+    "type": "stick-buttons",
+    "button": "مشت",
+    "buttons": [
+      { "label": "مشت", "color": "#ff7a59" },
+      { "label": "لگد", "color": "#ffd166" },
+      { "label": "دفاع", "color": "#4cc9f0" },
+      { "label": "ویژه", "color": "#b388ff" },
+      { "label": "L1 · دَش", "color": "#9aa4c8", "shoulder": "l" },
+      { "label": "R1 · قدرت", "color": "#c79bff", "shoulder": "r" }
+    ]
+  }
+}

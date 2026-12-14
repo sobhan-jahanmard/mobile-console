@@ -1,0 +1,274 @@
+package com.mobileconsole.host;
+
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.content.Context;
+import android.content.pm.PackageInfo;
+import android.graphics.Color;
+import android.net.wifi.WifiManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.util.Log;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
+import android.webkit.ConsoleMessage;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+/**
+ * Host: runs the local servers (HTTP 8080 + WebSocket 8081) and shows the host page in a WebView.
+ * The game list, lobby, game loop and host controller all run in that page (web/host).
+ * Until the page reports "ready", a text overlay shows what is going on (server status, load errors),
+ * so a problem never looks like just a black screen.
+ */
+public class MainActivity extends Activity {
+    private static final String TAG = "MobileConsole";
+
+    private WebView web;
+    private ScrollView diagScroll;
+    private TextView diag;
+    private final StringBuilder diagLog = new StringBuilder();
+    private volatile boolean pageReady = false;
+    private ConsoleServer server;
+    private WifiManager.WifiLock wifiLock;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private long backPressedAt = 0;
+    private int loadAttempts = 0;
+
+    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
+        // --- layout: WebView + diagnostics text on top
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.rgb(14, 16, 32));
+        web = new WebView(this);
+        web.setBackgroundColor(Color.rgb(14, 16, 32));
+        // Lower latency: keep the WebView renderer at top priority, and steady CPU/GPU clocks if the phone supports it
+        if (Build.VERSION.SDK_INT >= 26) {
+            web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
+        }
+        if (Build.VERSION.SDK_INT >= 24) {
+            try {
+                android.os.PowerManager pm = (android.os.PowerManager) getSystemService(Context.POWER_SERVICE);
+                if (pm != null && pm.isSustainedPerformanceModeSupported()) getWindow().setSustainedPerformanceMode(true);
+            } catch (Exception ignored) { }
+        }
+        root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        diag = new TextView(this);
+        diag.setTextColor(Color.rgb(255, 209, 102));
+        diag.setTextSize(13);
+        diag.setTypeface(android.graphics.Typeface.MONOSPACE);
+        diag.setPadding(32, 32, 32, 32);
+        diag.setGravity(Gravity.START);
+        diagScroll = new ScrollView(this);
+        diagScroll.setBackgroundColor(Color.rgb(14, 16, 32));
+        diagScroll.addView(diag);
+        root.addView(diagScroll, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(root);
+        hideSystemUi();
+
+        addDiag("Mobile Console " + appVersion() + " | Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")");
+        addDiag("WebView: " + webViewVersion());
+
+        // --- servers
+        server = new ConsoleServer(getAssets());
+        server.start();
+        acquireWifiLock();
+        addDiag(server.status());
+
+        // --- WebView
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setCacheMode(WebSettings.LOAD_NO_CACHE);
+        web.addJavascriptInterface(new Bridge(), "AndroidBridge");
+        WebView.setWebContentsDebuggingEnabled(true);
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onConsoleMessage(ConsoleMessage m) {
+                String line = "console " + m.messageLevel() + ": " + m.message() + " @" + m.sourceId() + ":" + m.lineNumber();
+                Log.i(TAG, line);
+                if (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR) addDiag(line);
+                return true;
+            }
+        });
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                addDiag("load error " + error.getErrorCode() + " " + error.getDescription() + " : " + request.getUrl());
+                if (request.isForMainFrame() && loadAttempts < 20) {
+                    main.postDelayed(MainActivity.this::loadHost, 700);
+                }
+            }
+
+            @Override
+            public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse resp) {
+                addDiag("HTTP " + resp.getStatusCode() + " : " + request.getUrl());
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                addDiag("page loaded: " + url);
+            }
+        });
+        main.postDelayed(this::loadHost, 200);
+    }
+
+    private void loadHost() {
+        loadAttempts++;
+        if (!server.isRunning()) {
+            server.start();
+            addDiag(server.status());
+        }
+        web.loadUrl("http://127.0.0.1:" + server.httpPort() + "/host");
+    }
+
+    private void addDiag(String line) {
+        Log.i(TAG, line);
+        main.post(() -> {
+            diagLog.append(line).append('\n');
+            diag.setText(diagLog);
+            if (!pageReady) diagScroll.setVisibility(View.VISIBLE);
+        });
+    }
+
+    private String appVersion() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            return "?";
+        }
+    }
+
+    private String webViewVersion() {
+        try {
+            if (Build.VERSION.SDK_INT >= 26) {
+                PackageInfo p = WebView.getCurrentWebViewPackage();
+                if (p != null) return p.packageName + " " + p.versionName;
+            }
+        } catch (Exception ignored) {
+        }
+        return "unknown";
+    }
+
+    /** Puts Wi-Fi in low-latency mode (Android 10+); only active while the app is in front. */
+    private void acquireWifiLock() {
+        try {
+            WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            int mode = Build.VERSION.SDK_INT >= 29
+                    ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                    : WifiManager.WIFI_MODE_FULL_HIGH_PERF;
+            wifiLock = wm.createWifiLock(mode, "mobileconsole:host");
+            wifiLock.acquire();
+        } catch (Exception e) {
+            addDiag("wifi lock: " + e);
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void hideSystemUi() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController c = getWindow().getInsetsController();
+            if (c != null) {
+                c.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+                c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            }
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                            | View.SYSTEM_UI_FLAG_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                            | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+        }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) hideSystemUi();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        hideSystemUi();
+        if (!server.isRunning()) {
+            server.start();
+            addDiag(server.status());
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override
+    public void onBackPressed() {
+        long now = System.currentTimeMillis();
+        if (now - backPressedAt < 2000) {
+            super.onBackPressed();
+        } else {
+            backPressedAt = now;
+            Toast.makeText(this, "برای خروج دوباره بزن", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (wifiLock != null && wifiLock.isHeld()) wifiLock.release();
+        server.stop();
+        web.destroy();
+        super.onDestroy();
+    }
+
+    /** Bridge for the page: window.AndroidBridge.vibrate(ms) / ready() / log(msg) */
+    private class Bridge {
+        @JavascriptInterface
+        public void vibrate(int ms) {
+            Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+            if (v == null) return;
+            int d = Math.max(10, Math.min(400, ms));
+            v.vibrate(VibrationEffect.createOneShot(d, VibrationEffect.DEFAULT_AMPLITUDE));
+        }
+
+        @JavascriptInterface
+        public void ready() {
+            pageReady = true;
+            main.post(() -> diagScroll.setVisibility(View.GONE));
+        }
+
+        /** Battery temperature in °C (to watch phone heating while streaming) */
+        @JavascriptInterface
+        public float batteryTemp() {
+            android.content.Intent i = registerReceiver(null, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
+            if (i == null) return -1f;
+            return i.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, -10) / 10f;
+        }
+
+        @JavascriptInterface
+        public void log(String msg) {
+            addDiag("page: " + msg);
+        }
+    }
+}

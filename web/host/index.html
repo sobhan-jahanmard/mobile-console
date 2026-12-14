@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="fa" dir="rtl" translate="no">
+<head>
+  <meta charset="utf-8">
+  <meta name="google" content="notranslate">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>کنسول موبایل — میزبان</title>
+  <link rel="stylesheet" href="/shared/base.css">
+  <link rel="stylesheet" href="/shared/console.css">
+  <script>
+    // Diagnostics: if the page doesn't come up, show the error on screen instead of black
+    (function () {
+      function boot() { return document.getElementById('boot'); }
+      function report(msg) {
+        var b = boot();
+        if (b) { b.style.display = 'block'; b.textContent += '\n' + msg; }
+        if (window.AndroidBridge && window.AndroidBridge.log) window.AndroidBridge.log(String(msg));
+      }
+      window.__report = report;
+      window.addEventListener('error', function (e) {
+        report('JS error: ' + (e.message || e.type) + (e.filename ? ' @ ' + e.filename + ':' + e.lineno : ''));
+      }, true);
+      window.addEventListener('unhandledrejection', function (e) { report('Promise error: ' + (e.reason && e.reason.message || e.reason)); });
+      setTimeout(function () {
+        if (!window.__hostReady) report('host.js did not run.\n' + navigator.userAgent);
+      }, 5000);
+    })();
+  </script>
+</head>
+<body>
+  <pre id="boot" style="position:fixed;top:0;left:0;right:0;bottom:0;margin:0;padding:16px;z-index:99;white-space:pre-wrap;direction:ltr;text-align:left;font:14px monospace;color:#ffd166;background:#0e1020;overflow:auto">در حال اتصال…</pre>
+  <main id="console"></main>
+  <script type="module" src="/host/host.js"></script>
+</body>
+</html>

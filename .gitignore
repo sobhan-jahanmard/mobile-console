@@ -1,0 +1,18 @@
+node_modules/
+ios/web/
+ios/.build/
+ios/xtool/
+ios/MobileConsole.xcodeproj/
+ios/build/
+ios/Payload/
+*.ipa
+.DS_Store
+android/.gradle/
+android/build/
+android/app/build/
+android/app/src/main/assets/web/
+android/local.properties
+dist/
+
+# Source art, backups and logs: kept local, not needed for builds
+art/

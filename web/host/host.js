@@ -1,0 +1,460 @@
+// Authoritative console, simulation and WebRTC sender in the host WebView.
+import { connect, getInfo } from '/shared/net.js';
+import { createController } from '/shared/console.js';
+import { changeScreen, dropPlayer, inMatch, navigate, resetPlayer, roster } from './menu.js';
+import { createSender, drawFrameCode, RESOLUTIONS } from '/shared/rtc.js';
+
+
+const PALETTE = ['#c0f86e', '#7dd9ff', '#ffa574', '#d7a0ff'];
+const MAX_PLAYERS = 4;
+const HOST_KEY = 'host';
+const me = resetPlayer({ key: HOST_KEY, number: 1, name: localStorage.getItem('mc.hostName') || 'میزبان',
+  connId: null, local: true, connected: true, rtt: 0 });
+const S = {
+  screen: 'catalog', games: [], game: null, cursor: 0, index: 0, phase: 0,
+  players: [me], tvs: new Set(), info: null, results: null,
+  res: RESOLUTIONS[localStorage.getItem('mc.res')] ? localStorage.getItem('mc.res') : '720p',
+};
+const inputs = Object.create(null);
+let sim = null, loopTimer = null;
+// برای دیباگ از کنسول مرورگر
+window.__mc = { S, inputs, get sim() { return sim; }, get senders() { return senders; }, get view() { return streamView; } };
+
+// ---------- شبکه ----------
+const net = connect({
+  role: 'host',
+  id: HOST_KEY,
+  onMessage: handle,
+  onStatus(status) {
+    if (status === 'open') return broadcastState();
+    for (const id of [...S.tvs, ...S.players.map(p => p.connId).filter(Boolean)]) onLeave(id);
+  },
+});
+const to = (target, msg) => net.send({ t: 'to', to: target, msg });
+
+// ---------- استریم ویدیو (WebRTC) ----------
+// هر بازی بوم (canvas) خودش رو داره (2D یا WebGL). تصویر همون بوم با captureStream استریم می‌شه
+// و موقع عوض شدن بازی/کیفیت، اتصال ویدیو با منبع جدید از نو ساخته می‌شه.
+let streamCv = null, streamView = null, streamViewId = null, streamTrack = null, mediaStream = null;
+let viewQueue = Promise.resolve();
+let frameNo = 0;
+const senders = new Map(); // tv connId -> sender
+const perf = { renderMs: 0, renderMax: 0, ticks: 0, enc: '' };
+
+function newCanvas() {
+  const r = RESOLUTIONS[S.res];
+  const c = document.createElement('canvas');
+  c.width = r.w; c.height = r.h;
+  c.style.cssText = `position:fixed;left:-20000px;top:0;width:${r.w}px;height:${r.h}px;pointer-events:none`;
+  document.body.appendChild(c);
+  return c;
+}
+
+function useCanvas(c) {
+  const old = streamCv, oldTrack = streamTrack;
+  streamCv = c;
+  if (!c.captureStream) return;
+  // ۰ = فریم فقط وقتی فرستاده می‌شه که خودمون requestFrame بزنیم (دقیقاً یک فریم به ازای هر تیک)
+  mediaStream = c.captureStream(0);
+  streamTrack = mediaStream.getVideoTracks()[0];
+  if (streamTrack && 'contentHint' in streamTrack) streamTrack.contentHint = 'motion';
+  // replaceTrack روی بعضی دیکدرها بعد از عوض شدن منبع گیر می‌کنه؛ اتصال تازه مطمئن‌تره (حدود نیم ثانیه، توی لابی)
+  for (const id of [...senders.keys()]) startSender(id);
+  if (oldTrack) oldTrack.stop();
+  if (old && old !== c) old.remove();
+}
+
+function blankCanvas() {
+  const c = newCanvas();
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#0b0d17'; ctx.fillRect(0, 0, c.width, c.height);
+  useCanvas(c);
+  pushFrame();
+}
+
+function getMediaStream() {
+  if (!mediaStream) blankCanvas();
+  return mediaStream;
+}
+
+function applyResolution() {
+  for (const snd of senders.values()) snd.setMaxBitrate(RESOLUTIONS[S.res].bitrate);
+  const id = streamViewId;
+  if (id) { streamViewId = null; ensureStreamView(id).catch(console.error); } else blankCanvas();
+}
+
+function pushFrame() {
+  if (streamTrack && streamTrack.requestFrame) streamTrack.requestFrame();
+}
+
+function startSender(tvId) {
+  stopSender(tvId);
+  const stream = getMediaStream();
+  if (!stream || !window.RTCPeerConnection) { console.warn('WebRTC/captureStream not available'); return; }
+  const snd = createSender({
+    stream,
+    maxBitrate: RESOLUTIONS[S.res].bitrate,
+    localIp: S.info && S.info.ip,
+    send: (msg) => to(tvId, msg),
+    onState: (st) => { console.log('rtc', tvId, st); if (st === 'failed') setTimeout(() => S.tvs.has(tvId) && startSender(tvId), 1000); },
+  });
+  senders.set(tvId, snd);
+}
+function stopSender(tvId) {
+  const s0 = senders.get(tvId);
+  if (s0) { s0.close(); senders.delete(tvId); to(tvId, { t: 'rtc-stop' }); }
+}
+function syncSenders() {
+  for (const id of S.tvs) if (!senders.has(id)) startSender(id);
+}
+
+// نمای بازی رو (یک بار) می‌سازه؛ درخواست‌های هم‌زمان پشت سر هم اجرا می‌شن
+function ensureStreamView(id) {
+  viewQueue = viewQueue.catch(console.error).then(async () => {
+    if (streamViewId === id && streamView) return;
+    const mod = await import(`/games/${id}/view.js`);
+    if (mod.preload) await mod.preload();
+    if (streamView) { try { streamView.destroy(); } catch (e) { /* ignore */ } streamView = null; }
+    const r = RESOLUTIONS[S.res];
+    const c = newCanvas();
+    streamView = mod.createView(c, { width: r.w, height: r.h });
+    streamViewId = id;
+    loadCapLevel();
+    useCanvas(c);
+  });
+  return viewQueue;
+}
+
+// ---------- نرخ فریم تطبیقی ----------
+// اگه گوشی نتونه همه‌ی فریم‌ها رو ضبط/انکود کنه، فریم‌ها توی صف جمع می‌شن و تأخیر تا ~۱ ثانیه بالا می‌ره.
+// پس هر ثانیه چک می‌کنیم چند فریم واقعاً به WebRTC رسیده؛ اگه عقب بود، نرخ رو یه پله پایین میاریم.
+// (منطق بازی همیشه ۶۰ بار در ثانیه اجرا می‌شه؛ فقط تعداد تصویرهای ساخته‌شده کم می‌شه)
+const CAP_LEVELS = [
+  { fps: 60, pat: [1] },
+  { fps: 45, pat: [1, 1, 1, 0] },
+  { fps: 30, pat: [1, 0] },
+  { fps: 20, pat: [1, 0, 0] },
+];
+const cap = { level: 0, tick: 0, pushed: 0, lastSrc: -1, behind: 0, lagHigh: 0, gameId: null };
+const capKey = () => `mc.cap.${S.res}.${streamViewId || ''}`;
+function loadCapLevel() {
+  cap.level = Math.min(CAP_LEVELS.length - 1, +localStorage.getItem(capKey()) || 0);
+  cap.behind = 0; cap.lagHigh = 0; cap.lastSrc = -1;
+}
+function capDown(reason) {
+  if (cap.level >= CAP_LEVELS.length - 1) return;
+  cap.level++;
+  cap.behind = 0; cap.lagHigh = 0;
+  localStorage.setItem(capKey(), cap.level);
+  console.log(`capture -> ${CAP_LEVELS[cap.level].fps}fps (${reason})`);
+}
+
+function renderStreamFrame(snap) {
+  if (!streamView || !senders.size) return;
+  let live = false;
+  for (const snd of senders.values()) if (snd.pc.connectionState === 'connected') live = true;
+  if (!live) return;
+  const pat = CAP_LEVELS[cap.level].pat;
+  if (!pat[cap.tick++ % pat.length]) return;   // این فریم ساخته نمی‌شه (برای GPU گوشی هم سبک‌تره)
+  cap.pushed++;
+  const t0 = performance.now();
+  streamView.render(snap);
+  frameNo = (frameNo + 1) & 0xffff;
+  if (streamView.drawCode) streamView.drawCode(frameNo);
+  else drawFrameCode(streamCv.getContext('2d'), frameNo, streamCv.width, streamCv.height);
+  pushFrame();
+  const dt = performance.now() - t0;
+  perf.renderMs += dt; perf.renderMax = Math.max(perf.renderMax, dt); perf.ticks++;
+  // شماره‌ی فریم از راه WebSocket هم می‌ره تا TV تأخیر ویدیو رو اندازه بگیره
+  for (const [id, snd] of senders) if (snd.pc.connectionState === 'connected') to(id, { t: 'vf', n: frameNo });
+}
+
+// آمار انکودر + دمای باتری + کنترل نرخ فریم، هر ثانیه
+setInterval(async () => {
+  let enc = '';
+  const pushed = cap.pushed; cap.pushed = 0;
+  for (const snd of senders.values()) {
+    if (snd.pc.connectionState !== 'connected') continue;
+    try {
+      const stats = await snd.pc.getStats();
+      let codec = '';
+      stats.forEach((r) => {
+        if (r.type === 'media-source' && r.kind === 'video' && typeof r.frames === 'number') {
+          // فریم‌هایی که واقعاً به WebRTC رسیدن در برابر فریم‌هایی که فرستادیم
+          if (cap.lastSrc >= 0 && S.screen === 'game' && pushed > 10) {
+            const got = r.frames - cap.lastSrc;
+            if (got < pushed * 0.93) { if (++cap.behind >= 2) capDown(`source ${got}/${pushed}`); }
+            else cap.behind = 0;
+          }
+          cap.lastSrc = r.frames;
+        }
+        if (r.type === 'outbound-rtp' && r.kind === 'video') {
+          enc = `${r.frameWidth || 0}x${r.frameHeight || 0} ${Math.round(r.framesPerSecond || 0)}fps ` +
+            `${r.encoderImplementation || '?'} ${r.qualityLimitationReason && r.qualityLimitationReason !== 'none' ? 'limit:' + r.qualityLimitationReason : ''}`;
+          if (r.codecId && stats.get(r.codecId)) codec = stats.get(r.codecId).mimeType.replace('video/', '');
+        }
+      });
+      enc = `${codec} ${enc}`;
+    } catch (e) { /* ignore */ }
+    break;
+  }
+  let temp = '';
+  try { if (window.AndroidBridge && window.AndroidBridge.batteryTemp) temp = `${window.AndroidBridge.batteryTemp().toFixed(1)}°C`; } catch (e) { /* old APK */ }
+  const avg = perf.ticks ? perf.renderMs / perf.ticks : 0;
+  const line = `${S.res}@${CAP_LEVELS[cap.level].fps} · render ${avg.toFixed(1)}/${perf.renderMax.toFixed(1)}ms · ${perf.ticks}/s · ${enc} ${temp}`;
+  perf.renderMs = 0; perf.renderMax = 0; perf.ticks = 0; perf.enc = enc;
+  if (S.screen === 'game') to('tv', { t: 'hoststats', line });
+}, 1000);
+
+function handle(m) {
+  switch (m.t) {
+    case 'join': onJoin(m); break;
+    case 'leave': onLeave(m.id); break;
+    case 'from': onFrom(m.from, m.msg); break;
+    case 'error': console.warn('relay error', m); break;
+  }
+}
+
+function onJoin({ id, role, name, deviceId }) {
+  if (role === 'tv') {
+    S.tvs.add(id);
+    refresh();
+    startSender(id);
+    return;
+  }
+  const key = 'guest-' + (deviceId || id);
+  let p = S.players.find(x => x.key === key);
+  if (!p) {
+    if (S.players.length >= MAX_PLAYERS) {
+      to(id, { t: 'ui', screen: 'full' });
+      return;
+    }
+    const number = [2, 3, 4].find(n => !S.players.some(x => x.number === n));
+    p = resetPlayer({ key, number, local: false, name: 'بازیکن ' + number.toLocaleString('fa-IR') });
+    S.players.push(p);
+  }
+  if (p.connId && p.connId !== id) {
+    to(p.connId, { t: 'ui', screen: 'replaced' });
+    delete inputs[p.key];
+  }
+  Object.assign(p, { connected: true, connId: id, rtt: null });
+  if (name) p.name = String(name).slice(0, 12);
+  refresh();
+}
+
+function onLeave(id) {
+  if (S.tvs.delete(id)) {
+    stopSender(id);
+    if (!S.tvs.size && S.screen === 'game') changeScreen(S, 'paused');
+  } else {
+    const p = S.players.find(x => x.connId === id);
+    if (!p) return;
+    p.connected = false;
+    p.connId = null;
+    delete inputs[p.key];
+    dropPlayer(S, p);
+    prune();
+  }
+  refresh();
+}
+
+function prune() {
+  S.players = S.players.filter(p => p.connected || (inMatch(S) && p.side !== null));
+}
+
+function onFrom(connId, msg) {
+  if (!msg || typeof msg.t !== 'string') return;
+  if (S.tvs.has(connId)) {
+    if (msg.t === 'lag' && S.screen === 'game') {
+      if (msg.ms > 180) { if (++cap.lagHigh >= 3) capDown('tv lag ' + msg.ms); } else cap.lagHigh = 0;
+      return;
+    }
+    const snd = senders.get(connId);
+    if (snd && (msg.t === 'rtc-answer' || msg.t === 'rtc-ice')) snd.onSignal(msg).catch(console.warn);
+    else if (msg.t === 'rtc-request' &&
+      (!snd || ['failed', 'closed', 'disconnected'].includes(snd.pc.connectionState))) startSender(connId);
+    return;
+  }
+  const p = S.players.find(x => x.connId === connId);
+  if (!p || p.local) return;
+  if (msg.t === 'in' && msg.phase === S.phase && S.screen === 'game' && p.side !== null) {
+    inputs[p.key] = { x: +msg.x || 0, y: +msg.y || 0, b: (+msg.b || 0) & 0xff };
+  } else if (msg.t === 'nav' && msg.phase === S.phase) {
+    command(p, msg.key);
+  } else if (msg.t === 'pong') {
+    p.rtt = Math.round(performance.now() - msg.ts);
+  } else if (msg.t === 'name' && msg.name && !inMatch(S)) {
+    p.name = String(msg.name).trim().slice(0, 12) || p.name;
+    refresh();
+  }
+}
+
+setInterval(() => {
+  to('ctrl', { t: 'ping', ts: performance.now() });
+  broadcastState();
+}, 2000);
+
+const colorOf = p => PALETTE[p.number - 1];
+const address = () => S.info ? S.info.ip + ':' + S.info.httpPort : '';
+function state() {
+  const { screen, cursor, index, phase, results, notice, res } = S;
+  return {
+    screen, cursor, phase, results, notice, res, tv: !!S.tvs.size,
+    game: S.game || S.games[index], count: S.games.length,
+    players: S.players.map(p => ({
+      number: p.number, name: p.name, connected: p.connected, rtt: p.rtt, color: colorOf(p),
+      side: p.side, aim: p.aim, character: p.character, locked: p.locked, ready: p.ready,
+    })),
+  };
+}
+
+function broadcastState() {
+  to('tv', { t: 'state', ...state(), joinUrl: address() ? 'http://' + address() + '/' : '' });
+}
+
+let lastPhase = -1;
+function refresh() {
+  if (S.phase !== lastPhase) {
+    lastPhase = S.phase;
+    for (const k of Object.keys(inputs)) delete inputs[k];
+    prune();
+  }
+  const ui = state();
+  for (const p of S.players) {
+    if (p.local) controller.update({ ...ui, number: p.number, address: address() });
+    else if (p.connId) to(p.connId, { t: 'ui', ...ui, number: p.number });
+  }
+  broadcastState();
+}
+
+function command(p, key) {
+  const effect = navigate(S, p, key);
+  if (effect === 'stop') { stopLoop(); sim = null; }
+  if (effect === 'resolution') {
+    const keys = Object.keys(RESOLUTIONS);
+    S.res = keys[(keys.indexOf(S.res) + 1) % keys.length];
+    localStorage.setItem('mc.res', S.res);
+    if (mediaStream) applyResolution();
+  }
+  refresh();
+  if (effect === 'preload') ensureStreamView(S.game.id).catch(console.error);
+  if (effect === 'start') startGame();
+}
+
+async function startGame() {
+  const g = S.game;
+  const phase = S.phase;
+  try {
+    const { createSim } = await import('/games/' + g.id + '/sim.js');
+    await ensureStreamView(g.id);
+    if (phase !== S.phase) return;
+    sim = createSim({ players: roster(S).map(p => ({
+      id: p.key, name: p.name, color: colorOf(p), ch: g.characters[p.character].id,
+    })) });
+    syncSenders();
+  } catch (error) {
+    console.error(error);
+    if (phase !== S.phase) return;
+    changeScreen(S, 'characters');
+    S.notice = 'بارگذاری بازی ناموفق بود. دوباره انتخاب کن.';
+    refresh();
+    return;
+  }
+  S.results = null;
+  changeScreen(S, 'game');
+  refresh();
+  const STEP = 1 / 60;
+  let acc = 0, last = performance.now(), overAt = 0;
+  stopLoop();
+  loopTimer = startLoop(() => {
+    const now = performance.now();
+    if (S.screen === 'paused') {
+      if (overAt) overAt += now - last;
+      last = now;
+      return;
+    }
+    acc += Math.min(0.25, (now - last) / 1000);
+    last = now;
+    let stepped = false;
+    while (acc >= STEP) {
+      const events = sim.step(STEP, inputs);
+      if (events.length) handleEvents(events);
+      acc -= STEP;
+      stepped = true;
+    }
+    // فقط وقتی وضعیت عوض شده فریم جدید بساز و بفرست
+    if (stepped) renderStreamFrame(sim.snapshot());
+    if (sim.over) {
+      if (!overAt) overAt = now;
+      else if (now - overAt > 3000) finishGame();
+    }
+  });
+}
+
+// حلقه‌ی بازی: هم‌گام با رفرش صفحه‌ی گوشی (requestAnimationFrame) که منظم‌تر از setInterval ـه.
+// اگه rAF متوقف یا کند شد (مثلاً صفحه کم‌نور شد)، یه تایمر پشتیبان کار رو ادامه می‌ده.
+function startLoop(tick) {
+  let alive = true, lastRun = 0, raf = 0;
+  const run = () => { lastRun = performance.now(); tick(); };
+  const onRaf = () => { if (!alive) return; run(); raf = requestAnimationFrame(onRaf); };
+  raf = requestAnimationFrame(onRaf);
+  const backup = setInterval(() => { if (alive && performance.now() - lastRun > 24) run(); }, 8);
+  return { stop() { alive = false; cancelAnimationFrame(raf); clearInterval(backup); } };
+}
+function stopLoop() { if (loopTimer) { loopTimer.stop(); loopTimer = null; } }
+
+function handleEvents(events) {
+  for (const e of events) {
+    if (e.type === 'hit') for (const k of e.ids) buzz(k, 25 + Math.round(e.power * 60));
+    else if (e.type === 'out') buzz(e.id, 250);
+  }
+}
+
+function buzz(key, ms) {
+  if (key === HOST_KEY) {
+    // داخل اپ native از طریق پل لرزش انجام می‌شه (Android: AndroidBridge، iOS: webkit)
+    if (window.AndroidBridge) window.AndroidBridge.vibrate(ms);
+    else if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.haptic) window.webkit.messageHandlers.haptic.postMessage(ms);
+    else if (navigator.vibrate) navigator.vibrate(ms);
+    return;
+  }
+  const p = S.players.find((x) => x.key === key);
+  if (p && p.connId) to(p.connId, { t: 'buzz', ms });
+}
+
+function finishGame() {
+  stopLoop();
+  const snap = sim.snapshot();
+  const w = sim.winner;
+  S.results = {
+    winner: w ? { name: w.name, color: w.color } : null,
+    scores: snap.p.map((p) => ({ name: p.n, color: p.c, score: p.s })).sort((a, b) => b.score - a.score),
+  };
+  sim = null;
+  changeScreen(S, 'results');
+  refresh();
+}
+
+const controller = createController({
+  host: true,
+  navigate: key => command(me, key),
+  input: value => { inputs[HOST_KEY] = value; },
+  rename(name) {
+    localStorage.setItem('mc.hostName', name);
+    me.name = name;
+    refresh();
+  },
+});
+refresh();
+window.__hostReady = true;
+document.getElementById('boot').style.display = 'none';
+window.AndroidBridge?.ready?.();
+
+async function load() {
+  S.info = await getInfo();
+  const index = await (await fetch('/games/index.json', { cache: 'no-store' })).json();
+  S.games = await Promise.all(index.games.map(async id =>
+    (await fetch('/games/' + id + '/manifest.json', { cache: 'no-store' })).json()));
+  refresh();
+}
+load().catch(error => window.__report(String(error)));

@@ -1,0 +1,25 @@
+:root {
+  color-scheme: dark;
+  --bg: #0b0e15;
+  --text: #f7f8fc;
+  --muted: #a9b1c0;
+  --lime: #bef963;
+  --line: #ffffff20;
+}
+* { box-sizing: border-box; }
+[hidden] { display:none !important; }
+html,body {
+  margin:0; height:100%; overflow:hidden;
+  font-family: "Vazirmatn", "Segoe UI", system-ui, -apple-system, Tahoma, sans-serif;
+  color:var(--text); background:var(--bg);
+  -webkit-tap-highlight-color:transparent;
+  -webkit-user-select:none; user-select:none;
+  -webkit-touch-callout:none; overscroll-behavior:none;
+}
+button {
+  color:inherit; font:inherit; background:none; padding:0; border:0;
+  cursor:pointer; touch-action:manipulation;
+}
+button:focus-visible { outline:3px solid var(--lime); outline-offset:4px; }
+button:disabled { cursor:default; }
+svg { display:block; }

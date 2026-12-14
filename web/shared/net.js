@@ -1,0 +1,73 @@
+// اتصال WebSocket به سرور میزبان (relay) با اتصال مجدد خودکار.
+// همین فایل در صفحه‌ی میزبان، TV و دسته استفاده می‌شه.
+
+export async function getInfo() {
+  const r = await fetch('/api/info', { cache: 'no-store' });
+  return r.json();
+}
+
+// شناسه‌ی هر تب (sessionStorage): با رفرش و اتصال دوباره همون می‌مونه، ولی دو تب/دو دسته روی
+// یه گوشی دو بازیکن جدا حساب می‌شن و جای هم رو نمی‌گیرن
+export function deviceId() {
+  let id = sessionStorage.getItem('mc.deviceId');
+  if (!id) {
+    id = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+    sessionStorage.setItem('mc.deviceId', id);
+  }
+  return id;
+}
+
+/**
+ * role: 'host' | 'tv' | 'ctrl'
+ * onMessage(msg), onStatus('open' | 'closed')
+ */
+export function connect({ role, name = '', id = deviceId(), onMessage, onStatus }) {
+  let ws = null;
+  let closed = false;
+  let info = null;
+  let viaPort = false;
+
+  const api = {
+    name,
+    id,
+    get info() { return info; },
+    get open() { return !!ws && ws.readyState === 1; },
+    send(msg) {
+      if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg));
+    },
+    close() { closed = true; if (ws) ws.close(); },
+  };
+
+  async function open() {
+    if (closed) return;
+    try {
+      if (!info) info = await getInfo();
+    } catch (e) {
+      setTimeout(open, 1000);
+      return;
+    }
+    // اول همون آدرس صفحه (/ws)؛ اگه سرور پشتیبانی نکرد (مثلاً نسخه‌ی قدیمی)، پورت جدای WebSocket
+    const url = viaPort ? `ws://${location.hostname}:${info.wsPort}` : `ws://${location.host}/ws`;
+    let opened = false;
+    ws = new WebSocket(url);
+    ws.onopen = () => {
+      opened = true;
+      ws.send(JSON.stringify({ t: 'hello', role, name: api.name, deviceId: id }));
+      onStatus && onStatus('open');
+    };
+    ws.onmessage = (e) => {
+      let m;
+      try { m = JSON.parse(e.data); } catch (e) { return; }
+      onMessage && onMessage(m);
+    };
+    ws.onclose = () => {
+      if (!opened) viaPort = !viaPort;   // وصل نشد: دفعه‌ی بعد اون یکی آدرس
+      onStatus && onStatus('closed');
+      if (!closed) setTimeout(open, opened ? 800 : 300);
+    };
+    ws.onerror = () => { try { ws.close(); } catch (e) {} };
+  }
+
+  open();
+  return api;
+}
