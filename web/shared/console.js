@@ -7,6 +7,7 @@ const keys = {
   ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
   Enter: 'ok', Space: 'ok', KeyJ: 'ok', KeyK: 'back', Backspace: 'back', Escape: 'back', KeyP: 'pause',
 };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const icon = d => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg>';
 const arrow = icon('m6 14 6-6 6 6');
 const expand = 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5';
@@ -42,6 +43,7 @@ export function createController({ host = false, navigate, input, rename, toggle
       <span id="note"></span>
     </div>
     <footer id="address"></footer>
+    <div id="moves" hidden></div>
     <div id="edit" hidden>
       <form><label for="newName">نام بازیکن</label>
         <input id="newName" dir="auto" maxlength="12" autocomplete="off">
@@ -140,6 +142,19 @@ export function createController({ host = false, navigate, input, rename, toggle
     $('pad').hidden = !live || !seated;
     $('pause').hidden = !live || !(host || seated);
     $('statsBtn').hidden = !host || !toggleStats;
+    // در توقف، هر بازیکن لیست حرکات مبارز خودش رو روی گوشی خودش می‌بینه
+    const moves = paused && seated && fighter ? [...(fighter.moves || []), ...(s.game.moves || [])] : [];
+    root.classList.toggle('with-moves', moves.length > 0);
+    $('moves').hidden = !moves.length;
+    if (moves.length) {
+      const key = fighter.id + moves.length;
+      if ($('moves').dataset.key !== key) {
+        $('moves').dataset.key = key;
+        $('moves').innerHTML = '<h2>حرکات ' + esc(fighter.name) + '</h2><dl>' + moves.map(m => m.g
+          ? '<dt class="g">' + esc(m.g) + '</dt>'
+          : '<dt>' + esc(m.n) + '</dt><dd dir="ltr">' + esc(m.i) + '</dd>').join('') + '</dl>';
+      }
+    }
     $('statsBtn').classList.toggle('on', !!s.stats);
     $('identity').disabled = live || paused;
     if (live || paused) closeEdit();

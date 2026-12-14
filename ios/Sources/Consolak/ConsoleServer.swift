@@ -11,7 +11,7 @@ final class ConsoleServer: ObservableObject {
     @Published var isReady = false
     @Published var error: String?
 
-    private let queue = DispatchQueue(label: "mobileconsole.net", qos: .userInteractive)
+    private let queue = DispatchQueue(label: "consolak.net", qos: .userInteractive)
     private var http: HTTPServer?
     private var relay: RelayServer?
     private var httpReady = false

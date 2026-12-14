@@ -132,6 +132,19 @@ footer {
   box-shadow:0 4px 0 #080a0f;
 }
 .sl { left:var(--edge); } .sr { right:var(--edge); }
+.pad-btn { user-select:none; -webkit-user-select:none; }
+.pad-btn b { font:900 calc(var(--unit)*.13)/1 system-ui; }
+.pad-btn small { font-size:calc(var(--unit)*.052); font-weight:800; opacity:.72; margin-top:2px; white-space:nowrap; }
+/* دکمه‌ی دفاع جدا: کپسول بلند لبه‌ی راست، جای استراحت شست راست. لوزی چهار ضربه کمی چپ‌تر می‌ره */
+.pad.has-block { --unit:min(30vw,60vh,330px); --bw:calc(var(--unit)*.34); }
+.pad.has-block .pad-btn-zone { right:calc(var(--edge) + var(--bw) + var(--unit)*.07); }
+.pad-block {
+  right:var(--edge); top:57%; transform:translateY(-50%);
+  width:var(--bw); height:calc(var(--unit)*1.02); border-radius:calc(var(--bw)/2);
+}
+.pad-block.down { transform:translateY(calc(-50% + 5px)); }
+.pad-block b { font-size:calc(var(--unit)*.085); writing-mode:vertical-rl; letter-spacing:.06em; }
+.live #pad:not([hidden]) ~ .center { width:15%; left:47%; }
 #edit,#overlay { position:absolute; inset:0; display:grid; place-items:center; background:#080b12ed; z-index:4; }
 form { padding:16px; width:min(90vw,340px); display:grid; gap:12px; text-align:center; }
 input { font:inherit; width:100%; text-align:center; padding:10px; border-radius:12px; background:#232938; border:1px solid #535965; color:white; user-select:text; -webkit-user-select:text; touch-action:manipulation; }
@@ -146,6 +159,8 @@ form button { height:46px; width:45%; border-radius:12px; }
   .pad { --unit:43vw; }
   .live .center { top:30%; width:90%; }
   .pad-btn-zone { right:4%; }
+  .pad.has-block { --unit:38vw; }
+  .pad.has-block .pad-btn-zone { right:calc(4% + var(--bw) + 2vw); }
   .pad-base { left:48%; }
   .live #step { font-size:18px; }
   #name { max-width:17vw; }
@@ -174,3 +189,19 @@ form button { height:46px; width:45%; border-radius:12px; }
   .pad-btn.small { min-height:44px; min-width:44px; }
 }
 
+/* لیست حرکات در توقف: وسط صفحه، بین چهارجهته و دکمه‌های A/B */
+#moves {
+  position:absolute; left:50%; transform:translateX(-50%); top:calc(max(2.5vh,env(safe-area-inset-top)) + 54px);
+  bottom:max(3vh,env(safe-area-inset-bottom)); width:min(30vw,330px); overflow:hidden;
+  padding:8px 12px; border-radius:16px; background:#0a0d14d9; border:1px solid #ffffff1f;
+  pointer-events:none;
+}
+#moves h2 { font-size:clamp(12px,1.6vw,17px); margin:0 0 2px; color:var(--player); text-align:center; }
+#moves dl { margin:0; display:grid; grid-template-columns:1fr auto; gap:0 10px; align-items:baseline; line-height:1.32; }
+#moves dt { font-size:clamp(10px,1.3vh + .4vw,15px); color:#dbe1ec; }
+#moves dt.g { grid-column:1/-1; color:var(--muted); font-size:clamp(9px,1.1vh + .3vw,13px); margin-top:2px; border-bottom:1px solid #ffffff1a; }
+#moves dd { margin:0; font:800 clamp(10px,1.3vh + .45vw,16px) system-ui; color:var(--lime); white-space:nowrap; unicode-bidi:isolate; }
+.with-moves .center { display:none; }
+@media (orientation:portrait) {
+  #moves { width:88vw; top:8vh; bottom:auto; max-height:48vh; }
+}

@@ -25,8 +25,13 @@ function onRtc(m) {
     closeRx();
     rx = createReceiver({
       send: (msg) => net.send(msg),
-      onTrack: (stream) => {
-        vid.srcObject = stream;
+      onTrack: (stream, track) => {
+        if (track && track.kind === 'audio') {
+          if (aud.srcObject !== stream) aud.srcObject = stream;
+          playWithSound();
+          return;
+        }
+        if (vid.srcObject !== stream) vid.srcObject = stream;
         const p = vid.play();
         if (p && p.catch) p.catch((e) => console.warn('video play', e));
       },
@@ -36,9 +41,37 @@ function onRtc(m) {
   }
   if (rx) rx.onSignal(m).catch((e) => console.warn('rtc', e));
 }
+// صدا خودکار پخش بشه: اول با صدا امتحان کن؛ اگه مرورگر تلویزیون اجازه نداد، بی‌صدا پخش کن و
+// با اولین دکمه‌ی ریموت (یا لمس/کلیک) صدا رو باز کن. بلندی صدا با کنترل خود تلویزیونه.
+let soundBlocked = false;
+const aud = document.createElement('audio');
+aud.autoplay = true;
+document.body.appendChild(aud);
+function playWithSound() {
+  const p = aud.play();
+  if (!p || !p.catch) return;
+  p.then(() => setSoundHint(false)).catch(() => setSoundHint(true));
+}
+function setSoundHint(on) {
+  soundBlocked = on;
+  let el = document.getElementById('soundHint');
+  if (on && !el) {
+    el = document.createElement('div');
+    el.id = 'soundHint';
+    el.textContent = 'برای روشن شدن صدا یک دکمه‌ی ریموت را بزن';
+    document.body.appendChild(el);
+  }
+  if (el) el.hidden = !on;
+}
+function unlockSound() {
+  if (!soundBlocked) return;
+  aud.play().then(() => setSoundHint(false)).catch(() => {});
+}
+for (const t of ['keydown', 'pointerdown', 'click', 'touchend']) window.addEventListener(t, unlockSound, true);
+
 function closeRx() {
   if (rx) { rx.close(); rx = null; }
-  vid.srcObject = null; rtcState = '';
+  vid.srcObject = null; aud.srcObject = null; rtcState = ''; setSoundHint(false);
   setVideoOn(false);
 }
 function setVideoOn(on) {
@@ -196,11 +229,11 @@ function layout(s) {
     case 'guide':
       return `<div class="panel">${heading}
         <div class="guide">
-          <b>حرکت</b> جوی‌استیک چپ و راست، بالا برای پرش و پایین برای نشستن
-          <b>حمله</b> مشت یا لگد، همراه با پایین برای آپرکات یا جارو
-          <b>دفاع</b> دفاع را نگه دار. از نزدیک با مشت، حریف را پرتاب کن
-          <b>ویژه</b> پرتابه یا همراه با پایین، حرکت مخصوص مبارز
-          <b>قدرت</b> دَش با L1، ویژه‌ی قوی با R1 و ضربه‌ی نهایی با L1 + R1
+          <b>حرکت</b> جوی‌استیک؛ بالا پرش، پایین نشستن، دو بار جلو یا عقب دَش
+          <b>حمله</b> ۱ و ۲ مشت، ۳ و ۴ لگد. انگشت را روی دکمه‌ها بکش یا بین دو دکمه بزن
+          <b>دفاع</b> دکمه‌ی جدای سمت راست را نگه دار. L1 یا ۱+۳ پرتاب می‌کند
+          <b>کمبو</b> رشته‌هایی مثل ۱·۱·۲ و ۲·۱·۴؛ ویژه‌ها با جهت، مثل ← → ۱
+          <b>قدرت</b> R1 + ویژه نسخه‌ی قوی، L1 + R1 ضربه‌ی نهایی. لیست حرکات روی دسته در توقف
         </div></div>`;
     case 'sides': case 'characters': case 'ready': case 'loading':
       return `<div class="stage">${heading}<p>${s.notice || ({

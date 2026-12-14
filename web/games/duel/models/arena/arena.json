@@ -1,0 +1,207 @@
+{
+ "lmScale": 4.0,
+ "kind": {
+  "floor": "lm",
+  "arch": "lm",
+  "props": "full",
+  "far": "full",
+  "coins": "full"
+ },
+ "fires": [
+  {
+   "x": -5.0,
+   "y": 1.3860000000000001,
+   "z": 1.0,
+   "k": 1.0
+  },
+  {
+   "x": -3.9,
+   "y": 1.7160000000000002,
+   "z": 19.4,
+   "k": 1.2
+  },
+  {
+   "x": -6.46,
+   "y": 3.72,
+   "z": 3.5,
+   "k": 0.55
+  },
+  {
+   "x": -6.46,
+   "y": 3.72,
+   "z": 8.5,
+   "k": 0.55
+  },
+  {
+   "x": -6.46,
+   "y": 3.72,
+   "z": 13.5,
+   "k": 0.55
+  },
+  {
+   "x": -6.46,
+   "y": 3.72,
+   "z": 18.5,
+   "k": 0.55
+  },
+  {
+   "x": 5.0,
+   "y": 1.3860000000000001,
+   "z": 1.0,
+   "k": 1.0
+  },
+  {
+   "x": 3.9,
+   "y": 1.7160000000000002,
+   "z": 19.4,
+   "k": 1.2
+  },
+  {
+   "x": 6.46,
+   "y": 3.72,
+   "z": 3.5,
+   "k": 0.55
+  },
+  {
+   "x": 6.46,
+   "y": 3.72,
+   "z": 8.5,
+   "k": 0.55
+  },
+  {
+   "x": 6.46,
+   "y": 3.72,
+   "z": 13.5,
+   "k": 0.55
+  },
+  {
+   "x": 6.46,
+   "y": 3.72,
+   "z": 18.5,
+   "k": 0.55
+  }
+ ],
+ "materials": {
+  "M_Floor": {
+   "tex": "monastery_stone_floor",
+   "scale": 2.6,
+   "tint": [
+    0.55,
+    0.5,
+    0.48
+   ],
+   "rough_mul": 0.9,
+   "rough_add": 0.0,
+   "bump": 1.0,
+   "wet": true
+  },
+  "M_Path": {
+   "tex": "cobblestone_floor_08",
+   "scale": 1.8,
+   "tint": [
+    0.5,
+    0.47,
+    0.45
+   ],
+   "rough_mul": 0.8,
+   "rough_add": 0.0,
+   "bump": 1.0,
+   "wet": true
+  },
+  "M_Stone": {
+   "tex": "japanese_stone_wall",
+   "scale": 2.2,
+   "tint": [
+    0.62,
+    0.58,
+    0.54
+   ],
+   "rough_mul": 1.0,
+   "rough_add": 0.0,
+   "bump": 1.2,
+   "wet": false
+  },
+  "M_Wall": {
+   "tex": "rock_wall_08",
+   "scale": 3.0,
+   "tint": [
+    0.55,
+    0.5,
+    0.48
+   ],
+   "rough_mul": 1.0,
+   "rough_add": 0.0,
+   "bump": 1.2,
+   "wet": false
+  },
+  "M_Trim": {
+   "tex": "stone_wall_04",
+   "scale": 1.6,
+   "tint": [
+    0.6,
+    0.56,
+    0.52
+   ],
+   "rough_mul": 1.0,
+   "rough_add": 0.0,
+   "bump": 1.0,
+   "wet": false
+  },
+  "M_Wood": {
+   "tex": "dark_wooden_planks",
+   "scale": 2.0,
+   "tint": [
+    0.55,
+    0.42,
+    0.36
+   ],
+   "rough_mul": 1.0,
+   "rough_add": 0.0,
+   "bump": 1.0,
+   "wet": false
+  },
+  "M_Door": {
+   "tex": "medieval_wood",
+   "scale": 2.4,
+   "tint": [
+    0.6,
+    0.45,
+    0.35
+   ],
+   "rough_mul": 1.0,
+   "rough_add": 0.0,
+   "bump": 1.0,
+   "wet": false
+  },
+  "M_Iron": {
+   "color": [
+    0.16,
+    0.15,
+    0.15
+   ],
+   "rough": 0.55,
+   "metal": 1.0,
+   "emit": [
+    0,
+    0,
+    0
+   ],
+   "strength": 0.0
+  },
+  "M_RoofTile": {
+   "color": [
+    0.09,
+    0.085,
+    0.08
+   ],
+   "rough": 0.6,
+   "metal": 0.2,
+   "emit": [
+    0,
+    0,
+    0
+   ],
+   "strength": 0.0
+  }
+ }
+}

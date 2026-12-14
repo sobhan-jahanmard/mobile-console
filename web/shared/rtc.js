@@ -23,8 +23,12 @@ export function createSender({ stream, send, localIp, onState, maxBitrate }) {
   let bitrate = maxBitrate || 8000000;
   const pc = new RTCPeerConnection({ iceServers: [] });
   const track = stream.getVideoTracks()[0];
-  const tr = pc.addTransceiver(track, { direction: 'sendonly', streams: [stream] });
+  const tr = pc.addTransceiver(track, { direction: 'sendonly', streams: [new MediaStream([track])] });
   preferH264(tr);
+  // صدای بازی (اگه باشه) در یه stream جدا: اگه هم‌stream تصویر باشه، تلویزیون برای هم‌زمانی لب و صدا
+  // تصویر رو عقب می‌ندازه و تأخیر بازی بالا می‌ره
+  const audio = stream.getAudioTracks()[0];
+  if (audio) pc.addTransceiver(audio, { direction: 'sendonly', streams: [new MediaStream([audio])] });
 
   pc.onicecandidate = (e) => {
     if (!e.candidate) return;
@@ -108,7 +112,7 @@ export function createReceiver({ send, onTrack, onState }) {
       if ('jitterBufferTarget' in e.receiver) e.receiver.jitterBufferTarget = 0;
       if ('playoutDelayHint' in e.receiver) e.receiver.playoutDelayHint = 0;
     } catch (err) { /* ignore */ }
-    onTrack(e.streams[0] || new MediaStream([e.track]));
+    onTrack(e.streams[0] || new MediaStream([e.track]), e.track);
   };
   pc.onicecandidate = (e) => { if (e.candidate) send({ t: 'rtc-ice', c: e.candidate.toJSON() }); };
   pc.onconnectionstatechange = () => onState && onState(pc.connectionState);

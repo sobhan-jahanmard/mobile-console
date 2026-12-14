@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 @main
-struct MobileConsoleApp: App {
+struct ConsolakApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     @Environment(\.scenePhase) private var scenePhase
 

@@ -142,52 +142,53 @@
  "buffers": {
   "positions": {
    "offset": 0,
-   "count": 95220,
+   "count": 111108,
    "type": "float32"
   },
   "normals": {
-   "offset": 380880,
-   "count": 95220,
+   "offset": 444432,
+   "count": 111108,
    "type": "float32"
   },
   "uvs": {
-   "offset": 761760,
-   "count": 63480,
+   "offset": 888864,
+   "count": 74072,
    "type": "float32"
   },
   "indices": {
-   "offset": 1015680,
-   "count": 61953,
+   "offset": 1185152,
+   "count": 73080,
    "type": "uint16"
   },
   "matricesIndices": {
-   "offset": 1139588,
-   "count": 126960,
+   "offset": 1331312,
+   "count": 148144,
    "type": "uint8"
   },
   "matricesWeights": {
-   "offset": 1266548,
-   "count": 126960,
+   "offset": 1479456,
+   "count": 148144,
    "type": "uint8"
   }
  },
- "vertices": 31740,
- "triangles": 20651,
+ "vertices": 37036,
+ "triangles": 24360,
  "bounds": [
   [
    -0.37299999594688416,
    -0.019999999552965164,
-   -0.2029999941587448
+   -0.2409999966621399
   ],
   [
    0.37299999594688416,
-   1.8480000495910645,
+   1.809999942779541,
    0.1899999976158142
   ]
  ],
  "textures": {
   "base": "basecolor.jpg",
   "emissive": "emissive.jpg",
-  "normal": "normal.jpg"
+  "normal": "normal.jpg",
+  "orm": "orm.jpg"
  }
 }

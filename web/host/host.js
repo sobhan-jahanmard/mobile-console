@@ -37,6 +37,8 @@ const to = (target, msg) => net.send({ t: 'to', to: target, msg });
 // هر بازی بوم (canvas) خودش رو داره (2D یا WebGL). تصویر همون بوم با captureStream استریم می‌شه
 // و موقع عوض شدن بازی/کیفیت، اتصال ویدیو با منبع جدید از نو ساخته می‌شه.
 let streamCv = null, streamView = null, streamViewId = null, streamTrack = null, mediaStream = null;
+// صدای بازی: روی همین گوشی ساخته می‌شه و کنار تصویر داخل استریم به تلویزیون می‌ره
+let streamAudio = null;
 let viewQueue = Promise.resolve();
 let frameNo = 0;
 const senders = new Map(); // tv connId -> sender
@@ -78,6 +80,7 @@ function useCanvas(c) {
   mediaStream = c.captureStream(0);
   streamTrack = mediaStream.getVideoTracks()[0];
   if (streamTrack && 'contentHint' in streamTrack) streamTrack.contentHint = 'motion';
+  if (streamAudio && streamAudio.track) mediaStream.addTrack(streamAudio.track);
   // replaceTrack روی بعضی دیکدرها بعد از عوض شدن منبع گیر می‌کنه؛ اتصال تازه مطمئن‌تره (حدود نیم ثانیه، توی لابی)
   for (const id of [...senders.keys()]) startSender(id);
   if (oldTrack) oldTrack.stop();
@@ -139,6 +142,10 @@ function ensureStreamView(id) {
     const c = newCanvas();
     streamView = mod.createView(c, { width: r.w, height: r.h });
     streamViewId = id;
+    if (streamAudio) { streamAudio.destroy(); streamAudio = null; }
+    if (mod.createAudio) {
+      try { streamAudio = mod.createAudio(); } catch (e) { console.warn('audio', e); }
+    }
     loadCapLevel();
     useCanvas(c);
   });
@@ -405,6 +412,7 @@ async function startGame() {
   stopLoop();
   loopTimer = startLoop(() => {
     const now = performance.now();
+    if (streamAudio) streamAudio.setPaused(S.screen === 'paused');
     if (S.screen === 'paused') {
       if (overAt) overAt += now - last;
       last = now;
@@ -442,6 +450,7 @@ function startLoop(tick) {
 function stopLoop() { if (loopTimer) { loopTimer.stop(); loopTimer = null; } }
 
 function handleEvents(events) {
+  if (streamAudio) streamAudio.events(events);
   for (const e of events) {
     if (e.type === 'hit') for (const k of e.ids) buzz(k, 25 + Math.round(e.power * 60));
     else if (e.type === 'out') buzz(e.id, 250);
@@ -462,6 +471,7 @@ function buzz(key, ms) {
 
 function finishGame() {
   stopLoop();
+  if (streamAudio) streamAudio.stopMusic(1);
   const snap = sim.snapshot();
   const w = sim.winner;
   S.results = {

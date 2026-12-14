@@ -1,23 +1,23 @@
 # XcodeGen spec, used only by the cloud build (.github/workflows/ios-build.yml).
 # It turns the same Sources/ + Info.plist + web/ that xtool uses into an Xcode project.
-name: MobileConsole
+name: Consolak
 options:
   deploymentTarget:
     iOS: "16.0"
 targets:
-  MobileConsole:
+  Consolak:
     type: application
     platform: iOS
     sources:
-      - path: Sources/MobileConsole
+      - path: Sources/Consolak
       # Folder reference: copied as-is to <App>.app/web, where ConsoleServer looks for it
       - path: web
         type: folder
         buildPhase: resources
     settings:
       base:
-        PRODUCT_NAME: MobileConsole
-        PRODUCT_BUNDLE_IDENTIFIER: com.yourname.mobileconsole
+        PRODUCT_NAME: Consolak
+        PRODUCT_BUNDLE_IDENTIFIER: com.yourname.consolak
         INFOPLIST_FILE: Info.plist
         # Merge Info.plist with the keys Xcode generates (bundle id, executable, version, launch screen)
         GENERATE_INFOPLIST_FILE: YES

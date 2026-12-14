@@ -1,6 +1,6 @@
 version: 1
 # Must be globally unique for your Apple ID. Change "yourname" to something of your own.
-bundleID: com.yourname.mobileconsole
+bundleID: com.yourname.consolak
 infoPath: Info.plist
 # The web/ folder (game list, TV, controller, games) is copied into the app root.
 # Run `npm run sync:ios` before each build so ios/web matches the root web/.

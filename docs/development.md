@@ -1,10 +1,10 @@
-# Mobile Console development handoff
+# Consolak development handoff
 
 ## Current focus: iOS host only
 
-Since 2026-12-14, development and testing target the **iOS host** only. Its app name is **Consolak**; the rest of the project will be renamed later. Android is parked. `web/` is shared, so keep the Android project building, but don't test or ship Android builds unless that changes.
+Since 2026-12-14, development and testing target the **iOS host** only. The app and project are named **Consolak** (the Android package ids still use the old `mobileconsole` name). Android is parked. `web/` is shared, so keep the Android project building, but don't test or ship Android builds unless that changes.
 
-- **Build:** every push to `main` that touches `web/` or `ios/` runs the free GitHub Actions workflow `iOS build` (`.github/workflows/ios-build.yml`) on a macOS runner. It runs `npm run sync:ios`, generates an Xcode project from `ios/project.yml` with XcodeGen and builds an unsigned `.ipa`. The artifact is `MobileConsole-unsigned-ipa`. If the run fails with "job was not acquired", GitHub had no free Mac: rerun it.
+- **Build:** every push to `main` that touches `web/` or `ios/` runs the free GitHub Actions workflow `iOS build` (`.github/workflows/ios-build.yml`) on a macOS runner. It runs `npm run sync:ios`, generates an Xcode project from `ios/project.yml` with XcodeGen and builds an unsigned `.ipa`. The artifact is `Consolak-unsigned-ipa`. If the run fails with "job was not acquired", GitHub had no free Mac: rerun it.
 - **Install:** on Windows, Impactor (open source, `winget install CLARATION.Impactor.GUI`) signs the `.ipa` with a free Apple ID and installs it over USB. Apple Devices from the Microsoft Store provides the iPhone driver. A free Apple ID's signature expires after 7 days; reinstall the same `.ipa` to renew it.
 - **First run on the iPhone:** turn on Developer Mode, trust the Apple ID under VPN & Device Management, and allow local network access.
 - **Without a Mac:** debug from the host's on-screen errors, the TV stats overlay and `/api/info` (`"platform":"ios"`).
@@ -123,6 +123,16 @@ For a phone-hosted test, connect the computer and phone to the same Wi-Fi. Read 
 $env:MC_URL = Read-Host "Phone URL including http and port"
 try { npm run test:console } finally { Remove-Item Env:MC_URL }
 ```
+
+## Duel art: arena and Ember model
+
+Both are built headless in Blender 5.2 (no GUI). Outputs are committed; the sources are only needed to rebuild.
+
+- **Arena** (fire-temple courtyard): download the CC0 Poly Haven textures and models listed in `web/games/duel/models/arena/CREDITS.md` into `<assets>/tex/<name>/{Diffuse,nor_gl,Rough}.jpg` and `<assets>/mod/<name>/*.gltf`, then run:
+  - `blender -b --factory-startup -P tools/blender/build_arena.py -- <assets> <out> preview 32` renders `preview.png` from the game camera.
+  - `... -- <assets> <out> bake 128` bakes lightmaps (about 6 min on CPU) and writes `arena.glb`, `arena.json` and `lm_*.jpg`. Copy them to `web/games/duel/models/arena/`. The tiled textures in `tex/` are the Poly Haven maps resized to 1024 (floor 2048).
+  - At runtime `web/games/duel/arena.js` shows floor and walls as tiled texture × baked lightmap (UV2), and props and background fully baked and unlit. It adds a wet-floor mirror, fire particles, two point lights for the fighters and an env probe for PBR metal.
+- **Ember** (yellow fire ninja): `art/ninja_fire/v2/build_ninja_fire_v2.py -- <out> --ember2` builds the hair, yellow tunic, silver armour and gold trim variant. Then run `art/ninja_fire/game/make_game_ready.py -- <out> 24000 2048` on its `ninja_fire_v2_apose.blend` and `fit_to_duel.py` on the low-poly blend. The last step writes `ninja.json`, `ninja.bin` and the basecolor, emissive, normal and ORM maps, which go to `web/games/duel/models/ninja/`. `art/` is not committed.
 
 ## Before handing off
 

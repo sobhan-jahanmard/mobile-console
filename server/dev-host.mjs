@@ -171,7 +171,7 @@ function log(s) { console.log(new Date().toLocaleTimeString(), s); }
 
 const ip = lanIp();
 console.log(`
-  Mobile Console — dev host
+  Consolak — dev host
   ─────────────────────────
   Host  (this PC only):  http://localhost:${HTTP_PORT}/host
   TV:                    http://${ip}:${HTTP_PORT}/tv

@@ -2,7 +2,7 @@ node_modules/
 ios/web/
 ios/.build/
 ios/xtool/
-ios/MobileConsole.xcodeproj/
+ios/Consolak.xcodeproj/
 ios/build/
 ios/Payload/
 *.ipa

@@ -32,8 +32,8 @@ jobs:
         working-directory: ios
         run: |
           xcodebuild \
-            -project MobileConsole.xcodeproj \
-            -scheme MobileConsole \
+            -project Consolak.xcodeproj \
+            -scheme Consolak \
             -configuration Release \
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
@@ -45,11 +45,11 @@ jobs:
         working-directory: ios
         run: |
           mkdir -p Payload
-          cp -R build/Build/Products/Release-iphoneos/MobileConsole.app Payload/
-          zip -qry MobileConsole-unsigned.ipa Payload
+          cp -R build/Build/Products/Release-iphoneos/Consolak.app Payload/
+          zip -qry Consolak-unsigned.ipa Payload
 
       - uses: actions/upload-artifact@v4
         with:
-          name: MobileConsole-unsigned-ipa
-          path: ios/MobileConsole-unsigned.ipa
+          name: Consolak-unsigned-ipa
+          path: ios/Consolak-unsigned.ipa
           retention-days: 14
