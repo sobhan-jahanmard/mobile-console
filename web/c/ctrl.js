@@ -1,6 +1,7 @@
 // دسته‌ی بازی مهمان — در مرورگر گوشی (بدون نصب) اجرا می‌شه.
 import { connect } from '/shared/net.js';
 import { createController } from '/shared/console.js';
+import { createClock } from '/shared/clock.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -78,9 +79,10 @@ const $ = (id) => document.getElementById(id);
 
 let phase, active = false, lastSent = 0, sendTimer;
 let latest = { x: 0, y: 0, b: 0 };
+let pressedAt = null;   // زمان آخرین تغییر ورودی (ساعت این گوشی)
 const pad = createController({
   navigate: key => net.send({ t: 'nav', key, phase }),
-  input(value) { latest = value; queueSend(); },
+  input(value) { latest = value; pressedAt = performance.now(); queueSend(); },
   rename(name) {
     localStorage.setItem('mc.name', name);
     net.name = name;
@@ -91,11 +93,15 @@ const pad = createController({
 const net = connect({
   role: 'ctrl',
   name: localStorage.getItem('mc.name') || '',
-  onStatus: s => { if (s === 'closed') offline('در حال اتصال دوباره…'); },
+  onStatus: s => {
+    if (s === 'closed') { clock.stop(); offline('در حال اتصال دوباره…'); }
+    else clock.start();
+  },
   onMessage(m) {
     switch (m.t) {
-      case 'hostgone': offline('اتصال میزبان قطع شد'); break;
-      case 'welcome': if (!m.hasHost) offline('میزبان وصل نیست'); break;
+      // میزبان جدید ساعت (performance.now) تازه‌ای داره: هم‌گام‌سازی از اول
+      case 'hostgone': clock.start(); offline('اتصال میزبان قطع شد'); break;
+      case 'welcome': if (!m.hasHost) offline('میزبان وصل نیست'); else clock.start(); break;
       case 'ui':
         if (m.screen === 'full') return offline('اتاق پر است. بعد از خالی شدن جا، صفحه را تازه کن.');
         if (m.screen === 'replaced') return offline('این دسته در صفحه‌ی دیگری فعال است');
@@ -106,10 +112,13 @@ const net = connect({
         pad.update(m);
         break;
       case 'ping': net.send({ t: 'pong', ts: m.ts }); break;
+      case 'sync': clock.onSync(m); break;
       case 'buzz': navigator.vibrate?.(Math.min(400, m.ms | 0)); break;
     }
   },
 });
+
+const clock = createClock(msg => net.send(msg));
 
 function offline(text) {
   active = false;
@@ -126,7 +135,16 @@ function queueSend() {
 function flush() {
   clearTimeout(sendTimer); sendTimer = null;
   lastSent = performance.now();
-  if (active) net.send({ t: 'in', phase, ...latest });
+  if (!active) return;
+  // زمان ارسال و زمان فشار دکمه، به ساعت میزبان (برای اندازه‌گیری تأخیر)
+  const msg = { t: 'in', phase, ...latest };
+  const ts = clock.host(lastSent);
+  if (ts != null) {
+    msg.ts = Math.round(ts * 10) / 10;
+    if (pressedAt != null) msg.at = Math.round(clock.host(pressedAt) * 10) / 10;
+  }
+  pressedAt = null;
+  net.send(msg);
 }
 // تکرار آخرین وضعیت، برای اطمینان
 setInterval(() => { if (active) flush(); }, 200);

@@ -43,6 +43,26 @@ catalog → sides → characters → ready → loading → game → results
 - Players and the host may pause or resume. Pause stops simulation advancement and clears inputs. Losing a fighter or the last TV during a match pauses play. A returning guest uses the same tab's session ID. A disconnected fighter keeps their seat until reconnect or exit. Losing a seated controller during setup returns both players to side selection.
 - The TV renders menus locally. Only gameplay uses the WebRTC video track. The visible frame excludes the bottom timing strip. The latency sampler still reads it from the original stream. Press D or open `/tv?stats` for diagnostics. F toggles TV fullscreen.
 
+## Live FPS and latency overlay
+
+The host pad has an **ms** button (host only, next to Pause). It toggles `S.stats`, which is saved in `localStorage` and sent in `state`. While it is on, the TV shows an overlay at the bottom with these rows:
+
+| Row | Meaning |
+|---|---|
+| `FPS TV · phone · sim` | Video frames the TV displayed in the last second · frames the host rendered and the capture cap · simulation steps |
+| `VIDEO phone→TV` | Time from the host finishing a frame until the TV displays it (capture, encode, Wi-Fi, decode and compositor). Average and maximum over the last second |
+| `Pn ping` | Host to guest WebSocket round trip, every two seconds |
+| `Pn btn→phone` | Guest sends an input until the host receives it (one way) |
+| `Pn btn→TV` | Guest or host button press until the first frame that contains it is displayed on the TV. The last value and the average of the last 20 presses |
+
+How it works:
+
+- `web/shared/clock.js` syncs each guest and TV to the host's `performance.now()`, NTP-style, with `{t:'sync', c}` and the reply `{t:'sync', c, h}`. Of the last 12 samples it keeps the one with the lowest round trip. The error is at most half of that RTT; the overlay shows it as `clock sync ±n ms`.
+- Guests add `ts` (send time) and `at` (time of the latest input change) to `{t:'in'}`, both on the host clock. Old hosts ignore them.
+- The host records new button bits (presses, not holds) and attaches them to the next rendered frame's `{t:'vf', n, h, p}`. `h` is the render time and `p` is `[{n: player, at}]`.
+- The TV reads the frame number from the video's code strip in `requestVideoFrameCallback`, converts `expectedDisplayTime` to host time and subtracts. Presses from frames the TV skipped are counted on the next displayed frame.
+- Not included: the touchscreen's own delay before the browser gets the event, and the TV panel's processing after the browser composites the frame. To measure true glass-to-glass latency, film the phone and TV together with a slow-motion camera.
+
 ## Local build and tests
 
 Use Node 20 or later and a Chromium browser with WebGL. From the project root run the following in PowerShell.

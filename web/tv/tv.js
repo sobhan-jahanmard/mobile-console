@@ -2,6 +2,7 @@ import { menuItems, sides, title } from '/shared/labels.js';
 // صفحه‌ی TV: فقط نمایش. وضعیت رو از میزبان می‌گیره و می‌کشه.
 import { connect } from '/shared/net.js';
 import { createReceiver, readFrameCode } from '/shared/rtc.js';
+import { createClock } from '/shared/clock.js';
 
 const $ = (id) => document.getElementById(id);
 let state = null;
@@ -11,8 +12,12 @@ let qrFor = '';
 // ---------- ویدیو از گوشی (WebRTC) ----------
 const vid = $('vid');
 let rx = null, videoOn = false, rtcState = '', lastRtcReq = Date.now();
-const vfAt = new Map();           // شماره‌ی فریم -> زمان رسیدن از راه WebSocket
+const vfAt = new Map();           // شماره‌ی فریم -> {at: زمان رسیدن از راه WebSocket، h: زمان ساخت روی گوشی، p: دکمه‌ها}
 let lagSum = 0, lagN = 0, lagMax = 0, vFrames = 0, hostLine = '', rxLine = '';
+// اندازه‌گیری زنده (دکمه‌ی ms روی گوشی میزبان): ساعت هم‌گام با گوشی + تأخیر تصویر + دکمه تا TV
+let hostStats = null;
+const vid1 = { sum: 0, n: 0, max: 0, avg: null, peak: null };   // گوشی → نمایش روی TV
+const e2e = new Map();            // شماره‌ی بازیکن -> آخرین نمونه‌های «دکمه → TV»
 
 function onRtc(m) {
   if (m.t === 'rtc-stop') { closeRx(); return; }
@@ -43,15 +48,37 @@ function setVideoOn(on) {
 }
 
 // هر فریمی که واقعاً روی صفحه می‌آد: کد پایین-چپ رو می‌خونیم و با زمان رسیدنش از WebSocket مقایسه می‌کنیم
-function onVideoFrame(now) {
+function onVideoFrame(now, meta) {
   vFrames++;
   try {
     const n = readFrameCode(vid);
-    const t = n != null && vfAt.get(n);
-    if (t) {
-      const lag = now - t;
+    const f = n != null && vfAt.get(n);
+    if (f) {
+      const lag = now - f.at;
       if (lag > -50 && lag < 2000) { lagSum += lag; lagN++; lagMax = Math.max(lagMax, lag); }
-      vfAt.delete(n);
+      // فریم‌هایی که قبل از این بودن و نمایش داده نشدن (رد شدن) هم پاک می‌شن؛ دکمه‌هاشون
+      // اولین بار توی همین فریم روی صفحه دیده می‌شن
+      const presses = [];
+      for (const [k, x] of vfAt) {
+        if (x.p) presses.push(...x.p);
+        vfAt.delete(k);
+        if (k === n) break;
+      }
+      f.p = presses;
+      // لحظه‌ای که این فریم واقعاً روی صفحه می‌آد، به ساعت گوشی میزبان
+      const shown = clock.host((meta && meta.expectedDisplayTime) || now);
+      if (shown != null && typeof f.h === 'number') {
+        const v = shown - f.h;
+        if (v > -50 && v < 3000) { vid1.sum += v; vid1.n++; vid1.max = Math.max(vid1.max, v); }
+        for (const p of f.p || []) {
+          const ms = shown - p.at;
+          if (!(ms > -50 && ms < 3000)) continue;
+          const list = e2e.get(p.n) || [];
+          list.push(ms);
+          if (list.length > 20) list.shift();
+          e2e.set(p.n, list);
+        }
+      }
     }
   } catch (e) { /* ignore */ }
   vid.requestVideoFrameCallback(onVideoFrame);
@@ -73,16 +100,21 @@ async function rxStats() {
   } catch (e) { /* ignore */ }
 }
 
+const clock = createClock((msg) => net.send(msg));
 const net = connect({
   role: 'tv',
   id: 'tv-' + Math.random().toString(36).slice(2, 8),
-  onStatus: (s) => { if (s === 'closed') show('nohost', 'اتصال قطع شد، دوباره وصل می‌شم…'); },
+  onStatus: (s) => {
+    if (s === 'closed') { clock.stop(); show('nohost', 'اتصال قطع شد، دوباره وصل می‌شم…'); }
+    else clock.start();
+  },
   onMessage: (m) => {
-    if (m.t === 'welcome' && !m.hasHost) show('nohost', 'اپ میزبان روی گوشی باز نیست.');
-    else if (m.t === 'hostgone') show('nohost', 'میزبان قطع شد. اپ رو روی گوشی باز نگه دار.');
+    if (m.t === 'welcome') { clock.start(); if (!m.hasHost) show('nohost', 'اپ میزبان روی گوشی باز نیست.'); }
+    else if (m.t === 'hostgone') { clock.start(); e2e.clear(); show('nohost', 'میزبان قطع شد. اپ رو روی گوشی باز نگه دار.'); }
+    else if (m.t === 'sync') clock.onSync(m);
     else if (m.t === 'state') onState(m);
-    else if (m.t === 'vf') { vfAt.set(m.n, performance.now()); if (vfAt.size > 600) vfAt.delete(vfAt.keys().next().value); if (!videoOn && screen === 'game') setVideoOn(true); }
-    else if (m.t === 'hoststats') hostLine = m.line;
+    else if (m.t === 'vf') { vfAt.set(m.n, { at: performance.now(), h: m.h, p: m.p }); if (vfAt.size > 600) vfAt.delete(vfAt.keys().next().value); if (!videoOn && screen === 'game') setVideoOn(true); }
+    else if (m.t === 'hoststats') { hostLine = m.line; hostStats = m; }
     else if (m.t.indexOf('rtc-') === 0) onRtc(m);
   },
 });
@@ -200,8 +232,41 @@ setInterval(() => {
     $('stats').innerHTML = esc(`video lag vs ws ${lag} · shown ${vFrames}fps · ${rxLine} · ${rtcState || 'no video'}`) +
       '<br>' + esc(`phone: ${hostLine}`) + '<br>' + esc(pings);
   }
+  if (vid1.n) { vid1.avg = Math.round(vid1.sum / vid1.n); vid1.peak = Math.round(vid1.max); }
+  renderLive();
+  vid1.sum = 0; vid1.n = 0; vid1.max = 0;
   lagSum = 0; lagN = 0; lagMax = 0; vFrames = 0;
 }, 1000);
+
+// ---------- نمایش زنده‌ی FPS و تأخیر (با دکمه‌ی ms روی گوشی میزبان روشن/خاموش می‌شه) ----------
+const live = $('live');
+const tone = (ms, ok, bad) => ms == null ? '' : ms < ok ? 'good' : ms < bad ? 'warn' : 'bad';
+const fps = (f) => `<b class="${f >= 55 ? 'good' : f >= 40 ? 'warn' : 'bad'}">${f}</b>`;
+const val = (ms, ok, bad) => ms == null ? '<i>–</i>' : `<b class="${tone(ms, ok, bad)}">${ms}</b>`;
+function renderLive() {
+  live.hidden = !(state && state.stats);
+  if (live.hidden) return;
+  const inGame = screen === 'game';
+  const hs = hostStats || {};
+  const rows = [];
+  rows.push(`<div><em>FPS</em> TV ${inGame ? fps(vFrames) : '<i>–</i>'}` +
+    ` · phone ${inGame && hs.fps != null ? `${fps(hs.fps)}<small>/${hs.cap}</small>` : '<i>–</i>'}` +
+    ` · sim ${inGame && hs.sim != null ? hs.sim : '<i>–</i>'}</div>`);
+  rows.push(`<div><em>VIDEO</em> phone→TV ${inGame ? val(vid1.avg, 60, 110) + 'ms' : '<i>–</i>'}` +
+    (inGame && vid1.peak != null ? ` <small>max ${vid1.peak}</small>` : '') + '</div>');
+  for (const p of hs.players || []) {
+    const list = e2e.get(p.n) || [];
+    const last = list.length ? Math.round(list[list.length - 1]) : null;
+    const avg = list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : null;
+    const link = p.local ? '<small>on phone</small>'
+      : `ping ${val(p.rtt, 30, 80)} · btn→phone ${val(p.up, 20, 50)}`;
+    rows.push(`<div><em>P${p.n}</em> <span dir="auto">${esc(p.name)}</span> ${link}` +
+      ` · btn→TV ${val(last, 90, 150)}ms` + (avg != null ? ` <small>avg ${avg} (${list.length})</small>` : '') + '</div>');
+  }
+  rows.push(`<div class="foot">clock sync ${clock.err != null ? '±' + Math.max(1, Math.round(clock.err)) + 'ms' : '…'}` +
+    ` · btn→TV = button press until the frame shows on this screen</div>`);
+  live.innerHTML = rows.join('');
+}
 
 // ---------- دکمه‌ی تمام‌صفحه (بالا سمت چپ) ----------
 // استاندارد + پیشوند webkit برای مرورگرهای قدیمی‌تر TV و Safari

@@ -92,6 +92,16 @@ footer {
 }
 #pause svg { width:25px; stroke-width:3.4; }
 #pause.pressed { margin-top:3px; }
+/* Host only: toggles the FPS / latency overlay on the TV. Sits just right of the pause slot. */
+#statsBtn {
+  position:absolute; top:max(3vh,env(safe-area-inset-top)); left:calc(50% + 40px);
+  height:46px; padding:0 11px; display:flex; align-items:center; gap:5px; direction:ltr;
+  border-radius:16px; border:1px solid #ffffff26; background:#ffffff0d; color:var(--muted);
+  font:700 12px system-ui;
+}
+#statsBtn svg { width:19px; }
+#statsBtn.on { color:#10161b; background:var(--lime); border-color:transparent; }
+#statsBtn.pressed { margin-top:3px; }
 .live header,.live .center img,.live #title { display:none; }
 .live .center { top:56%; width:19%; }
 .live #detail { font-size:clamp(13px,1.9vw,21px); color:#dce1eb; }

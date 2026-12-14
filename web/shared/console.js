@@ -12,7 +12,7 @@ const arrow = icon('m6 14 6-6 6 6');
 const expand = 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5';
 const shrink = 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5';
 
-export function createController({ host = false, navigate, input, rename }) {
+export function createController({ host = false, navigate, input, rename, toggleStats }) {
   let ui, pad;
   const root = $('console');
   root.innerHTML = `
@@ -33,6 +33,7 @@ export function createController({ host = false, navigate, input, rename }) {
       </div>
     </header>
     <button id="pause" aria-label="توقف بازی" data-key="pause" hidden>${icon('M9 6v12m6-12v12')}</button>
+    <button id="statsBtn" aria-label="نمایش FPS و تأخیر روی تلویزیون" hidden>${icon('M4 19h16M6 15l4-5 3 3 5-7')}<span>ms</span></button>
     <div class="center">
       <img src="/shared/brand.svg" alt="">
       <small id="step"></small>
@@ -101,6 +102,7 @@ export function createController({ host = false, navigate, input, rename }) {
     $('newName').select();
   });
   tap($('cancel'), closeEdit);
+  if (host && toggleStats) tap($('statsBtn'), () => toggleStats());
   tap($('save'), save);
   $('edit').querySelector('form').onsubmit = e => { e.preventDefault(); save(); };
 
@@ -137,6 +139,8 @@ export function createController({ host = false, navigate, input, rename }) {
     $('nav').hidden = live || watching || s.screen === 'loading';
     $('pad').hidden = !live || !seated;
     $('pause').hidden = !live || !(host || seated);
+    $('statsBtn').hidden = !host || !toggleStats;
+    $('statsBtn').classList.toggle('on', !!s.stats);
     $('identity').disabled = live || paused;
     if (live || paused) closeEdit();
     $('name').textContent = me.name;

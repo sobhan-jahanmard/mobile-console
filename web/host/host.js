@@ -14,6 +14,7 @@ const S = {
   screen: 'catalog', games: [], game: null, cursor: 0, index: 0, phase: 0,
   players: [me], tvs: new Set(), info: null, results: null,
   res: RESOLUTIONS[localStorage.getItem('mc.res')] ? localStorage.getItem('mc.res') : '720p',
+  stats: localStorage.getItem('mc.stats') === '1',
 };
 const inputs = Object.create(null);
 let sim = null, loopTimer = null;
@@ -39,7 +40,26 @@ let streamCv = null, streamView = null, streamViewId = null, streamTrack = null,
 let viewQueue = Promise.resolve();
 let frameNo = 0;
 const senders = new Map(); // tv connId -> sender
-const perf = { renderMs: 0, renderMax: 0, ticks: 0, enc: '' };
+const perf = { renderMs: 0, renderMax: 0, ticks: 0, steps: 0, enc: '' };
+
+// ---------- Latency measurement ----------
+// Controllers and TVs sync their clocks to this page (clock.js). Each new button press arrives with
+// its time (at, on the host clock). The next frame sent carries that time, so the TV can measure
+// "button press → on TV" right when it shows that frame.
+const pressQueue = [];            // presses not yet in a frame: {n: player number, at}
+const lastButtons = Object.create(null);
+function notePress(p, b, at) {
+  const prev = lastButtons[p.key] || 0;
+  lastButtons[p.key] = b;
+  if (!(b & ~prev) || at == null) return;           // only new presses count, not holds or releases
+  pressQueue.push({ n: p.number, at: Math.round(at * 10) / 10 });
+  if (pressQueue.length > 8) pressQueue.shift();
+}
+function noteUplink(p, ms) {
+  if (!(ms > -50 && ms < 3000)) return;
+  const u = p.up || (p.up = { sum: 0, n: 0, max: 0, avg: null });
+  u.sum += ms; u.n++; u.max = Math.max(u.max, ms);
+}
 
 function newCanvas() {
   const r = RESOLUTIONS[S.res];
@@ -163,10 +183,14 @@ function renderStreamFrame(snap) {
   if (streamView.drawCode) streamView.drawCode(frameNo);
   else drawFrameCode(streamCv.getContext('2d'), frameNo, streamCv.width, streamCv.height);
   pushFrame();
-  const dt = performance.now() - t0;
+  const t1 = performance.now();
+  const dt = t1 - t0;
   perf.renderMs += dt; perf.renderMax = Math.max(perf.renderMax, dt); perf.ticks++;
-  // شماره‌ی فریم از راه WebSocket هم می‌ره تا TV تأخیر ویدیو رو اندازه بگیره
-  for (const [id, snd] of senders) if (snd.pc.connectionState === 'connected') to(id, { t: 'vf', n: frameNo });
+  // شماره‌ی فریم از راه WebSocket هم می‌ره تا TV تأخیر ویدیو رو اندازه بگیره.
+  // h = زمان ساخت فریم (ساعت میزبان)، p = دکمه‌هایی که اولین بار توی همین فریم دیده می‌شن
+  const vf = { t: 'vf', n: frameNo, h: Math.round(t1 * 10) / 10 };
+  if (pressQueue.length) vf.p = pressQueue.splice(0);
+  for (const [id, snd] of senders) if (snd.pc.connectionState === 'connected') to(id, vf);
 }
 
 // آمار انکودر + دمای باتری + کنترل نرخ فریم، هر ثانیه
@@ -202,8 +226,14 @@ setInterval(async () => {
   try { if (window.AndroidBridge && window.AndroidBridge.batteryTemp) temp = `${window.AndroidBridge.batteryTemp().toFixed(1)}°C`; } catch (e) { /* old APK */ }
   const avg = perf.ticks ? perf.renderMs / perf.ticks : 0;
   const line = `${S.res}@${CAP_LEVELS[cap.level].fps} · render ${avg.toFixed(1)}/${perf.renderMax.toFixed(1)}ms · ${perf.ticks}/s · ${enc} ${temp}`;
-  perf.renderMs = 0; perf.renderMax = 0; perf.ticks = 0; perf.enc = enc;
-  if (S.screen === 'game') to('tv', { t: 'hoststats', line });
+  const players = S.players.filter(p => p.connected).map(p => {
+    const u = p.up;
+    if (u && u.n) { u.avg = Math.round(u.sum / u.n); u.peak = Math.round(u.max); u.sum = 0; u.n = 0; u.max = 0; }
+    return { n: p.number, name: p.name, local: !!p.local, rtt: p.rtt, up: u ? u.avg : null, upMax: u ? u.peak : null };
+  });
+  const msg = { t: 'hoststats', line, fps: perf.ticks, sim: perf.steps, cap: CAP_LEVELS[cap.level].fps, res: S.res, players };
+  perf.renderMs = 0; perf.renderMax = 0; perf.ticks = 0; perf.steps = 0; perf.enc = enc;
+  if (S.screen === 'game' || S.stats) to('tv', msg);
 }, 1000);
 
 function handle(m) {
@@ -264,6 +294,7 @@ function prune() {
 
 function onFrom(connId, msg) {
   if (!msg || typeof msg.t !== 'string') return;
+  if (msg.t === 'sync') { to(connId, { t: 'sync', c: msg.c, h: performance.now() }); return; }
   if (S.tvs.has(connId)) {
     if (msg.t === 'lag' && S.screen === 'game') {
       if (msg.ms > 180) { if (++cap.lagHigh >= 3) capDown('tv lag ' + msg.ms); } else cap.lagHigh = 0;
@@ -278,7 +309,11 @@ function onFrom(connId, msg) {
   const p = S.players.find(x => x.connId === connId);
   if (!p || p.local) return;
   if (msg.t === 'in' && msg.phase === S.phase && S.screen === 'game' && p.side !== null) {
-    inputs[p.key] = { x: +msg.x || 0, y: +msg.y || 0, b: (+msg.b || 0) & 0xff };
+    const b = (+msg.b || 0) & 0xff;
+    inputs[p.key] = { x: +msg.x || 0, y: +msg.y || 0, b };
+    // ts = زمان ارسال، at = زمان فشار دادن دکمه؛ هر دو به ساعت میزبان (اگه دسته هنوز هم‌گام نشده، نیستن)
+    if (typeof msg.ts === 'number') noteUplink(p, performance.now() - msg.ts);
+    notePress(p, b, typeof msg.at === 'number' ? msg.at : null);
   } else if (msg.t === 'nav' && msg.phase === S.phase) {
     command(p, msg.key);
   } else if (msg.t === 'pong') {
@@ -297,9 +332,9 @@ setInterval(() => {
 const colorOf = p => PALETTE[p.number - 1];
 const address = () => S.info ? S.info.ip + ':' + S.info.httpPort : '';
 function state() {
-  const { screen, cursor, index, phase, results, notice, res } = S;
+  const { screen, cursor, index, phase, results, notice, res, stats } = S;
   return {
-    screen, cursor, phase, results, notice, res, tv: !!S.tvs.size,
+    screen, cursor, phase, results, notice, res, stats, tv: !!S.tvs.size,
     game: S.game || S.games[index], count: S.games.length,
     players: S.players.map(p => ({
       number: p.number, name: p.name, connected: p.connected, rtt: p.rtt, color: colorOf(p),
@@ -317,6 +352,8 @@ function refresh() {
   if (S.phase !== lastPhase) {
     lastPhase = S.phase;
     for (const k of Object.keys(inputs)) delete inputs[k];
+    for (const k of Object.keys(lastButtons)) delete lastButtons[k];
+    pressQueue.length = 0;
     prune();
   }
   const ui = state();
@@ -378,6 +415,7 @@ async function startGame() {
     let stepped = false;
     while (acc >= STEP) {
       const events = sim.step(STEP, inputs);
+      perf.steps++;
       if (events.length) handleEvents(events);
       acc -= STEP;
       stepped = true;
@@ -438,7 +476,12 @@ function finishGame() {
 const controller = createController({
   host: true,
   navigate: key => command(me, key),
-  input: value => { inputs[HOST_KEY] = value; },
+  input: value => { inputs[HOST_KEY] = value; notePress(me, value.b, performance.now()); },
+  toggleStats() {
+    S.stats = !S.stats;
+    localStorage.setItem('mc.stats', S.stats ? '1' : '0');
+    refresh();
+  },
   rename(name) {
     localStorage.setItem('mc.hostName', name);
     me.name = name;
