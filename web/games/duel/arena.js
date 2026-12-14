@@ -44,6 +44,8 @@ export function buildArena(scene, B, data, fx) {
   fresnel.leftColor = B.Color3.White(); fresnel.rightColor = B.Color3.Black();
 
   const mats = {};
+  const wetMats = [];
+  let mirrorLevel = 2;   // 0 خاموش، 1 تاری کم، 2 کامل
   function lmMaterial(name, group) {
     const key = name + '|' + group;
     if (mats[key]) return mats[key];
@@ -63,8 +65,9 @@ export function buildArena(scene, B, data, fx) {
         n.level = 0.6;
         m.bumpTexture = n;
         m.invertNormalMapY = true;
-        m.reflectionTexture = mirror;
+        m.reflectionTexture = mirrorLevel > 0 ? mirror : null;
         m.reflectionFresnelParameters = fresnel;
+        wetMats.push(m);
       }
     } else {
       // ماده‌ی رنگ ساده (فلز، چوب سقف ...)
@@ -168,6 +171,12 @@ export function buildArena(scene, B, data, fx) {
     mirror,
     // مش‌های مبارزها (و جلوه‌ها) که باید توی زمین بازتاب داشته باشن
     reflect(meshes) { for (const m of meshes) if (!mirrorMeshes.includes(m)) mirrorMeshes.push(m); },
+    // کیفیت: بازتاب زمین خاموش/روشن، تاری کمتر
+    setMirror(level) {
+      mirrorLevel = level;
+      for (const m of wetMats) m.reflectionTexture = level > 0 ? mirror : null;
+      mirror.adaptiveBlurKernel = level > 1 ? 32 : 16;
+    },
     unreflect(meshes) { for (const m of meshes) { const i = mirrorMeshes.indexOf(m); if (i >= 0) mirrorMeshes.splice(i, 1); } },
     update(now, lightK) {
       for (const f of fires) {

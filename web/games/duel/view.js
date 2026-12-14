@@ -615,8 +615,9 @@ export function createView(canvas, opts = {}) {
   key.shadowMinZ = 1; key.shadowMaxZ = 25;
 
   // پس‌پردازش: bloom برای آتش و جلوه‌ها، tone mapping سینمایی، vignette، MSAA
+  let pp = null;
   if (ARENA && !opts.lowQuality) {
-    const pp = new B.DefaultRenderingPipeline('pp', true, scene, [cam]);
+    pp = new B.DefaultRenderingPipeline('pp', true, scene, [cam]);
     pp.samples = engine.webGLVersion >= 2 ? 4 : 1;
     pp.fxaaEnabled = pp.samples < 2;
     pp.bloomEnabled = true; pp.bloomThreshold = 0.7; pp.bloomWeight = 0.45; pp.bloomKernel = 48; pp.bloomScale = 0.5;
@@ -792,6 +793,42 @@ export function createView(canvas, opts = {}) {
       braziers.push({ light, h, seed: Math.random() * 10 });
     }
 
+  }
+
+  // ---- پله‌های کیفیت (برای GPU گوشی). میزبان وقتی استریم عقب می‌افته اول کیفیت رو کم می‌کنه، بعد نرخ فریم ----
+  // 3: کامل (MSAA×4، bloom، بازتاب زمین) · 2: FXAA، بازتاب با تاری کمتر · 1: بدون بازتاب و bloom · 0: بدون پس‌پردازش
+  const QKEY = 'mc.q2.duel';
+  let quality = 3, ppOn = true;
+  function applyQuality(q) {
+    quality = q;
+    if (pp) {
+      const on = q >= 1;
+      pp.samples = q >= 3 && engine.webGLVersion >= 2 ? 4 : 1;
+      pp.fxaaEnabled = on && q < 3;
+      pp.bloomEnabled = q >= 2;
+      pp.imageProcessingEnabled = on;
+      // بدون pipeline، tone mapping داخل خود شیدر مواد انجام می‌شه
+      const ipc = scene.imageProcessingConfiguration;
+      ipc.toneMappingEnabled = !on; ipc.toneMappingType = B.ImageProcessingConfiguration.TONEMAPPING_ACES;
+      ipc.exposure = 1.2; ipc.contrast = 1.18;
+      if (on !== ppOn) {
+        ppOn = on;
+        if (on) scene.postProcessRenderPipelineManager.attachCamerasToRenderPipeline('pp', cam);
+        else scene.postProcessRenderPipelineManager.detachCamerasFromRenderPipeline('pp', cam);
+      }
+    }
+    if (arena) arena.setMirror(q >= 3 ? 2 : q >= 2 ? 1 : 0);
+  }
+  if (ARENA) {
+    const saved = parseInt(localStorage.getItem(QKEY), 10);
+    applyQuality(saved >= 0 && saved <= 3 ? saved : 3);
+  }
+  function setQuality(q) {
+    if (!ARENA || q < 0 || q > 3 || q === quality) return false;
+    applyQuality(q);
+    try { localStorage.setItem(QKEY, String(q)); } catch (e) { /* ignore */ }
+    console.log('duel quality ->', q);
+    return true;
   }
 
   // ذرات معلق: برف سمت چپ، خاکستر داغ سمت راست
@@ -1260,6 +1297,9 @@ export function createView(canvas, opts = {}) {
   return {
     render,
     drawCode,
+    quality: () => (ARENA ? quality : -1),
+    lowerQuality: () => setQuality(quality - 1),
+    raiseQuality: () => setQuality(quality + 1),
     destroy() { scene.dispose(); engine.dispose(); },
   };
 }

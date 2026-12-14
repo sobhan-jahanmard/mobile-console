@@ -162,13 +162,21 @@ const CAP_LEVELS = [
   { fps: 30, pat: [1, 0] },
   { fps: 20, pat: [1, 0, 0] },
 ];
-const cap = { level: 0, tick: 0, pushed: 0, lastSrc: -1, behind: 0, lagHigh: 0, gameId: null };
-const capKey = () => `mc.cap.${S.res}.${streamViewId || ''}`;
+const cap = { level: 0, tick: 0, pushed: 0, lastSrc: -1, behind: 0, lagHigh: 0, good: 0, gameId: null };
+// نسخه‌ی ۲: سطح‌های ذخیره‌شده‌ی قبلی (که هیچ‌وقت برنمی‌گشتن) نادیده گرفته می‌شن
+const capKey = () => `mc.cap2.${S.res}.${streamViewId || ''}`;
 function loadCapLevel() {
   cap.level = Math.min(CAP_LEVELS.length - 1, +localStorage.getItem(capKey()) || 0);
   cap.behind = 0; cap.lagHigh = 0; cap.lastSrc = -1;
 }
 function capDown(reason) {
+  cap.good = 0;
+  // اول کیفیت تصویر بازی کم می‌شه، بعد نرخ فریم
+  if (streamView && streamView.lowerQuality && streamView.lowerQuality()) {
+    cap.behind = 0; cap.lagHigh = 0;
+    console.log(`quality -> ${streamView.quality()} (${reason})`);
+    return;
+  }
   if (cap.level >= CAP_LEVELS.length - 1) return;
   cap.level++;
   cap.behind = 0; cap.lagHigh = 0;
@@ -232,7 +240,8 @@ setInterval(async () => {
   let temp = '';
   try { if (window.AndroidBridge && window.AndroidBridge.batteryTemp) temp = `${window.AndroidBridge.batteryTemp().toFixed(1)}°C`; } catch (e) { /* old APK */ }
   const avg = perf.ticks ? perf.renderMs / perf.ticks : 0;
-  const line = `${S.res}@${CAP_LEVELS[cap.level].fps} · render ${avg.toFixed(1)}/${perf.renderMax.toFixed(1)}ms · ${perf.ticks}/s · ${enc} ${temp}`;
+  const q = streamView && streamView.quality ? streamView.quality() : -1;
+  const line = `${S.res}@${CAP_LEVELS[cap.level].fps}${q >= 0 ? ' q' + q : ''} · render ${avg.toFixed(1)}/${perf.renderMax.toFixed(1)}ms · ${perf.ticks}/s · ${enc} ${temp}`;
   const players = S.players.filter(p => p.connected).map(p => {
     const u = p.up;
     if (u && u.n) { u.avg = Math.round(u.sum / u.n); u.peak = Math.round(u.max); u.sum = 0; u.n = 0; u.max = 0; }
@@ -305,6 +314,17 @@ function onFrom(connId, msg) {
   if (S.tvs.has(connId)) {
     if (msg.t === 'lag' && S.screen === 'game') {
       if (msg.ms > 180) { if (++cap.lagHigh >= 3) capDown('tv lag ' + msg.ms); } else cap.lagHigh = 0;
+      // برگشت: ۲۰ ثانیه تأخیر کم ← یه پله نرخ فریم بالاتر؛ در ۶۰fps بعد از ۶۰ ثانیه یه پله کیفیت بالاتر
+      if (msg.ms < 120 && cap.behind === 0) {
+        cap.good++;
+        if (cap.level > 0 && cap.good >= 20) {
+          cap.level--; cap.good = 0; localStorage.setItem(capKey(), cap.level);
+          console.log(`capture -> ${CAP_LEVELS[cap.level].fps}fps (recovered)`);
+        } else if (cap.level === 0 && cap.good >= 60 && streamView && streamView.raiseQuality) {
+          cap.good = 0;
+          if (streamView.raiseQuality()) console.log(`quality -> ${streamView.quality()} (recovered)`);
+        }
+      } else if (msg.ms >= 120) cap.good = 0;
       return;
     }
     const snd = senders.get(connId);
