@@ -1,7 +1,7 @@
 pluginManagement {
     repositories {
-        // Mirror of Google Maven (dl.google.com is blocked from Iran)
-        maven("https://maven.myket.ir")
+        // Mirror of Google Maven (dl.google.com is blocked from Iran); not on GitHub's runners
+        if (System.getenv("CI") == null) maven("https://maven.myket.ir")
         google()
         mavenCentral()
         gradlePluginPortal()
@@ -10,7 +10,7 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        maven("https://maven.myket.ir")
+        if (System.getenv("CI") == null) maven("https://maven.myket.ir")
         google()
         mavenCentral()
     }

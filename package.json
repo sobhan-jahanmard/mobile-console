@@ -1,12 +1,16 @@
 {
   "name": "consolak",
+  "version": "0.8.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/menu.test.mjs",
+    "test": "node --test tests/menu.test.mjs tests/native-parity.test.mjs",
     "test:console": "node tests/console.mjs",
     "dev": "node server/dev-host.mjs",
-    "sync:ios": "node scripts/sync-ios.mjs"
+    "version": "node scripts/version.mjs",
+    "sync:ios": "node scripts/sync-ios.mjs",
+    "build:android": "node scripts/build-android.mjs",
+    "build:mobile": "node scripts/build-mobile.mjs"
   },
   "dependencies": {
     "ws": "^8.18.0"

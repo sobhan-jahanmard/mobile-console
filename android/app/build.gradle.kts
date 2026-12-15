@@ -2,6 +2,11 @@ plugins {
     id("com.android.application")
 }
 
+// One version for both apps: package.json at the project root (see scripts/version.mjs)
+val appVersion: String = Regex("\"version\"\\s*:\\s*\"([^\"]+)\"")
+    .find(rootProject.file("../package.json").readText())!!.groupValues[1]
+val appBuild: Int = appVersion.split(".").map { it.toInt() }.let { it[0] * 10000 + it[1] * 100 + it[2] }
+
 android {
     namespace = "com.mobileconsole.host"
     compileSdk = 36
@@ -11,8 +16,8 @@ android {
         minSdk = 26
         // 35 on purpose: avoids Android 17's new local-network restrictions in the MVP
         targetSdk = 35
-        versionCode = 10
-        versionName = "0.5.0"
+        versionCode = appBuild
+        versionName = appVersion
     }
 
     buildTypes {

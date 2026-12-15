@@ -1,0 +1,53 @@
+// The Android (Java) and iOS (Swift) hosts are two copies of the same small server: files,
+// /api/info and the WebSocket relay that web/ talks to. This test fails when a change reaches
+// only one of them, so both apps keep working from the same web/.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const javaDir = path.join(root, 'android/app/src/main/java/com/mobileconsole/host');
+const swiftDir = path.join(root, 'ios/Sources/Consolak');
+const readAll = (dir, ext) => fs.readdirSync(dir).filter((f) => f.endsWith(ext))
+  .map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
+const java = readAll(javaDir, '.java');
+const swift = readAll(swiftDir, '.swift');
+const sorted = (set) => [...set].sort();
+
+function matches(src, re) {
+  const out = new Set();
+  for (const m of src.matchAll(re)) out.add(m[1]);
+  return out;
+}
+
+test('both hosts send the same relay messages', () => {
+  // Java: .put("t", "join")   Swift: ["t": "join"
+  const j = matches(java, /put\("t",\s*"([a-z-]+)"\)/g);
+  const s = matches(swift, /"t":\s*"([a-z-]+)"/g);
+  assert.ok(j.size > 0 && s.size > 0, 'no relay messages found: did the files move?');
+  assert.deepEqual(sorted(s), sorted(j));
+});
+
+test('both hosts accept the same messages and roles', () => {
+  // Java: t.equals("hello") / role.equals("tv")   Swift: t == "hello" / role == "tv"
+  const j = matches(java, /\b(?:t|role|c\.role)\.equals\("([a-z]+)"\)/g);
+  const s = matches(swift, /\b(?:t|role|c\.role)\s*==\s*"([a-z]+)"/g);
+  assert.deepEqual(sorted(s), sorted(j));
+});
+
+test('both hosts report the same /api/info fields', () => {
+  const j = matches(java, /o\.put\("([a-zA-Z]+)",/g);
+  const s = matches(swift.slice(swift.indexOf('infoJSON')), /"([a-zA-Z]+)":\s*[^,\n]+,/g);
+  for (const key of ['ip', 'httpPort', 'wsPort', 'platform']) {
+    assert.ok(j.has(key), `Android /api/info lacks ${key}`);
+    assert.ok(s.has(key), `iOS /api/info lacks ${key}`);
+  }
+  assert.ok(/"platform", "android"/.test(java) && /"platform": "ios"/.test(swift));
+});
+
+test('both hosts serve /api/info', () => {
+  assert.match(java, /"\/api\/info"/);
+  assert.match(swift, /"\/api\/info"/);
+});

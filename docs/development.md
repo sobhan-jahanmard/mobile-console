@@ -1,17 +1,29 @@
 # Consolak development handoff
 
-## Current focus: iOS host only
+## Current focus: iOS and Android together
 
-Since 2026-12-14, development and testing target the **iOS host** only. The app and project are named **Consolak** (the Android package ids still use the old `mobileconsole` name). Android is parked. `web/` is shared, so keep the Android project building, but don't test or ship Android builds unless that changes.
+Since 2026-12-15 the phone host is built for **iOS and Android at the same time**. The app is named **Consolak** (the Android package id still uses the old `mobileconsole` name). Both apps are thin native shells around the same `web/`: a small HTTP server, the WebSocket relay and a WebView that opens `/host`.
 
-- **Build:** every push to `main` that touches `web/` or `ios/` runs the free GitHub Actions workflow `iOS build` (`.github/workflows/ios-build.yml`) on a macOS runner. It runs `npm run sync:ios`, generates an Xcode project from `ios/project.yml` with XcodeGen and builds an unsigned `.ipa`. The artifact is `Consolak-unsigned-ipa`. If the run fails with "job was not acquired", GitHub had no free Mac: rerun it.
-- **Install:** on Windows, Impactor (open source, `winget install CLARATION.Impactor.GUI`) signs the `.ipa` with a free Apple ID and installs it over USB. Apple Devices from the Microsoft Store provides the iPhone driver. A free Apple ID's signature expires after 7 days; reinstall the same `.ipa` to renew it.
-- **First run on the iPhone:** turn on Developer Mode, trust the Apple ID under VPN & Device Management, and allow local network access.
-- **Without a Mac:** debug from the host's on-screen errors, the TV stats overlay and `/api/info` (`"platform":"ios"`).
+| Step | Command | What it does |
+|---|---|---|
+| Version | `npm run version` / `npm run version -- 0.9.0` | Shows or sets `version` in `package.json`. Android's versionName/versionCode and iOS's version/build both come from it (0.8.0 → build 800) |
+| Test | `npm test` | Menu logic, plus `tests/native-parity.test.mjs`: the Java and Swift hosts must send and accept the same relay messages and report the same `/api/info` fields |
+| Build both | `npm run build:mobile` | Tests, `npm run sync:ios` (refreshes `ios/web`), then `npm run build:android` → `dist/Consolak-<version>-android.apk` |
+| Android on USB | `npm run build:android -- --install` | Builds, installs with adb and starts the app |
+| iOS `.ipa` | push the branch (`main` or `mobile-host`), or `gh workflow run mobile-build.yml --ref <branch>` | GitHub Actions `Mobile build` (`.github/workflows/mobile-build.yml`) runs the tests, then builds the Android `.apk` (Linux runner) and an unsigned iOS `.ipa` (macOS runner) from the same commit. Artifacts: `Consolak-<version>-android` and `Consolak-<version>-ios`. A manual run can build only one of them |
+
+Rules for a change:
+
+- Prefer `web/`. A native change goes into `android/app/src/main/java/com/mobileconsole/host/` and `ios/Sources/Consolak/` in the same commit.
+- On this workstation Gradle uses the `maven.myket.ir` mirror (Google Maven is blocked from Iran). On GitHub's runners (`CI` is set) it uses Google directly.
+- **Install on iPhone:** on Windows, Impactor (open source, `winget install CLARATION.Impactor.GUI`) signs the `.ipa` with a free Apple ID and installs it over USB. Apple Devices from the Microsoft Store provides the iPhone driver. A free Apple ID's signature expires after 7 days; reinstall the same `.ipa` to renew it. First run: turn on Developer Mode, trust the Apple ID under VPN & Device Management, and allow local network access. If the macOS job fails with "job was not acquired", GitHub had no free Mac: rerun it.
+- **Install on Android:** `npm run build:android -- --install`, or the "Android over USB" steps below.
+- **Without a Mac:** debug iOS from the host's on-screen errors, the TV stats overlay and `/api/info` (`"platform":"ios"`).
+- Other lines of work live in tags: `v0.6.0-windows-host` (Windows PC host) and `v0.7.0-android-kombat` (Android host running the UE 5.8 game Kombat, branch `kombat-ue`).
 
 ## Current baseline
 
-Android host 0.5.0, version code 10. The host runs the server and simulation in one app. The WebView opens `/host` automatically. A TV browser opens `/tv`, and the QR code opens `/` on each guest phone. The UI is Persian and right-to-left. Physical left and right, including side selection, remain screen-relative.
+Consolak 0.8.0 (build 800) on both iOS and Android. The host runs the server and simulation in one app. The WebView opens `/host` automatically. A TV browser opens `/tv`, and the QR code opens `/` on each guest phone. The UI is Persian and right-to-left. Physical left and right, including side selection, remain screen-relative.
 
 The room supports the host plus three guests. Clash of Elements uses two active seats. The host may watch while two guests play. Use the live address displayed by the app. The screenshots below are examples from a Samsung A32 and a Chromium TV client.
 

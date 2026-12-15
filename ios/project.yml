@@ -1,4 +1,4 @@
-# XcodeGen spec, used only by the cloud build (.github/workflows/ios-build.yml).
+# XcodeGen spec, used only by the cloud build (.github/workflows/mobile-build.yml).
 # It turns the same Sources/ + Info.plist + web/ that xtool uses into an Xcode project.
 name: Consolak
 options:
@@ -22,8 +22,9 @@ targets:
         # Merge Info.plist with the keys Xcode generates (bundle id, executable, version, launch screen)
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "1"
+        # Overridden by the cloud build with package.json's version (scripts/version.mjs)
+        MARKETING_VERSION: "0.8.0"
+        CURRENT_PROJECT_VERSION: "800"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"
         # Unsigned build: Sideloadly signs it with your Apple ID on Windows
