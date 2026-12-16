@@ -1,6 +1,6 @@
 // دسته‌ی لمسی: جوی‌استیک شناور سمت چپ + دکمه‌ها سمت راست.
-// b در خروجی یه bitmask ـه: دکمه‌ی i ام (به ترتیب manifest) = بیت i.
-// انواع دکمه در manifest:
+// b در خروجی یه bitmask ـه: دکمه‌ی i ام (به ترتیب buttons.js) = بیت i.
+// انواع دکمه در buttons.js:
 //   (عادی)          دکمه‌های گرد صورت (تا ۴ تا، چیدمان لوزی: چپ، بالا، پایین، راست)
 //   block: true     دکمه‌ی بلند جدا، لبه‌ی راست صفحه
 //   shoulder: l|r   مثل L1/R1 بالای صفحه
@@ -13,8 +13,8 @@ const KEYS_BLOCK = ['KeyL', 'ShiftLeft', 'ShiftRight'];
 const KEYS_SHOULDER = { l: ['KeyQ'], r: ['KeyE'] };
 const MAX_BUTTONS = 8;
 
-export function mountController(root, { buttonLabel = 'A', buttons, color = '#4cc9f0', onInput }) {
-  const list = (buttons && buttons.length ? buttons : [{ label: buttonLabel }]).slice(0, MAX_BUTTONS);
+export function mountPad(root, { buttons, onInput }) {
+  const list = buttons.slice(0, MAX_BUTTONS);
   const face = list.map((b, i) => [b, i]).filter(([b]) => !b.shoulder && !b.block);
   const blockBtn = list.map((b, i) => [b, i]).filter(([b]) => b.block);
   const shoulders = list.map((b, i) => [b, i]).filter(([b]) => b.shoulder);
@@ -38,7 +38,6 @@ export function mountController(root, { buttonLabel = 'A', buttons, color = '#4c
   const knob = root.querySelector('.pad-knob');
   const btnEls = [];
   root.querySelectorAll('.pad-btn').forEach((el) => { btnEls[+el.dataset.i] = el; });
-  root.style.setProperty('--pc', color);
 
   const RADIUS = 60;
   // اگه صفحه زوم شده باشه و دسته خودش رو کوچیک کرده باشه (ctrl.js)، فاصله‌های لمس باید در این ضریب ضرب بشن
@@ -189,7 +188,6 @@ export function mountController(root, { buttonLabel = 'A', buttons, color = '#4c
   document.addEventListener('visibilitychange', release);
 
   return {
-    setColor(c) { root.style.setProperty('--pc', c); },
     destroy() {
       window.removeEventListener('blur', release);
       document.removeEventListener('visibilitychange', release);

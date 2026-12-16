@@ -1,6 +1,6 @@
 // Authoritative console, simulation and WebRTC sender in the host WebView.
 import { connect, getInfo } from '/shared/net.js';
-import { createController } from '/shared/console.js';
+import { createController } from '/controllers/index.js';
 import { changeScreen, dropPlayer, inMatch, navigate, resetPlayer, roster } from './menu.js';
 import { createSender, drawFrameCode, RESOLUTIONS } from '/shared/rtc.js';
 

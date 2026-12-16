@@ -1,0 +1,126 @@
+/* دسته‌ی «نبرد عناصر». همه‌چیز زیر .c-duel تا با بقیه‌ی دسته‌ها قاطی نشه. */
+
+/* ---------- وسط: بازیکن، توقف و آمار ---------- */
+.c-duel #pause {
+  position:absolute; top:max(3vh,env(safe-area-inset-top)); left:50%; transform:translateX(-50%);
+  width:60px; height:46px; display:grid; place-items:center;
+  border-radius:18px; border:1px solid #ffffff32; background:linear-gradient(#343d4e,#202532); box-shadow:0 4px 0 #06080c;
+}
+.c-duel #pause svg { width:25px; stroke-width:3.4; }
+.c-duel #pause.pressed { margin-top:3px; }
+/* Host only: toggles the FPS / latency overlay on the TV. Sits just right of Pause. */
+.c-duel #statsBtn {
+  position:absolute; top:max(3vh,env(safe-area-inset-top)); left:calc(50% + 40px);
+  height:46px; padding:0 11px; display:flex; align-items:center; gap:5px; direction:ltr;
+  border-radius:16px; border:1px solid #ffffff26; background:#ffffff0d; color:var(--muted);
+  font:700 12px system-ui;
+}
+.c-duel #statsBtn svg { width:19px; }
+.c-duel #statsBtn.on { color:#10161b; background:var(--lime); border-color:transparent; }
+.c-duel #statsBtn.pressed { margin-top:3px; }
+.c-duel .who {
+  position:absolute; top:56%; left:50%; transform:translate(-50%,-50%);
+  width:19%; text-align:center; pointer-events:none;
+}
+.c-duel #pad:not([hidden]) ~ .who { width:15%; left:47%; }
+.c-duel #player { display:block; font-weight:700; color:var(--player); }
+.c-duel #role { font-size:clamp(13px,1.9vw,21px); color:#dce1eb; margin-top:1vh; font-weight:600; }
+.c-duel #note { display:block; color:#c1cad8; font-size:clamp(12px,1.65vw,19px); margin-top:1vh; }
+
+/* ---------- جوی‌استیک ---------- */
+.c-duel .pad, .c-duel .pad-stick-zone { position:absolute; inset:0; }
+.c-duel .pad { direction:ltr; --unit:min(34vw,66vh,370px); }
+.c-duel .pad-stick-zone { width:51%; }
+.c-duel .pad-base {
+  position:absolute; pointer-events:none; left:41%; top:57%; transform:translate(-50%,-50%);
+  width:calc(var(--unit)*.8); height:calc(var(--unit)*.8);
+  border-radius:50%;
+  background:linear-gradient(150deg,#090b10,#1d2330);
+  box-shadow:0 2px 1px #ffffff26,inset 0 5px 14px #030508,0 -2px 2px #0009;
+}
+.c-duel .pad-base:before {
+  content:""; position:absolute; inset:5%; border:2px solid #303643;
+  border-radius:50%; background:radial-gradient(circle,#252c38,#151a24);
+}
+.c-duel .pad-base.active { outline:2px solid var(--player); }
+.c-duel .pad-knob {
+  position:absolute; inset:22%; border-radius:50%; border:3px solid #515967;
+  background:radial-gradient(circle,#373f4d 45%,#202732 58%,#3e4756);
+  box-shadow:0 12px 16px #0009,0 0 0 2px #0b0d11,inset 0 2px 1px #ffffff40;
+}
+.c-duel .pad-knob:before { content:""; position:absolute; inset:40%; background:var(--player); border-radius:50%; }
+
+/* ---------- دکمه‌ها ---------- */
+.c-duel .pad-btn-zone {
+  position:absolute; width:var(--unit); height:var(--unit);
+  top:57%; right:calc(20% - var(--unit)/2); transform:translateY(-50%);
+}
+.c-duel .pad-btn {
+  --bc:var(--lime); position:absolute;
+  border-radius:50%; color:#10151c; font-weight:800;
+  background:var(--bc);
+  background:linear-gradient(150deg,#ffffff56,transparent 58%,#0001),var(--bc);
+  box-shadow:inset 0 2px 1px #ffffff9c,0 6px 0 #0007,0 6px 0 var(--bc),0 0 0 7px #090b10,0 6px 0 7px #090b10,0 9px 0 7px #ffffff20,0 12px 24px #0008;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  transition:transform .06s; user-select:none; -webkit-user-select:none;
+}
+.c-duel .pad-btn.down {
+  transform:translateY(5px); box-shadow:inset 0 3px 7px #0004,0 0 0 6px #090b10,0 0 26px var(--bc);
+}
+.c-duel .pad-btn.small { width:34%; height:34%; font-size:clamp(14px,calc(var(--unit)*.084),26px); }
+.c-duel .pad-btn[data-k="0"] { left:0; top:33%; }
+.c-duel .pad-btn[data-k="1"] { left:33%; top:0; }
+.c-duel .pad-btn[data-k="2"] { left:33%; bottom:0; }
+.c-duel .pad-btn[data-k="3"] { right:0; top:33%; }
+.c-duel .pad-btn b { font:900 calc(var(--unit)*.13)/1 system-ui; }
+.c-duel .pad-btn small { font-size:calc(var(--unit)*.052); font-weight:800; opacity:.72; margin-top:2px; white-space:nowrap; }
+.c-duel .pad-shoulder {
+  width:min(28vw,250px); height:clamp(44px,13vh,70px); top:max(3vh,env(safe-area-inset-top));
+  border-radius:12px 12px 24px 24px; font-size:clamp(15px,2.2vw,23px);
+  background:linear-gradient(#3d465a,#232b38); color:var(--bc); border:1px solid #ffffff35;
+  box-shadow:0 4px 0 #080a0f;
+}
+.c-duel .sl { left:var(--edge); } .c-duel .sr { right:var(--edge); }
+/* دکمه‌ی دفاع جدا: کپسول بلند لبه‌ی راست، جای استراحت شست راست. لوزی چهار ضربه کمی چپ‌تر می‌ره */
+.c-duel .pad.has-block { --unit:min(30vw,60vh,330px); --bw:calc(var(--unit)*.34); }
+.c-duel .pad.has-block .pad-btn-zone { right:calc(var(--edge) + var(--bw) + var(--unit)*.07); }
+.c-duel .pad-block {
+  right:var(--edge); top:57%; transform:translateY(-50%);
+  width:var(--bw); height:calc(var(--unit)*1.02); border-radius:calc(var(--bw)/2);
+}
+.c-duel .pad-block.down { transform:translateY(calc(-50% + 5px)); }
+
+@media (orientation:portrait) {
+  .c-duel .who, .c-duel #pad:not([hidden]) ~ .who { top:30%; }
+  .c-duel .who { width:90%; }
+  .c-duel #player { font-size:18px; }
+  .c-duel .pad { --unit:43vw; }
+  .c-duel .pad-btn-zone { right:4%; }
+  .c-duel .pad.has-block { --unit:38vw; }
+  .c-duel .pad.has-block .pad-btn-zone { right:calc(4% + var(--bw) + 2vw); }
+  .c-duel .pad-base { left:48%; }
+}
+@media (max-height:355px) and (orientation:landscape) {
+  .c-duel .pad-btn-zone { top:60%; }
+}
+@media (max-height:290px) and (orientation:landscape) {
+  .c-duel .pad-btn-zone { top:61%; }
+}
+@media (max-width:360px) and (orientation:portrait) {
+  .c-duel .pad-btn.small { min-height:44px; min-width:44px; }
+}
+
+/* ---------- لیست حرکات در توقف (داخل دسته‌ی منو نشون داده می‌شه) ---------- */
+.duel-moves { height:100%; padding:8px 12px; border-radius:16px; background:#0a0d14d9; border:1px solid #ffffff1f; overflow:hidden; }
+.duel-moves h2 { font-size:clamp(12px,1.6vw,17px); margin:0 0 2px; color:var(--player); text-align:center; }
+.duel-moves dl { margin:0; display:grid; grid-template-columns:1fr auto; gap:0 10px; align-items:baseline; line-height:1.32; }
+.duel-moves dt { font-size:clamp(10px,1.3vh + .4vw,15px); color:#dbe1ec; }
+.duel-moves dt.g { grid-column:1/-1; color:var(--muted); font-size:clamp(9px,1.1vh + .3vw,13px); margin-top:2px; border-bottom:1px solid #ffffff1a; }
+.duel-moves dd { margin:0; font:800 clamp(10px,1.3vh + .45vw,16px) system-ui; color:var(--lime); white-space:nowrap; unicode-bidi:isolate; }
+/* آتشبان ۱۰ حرکت ویژه داره: روی گوشی کوتاه خط‌ها فشرده‌تر */
+@media (orientation:landscape) and (max-height:430px) {
+  .duel-moves { padding:4px 12px; }
+  .duel-moves h2 { font-size:12px; margin:0; }
+  .duel-moves dl { line-height:1.14; }
+  .duel-moves dt.g { margin-top:0; }
+}

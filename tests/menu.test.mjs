@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { changeScreen, dropPlayer, navigate, resetPlayer, roster } from '../web/host/menu.js';
-import { createSim, ROSTER } from '../web/games/duel/sim.js';
+import { BTN, createSim, ROSTER } from '../web/games/duel/sim.js';
+import { BUTTONS } from '../web/controllers/duel/buttons.js';
+import { COMMON_MOVES, FIGHTER_MOVES } from '../web/controllers/duel/moves.js';
 
 const game = JSON.parse(readFileSync(new URL('../web/games/duel/manifest.json', import.meta.url)));
 function room() {
@@ -85,4 +87,27 @@ test('rematch returns to side selection with clean slots', () => {
   b();
   assert.equal(s.screen, 'sides');
   assert.deepEqual(roster(s), [undefined, undefined]);
+});
+
+test('the menu and every game have their own controller folder with scoped styles', () => {
+  const { games } = JSON.parse(readFileSync(new URL('../web/games/index.json', import.meta.url)));
+  for (const id of ['menu', ...games]) {
+    const read = file => readFileSync(new URL('../web/controllers/' + id + '/' + file, import.meta.url), 'utf8');
+    assert.match(read('index.js'), /export function mount\(/);
+    const css = read('style.css').replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const [, selectors] of css.matchAll(/([^{}]+)\{/g)) {
+      if (selectors.trim().startsWith('@')) continue;
+      for (const s of selectors.split(',')) assert.match(s.trim(), new RegExp('^\\.(c-)?' + id + '\\b'), id + ': ' + s.trim());
+    }
+  }
+});
+
+test('duel buttons match the bits the simulation reads, and every fighter has a move list', () => {
+  const at = find => 1 << BUTTONS.findIndex(find);
+  assert.equal(at(b => b.block), BTN.BLOCK);
+  assert.equal(at(b => b.shoulder === 'l'), BTN.L1);
+  assert.equal(at(b => b.shoulder === 'r'), BTN.R1);
+  assert.equal(BUTTONS.filter(b => !b.block && !b.shoulder).length, 4);
+  for (const c of game.characters) assert.ok(FIGHTER_MOVES[c.id]?.length, c.id);
+  assert.ok(COMMON_MOVES.length);
 });

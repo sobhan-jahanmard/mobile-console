@@ -39,8 +39,10 @@ Edit **`web/`**. Gradle mirrors it into `android/app/src/main/assets/web/` on ev
 |---|---|
 | `web/host/menu.js` | Host-owned navigation, seat locks, ready checks, pause and rematch transitions |
 | `web/host/host.js` | Player connections, authoritative state, input validation, fixed 60 Hz simulation, adaptive capture and WebRTC senders |
-| `web/shared/console.js`, `console.css`, `labels.js` | Shared host and guest menu pad, player name editor, fullscreen, pause placement and menu text |
-| `web/shared/controller.js` | Multitouch stick, six gameplay buttons, keyboard and input release |
+| `web/controllers/` | One folder per controller, used by both the host and guests. `index.js` swaps them. See `web/controllers/README.md` |
+| `web/controllers/menu/` | Menu pad: direction cross, A/B, player name editor, fullscreen and TV status |
+| `web/controllers/duel/` | Clash of Elements pad: `pad.js` (multitouch stick and buttons, keyboard), `buttons.js` (labels and bit order), `moves.js` (move list shown while paused) |
+| `web/shared/labels.js` | Menu text shared by the phones and the TV |
 | `web/c/ctrl.js` | Automatic guest connection, gesture suppression and input transmission |
 | `web/tv/` | Local menu rendering, join QR, status, results and streamed game video |
 | `web/shared/net.js`, `rtc.js` | Reconnecting WebSocket transport, WebRTC and video timing |
@@ -60,7 +62,7 @@ catalog → sides → characters → ready → loading → game → results
 - Menu commands use `{t:'nav', key, phase}`. The shared cursor controls the catalog, guide, quality, pause menu and results. Side aim and fighter selection belong to individual players. The first confirmation claims a side. A neutral confirmation takes the first free side.
 - The two occupied seats lock characters individually, then confirm readiness separately. Back unlocks or moves to the prior step. A new screen increments `phase`, invalidating delayed commands and asynchronous starts from a prior screen.
 - `roster()` returns left then right. Controller numbers are independent of seats. The host passes each character ID as `ch` to `createSim`. Both players may choose the same fighter. The current setup, TV guide and layout assume two seats and the duel controls. Extend those deliberately when adding another game type.
-- Gameplay messages use `{t:'in', x, y, b, phase}`. The button bits from low to high are punch, kick, guard, special, L1 and R1. Pause is a menu command, separate from the combat bitmask.
+- Gameplay messages use `{t:'in', x, y, b, phase}`. The button bits from low to high are 1 to 4 (front punch, back punch, front kick, back kick), guard, L1 and R1; the order is in `web/controllers/duel/buttons.js`. Pause is a menu command, separate from the combat bitmask.
 - Players and the host may pause or resume. Pause stops simulation advancement and clears inputs. Losing a fighter or the last TV during a match pauses play. A returning guest uses the same tab's session ID. A disconnected fighter keeps their seat until reconnect or exit. Losing a seated controller during setup returns both players to side selection.
 - The TV renders menus locally. Only gameplay uses the WebRTC video track. The visible frame excludes the bottom timing strip. The latency sampler still reads it from the original stream. Press D or open `/tv?stats` for diagnostics. F toggles TV fullscreen.
 
@@ -103,8 +105,8 @@ For manual testing, open `http://localhost:8080/host` on the server machine and 
 |---|---|
 | Move or navigate | WASD or arrows |
 | Confirm / back | Enter, Space or J / K, Backspace or Escape |
-| Punch, kick, guard, special | J, K, L, I |
-| L1 / R1 | U or Q / O or E |
+| 1, 2, 3, 4 / guard | U, I, J, K / L or Shift |
+| L1 / R1 | Q / E |
 | Pause or resume | P |
 
 ## Android over USB

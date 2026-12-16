@@ -1,6 +1,6 @@
 // دسته‌ی بازی مهمان — در مرورگر گوشی (بدون نصب) اجرا می‌شه.
 import { connect } from '/shared/net.js';
-import { createController } from '/shared/console.js';
+import { createController } from '/controllers/index.js';
 import { createClock } from '/shared/clock.js';
 
 const $ = (id) => document.getElementById(id);
