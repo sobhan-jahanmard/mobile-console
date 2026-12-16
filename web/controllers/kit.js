@@ -17,20 +17,33 @@ export function haptic(ms = 12) {
 }
 
 // Use pointer events on phones even when Safari's synthetic clicks are suppressed.
-export function tap(el, fn) {
+// onPress(true/false) lets a controller move more than the button itself.
+export function tap(el, fn, onPress) {
+  const press = on => { el.classList.toggle('pressed', on); onPress?.(on); };
   el.addEventListener('pointerdown', e => {
     el.setPointerCapture(e.pointerId);
-    el.classList.add('pressed');
+    press(true);
   });
-  el.addEventListener('lostpointercapture', () => el.classList.remove('pressed'));
+  el.addEventListener('lostpointercapture', () => press(false));
   el.addEventListener('pointerup', e => {
     if (el.classList.contains('pressed') && el.contains(document.elementFromPoint(e.clientX, e.clientY))) fn();
-    el.classList.remove('pressed');
+    press(false);
   });
   el.addEventListener('click', e => {
     e.preventDefault();
     if (e.detail === 0) fn();
   });
+}
+
+// The pad is always landscape; on an upright phone shell.css turns it 90 degrees. These give touch points
+// and element boxes in the pad's own left/top directions either way. Only compare them with each other.
+const upright = matchMedia('(orientation:portrait)');
+export const point = e => upright.matches ? { x: e.clientY, y: -e.clientX } : { x: e.clientX, y: e.clientY };
+export function box(el) {
+  const r = el.getBoundingClientRect();
+  return upright.matches
+    ? { left: r.top, top: -r.right, width: r.height, height: r.width }
+    : { left: r.left, top: r.top, width: r.width, height: r.height };
 }
 
 // Listeners on window/document outlive the controller's own elements, so each controller drops its own.

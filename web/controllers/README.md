@@ -10,6 +10,13 @@ Each screen of the phone has its own controller. A controller owns its layout, b
 
 `index.js` is the shell that swaps them, `shell.css` is the shared background, and `kit.js` has small helpers (tap, vibration, icons). Nothing else is shared.
 
+## Always landscape
+
+The pad is landscape however the phone is held. When the screen is upright (not turned, or rotation is locked), `shell.css` turns the whole pad 90 degrees clockwise. So inside a controller:
+
+- Sizes: use `--w1` and `--h1` (1% of the pad's width and height), `--edge`, `--safe-top` and `--safe-bottom`. Don't use `vw`, `vh`, `env()` or orientation media queries.
+- Touch: use `point(event)` and `box(element)` from `kit.js` instead of `clientX`/`clientY` and `getBoundingClientRect()`.
+
 ## Adding a controller for a game
 
 Create `web/controllers/<game id>/` with two files:

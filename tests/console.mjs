@@ -73,6 +73,32 @@ try {
     assert.deepEqual(players.map(p => p.ch), ['ember', 'frost']);
     assert.equal(players[0].n, 'Guest');
   }
+  if (host) {
+    // The guest holds the phone upright: the pad is turned, and touches must land on the same buttons.
+    const bits = () => host.evaluate(() => { const { S, inputs } = window.__mc; return inputs[S.players[1].key]; });
+    const press = async (x, y, want) => {
+      await b.mouse.move(x, y); await b.mouse.down(); await b.waitForTimeout(150);
+      const got = await bits();
+      await b.mouse.up(); await b.waitForTimeout(80);
+      assert.equal(got.b, want, `touch at ${x},${y}`);
+    };
+    for (const [w, h] of [[844, 390], [390, 844]]) {
+      await b.setViewportSize({ width: w, height: h });
+      await b.waitForTimeout(200);
+      const at = (x, y) => w > h ? [x, y] : [w - y, x];      // position on the landscape pad -> on the screen
+      const q = await b.evaluate(() => { const r = document.querySelector('.square').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, s: r.width }; });
+      const [cx, cy] = w > h ? [q.x, q.y] : [q.y, w - q.x];
+      await press(...at(cx - q.s * .35, cy), 1);
+      await press(...at(cx, cy - q.s * .35), 2);
+      await press(...at(cx, cy), 64);
+      await press(...at(cx - q.s * .33, cy + q.s * .33), 5);
+      await press(...at(840, 195), 16);
+      await b.mouse.move(...at(120, 200)); await b.mouse.down(); await b.mouse.move(...at(170, 200)); await b.waitForTimeout(150);
+      const stick = await bits();
+      await b.mouse.up();
+      assert.ok(stick.x > 0.7 && Math.abs(stick.y) < 0.1, 'stick right: ' + JSON.stringify(stick));
+    }
+  }
   await tap(b, 'pause');
   await menu('paused');
   if (host) {

@@ -1,43 +1,33 @@
-// دسته‌ی لمسی: جوی‌استیک شناور سمت چپ + دکمه‌ها سمت راست.
+// موتور لمس دسته: جوی‌استیک شناور سمت چپ + دکمه‌ها (جا و ظاهرشون: buttons.js و keys.js).
 // b در خروجی یه bitmask ـه: دکمه‌ی i ام (به ترتیب buttons.js) = بیت i.
-// انواع دکمه در buttons.js:
-//   (عادی)          دکمه‌های گرد صورت (تا ۴ تا، چیدمان لوزی: چپ، بالا، پایین، راست)
-//   block: true     دکمه‌ی بلند جدا، لبه‌ی راست صفحه
-//   shoulder: l|r   مثل L1/R1 بالای صفحه
 // انگشت می‌تونه روی دکمه‌ها بکشه (هر دکمه‌ای که زیر انگشته فشرده می‌شه) و
-// لمس بین دو دکمه‌ی گرد کنار هم، هر دو رو با هم می‌زنه.
-// روی دسکتاپ با کیبورد هم کار می‌کنه (WASD / جهت‌ها + U I J K برای ۱ ۲ ۳ ۴، L دفاع، Q/E برای L1/R1).
+// لمس خط بین دو مثلث، یا لبه‌ی دایره‌ی وسط، هر دو دکمه رو با هم می‌زنه.
+// روی دسکتاپ با کیبورد هم کار می‌کنه (WASD / جهت‌ها + U I J K برای ۱ ۲ ۳ ۴، L دفاع، Q پرتاب، E قدرت).
+import { box, point } from '../kit.js';
+import { drawKeys, hitKeys } from './keys.js';
 
-const KEYS_FACE = [['KeyU'], ['KeyI'], ['KeyJ', 'Space'], ['KeyK']];
-const KEYS_BLOCK = ['KeyL', 'ShiftLeft', 'ShiftRight'];
-const KEYS_SHOULDER = { l: ['KeyQ'], r: ['KeyE'] };
-const MAX_BUTTONS = 8;
+const KEYS = {
+  left: ['KeyU'], top: ['KeyI'], bottom: ['KeyJ', 'Space'], right: ['KeyK'],
+  edge: ['KeyL', 'ShiftLeft', 'ShiftRight'], side: ['KeyQ'], hub: ['KeyE'],
+};
 
 export function mountPad(root, { buttons, onInput }) {
-  const list = buttons.slice(0, MAX_BUTTONS);
-  const face = list.map((b, i) => [b, i]).filter(([b]) => !b.shoulder && !b.block);
-  const blockBtn = list.map((b, i) => [b, i]).filter(([b]) => b.block);
-  const shoulders = list.map((b, i) => [b, i]).filter(([b]) => b.shoulder);
-  const multi = face.length > 1;
-  const style = (b) => (b.color ? ` style="--bc:${b.color}"` : '');
-  const inner = (b) => (b.sub ? `<b>${b.label}</b><small>${b.sub}</small>` : b.label);
+  const bit = Object.fromEntries(buttons.map((b, i) => [b.at, i]));
+  const button = (at) => buttons[bit[at]];
+  const round = (at) => `<div class="round ${at}" data-i="${bit[at]}" style="--bc:${button(at).color}"><div class="cap"><span>${button(at).label}</span></div></div>`;
   root.innerHTML = `
-    <div class="pad${blockBtn.length ? ' has-block' : ''}" dir="ltr">
-      <div class="pad-stick-zone">
-        <div class="pad-base"><div class="pad-knob"></div></div>
-      </div>
-      <div class="pad-btn-zone ${multi ? 'multi n' + face.length : ''}${shoulders.length ? ' has-sh' : ''}">
-        ${face.map(([b, i], k) => `<div class="pad-btn${multi ? ' small' : ''}" data-i="${i}" data-k="${k}"${style(b)}>${inner(b)}</div>`).join('')}
-      </div>
-      ${blockBtn.map(([b, i]) => `<div class="pad-btn pad-block" data-i="${i}"${style(b)}>${inner(b)}</div>`).join('')}
-      ${shoulders.map(([b, i]) => `<div class="pad-btn pad-shoulder ${b.shoulder === 'l' ? 'sl' : 'sr'}" data-i="${i}"${style(b)}>${inner(b)}</div>`).join('')}
+    <div class="pad" dir="ltr">
+      <div class="stick-zone"><div class="stick"><div class="knob"></div></div></div>
+      ${round('side')}
+      <div class="square">${drawKeys(['left', 'top', 'right', 'bottom'].map((at) => [button(at), bit[at]]))}${round('hub')}</div>
+      <div class="edge" data-i="${bit.edge}" style="--bc:${button('edge').color}"><div class="cap"><span>${button('edge').label}</span></div></div>
     </div>`;
   const pad = root.querySelector('.pad');
-  const zone = root.querySelector('.pad-stick-zone');
-  const base = root.querySelector('.pad-base');
-  const knob = root.querySelector('.pad-knob');
+  const zone = root.querySelector('.stick-zone');
+  const base = root.querySelector('.stick');
+  const knob = root.querySelector('.knob');
   const btnEls = [];
-  root.querySelectorAll('.pad-btn').forEach((el) => { btnEls[+el.dataset.i] = el; });
+  root.querySelectorAll('[data-i]').forEach((el) => { btnEls[+el.dataset.i] = el; });
 
   const RADIUS = 60;
   // اگه صفحه زوم شده باشه و دسته خودش رو کوچیک کرده باشه (ctrl.js)، فاصله‌های لمس باید در این ضریب ضرب بشن
@@ -70,30 +60,15 @@ export function mountPad(root, { buttons, onInput }) {
 
   // ---------- تشخیص دکمه‌ی زیر انگشت ----------
   // جای دکمه‌ها هر بار که لمسی شروع می‌شه دوباره خونده می‌شه (چرخش صفحه، تغییر اندازه)
-  let shapes = [];
+  let square, side, edge;
   function measure() {
-    shapes = btnEls.map((el, i) => {
-      if (!el) return null;
-      const r = el.getBoundingClientRect();
-      const round = !el.classList.contains('pad-block') && !el.classList.contains('pad-shoulder');
-      return { i, round, cx: r.left + r.width / 2, cy: r.top + r.height / 2, rad: Math.min(r.width, r.height) / 2, r };
-    }).filter(Boolean);
+    [square, side, edge] = ['.square', '.side', '.edge'].map((s) => box(root.querySelector(s)));
   }
   function hitMask(x, y) {
+    if (x >= edge.left - 4) return 1 << bit.edge;
     let m = 0;
-    for (const s of shapes) {
-      if (s.round) {
-        if (Math.hypot(x - s.cx, y - s.cy) <= s.rad * 1.04) m |= 1 << s.i;
-      } else {
-        const pad = 6;
-        if (x >= s.r.left - pad && x <= s.r.right + pad && y >= s.r.top - pad && y <= s.r.bottom + pad) m |= 1 << s.i;
-      }
-    }
-    if (m) return m;
-    // بین دو دکمه‌ی گرد: هر دکمه‌ای که انگشت به‌اندازه‌ی کافی نزدیکشه (معمولاً دو تا) با هم
-    const near = shapes.filter((s) => s.round && Math.hypot(x - s.cx, y - s.cy) <= s.rad * 1.42)
-      .sort((a, b) => Math.hypot(x - a.cx, y - a.cy) / a.rad - Math.hypot(x - b.cx, y - b.cy) / b.rad);
-    for (const s of near.slice(0, 2)) m |= 1 << s.i;
+    for (const at of hitKeys(x - square.left - square.width / 2, y - square.top - square.height / 2, square.width / 2)) m |= 1 << bit[at];
+    if (!m && Math.hypot(x - side.left - side.width / 2, y - side.top - side.height / 2) <= side.width * 0.58) m = 1 << bit.side;
     return m;
   }
 
@@ -107,14 +82,14 @@ export function mountPad(root, { buttons, onInput }) {
 
   pad.addEventListener('pointerdown', (e) => {
     measure();
-    const m = hitMask(e.clientX, e.clientY);
+    const at = point(e), m = hitMask(at.x, at.y);
     const inStick = zone.contains(e.target) || e.target === zone;
     if (!m && inStick) {
       // جوی‌استیک (فقط یک انگشت)
       if (stickId !== null) return;
       stickId = e.pointerId;
-      const r = zone.getBoundingClientRect();
-      ox = e.clientX; oy = e.clientY;
+      const r = box(zone);
+      ox = at.x; oy = at.y;
       capture(pad, e.pointerId);
       base.style.left = `${(ox - r.left) * k()}px`;
       base.style.top = `${(oy - r.top) * k()}px`;
@@ -127,9 +102,10 @@ export function mountPad(root, { buttons, onInput }) {
     updateButtons(); emit();
   });
   pad.addEventListener('pointermove', (e) => {
-    if (e.pointerId === stickId) { setStick((e.clientX - ox) * k(), (e.clientY - oy) * k()); return; }
+    const at = point(e);
+    if (e.pointerId === stickId) { setStick((at.x - ox) * k(), (at.y - oy) * k()); return; }
     if (!touches.has(e.pointerId)) return;
-    const m = hitMask(e.clientX, e.clientY);
+    const m = hitMask(at.x, at.y);
     if (m === touches.get(e.pointerId)) return;
     touches.set(e.pointerId, m);
     updateButtons(); emit();
@@ -153,10 +129,7 @@ export function mountPad(root, { buttons, onInput }) {
     KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
     KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
   };
-  face.forEach(([, i], n) => (KEYS_FACE[n] || []).forEach((c) => { KEYMAP[c] = 'btn' + i; }));
-  blockBtn.forEach(([, i]) => KEYS_BLOCK.forEach((c) => { KEYMAP[c] = 'btn' + i; }));
-  shoulders.forEach(([b, i]) => (KEYS_SHOULDER[b.shoulder] || []).forEach((c) => { KEYMAP[c] = 'btn' + i; }));
-  if (face.length === 1) ['Space', 'Enter', 'KeyJ'].forEach((c) => { KEYMAP[c] = 'btn' + face[0][1]; });
+  for (const [at, codes] of Object.entries(KEYS)) for (const c of codes) KEYMAP[c] = 'btn' + bit[at];
   function applyKeys() {
     const x = (keys.has('right') ? 1 : 0) - (keys.has('left') ? 1 : 0);
     const y = (keys.has('down') ? 1 : 0) - (keys.has('up') ? 1 : 0);

@@ -1,6 +1,8 @@
-// دسته‌ی منو: چهارجهته + تأیید/بازگشت، اسم بازیکن، وضعیت تلویزیون و تمام‌صفحه.
+// دسته‌ی منو: چهارجهته + تأیید/بازگشت و اسم بازیکن. زمینه مشکیه و وسط خالی می‌مونه؛
+// نوشته‌ی وسط فقط وقتی میاد که دکمه‌ای نیست (تماشاچی، در حال بارگذاری) و راهنما فقط در توقف.
 import { haptic, icon, ICONS, listeners, tap } from '../kit.js';
-import { menuItems, title, sides } from '/shared/labels.js';
+import { title } from '/shared/labels.js';
+import { drawCross } from './cross.js';
 
 const KEYS = {
   ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
@@ -11,28 +13,21 @@ const KEYS = {
 export function mount(root, { host = false, navigate, rename, toggleStats }) {
   root.innerHTML = `
     <div id="nav" dir="ltr">
-      <div class="cross">${['up', 'right', 'down', 'left'].map((dir, i) =>
-        `<button aria-label="${dir}" data-key="${dir}" style="--turn:${i * 90}deg">${icon(ICONS.arrow)}</button>`).join('')}<i></i></div>
-      <div class="ab">
-        <button data-key="back"><b>B</b><span>بازگشت</span></button>
-        <button data-key="ok"><b>A</b><span id="action">تأیید</span></button>
-      </div>
+      <div class="cross">${drawCross()}${['up', 'right', 'down', 'left'].map(dir =>
+        `<button class="${dir}" aria-label="${dir}" data-key="${dir}"></button>`).join('')}</div>
+      <button class="round a" data-key="ok"><span class="cap"><b>A</b><span id="action">تأیید</span></span></button>
+      <button class="round b" data-key="back"><span class="cap"><b>B</b><span>بازگشت</span></span></button>
     </div>
     <header>
       <button id="identity" aria-label="تغییر نام" dir="ltr"><strong id="number"></strong><span id="name" dir="auto"></span>${icon(ICONS.edit)}</button>
       <div id="tools">
+        <button id="statsBtn" aria-label="نمایش FPS و تأخیر روی تلویزیون" hidden>${icon(ICONS.stats)}<span>ms</span></button>
         <button id="fs" aria-label="تمام‌صفحه"></button>
         <div class="link"><i></i><span id="link"></span></div>
       </div>
     </header>
-    <button id="statsBtn" aria-label="نمایش FPS و تأخیر روی تلویزیون" hidden>${icon(ICONS.stats)}<span>ms</span></button>
-    <div class="center">
-      <img src="/shared/brand.svg" alt="">
-      <strong id="title"></strong>
-      <div id="detail" aria-live="polite"></div>
-      <span id="note"></span>
-    </div>
-    <footer id="address"></footer>
+    <div class="center" hidden><strong id="title"></strong><span id="note"></span></div>
+    <div id="address"></div>
     <div id="help" hidden></div>
     <div id="edit" hidden>
       <form><label for="newName">نام بازیکن</label>
@@ -50,7 +45,11 @@ export function mount(root, { host = false, navigate, rename, toggleStats }) {
     haptic();
     navigate(key);
   }
-  root.querySelectorAll('[data-key]').forEach(el => tap(el, () => send(el.dataset.key)));
+  const cross = root.querySelector('.cross');
+  root.querySelectorAll('[data-key]').forEach(el => tap(el, () => send(el.dataset.key), el.parentNode === cross
+    // صلیب یک‌تکه‌ست: به همون سمتی که زده می‌شه کج می‌شه
+    ? on => { if (on) cross.dataset.down = el.dataset.key; else delete cross.dataset.down; }
+    : undefined));
   on(window, 'keydown', e => {
     if (!$('edit').hidden) {
       if (e.code === 'Escape') closeEdit();
@@ -107,8 +106,9 @@ export function mount(root, { host = false, navigate, rename, toggleStats }) {
     screenName = s.screen;
     const seated = me.side !== null, paused = s.screen === 'paused';
     const watching = !seated && (['characters', 'ready', 'loading'].includes(s.screen) || paused && !host);
-    const fighter = s.game?.characters[me.character];
-    $('nav').hidden = watching || s.screen === 'loading';
+    const busy = watching || s.screen === 'loading';
+    $('nav').hidden = busy;
+    root.querySelector('.center').hidden = !busy;
     root.classList.toggle('with-help', !!help);
     $('help').hidden = !help;
     if (help !== shownHelp) $('help').innerHTML = shownHelp = help;
@@ -117,30 +117,13 @@ export function mount(root, { host = false, navigate, rename, toggleStats }) {
     if (paused) closeEdit();
     $('name').textContent = me.name;
     $('number').textContent = 'P' + me.number;
-    $('link').textContent = s.tv ? 'متصل به تلویزیون' : 'بدون تلویزیون';
+    $('link').textContent = s.tv ? '' : 'بدون تلویزیون';
     $('tools').classList.toggle('offline', !s.tv);
-    $('address').textContent = host && s.address ? 'TV   /   ' + s.address + '/tv' : '';
-    $('title').textContent = title(s);
-    let action = 'تأیید', detail = menuItems(s)?.[s.cursor], note = s.notice;
-    if (s.screen === 'sides') {
-      const busy = s.players.some(x => x.side !== null && x.side === me.aim);
-      detail = seated ? 'سمت ' + sides[me.side] : me.aim === null ? 'چپ یا راست؟' : sides[me.aim];
-      note = seated ? 'منتظر حریف…' : busy ? 'این سمت پر است' : 'با جهت‌ها انتخاب کن';
-    } else if (s.screen === 'characters') {
-      detail = fighter.name;
-      note ||= me.locked ? 'منتظر حریف…' : fighter.skill;
-    } else if (s.screen === 'ready') {
-      detail = me.ready ? 'منتظر حریف…' : fighter.name;
-      action = 'آماده';
-    } else if (paused) {
-      if (s.players.some(x => !x.connected)) note = 'یکی از دسته‌ها قطع است';
-    } else if (s.screen === 'guide') {
-      detail = 'راهنما روی تلویزیون است';
-      action = 'بازگشت';
-    }
-    $('action').textContent = action;
-    $('detail').textContent = watching ? 'تماشاچی' : detail || '';
-    $('note').textContent = watching ? 'این دور را روی تلویزیون ببین' : note || '';
+    $('address').textContent = host && !s.tv && s.address ? s.address + '/tv' : '';
+    root.classList.toggle('with-address', !!$('address').textContent);
+    $('action').textContent = s.screen === 'ready' ? 'آماده' : 'تأیید';
+    $('title').textContent = watching ? 'تماشاچی' : title(s);
+    $('note').textContent = watching ? 'این دور را روی تلویزیون ببین' : '';
   }
   return { update, destroy: off };
 }

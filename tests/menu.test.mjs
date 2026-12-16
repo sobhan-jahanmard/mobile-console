@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { changeScreen, dropPlayer, navigate, resetPlayer, roster } from '../web/host/menu.js';
 import { BTN, createSim, ROSTER } from '../web/games/duel/sim.js';
 import { BUTTONS } from '../web/controllers/duel/buttons.js';
+import { hitKeys } from '../web/controllers/duel/keys.js';
 import { COMMON_MOVES, FIGHTER_MOVES } from '../web/controllers/duel/moves.js';
 
 const game = JSON.parse(readFileSync(new URL('../web/games/duel/manifest.json', import.meta.url)));
@@ -103,11 +104,20 @@ test('the menu and every game have their own controller folder with scoped style
 });
 
 test('duel buttons match the bits the simulation reads, and every fighter has a move list', () => {
-  const at = find => 1 << BUTTONS.findIndex(find);
-  assert.equal(at(b => b.block), BTN.BLOCK);
-  assert.equal(at(b => b.shoulder === 'l'), BTN.L1);
-  assert.equal(at(b => b.shoulder === 'r'), BTN.R1);
-  assert.equal(BUTTONS.filter(b => !b.block && !b.shoulder).length, 4);
+  const bits = Object.fromEntries(BUTTONS.map((b, i) => [b.at, 1 << i]));
+  assert.deepEqual(bits, { left: BTN.FP, top: BTN.BP, bottom: BTN.FK, right: BTN.BK, edge: BTN.BLOCK, side: BTN.L1, hub: BTN.R1 });
   for (const c of game.characters) assert.ok(FIGHTER_MOVES[c.id]?.length, c.id);
   assert.ok(COMMON_MOVES.length);
+});
+
+test('the split square gives one button, two on a shared edge, and power with the key next to it', () => {
+  const hit = (x, y) => hitKeys(x, y, 172).sort();
+  assert.deepEqual(hit(-120, 0), ['left']);
+  assert.deepEqual(hit(0, -120), ['top']);
+  assert.deepEqual(hit(0, 120), ['bottom']);
+  assert.deepEqual(hit(120, 0), ['right']);
+  assert.deepEqual(hit(-110, 110), ['bottom', 'left']);   // 1+3 = throw
+  assert.deepEqual(hit(0, 0), ['hub']);
+  assert.deepEqual(hit(-48, 0), ['hub', 'left']);
+  assert.deepEqual(hit(-200, 0), []);
 });
