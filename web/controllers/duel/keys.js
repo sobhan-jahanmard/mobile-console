@@ -64,7 +64,7 @@ export function hitKeys(x, y, half) {
   const ax = Math.abs(x), ay = Math.abs(y), unit = half / M;
   if (Math.max(ax, ay) > half + 8 * unit) return [];
   const h = x < 0 ? 'left' : 'right', v = y < 0 ? 'top' : 'bottom';
-  // روی خط بین دو مثلث: هر دو با هم (مثلاً ۱+۳ = پرتاب). نزدیک مرکز فقط یکی، وگرنه اونجا همیشه دوتایی می‌شد.
+  // روی خط بین دو مثلث: هر دو با هم (مثلاً ۱+۳ = گرفتن). نزدیک مرکز فقط یکی، وگرنه اونجا همیشه دوتایی می‌شد.
   if (Math.abs(ax - ay) < 15 * unit && Math.max(ax, ay) > 45 * unit) return [h, v];
   return [ax > ay ? h : v];
 }

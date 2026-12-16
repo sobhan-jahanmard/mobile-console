@@ -159,3 +159,58 @@ test('walking into a knocked-down opponent does not pass through them', () => {
   }
   assert.ok(minGap > 0.55, 'gap ' + minGap);
 });
+
+// فاصله رو با عقب رفتن هر دو بازیکن زیاد می‌کنه
+const apart = (sim, want) => {
+  for (let i = 0; i < 400; i++) {
+    const [a, b] = sim.snapshot().p;
+    if (Math.abs(a.x - b.x) >= want) return;
+    sim.step(1 / 60, { a: B, b: F });
+  }
+};
+
+test('the chain reaches across most of the arena and pulls the opponent in', () => {
+  const sim = fight(); apart(sim, 7);
+  const gap = () => Math.abs(sim.snapshot().p[0].x - sim.snapshot().p[1].x);
+  const before = gap();
+  assert.ok(before >= 6.9, 'started ' + before);
+  run(sim, [[D, 4], [DB, 2], [B, 2], [btn(B, BTN.FP), 2], [N, 70]]);
+  assert.ok(sim.snapshot().p[1].hp < 100);
+  assert.ok(gap() < 1.6, 'still ' + gap() + ' m away');
+});
+
+test('the fire from the ground reaches 5.5 m, but not the whole arena', () => {
+  for (const [dist, hit] of [[5.5, true], [7.5, false]]) {
+    const sim = fight(); apart(sim, dist);
+    run(sim, [[D, 4], [DF, 2], [F, 2], [btn(F, BTN.BK), 2], [N, 70]]);
+    assert.equal(sim.snapshot().p[1].hp < 100, hit, dist + ' m');
+  }
+});
+
+test('a grab takes about three seconds, ends face down, and nobody can be hurt twice by it', () => {
+  for (const [a, b] of [['ember', 'frost'], ['frost', 'ember'], ['ember', 'ember']]) {
+    const sim = fight(a, b); walkIn(sim);
+    run(sim, [[btn(N, BTN.THROW), 2], [N, 8]]);
+    assert.equal(sim.snapshot().p[0].st, 'throwing');
+    let n = 0;
+    while (sim.snapshot().p[0].st === 'throwing' && n < 400) { sim.step(1 / 60, {}); n++; }
+    assert.ok(n > 150 && n < 220, n + ' frames');
+    const v = sim.snapshot().p[1];
+    assert.equal(v.st, 'down');
+    assert.ok(v.pn, 'face down');
+    assert.ok(v.hp < 90 && v.hp > 75, 'hp ' + v.hp);
+  }
+});
+
+test('the second player gets the second outfit only when both picked the same fighter', () => {
+  assert.deepEqual(fight('ember', 'ember').snapshot().p.map(p => p.sk || 0), [0, 1]);
+  assert.deepEqual(fight('frost', 'frost').snapshot().p.map(p => p.sk || 0), [0, 1]);
+  assert.deepEqual(fight('ember', 'frost').snapshot().p.map(p => p.sk || 0), [0, 0]);
+});
+
+test('every fighter has a full-body picture for both outfits', async () => {
+  const { readFile, stat } = await import('node:fs/promises');
+  const web = new URL('../web', import.meta.url);
+  const game = JSON.parse(await readFile(new URL('../web/games/duel/manifest.json', import.meta.url), 'utf8'));
+  for (const c of game.characters) for (const src of [c.image, c.image2]) assert.ok((await stat(new URL(web + src))).size > 10000, src);
+});

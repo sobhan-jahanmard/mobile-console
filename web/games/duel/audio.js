@@ -152,6 +152,7 @@ export function createAudio({ monitor = false } = {}) {
       }
       case 'block': play('block', { vol: 0.75 }); break;
       case 'cast': play(e.ch === 'frost' ? 'ice_cast' : 'fire_cast', { vol: e.ex ? 1 : 0.85, rate: e.ex ? 0.9 : 1 }); break;
+      case 'grab': play('throw_grab', { vol: 1 }); break;
       case 'tele': play('fire_whoosh', { vol: 0.9, rate: 0.85 }); break;
       case 'appear': play('fire_whoosh', { vol: 0.9, rate: 1.15 }); break;
       case 'ult': play('ult_charge', { vol: 1, jitter: 0 }); break;

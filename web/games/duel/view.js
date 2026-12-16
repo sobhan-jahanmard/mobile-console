@@ -3,7 +3,7 @@
 // و روی یه اسکلت ساده با انیمیشن کدی (ژست + IK پا) سوار می‌شن. منطق بازی در sim.js ـه.
 
 import { frameCodeRects } from '/shared/rtc.js';
-import { moveData } from './sim.js';
+import { moveData, GRAB } from './sim.js';
 // صدای بازی هم از همین ماژول در دسترس میزبانه (host.js فقط view.js رو import می‌کنه)
 export { createAudio } from './audio.js';
 import { buildArena, ARENA_DIR } from './arena.js';
@@ -66,9 +66,10 @@ const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 // ---------------- شخصیت‌ها: رنگ‌ها ----------------
 const LOOK = {
   frost: {
-    suit: '#0e1626', armor: '#bcd3ea', armor2: '#3b6290', trim: '#eef5ff', glow: '#86ecff', ice: '#aeeeff', cloth: '#21508f',
+    suit: '#0e1626', armor: '#7d98b4', armor2: '#27496f', trim: '#b9cce0', glow: '#86ecff', ice: '#aeeeff', cloth: '#21508f',
     rim: '#5fd8ff', spec: { armor: 0.9, trim: 1, ice: 1 }, emis: { glow: 1, ice: 0.42 },
     aura: ['#d8f8ff', '#5fc8ff'],
+    second: { cloth: '#54237e', armor2: '#58357f' },     // لباس دوم: فقط روپوش عوض می‌شه
   },
   ember: {
     suit: '#140c0b', armor: '#2c2524', armor2: '#7d1c11', trim: '#cf8f3e', glow: '#ff7a1a', ice: '#ff9a3a', cloth: '#8f1b10',
@@ -145,6 +146,7 @@ const POSES = {
   dashB: P({ hy: -0.06, hz: -0.05, spRx: -0.22, hdRx: 0.15, lsX: -0.9, lsZ: -0.4, leX: -1.6, rsX: -0.4, rsZ: 0.6, reX: -1.5, lfz: 0.1, rfz: -0.45 }),
   elbow: P({ hRy: -0.2, spRy: -0.7, spRx: 0.25, hdRy: 0.1, lsX: -1.5, lsY: 0.4, lsZ: 0.6, leX: -2.5, rsX: -0.5, rsZ: 0.4, reX: -1.8, lfz: 0.5, rfz: -0.32, hz: 0.12 }),
   grab: P({ hRy: 0.1, spRy: -0.1, spRx: 0.2, hdRy: -0.15, lsX: -1.5, lsZ: 0.25, leX: -0.5, rsX: -1.45, rsZ: -0.2, reX: -0.55, lfz: 0.4, rfz: -0.3, hz: 0.06 }),
+  toss2: P({ hRy: 0.5, spRy: 0.3, spRx: 0.1, hdRy: -0.6, lsX: -1.5, lsY: -0.3, lsZ: 0.1, leX: -0.8, rsX: -1.5, rsZ: -0.3, reX: -0.5, lfz: 0.36, rfz: -0.3 }),
   toss: P({ hRy: -0.9, spRy: -0.8, spRx: -0.3, hdRy: 0.6, hdRx: 0.2, lsX: -2.6, lsZ: 0.2, leX: -0.6, rsX: -2.4, rsZ: -0.3, reX: -0.6, lfz: 0.15, rfz: -0.45 }),
   slamWind: P({ hy: 0.02, spRx: -0.3, hdRx: 0.35, hRy: 0.1, spRy: 0, hdRy: -0.2, lsX: -3.0, lsZ: 0.3, leX: -0.4, rsX: -3.0, rsZ: -0.3, reX: -0.4, lfz: 0.3, rfz: -0.3 }),
   slam: P({ hy: -0.5, hRx: 0.4, spRx: 0.65, hdRx: -0.4, hRy: 0.1, spRy: 0, hdRy: -0.2, lsX: -1.0, lsZ: 0.25, leX: -0.15, rsX: -1.0, rsZ: -0.25, reX: -0.15, lfz: 0.45, rfz: -0.35 }),
@@ -152,6 +154,16 @@ const POSES = {
   hitMid: P({ hz: -0.1, hy: -0.12, spRx: 0.55, hdRx: 0.35, hRx: 0.1, lsX: -0.9, lsZ: 0.3, leX: -1.8, rsX: -0.8, rsZ: -0.2, reX: -1.9, lfz: 0.3, rfz: -0.4 }),
   fly: P(Object.assign({}, AIR, { lhX: -0.5, lkX: 0.6, rhX: -0.2, rkX: 0.4, spRx: -0.5, hdRx: -0.6,
     lsX: 0.6, lsZ: -1.2, leX: -0.3, rsX: 0.7, rsZ: 1.2, reX: -0.3 })),
+  // گرفتن: از پشت نگه داشتن ، عقب بردن تیغه ، فرو کردن
+  choke: P({ hRy: 0.35, spRy: 0, spRx: 0.02, hdRy: -0.3, lsX: -1.6, lsY: 0.1, lsZ: 0.35, leX: -1.15, rsX: -1.15, rsZ: -0.1, reX: -1.5, lfz: 0.3, rfz: -0.3 }),
+  stabWind: P({ hRy: 1.0, spRy: 0.35, spRx: -0.05, hdRy: -1.0, lsX: -1.55, lsY: -0.5, lsZ: 0.1, leX: -0.2, rsX: 0.35, rsY: 0, rsZ: 0.35, reX: -1.75, lfz: 0.38, rfz: -0.4, hy: -0.12 }),
+  stab: P({ hRy: 0.05, spRy: -0.75, spRx: 0.2, hdRy: 0.2, rsX: -1.5, rsY: 0, rsZ: -0.12, reX: -0.05, lsX: -0.7, lsZ: -0.2, leX: -1.9, lfz: 0.52, rfz: -0.46, hy: -0.16, hz: 0.12 }),
+  held: P({ hRy: 0.15, spRy: 0, spRx: -0.22, hdRx: -0.45, hdRy: 0, hy: -0.01, lsX: -1.75, lsY: 0, lsZ: 0.35, leX: -2.2, rsX: -1.7, rsY: 0, rsZ: -0.35, reX: -2.2, lfz: 0.14, rfz: -0.12 }),
+  stumble: P({ hRy: 0.1, spRy: 0, spRx: 0.4, hdRx: 0.15, hdRy: 0, hy: -0.14, lsX: -1.3, lsZ: -0.3, leX: -0.8, rsX: -1.1, rsZ: 0.4, reX: -0.8, lfz: 0.34, rfz: -0.34 }),
+  arch: P({ hRy: 0.05, spRy: 0, spRx: -0.6, hdRx: -0.65, hdRy: 0, hy: -0.1, hz: 0.06, lsX: 0.2, lsZ: -1.15, leX: -0.7, rsX: 0.2, rsZ: 1.15, reX: -0.7, lfz: 0.2, rfz: -0.24 }),
+  slump: P({ hRy: 0.05, spRy: 0, spRx: 0.3, hdRx: 0.5, hdRy: 0, hy: -0.2, lsX: -0.5, lsZ: 0.15, leX: -1.5, rsX: -0.45, rsZ: -0.15, reX: -1.5, lfz: 0.16, rfz: -0.2 }),
+  kneel: P(Object.assign({}, AIR, { hRy: 0, spRy: 0, spRx: 0.35, hdRx: 0.55, hdRy: 0, hy: -0.45, lhX: -0.06, lkX: 1.62, lhZ: -0.05, rhX: 0.02, rkX: 1.55, rhZ: 0.05, lsX: -0.35, lsZ: -0.1, leX: -0.9, rsX: -0.3, rsZ: 0.1, reX: -0.9 })),
+  prone: P(Object.assign({}, AIR, { hRy: 0, spRy: 0, spRx: -0.06, hdRx: -0.15, hdRy: 0.7, hy: 0, lhX: 0.04, lkX: 0.12, lhZ: -0.14, rhX: 0.0, rkX: 0.3, rhZ: 0.18, lsX: -2.5, lsZ: -0.5, leX: -0.9, rsX: -0.2, rsZ: 0.6, reX: -0.5 })),
   down: P(Object.assign({}, AIR, { lhX: -0.3, lkX: 0.5, rhX: 0.1, rkX: 0.3, spRx: 0, hRx: 0, hRy: 0, spRy: 0, hdRx: -0.1, hdRy: 0,
     lsX: 0.4, lsZ: -1.4, leX: -0.3, rsX: 0.3, rsZ: 1.3, reX: -0.4 })),
   win: P({ hy: 0, hRy: 0.9, spRy: 0.3, spRx: -0.15, hdRy: -0.6, hdRx: -0.25, rsX: -0.4, rsZ: 2.9, rsY: 0, reX: -0.4,
@@ -181,6 +193,11 @@ for (const k in POSES) R[k] = resolvePose(POSES[k]);
 const KEYS = Object.keys(R.stance).filter((k) => typeof R.stance[k] === 'number');
 function mix(a, b, t) { const o = {}; for (const k of KEYS) o[k] = lerp(a[k], b[k], t); return o; }
 
+// ژست‌های پشت سر هم: [[فریم, ژست], …]
+function keyed(t, list) {
+  for (let i = 1; i < list.length; i++) if (t < list[i][0]) return mix(list[i - 1][1], list[i][1], ease((t - list[i - 1][0]) / (list[i][0] - list[i - 1][0])));
+  return mix(list[list.length - 1][1], list[list.length - 1][1], 0);
+}
 // انیمیشن یه حرکت: شروع → اوج در فریم‌های فعال → برگشت
 function strike(p, mv, base, key, wind) {
   if (p.t < mv.s) return wind ? mix(base, wind, ease(p.t / mv.s)) : mix(base, key, ease(p.t / mv.s) * 0.95);
@@ -188,8 +205,6 @@ function strike(p, mv, base, key, wind) {
   return mix(key, R.stance, ease((p.t - mv.s - mv.a) / Math.max(1, mv.r)));
 }
 
-// اندام‌هایی که وقتی حریف خیلی نزدیکه کمتر باز می‌شن (دست/پا توی بدن حریف فرو نره)
-const LIMB_KEYS = ['lsX', 'lsY', 'lsZ', 'leX', 'rsX', 'rsY', 'rsZ', 'reX', 'lhX', 'lkX', 'lhZ', 'rhX', 'rkX', 'rhZ'];
 // نام حرکت → ژست کلیدی و ژست پایه
 const MOVE_POSE = {
   jab: ['jab'], jab2: ['jab'], crossJab: ['jab'], cross: ['cross'], hook: ['hook'],
@@ -212,12 +227,18 @@ function targetPose(p, now) {
     case 'jump': return R.jump;
     case 'hit': return p.hh ? R.hit : R.hitMid;
     case 'cin': { const w = Object.assign({}, R.hit); w.spRx += Math.sin(now * 40) * 0.12; w.hdRx += Math.sin(now * 33) * 0.2; return w; }
-    case 'fly': case 'thrown': return R.fly;
-    case 'down': case 'ko': return R.down;
-    case 'getup': return mix(R.down, R.stance, ease(p.t / 22));
+    case 'fly': return R.fly;
+    case 'thrown': {
+      // یقه‌اش رو گرفتن → چرخید → از پشت گیر افتاد → تیغ → زانو → با صورت زمین
+      const w = keyed(p.t, [[0, R.hitMid], [8, R.held], [36, R.held], [46, R.stumble], [58, R.held], [86, R.held], [97, R.stumble], [GRAB.stab - 1, R.slump], [GRAB.stab + 3, R.arch], [122, R.slump], [GRAB.burst + 2, R.arch], [140, R.slump], [156, R.kneel], [163, R.kneel], [174, R.prone]]);
+      if (p.t < 90) { const k = Math.sin(p.t * 0.55); w.lhX += k * 0.12; w.rhX -= k * 0.12; w.hdRy += k * 0.12; w.spRx += k * 0.04; }
+      return w;
+    }
+    case 'down': case 'ko': return p.pn ? R.prone : R.down;
+    case 'getup': return p.pn ? keyed(p.t, [[0, R.prone], [9, R.kneel], [22, R.stance]]) : mix(R.down, R.stance, ease(p.t / 22));
     case 'dashF': return R.dashF;
     case 'dashB': return R.dashB;
-    case 'throwing': return p.t < 10 ? R.grab : mix(R.grab, R.toss, ease((p.t - 10) / 12));
+    case 'throwing': return keyed(p.t, [[0, R.grab], [34, R.grab], [46, R.toss2], [60, R.choke], [86, R.choke], [100, R.stabWind], [104, R.stabWind], [GRAB.stab, R.stab], [GRAB.burst - 3, R.stab], [GRAB.burst, R.palm], [138, R.stab], [150, R.stabWind], [178, R.stance]]);
     case 'win': {
       const w = mix(R.stance, R.win, ease(p.t / 20));
       w.hy += Math.abs(Math.sin(now * 5)) * 0.06 * ease(p.t / 20);
@@ -365,17 +386,17 @@ function makeSkinnedMesh(scene, B, ch, skin, N, pivot, mats, look, shadow) {
 // قالب یخ (وقتی یخ زده)
 function makeIceBlock(scene, B, outer) {
   const mat = new B.StandardMaterial('iceBlock', scene);
-  mat.diffuseColor = new B.Color3(0.6, 0.85, 1); mat.emissiveColor = new B.Color3(0.2, 0.45, 0.65);
-  mat.specularColor = new B.Color3(1, 1, 1); mat.specularPower = 96; mat.alpha = 0.5;
+  mat.diffuseColor = new B.Color3(0.6, 0.85, 1); mat.emissiveColor = new B.Color3(0.1, 0.28, 0.42);
+  mat.specularColor = new B.Color3(1, 1, 1); mat.specularPower = 96; mat.alpha = 0.3;
   const m = B.MeshBuilder.CreateIcoSphere('iceBlock', { radius: 0.6, subdivisions: 1, flat: true }, scene);
-  m.material = mat; m.parent = outer; m.position.y = 0.95; m.scaling.set(0.72, 1.55, 0.72);
+  m.material = mat; m.parent = outer; m.position.y = 0.95; m.scaling.set(1.02, 1.75, 0.85);
   m.setEnabled(false); m.isPickable = false;
   return m;
 }
 
 // ---------------- ساخت کاراکتر از مدل Blender ----------------
-function makeFighter(scene, B, ch, shadow, spark) {
-  const look = LOOK[ch];
+function makeFighter(scene, B, ch, shadow, spark, skinNo = 0) {
+  const look = skinNo ? Object.assign({}, LOOK[ch], LOOK[ch].second) : LOOK[ch];
   const mats = {};
   const rimC = B.Color3.FromHexString(look.rim);
   for (const name of ['suit', 'armor', 'armor2', 'trim', 'glow', 'ice', 'cloth']) {
@@ -395,7 +416,7 @@ function makeFighter(scene, B, ch, shadow, spark) {
       m.emissiveColor = B.Color3.White();
       const fp = new B.FresnelParameters();
       fp.bias = 0.05; fp.power = name === 'cloth' || name === 'suit' ? 3.5 : 2.4;
-      fp.leftColor = rimC.scale(name === 'suit' || name === 'cloth' ? 0.35 : 0.55);
+      fp.leftColor = rimC.scale(name === 'suit' || name === 'cloth' ? 0.1 : 0.2);
       fp.rightColor = B.Color3.Black();
       m.emissiveFresnelParameters = fp;
     }
@@ -466,6 +487,9 @@ function makeFighter(scene, B, ch, shadow, spark) {
   }
 
   const iceBlock = makeIceBlock(scene, B, outer);
+  // تیغه‌ی یخی که موقع «گرفتن» از مشت راست بیرون می‌زنه
+  const blade = B.MeshBuilder.CreateCylinder('iceBlade', { height: 1, diameterTop: 0.13, diameterBottom: 0, tessellation: 4 }, scene);
+  blade.material = mats.ice; blade.parent = N.rel; blade.isPickable = false; blade.setEnabled(false);
 
   const lit = ['suit', 'armor', 'armor2', 'trim', 'cloth', 'skin'].map((k) => mats[k]).filter((m) => m && m.emissiveFresnelParameters);
   const overlaid = meshes.filter((m) => m.material && m.material.getClassName() === 'PBRMaterial');
@@ -473,6 +497,20 @@ function makeFighter(scene, B, ch, shadow, spark) {
   let flash = -1;
   const glowMat = mats.glow;
   const glowBase = glowMat.emissiveColor.clone();
+
+  // نوک دست‌ها و پاها، و این‌که چقدر جلوتر از گره‌شون هستن
+  const TIPS = [[N.lel, -0.36, 0.05], [N.rel, -0.36, 0.05], [N.lankle, -0.02, 0.14], [N.rankle, -0.02, 0.14], [N.lknee, 0, 0.07], [N.rknee, 0, 0.07]];
+  const tipV = new B.Vector3(), tipW = new B.Vector3();
+  let shift = 0;
+  function reachNow(s) {
+    for (const n of [outer, inner, pivot, hips, spine, chest, N.lsh, N.rsh, N.lel, N.rel, N.lhip, N.rhip, N.lknee, N.rknee, N.lankle, N.rankle]) n.computeWorldMatrix(true);
+    let tip = 0;
+    for (const [n, y, e] of TIPS) {
+      B.Vector3.TransformCoordinatesToRef(tipV.set(0, y, 0), n.getWorldMatrix(), tipW);
+      tip = Math.max(tip, (tipW.x - outer.position.x) * s.f + e);
+    }
+    return tip;
+  }
 
   function apply(p) {
     hips.position.set(0, HIP_Y + p.hy, p.hz);
@@ -489,7 +527,7 @@ function makeFighter(scene, B, ch, shadow, spark) {
   const CENTER = [
     () => B.Color3.Black(),
     () => B.Color3.Black(),
-    () => new B.Color3(0.55, 0.48, 0.42),   // ضربه خورده
+    () => new B.Color3(0.2, 0.18, 0.16),   // ضربه خورده
     () => new B.Color3(0.15, 0.35, 0.55),   // یخ‌زده
     () => new B.Color3(0.12, 0.3, 0.45),    // حالت دفع
     () => new B.Color3(0.3, 0.12, 0.4),     // حرکت قدرتی
@@ -507,19 +545,8 @@ function makeFighter(scene, B, ch, shadow, spark) {
       const frozen = s.st === 'frozen';
       iceBlock.setEnabled(frozen);
       if (!frozen) {
-        let tgt = targetPose(s, now);
-        if (s.st === 'atk' && opp) {
-          const mv = moveData(s.ch, s.mv);
-          if (mv && mv.reach && !mv.air && !mv.tele) {
-            const dist = Math.abs(opp.x - s.x);
-            const ext = clamp((dist - 0.22) / Math.max(0.3, mv.reach[1] * 0.92 - 0.22), 0.4, 1);
-            if (ext < 1) {
-              tgt = Object.assign({}, tgt);
-              for (const k of LIMB_KEYS) tgt[k] = lerp(R.stance[k], tgt[k], ext);
-            }
-          }
-        }
-        const direct = s.st === 'atk' || s.st === 'getup' || s.st === 'throwing';
+        const tgt = targetPose(s, now);
+        const direct = s.st === 'atk' || s.st === 'getup' || s.st === 'throwing' || s.st === 'thrown';
         const fast = s.st === 'hit' || s.st === 'bstun' || s.st === 'cbstun' || s.st === 'dashF' || s.st === 'dashB';
         const rate = direct ? 1 : fast ? 0.55 : 0.3;
         const k = 1 - Math.pow(1 - rate, dtFrames);
@@ -534,14 +561,35 @@ function makeFighter(scene, B, ch, shadow, spark) {
         const mv = moveData(s.ch, s.mv);
         if (mv && s.t < mv.s) spinY = PI * 2 * ease(s.t / mv.s);
       }
+      // گرفته شده: مهاجم می‌چرخوندش (sim جهت رو وسط چرخش عوض می‌کنه و مدل آینه می‌شه، پس زاویه از π برمی‌گرده)
+      const [g0, g1] = GRAB.turn;
+      if (s.st === 'thrown' && s.t > g0 && s.t < g1) spinY = PI * Math.abs(ease((s.t - g0) / (g1 - g0)) - (s.t < (g0 + g1) / 2 ? 0 : 1));
+      // با صورت افتاده: پشتش به حریفه، موقع بلند شدن برمی‌گرده
+      if (s.pn) spinY = s.st === 'getup' ? PI * (1 - ease((s.t - 8) / 13)) : PI;
       inner.rotation.y = PI / 2 + spinY;
+      // ضربه از نزدیک: بدن به اندازه‌ای عقب‌تر نشون داده می‌شه که دست و پا روی بدن حریف بایسته، نه داخلش
+      let room = 9, lean = 0;
+      if (s.st === 'atk' && opp && opp.st !== 'down' && opp.st !== 'ko' && Math.abs(opp.y - s.y) < 1.2) {
+        const mv = moveData(s.ch, s.mv), dist = (opp.x - s.x) * s.f;
+        if (mv && mv.reach && s.mv !== 'throw' && dist > 0 && dist < 2.2) {
+          outer.position.x = s.x;
+          room = dist - 0.13 - reachNow(s);
+          if (s.t >= mv.s - 2 && s.t < mv.s + mv.a + 4 && !mv.air) lean = Math.min(0.2, room); else lean = Math.min(0, room);
+        }
+      }
+      shift = Math.max(-0.8, Math.min(lerp(shift, lean, 1 - Math.pow(0.5, dtFrames)), room));
+      outer.position.x = s.x + shift * s.f;
+      const bk = s.st === 'throwing' ? ease((s.t - 88) / 10) * (1 - ease((s.t - 152) / 8)) : 0;
+      if (blade.isEnabled() !== bk > 0.01) blade.setEnabled(bk > 0.01);
+      if (bk > 0.01) { blade.scaling.set(0.55, 0.95 * bk, 1); blade.position.set(0, -0.3 - 0.475 * bk, 0.02); }
       // افتادن / پرتاب شدن
       let pitch = 0, lift = 0;
-      if (s.st === 'down' || s.st === 'ko') { pitch = -PI / 2; lift = 0.12; }
+      if (s.pn) { const k = s.st === 'getup' ? 1 - ease(s.t / 12) : 1; pitch = PI / 2 * k; lift = 0.12 * k; }
+      else if (s.st === 'down' || s.st === 'ko') { pitch = -PI / 2; lift = 0.12; }
       else if (s.st === 'fly') pitch = -clamp(0.4 + s.t * 0.05, 0, 1.4);
-      else if (s.st === 'thrown') pitch = -clamp(s.t / 24, 0, 1) * PI * 1.3;
+      else if (s.st === 'thrown') { const k = clamp((s.t - 160) / 12, 0, 1); pitch = PI / 2 * k * k; lift = 0.12 * k; }
       else if (s.st === 'getup') { pitch = -PI / 2 * (1 - ease(s.t / 22)); lift = 0.12 * (1 - ease(s.t / 22)); }
-      const pk = s.st === 'thrown' ? 1 : 1 - Math.pow(0.7, dtFrames);
+      const pk = s.st === 'thrown' || s.pn ? 1 : 1 - Math.pow(0.7, dtFrames);
       pivot.rotation.x = lerp(pivot.rotation.x, pitch, pk);
       pivot.position.y = lift;
       pivot.position.z = pivot.rotation.x < -0.5 && s.st !== 'thrown' ? -0.25 * Math.min(1, -pivot.rotation.x / (PI / 2)) : 0;
@@ -569,7 +617,7 @@ function makeFighter(scene, B, ch, shadow, spark) {
     release() { this.dispose(); },
     dispose() {
       for (const a of auras) a.dispose();
-      iceBlock.material.dispose();
+      iceBlock.material.dispose(); blade.dispose();
       for (const m of meshes) if (m.skeleton) m.skeleton.dispose();
       if (mats.skin) { mats.skin.dispose(false, true); delete mats.skin; }
       outer.getChildMeshes().forEach((m) => m.dispose());
@@ -677,7 +725,7 @@ export function createView(canvas, opts = {}) {
   let arena = null;
   if (ARENA) {
     // میدان Blender: حیاط معبد آتش با نور پخته
-    arena = buildArena(scene, B, ARENA, { spark, halo });
+    arena = buildArena(scene, B, ARENA, { spark, halo, flames: !!AZAR });
     arena.ready.catch((e) => console.warn('arena load', e));
   } else {
     // کف و سکو
@@ -891,10 +939,10 @@ export function createView(canvas, opts = {}) {
     hitIce: { c1: C4(0.9, 1, 1), c2: C4(0.3, 0.75, 1), n: 26, size: 0.7, flash: new B.Color3(0.6, 0.9, 1), grav: -9 },
     heavy: { c1: C4(1, 1, 0.85), c2: C4(1, 0.25, 0.1), n: 50, size: 1.15, flash: new B.Color3(1, 0.6, 0.35), grav: -9 },
     heavyIce: { c1: C4(1, 1, 1), c2: C4(0.25, 0.65, 1), n: 50, size: 1.15, flash: new B.Color3(0.55, 0.85, 1), grav: -9 },
-    fire: { c1: C4(1, 0.85, 0.3), c2: C4(1, 0.25, 0.02), n: 60, size: 1.3, flash: new B.Color3(1, 0.5, 0.1), grav: 3 },
+    fire: { c1: C4(1, 0.85, 0.3), c2: C4(1, 0.25, 0.02), n: 60, size: 0.6, flash: new B.Color3(1, 0.5, 0.1), grav: 3 },
     block: { c1: C4(0.7, 0.9, 1), c2: C4(0.3, 0.5, 1), n: 18, size: 0.55, flash: new B.Color3(0.55, 0.75, 1), grav: -9 },
     shatter: { c1: C4(0.95, 1, 1), c2: C4(0.5, 0.85, 1), n: 70, size: 1.2, flash: new B.Color3(0.7, 0.95, 1), grav: -12 },
-    flame: { c1: C4(1, 0.8, 0.25), c2: C4(1, 0.2, 0.02), n: 90, size: 1.6, flash: new B.Color3(1, 0.45, 0.08), grav: 6 },
+    flame: { c1: C4(1, 0.8, 0.25), c2: C4(1, 0.2, 0.02), n: 90, size: 0.7, flash: new B.Color3(1, 0.45, 0.08), grav: 6 },
     dust: { c1: C4(0.55, 0.5, 0.45, 0.6), c2: C4(0.3, 0.27, 0.25, 0.4), n: 30, size: 0.01, flash: new B.Color3(0, 0, 0), grav: -2 },
   };
   function spawnBurst(kind, x, y) {
@@ -966,12 +1014,13 @@ export function createView(canvas, opts = {}) {
 
   const fighters = [];
   let chars = '';
-  const makeOne = (ch) => (ch === 'ember' && azars && azars.loaded() ? azars.get() : makeFighter(scene, B, ch, shadow, spark));
+  const makeOne = (ch, sk) => (ch === 'ember' && azars && azars.loaded() ? azars.get() : makeFighter(scene, B, ch, shadow, spark, sk));
+  const reflected = (f) => f.outer.getChildMeshes().concat(f.extra || []);
   function setFighters(list) {
-    for (const f of fighters) { if (arena) arena.unreflect(f.outer.getChildMeshes()); f.release(); }
+    for (const f of fighters) { if (arena) arena.unreflect(reflected(f)); f.release(); }
     fighters.length = 0;
-    for (const ch of list) fighters.push(makeOne(ch));
-    if (arena) for (const f of fighters) arena.reflect(f.outer.getChildMeshes());
+    for (const p of list) fighters.push(makeOne(p.ch, p.sk | 0));
+    if (arena) for (const f of fighters) arena.reflect(reflected(f));
   }
   // سایه‌ی نرم زیر پای هر مبارز (زمین میدان نورش پخته شده و سایه‌ی زنده نمی‌گیره)
   const blobs = [];
@@ -1114,12 +1163,12 @@ export function createView(canvas, opts = {}) {
     lastNow = nowMs;
     const now = nowMs / 1000;
 
-    const charKey = s.p.map((p) => p.ch).join();
+    const charKey = s.p.map((p) => p.ch + (p.sk | 0)).join();
     if (charKey !== chars) {
       chars = charKey;
-      setFighters(s.p.map((p) => p.ch));
+      setFighters(s.p);
     }
-    if (fire) fire.begin(dtFrames / 60, cam.position);
+    if (fire) { fire.begin(dtFrames / 60, cam.position); if (arena) arena.burn(fire); }
     s.p.forEach((p, i) => fighters[i].update(p, now, dtFrames, s.p[1 - i], s.cin, i));
     blobs.forEach((b, i) => {
       const p = s.p[i];
@@ -1204,6 +1253,9 @@ export function createView(canvas, opts = {}) {
         o.trail.colorDead = new B.Color4(c.r * 0.3, c.g * 0.2, c.b * 0.2, 0);
         o.trail.minSize = ice ? 0.05 : 0.12; o.trail.maxSize = ice ? 0.16 : 0.34;
         o.trail.gravity = new B.Vector3(0, ice ? -1 : 1.5, 0);
+        // گوی آتش خودش شعله‌ی واقعی داره؛ ذره‌های تار لازم نیست
+        o.trail.emitRate = !ice && fire ? 0 : 180;
+        o.h.material.alpha = !ice && fire ? 0.35 : 0.85;
         o.root.scaling.setAll(ex ? 1.45 : 1);
       }
       o.root.position.set(pr.x, pr.y, 0);
@@ -1236,6 +1288,13 @@ export function createView(canvas, opts = {}) {
       camTgt.set(cx, 1.15, 0);
       camPos.set(cx + Math.sin(ang) * 2.6, 0.9 + s.cin.t * 0.004, -Math.cos(ang) * 2.6);
       kf = 1 - Math.pow(0.9, dtFrames);
+    } else if (a.st === 'throwing' || b.st === 'throwing') {
+      // گرفتن: نزدیک می‌شه و آروم دورشون می‌چرخه
+      const g = a.st === 'throwing' ? a : b, v = g === a ? b : a, k = ease(g.t / 40), out = ease((g.t - 150) / 30);
+      const ang = g.f * (0.12 + 0.34 * ease((g.t - 50) / 70)) * (1 - out), cx = (g.x + v.x) / 2, r = lerp(4.9, 3.5, k * (1 - out));
+      camTgt.set(cx, 1.1 - 0.12 * ease((g.t - 140) / 30), 0);
+      camPos.set(cx + Math.sin(ang) * r, 1.55, -Math.cos(ang) * r);
+      kf = 1 - Math.pow(0.9, dtFrames);
     } else if (s.ph === 'intro') {
       const t = ease(s.pt / 100);
       camTgt.set(0, 1.2, 0);
@@ -1252,7 +1311,7 @@ export function createView(canvas, opts = {}) {
         if (loser) focusX = lerp(focusX, loser.x, 0.4);
       }
       camTgt.set(focusX, 1.12 + maxY * 0.35 - zm * 0.1, 0);
-      camPos.set(camTgt.x * 0.92, 1.72 + maxY * 0.3 - zm * 0.45, -(4.6 + dist * 0.55) * (1 - zm * 0.3));
+      camPos.set(camTgt.x * 0.92, 1.72 + maxY * 0.3 - zm * 0.45, -Math.min(8.3, 4.6 + dist * 0.55) * (1 - zm * 0.3));        // عقب‌تر از ۸.۵ متر پشت دیوار میدانه
     }
     cam.position.x = lerp(cam.position.x, camPos.x, kf);
     cam.position.y = lerp(cam.position.y, camPos.y, kf);
@@ -1321,8 +1380,10 @@ export function createView(canvas, opts = {}) {
     const snap = { ph: 'fight', pt: 0, p: [p('ember', -1, 1), p('frost', 1, -1)], pr: [], fx: [], tm: 90, sk: 0, zm: 0, msg: '', sub: '' };
     // fl: رنگ پوشش لحظه‌ی ضربه هم شیدر خودش رو داره
     const settle = async (limit) => {
-      do { snap.p[0].fl = snap.p[1].fl ^= 1; render(snap); await wait(60); } while (!stop && performance.now() - t0 < limit && !scene.isReady());
-      if (!stop) { render(snap); snap.p[0].fl = snap.p[1].fl = 0; render(snap); }
+      // پرتاب زنجیر هم گرم بشه و تیغه‌ی یخ یخ‌زاد (شیدر خودشون رو دارن)
+      const chain = (on) => { Object.assign(snap.p[0], on ? { st: 'atk', mv: 'lash', t: 20 } : { st: 'intro', mv: null, t: 30 }); Object.assign(snap.p[1], on ? { st: 'throwing', t: 110 } : { st: 'intro', t: 30 }); };
+      do { snap.p[0].fl = snap.p[1].fl ^= 1; chain(snap.p[0].fl); render(snap); await wait(60); } while (!stop && performance.now() - t0 < limit && !scene.isReady());
+      if (!stop) { chain(1); render(snap); chain(0); snap.p[0].fl = snap.p[1].fl = 0; render(snap); }
     };
     await settle(12000);
     // شیدرهای کمترین کیفیت هم از قبل ساخته بشن تا اگه وسط مسابقه کیفیت کم شد، کسی غیب نشه

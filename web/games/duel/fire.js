@@ -1,8 +1,8 @@
-// آتش واقعی‌نما برای آتشبان: فریم‌های یه شبیه‌سازی شعله (fire_torch / fire_line / fire_jet.jpg) روی
-// نوارهایی که همیشه رو به دوربین‌اند کشیده می‌شه. همه‌ی شعله‌های صحنه (دو مبارز، گوی آتش، ضربه‌ها)
-// با هم فقط سه draw call‌اند. هر فریم: begin → flame(...) به تعداد لازم → end.
+// آتش واقعی‌نما: فریم‌های شبیه‌سازی شعله (art/azar/fire8.py → fire_book8.py) روی نوارهایی که همیشه رو به
+// دوربین‌اند کشیده می‌شن. هر «کتاب» یه نوع آتشه و همه‌ی شعله‌های اون نوع در کل صحنه با هم یک draw call‌اند.
+// هر فریم: begin → flame(...) به تعداد لازم → end.
 //
-// هر تصویر: R = نور شعله (ریشه‌ی دوم)، G = دود. رنگ داخل شیدر ساخته می‌شه.
+// هر تصویر فقط مقدار نور شعله رو داره (ریشه‌ی دوم)؛ رنگ داخل شیدر ساخته می‌شه: نازک = سرخ، ضخیم = نارنجی، مغز = زرد.
 
 export const AZAR_DIR = '/games/duel/models/azar/';
 
@@ -13,26 +13,33 @@ void main() { q = uv; f = fire; gl_Position = viewProjection * vec4(position, 1.
 // lin: با پس‌پردازش، صحنه خطیه و tone mapping بعداً انجام می‌شه؛ بدونش رنگ نهایی همین‌جا نوشته می‌شه
 const FS = `precision highp float;
 varying vec2 q; varying vec3 f;
-uniform sampler2D book; uniform vec4 grid; uniform float lin;
-vec2 cell(float n) {
+uniform sampler2D book; uniform vec4 grid; uniform float lin; uniform float gain;
+float cell(float n) {
   n = mod(n, grid.z);
   float c = mod(n, grid.x), r = floor((n + .01) / grid.x);
   vec2 p = clamp(vec2(f.z > 0. ? q.x : 1. - q.x, q.y), vec2(.006), vec2(.994));
-  return texture2D(book, vec2((c + p.x) / grid.x, 1. - (r + 1. - p.y) / grid.y)).rg;
+  return texture2D(book, vec2((c + p.x) / grid.x, 1. - (r + 1. - p.y) / grid.y)).r;
 }
 void main() {
   float n = floor(f.x);
-  vec2 s = mix(cell(n), cell(n + 1.), fract(f.x));
-  float L = s.r * s.r * grid.w * f.y;
-  vec3 c = 1. - exp(-pow(L / .1, 1.75) * 8. * vec3(1., .165, .013));
-  float k = max(c.r, max(c.g, c.b)), sm = s.g * .42 * min(f.y, 1.);
-  vec3 smoke = vec3(.12, .10, .095) * sm * (1. - k);
-  vec3 col = lin > .5 ? c * 1.35 + smoke * .1 : pow(c, vec3(.4545)) + smoke;
-  gl_FragColor = vec4(col, clamp(k * .92 + sm, 0., 1.));
+  float s = mix(cell(n), cell(n + 1.), fract(f.x));
+  float L = s * s * grid.w * gain * f.y;
+  vec3 c = 1. - exp(-vec3(2.6, .62, .055) * pow(vec3(L), vec3(1.15, 1.75, 2.6)));
+  vec3 col = lin > .5 ? c * 1.25 : pow(c, vec3(.4545));
+  gl_FragColor = vec4(col, clamp(c.r * .3 + c.g * .5, 0., 1.));
 }`;
 
 const SEG = 6;                                     // هر شعله ۶ تکه، تا نوکش بتونه خم بشه
-const CAP = { torch: 72, line: 8, jet: 4 };
+// back: ریشه‌ی شعله در تصویر (سهم از پایین؛ برای آتش‌های خوابیده از چپ) · side: وسط آتش‌های خوابیده · gain: روشنایی
+const BOOKS = {
+  torch: { cap: 64, gain: 0.62, back: 0.16 },      // شعله‌ی دست، چاقو و تیغ عمودی
+  line: { cap: 8, gain: 0.42, back: 0.14 },        // دیوار آتش روی شمشیر
+  ball: { cap: 8, gain: 0.42, back: 0.8, side: 0.5 },      // گوی آتش، سر در راست و دنباله در چپ
+  bowl: { cap: 12, gain: 0.58, back: 0.1 },        // منقل‌های میدان
+  jet: { cap: 4, gain: 0.7, back: 0.075, side: 0.46 },     // کف دست
+  pillar: { cap: 8, gain: 0.44, back: 0.035 },     // ستون زیر پا
+  burst: { cap: 8, gain: 0.26, back: 0.45 },        // انفجار لحظه‌ی ضربه (یک‌بار پخش می‌شه)
+};
 const FPS = 30;
 
 /**
@@ -60,20 +67,20 @@ export function createFire(B, scene, meta) {
   B.Effect.ShadersStore.azfireFragmentShader = FS;
   const engine = scene.getEngine();
   const books = {};
-  for (const name of ['torch', 'line', 'jet']) {
-    const m = meta[name], cap = CAP[name], nv = cap * (SEG + 1) * 2;
+  for (const name in BOOKS) {
+    const m = meta[name], K = BOOKS[name], cap = K.cap, across = K.side !== undefined, nv = cap * (SEG + 1) * 2;
     const mat = new B.ShaderMaterial('azfire_' + name, scene, { vertex: 'azfire', fragment: 'azfire' },
-      { attributes: ['position', 'uv', 'fire'], uniforms: ['viewProjection', 'grid', 'lin'], samplers: ['book'], needAlphaBlending: true });
+      { attributes: ['position', 'uv', 'fire'], uniforms: ['viewProjection', 'grid', 'lin', 'gain'], samplers: ['book'], needAlphaBlending: true });
     mat.setTexture('book', new B.Texture(AZAR_DIR + `fire_${name}.jpg`, scene, false, true, B.Texture.TRILINEAR_SAMPLINGMODE));
     mat.setVector4('grid', new B.Vector4(m.cols, m.rows, m.frames, m.top));
-    mat.setFloat('lin', 0);
+    mat.setFloat('lin', 0); mat.setFloat('gain', K.gain);
     mat.backFaceCulling = false; mat.disableDepthWrite = true; mat.alphaMode = B.Constants.ALPHA_PREMULTIPLIED;
     const mesh = new B.Mesh('flame_' + name, scene);
     const P = new Float32Array(nv * 3), U = new Float32Array(nv * 2), F = new Float32Array(nv * 3), idx = [];
     for (let i = 0; i < cap; i++) for (let j = 0; j <= SEG; j++) {
       const b = (i * (SEG + 1) + j) * 2, t = j / SEG;
-      // تصویر jet از چپ به راست می‌ره، پس گوشه‌هاش یک‌چهارم دور می‌چرخه
-      U.set(name === 'jet' ? [t, 0, t, 1] : [0, t, 1, t], b * 2);
+      // آتش‌های خوابیده از چپ به راست‌اند، پس گوشه‌هاشون یک‌چهارم دور می‌چرخه
+      U.set(across ? [t, 0, t, 1] : [0, t, 1, t], b * 2);
       if (j < SEG) idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
     }
     const buf = (kind, data, size) => mesh.setVerticesBuffer(new B.VertexBuffer(engine, data, kind, kind !== 'uv', false, size));
@@ -81,7 +88,7 @@ export function createFire(B, scene, meta) {
     mesh.setIndices(idx);
     mesh.material = mat;
     mesh.alwaysSelectAsActiveMesh = true; mesh.doNotSyncBoundingInfo = true; mesh.isPickable = false; mesh.isVisible = false;
-    books[name] = { mesh, mat, P, F, cap, n: 0, last: 0, w: m.w, h: m.h, jet: name === 'jet' };
+    books[name] = { mesh, mat, P, F, cap, n: 0, last: 0, w: m.w, h: m.h, back: K.back, across, off: across ? 0.5 - K.side : 0 };
   }
 
   // دو نور که شعله‌ها روی بدن می‌ندازن (همیشه هستن؛ عوض شدن تعداد نور یعنی کامپایل دوباره‌ی شیدر)
@@ -119,20 +126,20 @@ export function createFire(B, scene, meta) {
   function flame(name, px, py, pz, ux, uy, uz, H, dx, dy, dz, frame, power, flip, along) {
     const b = books[name];
     if (b.n >= b.cap || power < 0.02 || H < 0.02) return;
-    const W = b.jet ? H * b.h / b.w : H * b.w / b.h;
+    const W = b.across ? H * b.h / b.w : H * b.w / b.h;
     let rx, ry, rz;
     if (along) { rx = along.x; ry = along.y; rz = along.z; } else {
       const vx = ex - px, vy = ey - py, vz = ez - pz;
       rx = uy * vz - uz * vy; ry = uz * vx - ux * vz; rz = ux * vy - uy * vx;
       const l = Math.hypot(rx, ry, rz) || 1; rx /= l; ry /= l; rz /= l;
     }
-    if (b.jet) {
+    if (b.across) {
       if (ry < 0) { rx = -rx; ry = -ry; rz = -rz; }
-      px += rx * 0.087 * W; py += ry * 0.087 * W; pz += rz * 0.087 * W;
+      px += rx * b.off * W; py += ry * b.off * W; pz += rz * b.off * W;
     }
-    const back = b.jet ? 0.073 : 0.07, P = b.P, F = b.F, o = b.n++ * (SEG + 1) * 6;
+    const back = b.back, P = b.P, F = b.F, o = b.n++ * (SEG + 1) * 6;
     for (let j = 0; j <= SEG; j++) {
-      const t = j / SEG, h = (t - back) * H, k = t > 0.08 ? Math.pow(t - 0.08, 1.6) : 0;
+      const t = j / SEG, h = (t - back) * H, k = t > back ? Math.pow(t - back, 1.6) : 0;
       const cx = px + ux * h + dx * k, cy = py + uy * h + dy * k, cz = pz + uz * h + dz * k;
       for (let s = 0; s < 2; s++) {
         const w = (s - 0.5) * W, i = o + (j * 2 + s) * 3;
@@ -151,17 +158,14 @@ export function createFire(B, scene, meta) {
     meshes: Object.values(books).map((b) => b.mesh),
     frame: () => time * FPS,
     eye(out) { out.x = ex; out.y = ey; out.z = ez; return out; },
-    // شعله‌ای که موقع ضربه باز می‌شه
+    // انفجار شعله موقع ضربه
     puff(x, y, size) { puffs.push({ x, y, size, t: 0, seed: Math.random() * 60 }); if (puffs.length > 4) puffs.shift(); },
-    // گوی آتش: چند شعله که رو به عقب کشیده شدن
+    // گوی آتش: سر گرد و دنباله‌ی کشیده؛ دو لایه با فریم‌های جدا تا حجم داشته باشه
     fireball(x, y, dir, big, age) {
-      const T = time * FPS * 1.3, s = big ? 1.4 : 1;
-      for (let i = 0; i < 4; i++) {
-        const a = i * 1.571 + age * 0.12, up = 0.18 + 0.2 * Math.sin(a), l = Math.hypot(1, up);
-        flame('torch', x + dir * 0.12 * s, y + Math.sin(a) * 0.05 * s, Math.cos(a) * 0.05 * s, -dir / l, up / l, 0, (0.95 - i * 0.12) * s, 0, 0.12, 0, T + i * 17, 1.15, i & 1);
-      }
-      flame('torch', x - dir * 0.02, y - 0.12 * s, -0.06, 0, 1, 0, 0.5 * s, -dir * 0.3, 0, 0, T + 31, 1.1, false);
-      spark(x - dir * 0.15, y - 0.08, 0, 0.18 * s);
+      const T = time * FPS * 1.5, s = big ? 1.5 : 1.15, wob = Math.sin(age * 0.35) * 0.03;
+      flame('ball', x + dir * 0.05, y + wob, 0.03, dir, 0, 0, 2.5 * s, 0, 0, 0, T + 17, 0.75, dir < 0);
+      flame('ball', x + dir * 0.08, y, -0.05, dir, 0, 0, 2.2 * s, 0, 0, 0, T, 1, dir < 0);
+      spark(x - dir * 0.2, y - 0.08, 0, 0.2 * s); spark(x - dir * 0.5, y - 0.05, 0, 0.25 * s);
       lamp(1, x, y + 0.1, -0.4, 6 * flicker() * s);
     },
     setLinear(on) { for (const k in books) books[k].mat.setFloat('lin', on ? 1 : 0); },
@@ -172,14 +176,11 @@ export function createFire(B, scene, meta) {
       for (const L of lamps) L.want = 0;
       for (let i = puffs.length - 1; i >= 0; i--) {
         const p = puffs[i]; p.t += dt * 60;
-        if (p.t > 16) { puffs.splice(i, 1); continue; }
-        const k = p.t / 16, grow = 0.55 + 0.6 * Math.sqrt(k), pw = 1.25 * (1 - k * k);
-        // شعله‌های نامنظم که به همه طرف باز می‌شن و بعد بالا می‌رن
-        for (let j = 0; j < 6; j++) {
-          const n = Math.sin(p.seed * 7 + j * 12.9), a = j * 1.047 + n * 0.5 + p.seed, ux = Math.cos(a), uy = Math.sin(a) * 0.8 + 0.35 + k * 0.5, l = Math.hypot(ux, uy) || 1;
-          flame('torch', p.x + ux * 0.08, p.y + uy * 0.05, -0.25, ux / l, uy / l, 0, p.size * grow * (0.8 + 0.35 * n), 0, 0.5 * k, 0, p.seed + j * 13 + p.t * 0.8, pw, j & 1);
-        }
-        for (let j = 0; j < 2; j++) flame('torch', p.x + (j - 0.5) * 0.1, p.y - 0.22 * p.size, -0.28, 0, 1, 0, p.size * grow, 0, 0.3 * k, 0, p.seed + 40 + j * 21 + p.t, pw, j);
+        if (p.t > 24) { puffs.splice(i, 1); continue; }
+        const k = p.t / 24, fr = Math.min(meta.burst.frames - 1.01, 5 + p.t * 0.6), a = Math.sin(p.seed * 7) * 0.7;
+        // یه انفجار بزرگ و یکی کوچیک‌تر و عقب‌تر که دیرتر باز می‌شه
+        flame('burst', p.x, p.y, -0.27, Math.sin(a), Math.cos(a), 0, p.size * 1.6, 0, 0.12 * k, 0, fr, 1.1, p.seed > 30);
+        flame('burst', p.x + Math.sin(p.seed) * 0.12, p.y + 0.1, -0.2, Math.sin(a + 2), Math.cos(a + 2), 0, p.size * 1.25, 0, 0, 0, Math.max(0, fr - 2), 0.7, p.seed < 30);
         spark(p.x, p.y, -0.2, 0.2); spark(p.x, p.y, -0.2, 0.35);
         lamp(1, p.x, p.y, -0.6, 8 * (1 - k) * p.size);
       }

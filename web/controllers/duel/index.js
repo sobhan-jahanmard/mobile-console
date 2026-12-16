@@ -1,4 +1,4 @@
-// دسته‌ی «نبرد عناصر»: جوی‌استیک، چهار ضربه، دفاع، پرتاب، قدرت و دکمه‌ی توقف.
+// دسته‌ی «نبرد عناصر»: جوی‌استیک، چهار ضربه، دفاع، گرفتن، قدرت و دکمه‌ی توقف.
 import { esc, haptic, icon, ICONS, listeners, tap } from '../kit.js';
 import { BUTTONS } from './buttons.js';
 import { COMMON_MOVES, FIGHTER_MOVES } from './moves.js';

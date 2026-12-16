@@ -61,8 +61,8 @@ catalog → sides → characters → ready → loading → game → results
 - The host receives relay joins and sends `state` to TVs and a personalized `ui` to each guest. The local controller calls the same navigation function directly. Player names are untrusted text. Use textContent or escape them.
 - Menu commands use `{t:'nav', key, phase}`. The shared cursor controls the catalog, guide, quality, pause menu and results. Side aim and fighter selection belong to individual players. The first confirmation claims a side. A neutral confirmation takes the first free side.
 - The two occupied seats lock characters individually, then confirm readiness separately. Back unlocks or moves to the prior step. A new screen increments `phase`, invalidating delayed commands and asynchronous starts from a prior screen.
-- `roster()` returns left then right. Controller numbers are independent of seats. The host passes each character ID as `ch` to `createSim`. Both players may choose the same fighter. The current setup, TV guide and layout assume two seats and the duel controls. Extend those deliberately when adding another game type.
-- Gameplay messages use `{t:'in', x, y, b, phase}`. The button bits from low to high are 1 to 4 (front punch, back punch, front kick, back kick), guard, throw (R1 on the pad) and power (L1); the order is in `web/controllers/duel/buttons.js`. Pause is a menu command, separate from the combat bitmask.
+- `roster()` returns left then right. Controller numbers are independent of seats. The host passes each character ID as `ch` to `createSim`. Both players may choose the same fighter; the right side then wears the second outfit (`sk` in the snapshot, set by `sim.js`; the TV menu follows the same rule and shows `image2` from `manifest.json`). The current setup, TV guide and layout assume two seats and the duel controls. Extend those deliberately when adding another game type.
+- Gameplay messages use `{t:'in', x, y, b, phase}`. The button bits from low to high are 1 to 4 (front punch, back punch, front kick, back kick), guard, grab (R1 on the pad, `THROW` in the code) and power (L1); the order is in `web/controllers/duel/buttons.js`. Pause is a menu command, separate from the combat bitmask.
 - Players and the host may pause or resume. Pause stops simulation advancement and clears inputs. Losing a fighter or the last TV during a match pauses play. A returning guest uses the same tab's session ID. A disconnected fighter keeps their seat until reconnect or exit. Losing a seated controller during setup returns both players to side selection.
 - Browsers may refuse sound until someone presses a key or clicks on the TV page, again after every reload. `tv.js` tries a silent clip as soon as it opens. While the browser refuses, it covers the page with `#soundGate`, retries on every key, click and second, and sends `{t:'sound', ok:false}`. When no connected TV may play sound, the host pauses a running match, ignores menu commands and sets `soundWait` in `state`, so the phones show what to do. A TV that has not reported counts as allowed.
 - The TV renders menus locally. Only gameplay uses the WebRTC video track. The visible frame excludes the bottom timing strip. The latency sampler still reads it from the original stream. Press D or open `/tv?stats` for diagnostics. F toggles TV fullscreen.
@@ -107,7 +107,7 @@ For manual testing, open `http://localhost:8080/host` on the server machine and 
 | Move or navigate | WASD or arrows |
 | Confirm / back | Enter, Space or J / K, Backspace or Escape |
 | 1, 2, 3, 4 / guard | U, I, J, K / L or Shift |
-| Power (L1) / throw (R1) | Q / E |
+| Power (L1) / grab (R1) | Q / E |
 | Pause or resume | P |
 
 ## Android over USB
@@ -147,11 +147,14 @@ Both are built headless in Blender 5.2 (no GUI). Outputs are committed; the sour
   - `blender -b --factory-startup -P tools/blender/build_arena.py -- <assets> <out> preview 32` renders `preview.png` from the game camera.
   - `... -- <assets> <out> bake 128` bakes lightmaps (about 6 min on CPU) and writes `arena.glb`, `arena.json` and `lm_*.jpg`. Copy them to `web/games/duel/models/arena/`. The tiled textures in `tex/` are the Poly Haven maps resized to 1024 (floor 2048).
   - At runtime `web/games/duel/arena.js` shows floor and walls as tiled texture × baked lightmap (UV2), and props and background fully baked and unlit. It adds a wet-floor mirror, fire particles, two point lights for the fighters and an env probe for PBR metal.
-- **Azar** (the fire fighter `ember`, since 0.9.0): model, 98-bone skeleton, 95 moves and simulated fire made in `art/azar/` (not committed, only on the art PC). `phone/azar.glb` comes from `build_phone.py` + `pack_glb.py`; then `<blender>/5.2/python/bin/python art/azar/pack_game.py` writes `web/games/duel/models/azar/`:
-  - `azar.glb` (64k triangles, textures, no animation), `azar_anim.bin` + `.json` (every move as int16 frames, 30 per second) and the fire flipbooks `fire_*.jpg` + `fire.json`.
+- **Azar** (the fire fighter `ember`, since 0.9.0): model, 98-bone skeleton, 99 moves and simulated fire made in `art/azar/` (not committed, only on the art PC). Since 0.10.0 (hoodie, pointed hood, black mask): `build8.py` (model) → `build_anims8.py` (moves from `moves8.py`; the scene must run at 60 fps) → `build_phone8.py` + `pack_glb.py` (`phone/azar.glb` and both cloth textures) → `fire_book8.py` (fire flipbooks); then `<blender>/5.2/python/bin/python art/azar/pack_game.py` writes `web/games/duel/models/azar/`:
+  - `azar.glb` (textures, no animation), `azar_red.jpg` (second outfit, same layout as the body texture), `azar_anim.bin` + `.json` (every move as int16 frames, 30 per second) and the fire flipbooks `fire_*.jpg` + `fire.json`.
   - `web/games/duel/azar.js` picks a clip for each `sim.js` state (`ATK` maps moves to clips), stretches it so the clip's hit frame falls on the move's active frames, drops the clip's root motion (the simulation moves the fighters) and blends between clips.
-  - `web/games/duel/fire.js` draws all flames of the scene in three draw calls and drives two point lights and the embers.
+  - `web/games/duel/fire.js` draws all flames of the scene, one draw call per flipbook (torch, blade, ball, bowl, jet, pillar, burst), and drives two point lights and the embers.
   - `createView().ready` resolves after both fighters and every shader are warmed up; the host waits for it on the loading screen (20 s at most).
+  - Strikes at point-blank range: both fighters are drawn slightly further back so hands and feet stop on the opponent instead of inside them (`shift` in `azar.js` and `view.js`). The simulation does not change.
+  - The grab is timed by `GRAB` in `sim.js`; both fighters follow the same frame counter.
+  - Menu pictures (`ember.webp`, `ember2.webp`, `frost.webp`, `frost2.webp`, full body, transparent): `portrait8.py` for Azar, `frost_portrait.js` for the ice fighter, both in `art/azar/`.
   - If the files fail to load, the game falls back to the old Ember model below.
 - **Old Ember** (yellow fire ninja, fallback only): `art/ninja_fire/v2/build_ninja_fire_v2.py -- <out> --ember2` builds the hair, yellow tunic, silver armour and gold trim variant. Then run `art/ninja_fire/game/make_game_ready.py -- <out> 24000 2048` on its `ninja_fire_v2_apose.blend` and `fit_to_duel.py` on the low-poly blend. The last step writes `ninja.json`, `ninja.bin` and the basecolor, emissive, normal and ORM maps, which go to `web/games/duel/models/ninja/`. `art/` is not committed.
 

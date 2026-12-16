@@ -184,6 +184,7 @@ function onState(m) {
     $('url').textContent = qrFor.replace(/^http:\/\//, '').replace(/\/$/, '');
   }
   if (!m.game) return;
+  loadArt(m.game);
   if (m.screen === 'game') {
     if (screen !== 'game') show('game');
     return;
@@ -207,9 +208,21 @@ function choices(s) {
     `<div class="${i === s.cursor ? 'selected' : ''}">${item}<span>‹</span></div>`).join('') + '</div>';
 }
 
-function portrait(ch, mirror) {
+// عکس‌ها از همون اول بار می‌شن که با عوض کردن مبارز، جای خالی دیده نشه
+const art = new Map();
+function loadArt(game) {
+  for (const c of game.characters || []) for (const src of [c.image, c.image2]) {
+    if (!src || art.has(src)) continue;
+    const im = new Image();
+    im.src = src;
+    art.set(src, im);
+  }
+}
+
+// second: لباس دوم، وقتی هر دو بازیکن یک مبارز رو برداشتن (همون قانون sim.js)
+function portrait(ch, mirror, second) {
   return `<div class="art ${mirror ? 'mirror' : ''}" style="--tone:${ch.color}">
-    <img src="${ch.image}" alt=""></div>`;
+    <img src="${second && ch.image2 || ch.image}" alt=""></div>`;
 }
 
 function side(s, i) {
@@ -217,11 +230,13 @@ function side(s, i) {
   const picking = s.screen === 'sides';
   const hover = s.players.filter(x => x.side === null && x.aim === i);
   const ch = s.game.characters[p?.character ?? i];
+  const other = s.players.find(p => p.side === 0);
+  const second = i === 1 && !!other && !!p && s.game.characters[other.character] === ch;
   const fixed = picking ? !!p : s.screen === 'characters' ? p.locked : p.ready;
   const tag = picking ? (p ? 'ثبت شد' : 'جای خالی') : s.screen === 'characters'
     ? (fixed ? 'انتخاب شد' : 'انتخاب مبارز') : fixed ? 'آماده' : 'منتظر تأیید';
   return `<div class="side ${fixed ? 'fixed' : ''}" style="--c:${p?.color || hover[0]?.color || '#8891a3'}">
-    ${picking ? '<div class="direction">' + (i ? '→' : '←') + '</div>' : portrait(ch, i)}
+    ${picking ? '<div class="direction">' + (i ? '→' : '←') + '</div>' : portrait(ch, i, second)}
     <div class="caption">
       <div class="who">${p ? 'P' + p.number + ' · ' + esc(p.name) : hover.map(x => 'P' + x.number).join(' / ') || '—'}</div>
       <h2>${picking ? 'سمت ' + sides[i] : ch.name}</h2>
@@ -243,7 +258,7 @@ function layout(s) {
         <div class="guide">
           <b>حرکت</b> جوی‌استیک؛ بالا پرش، پایین نشستن، دو بار جلو یا عقب دَش
           <b>حمله</b> ۱ و ۲ مشت، ۳ و ۴ لگد. انگشت را روی دکمه‌ها بکش یا بین دو دکمه بزن
-          <b>دفاع</b> نوار لبه‌ی راست را نگه دار. R1 یا ۱+۳ پرتاب می‌کند
+          <b>دفاع</b> نوار لبه‌ی راست را نگه دار. R1 یا ۱+۳ از نزدیک حریف را می‌گیرد
           <b>کمبو</b> رشته‌هایی مثل ۱·۱·۲ و ۲·۱·۴؛ ویژه‌ها با جهت، مثل ← → ۱
           <b>قدرت</b> L1 + ویژه نسخه‌ی قوی، L1 + R1 ضربه‌ی نهایی. لیست حرکات روی دسته در توقف
         </div></div>`;

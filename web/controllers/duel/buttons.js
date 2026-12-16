@@ -10,6 +10,6 @@ export const BUTTONS = [
   { at: 'bottom', label: '3', sub: 'لگد جلو', color: '#86d9a3' },
   { at: 'right', label: '4', sub: 'لگد عقب', color: '#b3a2ff' },
   { at: 'edge', label: 'دفاع', color: '#6fcdf0' },
-  { at: 'r1', label: 'R1', sub: 'پرتاب', color: '#f2a7c3' },
+  { at: 'r1', label: 'R1', sub: 'گرفتن', color: '#f2a7c3' },
   { at: 'l1', label: 'L1', sub: 'قدرت', color: '#ffffff' },
 ];

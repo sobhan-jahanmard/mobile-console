@@ -71,7 +71,7 @@
 .c-duel .key.down .lit, .c-duel .key.down .shade { opacity:1; }
 .c-duel .key.down .num, .c-duel .key.down .sub { fill:#fff; }
 
-/* ---------- بالا: قدرت (چپ) و پرتاب (راست)، چسبیده به لبه‌ی صفحه ---------- */
+/* ---------- بالا: قدرت (چپ) و گرفتن (راست)، چسبیده به لبه‌ی صفحه ---------- */
 .c-duel .shoulder {
   position:absolute; top:0; height:var(--top-h); background:#05070a; overflow:hidden;
   border-radius:0 0 calc(var(--u)*20) calc(var(--u)*20); box-shadow:0 2px 0 #ffffff1f;

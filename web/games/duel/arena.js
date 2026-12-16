@@ -127,9 +127,10 @@ export function buildArena(scene, B, data, fx) {
   for (const f of meta.fires) {
     const k = f.k;
     const pos = new B.Vector3(f.x, f.y, f.z);
+    const r = 0.16 * k;
+    if (!fx.flames) {                       // فقط وقتی شعله‌های واقعی (fire.js) بار نشدن
     const ps = new B.ParticleSystem('fire', k > 0.8 ? 70 : 34, scene);
     ps.particleTexture = flameTex; ps.emitter = pos.clone();
-    const r = 0.16 * k;
     ps.minEmitBox = new B.Vector3(-r, 0, -r); ps.maxEmitBox = new B.Vector3(r, 0.05, r);
     ps.addColorGradient(0, new B.Color4(1, 0.85, 0.45, 0.9));
     ps.addColorGradient(0.35, new B.Color4(1, 0.45, 0.08, 0.8));
@@ -142,6 +143,7 @@ export function buildArena(scene, B, data, fx) {
     ps.minEmitPower = 0.5 * k; ps.maxEmitPower = 1.0 * k; ps.gravity = new B.Vector3(0, 1.4 * k, 0);
     ps.minAngularSpeed = -2; ps.maxAngularSpeed = 2;
     ps.start();
+    }
     // جرقه‌های ریز که بالا می‌رن
     const sp = new B.ParticleSystem('sparks', 16, scene);
     sp.particleTexture = flameTex; sp.emitter = pos.clone();
@@ -178,6 +180,11 @@ export function buildArena(scene, B, data, fx) {
       mirror.adaptiveBlurKernel = level > 1 ? 32 : 16;
     },
     unreflect(meshes) { for (const m of meshes) { const i = mirrorMeshes.indexOf(m); if (i >= 0) mirrorMeshes.splice(i, 1); } },
+    // شعله‌ی منقل‌ها با همون شبیه‌سازی آتش مبارز
+    burn(fire) {
+      const T = fire.frame();
+      for (const f of fires) fire.flame('bowl', f.pos.x, f.pos.y - 0.02, f.pos.z, 0, 1, 0, 1.25 * f.k, 0, 0, 0, T * 0.9 + f.seed * 31, 0.9, f.seed > 5);
+    },
     update(now, lightK) {
       for (const f of fires) {
         const fl = 0.86 + Math.sin(now * 13 + f.seed) * 0.08 + Math.sin(now * 31 + f.seed * 2) * 0.06;

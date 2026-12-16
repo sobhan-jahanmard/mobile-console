@@ -2,7 +2,7 @@
 // فقط روی گوشی میزبان با گام ثابت ۶۰ فریم بر ثانیه اجرا می‌شه. همه‌ی زمان‌ها بر حسب فریم‌اند.
 //
 // ورودی هر بازیکن: {x, y, b}  —  b یه bitmask ـه (چیدمان سبک بازی‌های مبارزه‌ای کلاسیک):
-//   بیت ۰ «۱» مشت جلو · ۱ «۲» مشت عقب · ۲ «۳» لگد جلو · ۳ «۴» لگد عقب · ۴ دفاع · ۵ پرتاب · ۶ قدرت
+//   بیت ۰ «۱» مشت جلو · ۱ «۲» مشت عقب · ۲ «۳» لگد جلو · ۳ «۴» لگد عقب · ۴ دفاع · ۵ گرفتن · ۶ قدرت
 //
 // حرکات (جهت‌ها نسبت به رو به حریف: ← عقب، → جلو):
 //   ۱ ، ۲ ، ۳ ، ۴ ضربه‌های پایه ؛ ↓+۱ مشت نشسته ، ↓+۲ آپرکات (پرتاب به هوا) ، ↓+۳ لگد پایین ، ↓+۴ جارو
@@ -10,8 +10,8 @@
 //   رشته‌ها: ۱،۱،۲ · ۲،۱،۴ · ۳،۴ · ←+۲،۲ (آپرکات)  — هر رشته‌ای که نشست یا دفاع شد با حرکت ویژه کنسل می‌شه
 //   ویژه‌ها: ←→+۱ پرتابه ، ↓→+۲ حرکت امضا ، ↓←+۳ تله‌پورت (آتشبان)
 //   فقط آتشبان: ←→+۲ هجوم با شمشیر ، ↓←+۱ زنجیر (حریف رو می‌کشه جلو) ، ↓→+۱ آتش کف دست ، ↓→+۴ ستون آتش
-//   قدرت رو نگه دار + ویژه = نسخه‌ی قوی (EX، یک خونه انرژی) ، پرتاب + قدرت با هم = ضربه‌ی نهایی (دو خونه انرژی)
-//   →→ دَش ، ←← جاخالی به عقب ، دکمه‌ی پرتاب یا ۱+۳ = پرتاب (دفاع رو می‌شکنه)
+//   قدرت رو نگه دار + ویژه = نسخه‌ی قوی (EX، یک خونه انرژی) ، گرفتن + قدرت با هم = ضربه‌ی نهایی (دو خونه انرژی)
+//   →→ دَش ، ←← جاخالی به عقب ، دکمه‌ی گرفتن یا ۱+۳ = گرفتن (دفاع رو می‌شکنه)
 
 const FPS = 60;
 export const BTN = { FP: 1, BP: 2, FK: 4, BK: 8, BLOCK: 16, THROW: 32, POWER: 64 };
@@ -21,7 +21,7 @@ const ATTACK = FP | BP | FK | BK;
 const WALL = 4.6;
 const START_X = 1.7;
 const BODY_R = 0.3;
-const MIN_GAP = 0.68;
+const MIN_GAP = 0.8;
 const JUMP_VY = 6.8, JUMP_VX = 2.8, GRAVITY = 19;
 const ROUND_TIME = 90;
 const WINS_NEEDED = 2;
@@ -32,6 +32,13 @@ const MOTION_WIN = 20;      // دسته‌ی لمسی دقیق نیست: پنج�
 const METER_MAX = 200, BAR = 100;
 const JUGGLE_MAX = 5;
 const DRAG = 0.86;          // کم شدن سرعت در هر فریم بعد از ضربه
+
+// «گرفتن»: ۳ ثانیه. یقه‌ی حریف رو می‌گیره، می‌چرخوندش، از پشت نگهش می‌داره، شمشیر رو تو پشتش فرو می‌کنه و حریف
+// با صورت می‌افته. فریم‌ها با کلیپ‌های th04_blade_grab و rx20_grabbed یکی‌اند. gap: فاصله‌ی دو بدن در طول صحنه
+export const GRAB = {
+  len: 180, turn: [36, 56], stab: 108, burst: 126, out: 144, fall: 172, dmg: 12, dmg2: 4,
+  gap: [[12, 0.70], [40, 0.64], [66, 0.42], [86, 0.42], [98, 0.70], [108, 0.80], [140, 0.84], [156, 0.95], [180, 1.1]],
+};
 
 // ---------------- حرکات ----------------
 // s: شروع ، a: فعال ، r: برگشت (فریم) · h: ارتفاع ضربه — high (از روی نشسته رد می‌شه) ، mid ،
@@ -105,12 +112,12 @@ export const CHARS = {
       tele:     { s: 20, a: 5, r: 18, dmg: 10, reach: [0, 1.05], h: 'mid', hs: 0, bs: 16, push: 1.2, kd: 'knock', inv: [0, 17], tele: 13, heavy: true },
       teleEX:   { s: 16, a: 5, r: 14, dmg: 13, reach: [0, 1.1], h: 'mid', hs: 0, bs: 16, push: 0.6, kd: 'launch', inv: [0, 15], tele: 10, cost: BAR, ex: true, heavy: true },
       ult:      { s: 12, a: 34, r: 28, ult: 'rush', cost: 2 * BAR, inv: [0, 18] },
-      // زنجیر گداخته: کم‌کم جلو می‌ره و حریف رو می‌کشه تا دم مشت. اگه دفاع بشه یا خطا بره، برگشتش خیلی کنده
-      lash:     { s: 14, a: 9,  r: 32, dmg: 6,  reach: [0.2, 2.8], h: 'high', hs: 40, bs: 14, push: 0, cast: true, grow: true, pull: 0.85 },
+      // زنجیر گداخته: تقریباً تا ته میدان می‌رسه؛ کم‌کم جلو می‌ره و حریف رو می‌کشه تا دم مشت. اگه دفاع بشه یا خطا بره، برگشتش خیلی کنده
+      lash:     { s: 14, a: 14, r: 32, dmg: 6,  reach: [0.2, 9.0], h: 'high', hs: 40, bs: 14, push: 0, cast: true, grow: true, pull: 0.85, fy: 1.25 },
       // شعله‌ی پیوسته از کف دست
-      palm:     { s: 16, a: 14, r: 24, dmg: 10, reach: [0.2, 2.3], h: 'mid', hs: 22, bs: 15, push: 1.5, cast: true, fire: true, chip: 2, heavy: true },
+      palm:     { s: 16, a: 14, r: 24, dmg: 10, reach: [0.2, 2.3], h: 'mid', hs: 22, bs: 15, push: 1.5, cast: true, fire: true, chip: 2, heavy: true, fy: 1.3 },
       // ستون آتش که زیر پای حریف از زمین درمیاد
-      pillar:   { s: 22, a: 10, r: 26, dmg: 10, reach: [0.2, 2.5], h: 'mid', hs: 0,  bs: 16, push: 0.3, kd: 'launch', cast: true, fire: true, chip: 2, heavy: true },
+      pillar:   { s: 22, a: 10, r: 26, dmg: 10, reach: [0.2, 6.2], h: 'mid', hs: 0,  bs: 16, push: 0.3, kd: 'launch', cast: true, fire: true, chip: 2, heavy: true },
       // هجوم: از فریم vxFrom می‌دوه و با شمشیر می‌بره
       comet:    { s: 17, a: 6,  r: 26, dmg: 12, reach: [0.2, 1.5], h: 'mid', hs: 0,  bs: 14, push: 1.4, kd: 'knock', vx: 7, vxFrom: 7, fire: true, heavy: true },
       // ضربه‌های شمشیر پهن: بلندتر از مشت‌های معمولی
@@ -136,6 +143,8 @@ export function createSim({ players }) {
   const F = roster.map((p, i) => ({
     id: p.id, name: p.name, color: p.color, ch: ROSTER.includes(p.ch) ? p.ch : ROSTER[i % ROSTER.length],
     wins: 0, meter: 0,
+    // لباس دوم: وقتی هر دو یک کاراکتر رو انتخاب کردن، نفر دوم رنگ دیگه‌ای می‌پوشه
+    skin: p.skin === undefined ? (i === 1 && roster[0].ch === p.ch ? 1 : 0) : p.skin | 0,
   }));
   const charOf = (f) => CHARS[f.ch];
   const moveOf = (f, name) => charOf(f).moves[name] || COMMON[name];
@@ -157,7 +166,7 @@ export function createSim({ players }) {
       prevB: 0, buf: 0, bufT: 0, bufDir: 5, bufPower: false, bufThrow: false, hist: [], prevDir: 5,
       hidden: false,
       combo: 0, comboShow: 0, comboDmg: 0, flash: 0, juggle: 0, freezeImm: 0, counterHit: false, ex: false,
-      parried: false,
+      parried: false, prone: false,
     });
   }
   function resetRound() {
@@ -170,7 +179,11 @@ export function createSim({ players }) {
 
   const other = (f) => (f === F[0] ? F[1] : F[0]);
   const grounded = (f) => f.y <= 0.0001 && f.vy <= 0;
-  const setState = (f, st) => { f.st = st; f.t = 0; f.mv = null; f.ex = false; };
+  const setState = (f, st) => {
+    f.st = st; f.t = 0; f.mv = null; f.ex = false;
+    if (st !== 'down' && st !== 'getup' && st !== 'ko') f.prone = false;      // با صورت روی زمین
+  };
+  const grabbing = () => F.some((f) => f.st === 'throwing');
   const gain = (f, n) => { f.meter = Math.min(METER_MAX, f.meter + n); };
   function addFx(k, x, y, extra) {
     fx.push(Object.assign({ n: ++fxSerial, k, x, y }, extra || {}));
@@ -184,7 +197,7 @@ export function createSim({ players }) {
       const mv = moveOf(f, f.mv);
       if (mv && mv.inv && f.t >= mv.inv[0] && f.t < mv.inv[1]) return true;
     }
-    return f.st === 'down' || f.st === 'getup' || f.st === 'ko' || f.st === 'thrown' || f.st === 'intro' || f.st === 'win';
+    return f.st === 'down' || f.st === 'getup' || f.st === 'ko' || f.st === 'thrown' || f.st === 'throwing' || f.st === 'intro' || f.st === 'win';
   }
 
   function hurtBand(f) {
@@ -320,28 +333,32 @@ export function createSim({ players }) {
     const d = other(f);
     const rel = (d.x - f.x) * f.face;
     // زنجیر: هر فریم کمی دورتر می‌رسه
-    const far = mv.grow ? mv.reach[1] * (0.35 + 0.65 * (f.t - mv.s + 1) / mv.a) : mv.reach[1];
+    const far = mv.grow ? mv.reach[1] * (0.12 + 0.88 * (f.t - mv.s + 1) / mv.a) : mv.reach[1];
     if (rel + BODY_R < mv.reach[0] || rel - BODY_R > far) return;
     if (mv.throw) {
-      // پرتاب: فقط روی حریفی که روی زمینه و گیج یا تو هوا نیست
+      // گرفتن: فقط روی حریفی که روی زمینه و گیج یا تو هوا نیست
       if (!grounded(d) || invulnerable(d) || ['hit', 'fly', 'frozen', 'bstun', 'cbstun'].indexOf(d.st) >= 0) return;
       f.hitDone = true;
       if (d.st === 'atk' && d.mv === 'throw' && d.t < 6) {
-        // هر دو هم‌زمان پرتاب کردن: خنثی
+        // هر دو هم‌زمان گرفتن: خنثی
         addFx('block', (f.x + d.x) / 2, 1.2);
         for (const g of [f, d]) { setState(g, 'bstun'); g.stun = 14; g.vx = -g.face * 3; }
         popText(f, 'خنثی!', '#ffffff');
         return;
       }
       setState(f, 'throwing'); setState(d, 'thrown');
-      d.face = -f.face;
-      popText(f, 'پرتاب!', '#ffd166');
+      f.vx = f.vy = d.vx = d.vy = 0; f.y = d.y = 0;
+      d.face = -f.face; d.hidden = false;
+      f.grabGap = Math.abs(d.x - f.x);
+      popText(f, 'گرفتن!', '#ffd166');
+      events.push({ type: 'grab', id: f.id, ch: f.ch });
+      events.push({ type: 'hit', ids: [d.id], power: 0.4 });
       return;
     }
     const ab = attackBand(f, mv), hb = hurtBand(d);
     if (!overlap(ab, hb)) return;
     f.hitDone = true;
-    const y = (Math.max(ab[0], hb[0]) + Math.min(ab[1], hb[1])) / 2;
+    const y = mv.fy || (Math.max(ab[0], hb[0]) + Math.min(ab[1], hb[1])) / 2;
     const sx = f.x + f.face * Math.min(mv.reach[1], Math.max(rel - BODY_R * 0.5, mv.reach[0]));
     if (tryParry(d, f, sx, y)) return;
     if (blocks(d, mv.h, f.face)) {
@@ -603,28 +620,9 @@ export function createSim({ players }) {
     } else if (f.st === 'land') {
       if (--f.stun <= 0) setState(f, 'idle');
     } else if (f.st === 'throwing') {
-      if (f.t === 24) {
-        // پرت کردن حریف به پشت سر
-        d.x = f.x - f.face * 0.8;
-        const dmg = 12;
-        d.hp = Math.max(0, d.hp - dmg);
-        gain(f, 14); gain(d, 6);
-        f.combo = 1; f.comboShow = 0;
-        addFx('heavy', d.x, 0.4);
-        events.push({ type: 'hit', ids: [d.id], power: 0.9, heavy: true });
-        events.push({ type: 'fall', id: d.id });
-        shake = 0.8;
-        if (d.hp <= 0) { setState(d, 'ko'); d.vy = 3; d.vx = -f.face * 2; d.y = 0.01; onKO(d); }
-        else { setState(d, 'down'); d.stun = 46; d.vx = -f.face * 1.5; }
-      }
-      if (f.t >= 40) setState(f, 'idle');
+      stepGrab(f, d);
     } else if (f.st === 'thrown') {
-      // حریف دست مهاجمه
-      const a = d;
-      const k = Math.min(1, f.t / 24);
-      f.x = a.x + a.face * (0.55 - k * 1.35);
-      f.y = Math.sin(k * Math.PI) * 1.1;
-      f.vx = 0; f.vy = 0;
+      f.vx = 0; f.vy = 0;                    // جاش رو stepGrab مهاجم تعیین می‌کنه
     } else if (f.st === 'hit' || f.st === 'bstun' || f.st === 'cbstun') {
       if (--f.stun <= 0) setState(f, f.st === 'cbstun' ? 'cblock' : 'idle');
     } else if (f.st === 'frozen') {
@@ -649,11 +647,58 @@ export function createSim({ players }) {
     }
   }
 
+  // صحنه‌ی گرفتن: f مهاجم ، d حریف
+  function stepGrab(f, d) {
+    const t = f.t, G = GRAB.gap;
+    if (d.st === 'thrown') {
+      let gap = G[G.length - 1][1];
+      for (let i = 0, t0 = 0, g0 = f.grabGap; i < G.length; i++) {
+        const [t1, g1] = G[i];
+        if (t <= t1) { const k = (t - t0) / (t1 - t0); gap = g0 + (g1 - g0) * k * k * (3 - 2 * k); break; }
+        t0 = t1; g0 = g1;
+      }
+      // نزدیک دیوار جا نیست: به‌جای حریف، خودش عقب می‌ره
+      d.x = f.x + f.face * gap;
+      if (Math.abs(d.x) > WALL) { d.x = Math.sign(d.x) * WALL; f.x = d.x - f.face * gap; }
+      // بعد از چرخوندن، پشت حریف به مهاجمه
+      d.face = t < (GRAB.turn[0] + GRAB.turn[1]) / 2 ? -f.face : f.face;
+    }
+    const hurt = (n) => { d.hp = Math.max(0, d.hp - n); d.flash = 6; };
+    if (t === 92) events.push({ type: 'swing', id: f.id, heavy: true, ch: f.ch, fire: f.ch === 'ember' });
+    if (t === GRAB.stab) {
+      hurt(GRAB.dmg);
+      gain(f, 14); gain(d, 6);
+      f.combo = 1; f.comboShow = 0;
+      addFx('heavy', d.x - f.face * 0.12, 1.2, { ch: f.ch, fire: f.ch === 'ember' });
+      events.push({ type: 'hit', ids: [d.id], power: 1, heavy: true, fire: f.ch === 'ember', ice: f.ch === 'frost' });
+      events.push({ type: 'hit', ids: [f.id], power: 0.3, echo: true });
+      shake = 0.8; zoom = Math.max(zoom, 0.6); freeze = 10;
+    } else if (t === GRAB.burst) {
+      hurt(GRAB.dmg2);
+      addFx(f.ch === 'ember' ? 'heavy' : 'shatter', d.x + f.face * 0.18, 1.2, { ch: f.ch, fire: f.ch === 'ember' });
+      events.push({ type: 'hit', ids: [d.id], power: 0.7, heavy: true, fire: f.ch === 'ember', ice: f.ch === 'frost' });
+      shake = Math.min(1, shake + 0.4);
+    } else if (t === GRAB.out) {
+      events.push({ type: 'swing', id: f.id, heavy: false, ch: f.ch, fire: f.ch === 'ember' });
+    } else if (t === GRAB.fall) {
+      addFx('dust', d.x + f.face * 0.4, 0.05);
+      events.push({ type: 'fall', id: d.id });
+      shake = Math.min(1, shake + 0.25);
+    }
+    if (t < GRAB.len) return;
+    // با صورت افتاده، پاهاش سمت مهاجم
+    d.face = -f.face;
+    setState(d, d.hp <= 0 ? 'ko' : 'down');
+    d.prone = true; d.stun = 22; d.vx = 0; d.y = 0;
+    setState(f, 'idle');
+    if (d.st === 'ko') onKO(d);
+  }
+
   // تله‌پورت: پشت سر حریف (اگه دیوار جا نداد، جلوش) و یه کم بالاتر، رو به حریف
   function teleport(f, d) {
     const behind = -d.face;
-    let nx = d.x + behind * 0.78;
-    if (Math.abs(nx) > WALL - 0.1) nx = d.x - behind * 0.78;
+    let nx = d.x + behind * 0.86;
+    if (Math.abs(nx) > WALL - 0.1) nx = d.x - behind * 0.86;
     addFx('appear', nx, 1.0, { ch: f.ch });
     f.x = Math.max(-WALL, Math.min(WALL, nx));
     f.face = d.x >= f.x ? 1 : -1;
@@ -669,7 +714,7 @@ export function createSim({ players }) {
   }
 
   function physics(f, dt) {
-    if (f.st === 'thrown' || f.st === 'cin') return;
+    if (f.st === 'thrown' || f.st === 'throwing' || f.st === 'cin') return;
     if (!grounded(f) || f.vy > 0) {
       // در کمبوی هوایی هر ضربه حریف رو سنگین‌تر می‌کنه تا کمبو بی‌پایان نشه
       const g = f.st === 'fly' ? GRAVITY * (1 + 0.09 * f.juggle) : GRAVITY;
@@ -781,7 +826,7 @@ export function createSim({ players }) {
       if (pt === 75) { msg = 'مبارزه!'; sub = ''; events.push({ type: 'ann', k: 'fight' }); }
       if (pt >= 105) { phase = 'fight'; pt = 0; msg = ''; for (const f of F) setState(f, 'idle'); }
     } else if (phase === 'fight') {
-      if (--timeLeft <= 0) {
+      if (!grabbing() && --timeLeft <= 0) {       // وسط صحنه‌ی گرفتن وقت تموم نمی‌شه
         const [a, b] = F;
         if (a.hp !== b.hp) { const w = a.hp > b.hp ? a : b; w.wins++; }
         phase = 'ko'; pt = 0; msg = 'وقت تمام!'; sub = '';
@@ -829,9 +874,9 @@ export function createSim({ players }) {
         sl: slow > 0 ? 1 : 0, fz: freeze > 0 ? 1 : 0,
         cin: cin ? { a: F.indexOf(cin.att), t: cin.t, len: cin.len, k: cin.kind } : null,
         p: F.map((f) => ({
-          id: f.id, n: f.name, c: f.color, ch: f.ch,
+          id: f.id, n: f.name, c: f.color, ch: f.ch, sk: f.skin,
           x: f.x, y: f.y, f: f.face, hp: f.hp, st: f.st, mv: f.mv, t: f.t, ex: f.ex,
-          s: f.wins, cb: f.comboShow, fl: f.flash, m: f.meter, hh: !!f.hitHigh, hd: f.hidden ? 1 : 0, j: f.juggle,
+          s: f.wins, cb: f.comboShow, fl: f.flash, m: f.meter, hh: !!f.hitHigh, hd: f.hidden ? 1 : 0, j: f.juggle, pn: f.prone ? 1 : 0,
         })),
         pr: projs.map((p) => ({ x: p.x, y: p.y, f: p.face, o: F.indexOf(p.owner), k: p.type, a: p.age })),
         fx: fx.slice(),
