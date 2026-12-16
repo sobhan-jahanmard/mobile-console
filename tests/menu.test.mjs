@@ -6,7 +6,7 @@ import { BTN, createSim, ROSTER } from '../web/games/duel/sim.js';
 import { BUTTONS } from '../web/controllers/duel/buttons.js';
 import { hitKeys } from '../web/controllers/duel/keys.js';
 import { hitPattern, PRESS, pressPattern } from '../web/controllers/duel/haptics.js';
-import { onOff } from '../web/controllers/kit.js';
+import { forMotor, onOff } from '../web/controllers/kit.js';
 import { COMMON_MOVES, FIGHTER_MOVES } from '../web/controllers/duel/moves.js';
 
 const game = JSON.parse(readFileSync(new URL('../web/games/duel/manifest.json', import.meta.url)));
@@ -125,8 +125,11 @@ test('the split square gives one button, and two on a shared edge', () => {
 
 test('each button has its own vibration, also on motors that are only on or off', () => {
   const ids = BUTTONS.map(b => b.at);
-  const felt = ids.map(at => JSON.stringify(onOff(PRESS[at])));
-  assert.equal(new Set(felt).size, ids.length);
+  const felt = ids.map(at => onOff(forMotor(PRESS[at])));
+  assert.equal(new Set(felt.map(String)).size, ids.length);
+  for (const f of felt) f.forEach((ms, i) => assert.ok(i % 2 ? ms >= 50 : ms >= 28, 'too short for an Android motor: ' + f));
+  const [punch, , kick] = felt;
+  assert.ok(kick[0] >= punch[0] * 1.8);
   for (const at of ids) {
     const p = PRESS[at];
     assert.ok(p.every(([, , strength]) => strength <= 0.75), at + ' is as strong as a hit');
@@ -143,5 +146,5 @@ test('a hit is stronger and longer than any button, and grows with its power', (
     assert.equal(p[0][2], 1);
     assert.equal(onOff(p).length, 1);       // one solid shake, no gaps
   }
-  for (const p of Object.values(PRESS)) assert.ok(onOff(p)[0] < onOff(light)[0]);
+  for (const p of Object.values(PRESS)) assert.ok(onOff(forMotor(p))[0] < onOff(light)[0]);
 });

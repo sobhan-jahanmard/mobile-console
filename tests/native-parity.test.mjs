@@ -56,6 +56,4 @@ test('both hosts play the same vibration patterns from the page', () => {
   assert.match(java, /@JavascriptInterface\s+public void haptic\(String/);
   assert.match(swift, /name: "haptic"/);
   assert.match(swift, /as\? \[\[Double\]\]/);
-  const tap = (src, re) => Number(src.match(re)[1]);
-  assert.equal(tap(java, /TAP_MS = (\d+)/), tap(swift, /tapMs = (\d+)/));
 });

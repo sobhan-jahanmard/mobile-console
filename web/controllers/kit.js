@@ -19,9 +19,20 @@ export function haptic(pattern = TICK, strong = false) {
   const now = performance.now();
   if (!strong && now < strongUntil) return;
   if (strong) { const [start, length] = pattern[pattern.length - 1]; strongUntil = now + start + length; }
-  if (window.AndroidBridge) window.AndroidBridge.haptic(JSON.stringify(pattern));
-  else if (window.webkit?.messageHandlers?.haptic) window.webkit.messageHandlers.haptic.postMessage(pattern);
-  else navigator.vibrate?.(onOff(pattern));
+  if (window.webkit?.messageHandlers?.haptic) { window.webkit.messageHandlers.haptic.postMessage(pattern); return; }
+  const felt = strong ? pattern : forMotor(pattern);
+  if (window.AndroidBridge) window.AndroidBridge.haptic(JSON.stringify(felt));
+  else navigator.vibrate?.(onOff(felt));
+}
+// Button ticks for Android. Its motors need time to start: 12 ms is not felt at all, 28 ms is. So every part gets
+// longer (12 -> 28, 28 -> 56) and no weaker than 0.6, and the pauses between them stay the same.
+export function forMotor(pattern) {
+  let shift = 0;
+  return pattern.map(([start, length, strength, sharpness]) => {
+    const long = Math.min(90, Math.round(8 + length * 1.7)), at = start + shift;
+    shift += long - length;
+    return [at, long, Math.max(0.6, strength), sharpness];
+  });
 }
 // [on, off, on, …] for navigator.vibrate; parts that touch become one
 export function onOff(pattern) {

@@ -105,7 +105,7 @@ try {
       await b.mouse.up();
       assert.ok(stick.x > 0.95 && Math.abs(stick.y) < 0.1, 'stick right: ' + JSON.stringify(stick));
     }
-    for (const want of [[12], [12, 52, 12], [70], [12, 50, 12, 50, 12], [18]])
+    for (const want of [[28], [28, 52, 28], [90], [28, 50, 28, 50, 28], [39]])
       assert.ok(feels.includes(JSON.stringify(want)), 'no button vibration ' + want + ' in ' + feels);
     // The host walks up and punches the guest, who does nothing: one long shake on the guest's phone.
     feels.length = 0;

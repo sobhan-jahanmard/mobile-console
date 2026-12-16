@@ -23,6 +23,7 @@ The pad is landscape however the phone is held. When the screen is upright (not 
 
 - Keep button ticks short and weaker than 0.75. Full strength and long vibration mean "you were hit" (`strong`), and button ticks never cut that short.
 - Make patterns differ in length or number of taps, not only in strength, with at least 50 ms between taps. Cheap motors and browsers cannot change strength.
+- Write lengths for iPhone. `forMotor` in `kit.js` makes button ticks longer on Android, where a motor needs about 28 ms to be felt.
 - The apps play the full pattern (`Haptics.java`, `Haptics.swift`). A guest in an Android browser gets on/off only. A guest in Safari on iPhone gets nothing: Safari has no vibration for web pages.
 
 ## Adding a controller for a game
