@@ -9,6 +9,7 @@
 //   ←+۲ ضربه‌ی از بالا (نشسته دفاع نمی‌شه) ، →+۴ لگد پیش‌رونده
 //   رشته‌ها: ۱،۱،۲ · ۲،۱،۴ · ۳،۴ · ←+۲،۲ (آپرکات)  — هر رشته‌ای که نشست یا دفاع شد با حرکت ویژه کنسل می‌شه
 //   ویژه‌ها: ←→+۱ پرتابه ، ↓→+۲ حرکت امضا ، ↓←+۳ تله‌پورت (آتشبان)
+//   فقط آتشبان: ←→+۲ هجوم با شمشیر ، ↓←+۱ زنجیر (حریف رو می‌کشه جلو) ، ↓→+۱ آتش کف دست ، ↓→+۴ ستون آتش
 //   R1 نگه دار + ویژه = نسخه‌ی قوی (EX، یک خونه انرژی) ، L1+R1 با هم = ضربه‌ی نهایی (دو خونه انرژی)
 //   →→ دَش ، ←← جاخالی به عقب ، L1 یا ۱+۳ = پرتاب (دفاع رو می‌شکنه)
 
@@ -30,6 +31,7 @@ const HIST = 24;            // تاریخچه‌ی جهت‌ها برای تشخ
 const MOTION_WIN = 20;      // دسته‌ی لمسی دقیق نیست: پنجره‌ی بلندتر از دسته‌ی واقعی
 const METER_MAX = 200, BAR = 100;
 const JUGGLE_MAX = 5;
+const DRAG = 0.86;          // کم شدن سرعت در هر فریم بعد از ضربه
 
 // ---------------- حرکات ----------------
 // s: شروع ، a: فعال ، r: برگشت (فریم) · h: ارتفاع ضربه — high (از روی نشسته رد می‌شه) ، mid ،
@@ -88,6 +90,10 @@ export const CHARS = {
       { motion: 'BF', btn: FP, move: 'special' },
       { motion: 'DF', btn: BP, move: 'sig' },
       { motion: 'DB', btn: FK, move: 'tele' },
+      { motion: 'DB', btn: FP, move: 'lash' },
+      { motion: 'DF', btn: FP, move: 'palm' },
+      { motion: 'DF', btn: BK, move: 'pillar' },
+      { motion: 'BF', btn: BP, move: 'comet' },
     ],
     moves: {
       special:  { s: 14, a: 1, r: 22, proj: 'fireball' },
@@ -99,6 +105,18 @@ export const CHARS = {
       tele:     { s: 20, a: 5, r: 18, dmg: 10, reach: [0, 1.05], h: 'mid', hs: 0, bs: 16, push: 1.2, kd: 'knock', inv: [0, 17], tele: 13, heavy: true },
       teleEX:   { s: 16, a: 5, r: 14, dmg: 13, reach: [0, 1.1], h: 'mid', hs: 0, bs: 16, push: 0.6, kd: 'launch', inv: [0, 15], tele: 10, cost: BAR, ex: true, heavy: true },
       ult:      { s: 12, a: 34, r: 28, ult: 'rush', cost: 2 * BAR, inv: [0, 18] },
+      // زنجیر گداخته: کم‌کم جلو می‌ره و حریف رو می‌کشه تا دم مشت. اگه دفاع بشه یا خطا بره، برگشتش خیلی کنده
+      lash:     { s: 14, a: 9,  r: 32, dmg: 6,  reach: [0.2, 2.8], h: 'high', hs: 40, bs: 14, push: 0, cast: true, grow: true, pull: 0.85 },
+      // شعله‌ی پیوسته از کف دست
+      palm:     { s: 16, a: 14, r: 24, dmg: 10, reach: [0.2, 2.3], h: 'mid', hs: 22, bs: 15, push: 1.5, cast: true, fire: true, chip: 2, heavy: true },
+      // ستون آتش که زیر پای حریف از زمین درمیاد
+      pillar:   { s: 22, a: 10, r: 26, dmg: 10, reach: [0.2, 2.5], h: 'mid', hs: 0,  bs: 16, push: 0.3, kd: 'launch', cast: true, fire: true, chip: 2, heavy: true },
+      // هجوم: از فریم vxFrom می‌دوه و با شمشیر می‌بره
+      comet:    { s: 17, a: 6,  r: 26, dmg: 12, reach: [0.2, 1.5], h: 'mid', hs: 0,  bs: 14, push: 1.4, kd: 'knock', vx: 7, vxFrom: 7, fire: true, heavy: true },
+      // ضربه‌های شمشیر پهن: بلندتر از مشت‌های معمولی
+      hammer:   { ...COMMON.hammer, reach: [0.2, 1.4], fire: true },
+      bupper:   { ...COMMON.bupper, reach: [0.15, 1.2], fire: true },
+      dashatk:  { ...COMMON.dashatk, reach: [0.2, 1.4], fire: true },
     },
   },
 };
@@ -208,10 +226,10 @@ export function createSim({ players }) {
     } else if (mv.tele) {
       addFx('vanish', f.x, 1.0, { ch: f.ch });
       events.push({ type: 'tele', id: f.id, ch: f.ch });
-    } else if (mv.proj) {
+    } else if (mv.proj || mv.cast) {
       events.push({ type: 'cast', id: f.id, ch: f.ch, ex: f.ex });
     } else if (!mv.parry) {
-      events.push({ type: 'swing', id: f.id, heavy: !!(mv.heavy || mv.kd), ch: f.ch, fire: !!mv.rise });
+      events.push({ type: 'swing', id: f.id, heavy: !!(mv.heavy || mv.kd), ch: f.ch, fire: !!(mv.rise || mv.fire) });
     }
     return true;
   }
@@ -301,7 +319,9 @@ export function createSim({ players }) {
     if (f.t < mv.s || f.t >= mv.s + mv.a) return;
     const d = other(f);
     const rel = (d.x - f.x) * f.face;
-    if (rel + BODY_R < mv.reach[0] || rel - BODY_R > mv.reach[1]) return;
+    // زنجیر: هر فریم کمی دورتر می‌رسه
+    const far = mv.grow ? mv.reach[1] * (0.35 + 0.65 * (f.t - mv.s + 1) / mv.a) : mv.reach[1];
+    if (rel + BODY_R < mv.reach[0] || rel - BODY_R > far) return;
     if (mv.throw) {
       // پرتاب: فقط روی حریفی که روی زمینه و گیج یا تو هوا نیست
       if (!grounded(d) || invulnerable(d) || ['hit', 'fly', 'frozen', 'bstun', 'cbstun'].indexOf(d.st) >= 0) return;
@@ -332,11 +352,16 @@ export function createSim({ players }) {
     } else {
       const power = (mv.dmg || 8) / 12;
       applyHit(f, d, mv, { power });
-      addFx(mv.kd || mv.dmg >= 12 ? 'heavy' : 'hit', sx, y, { ch: f.ch, fire: f.ch === 'ember' && (mv.rise || f.mv === 'counter') });
-      events.push({ type: 'hit', ids: [d.id], power, heavy: !!(mv.heavy || mv.kd), fire: f.ch === 'ember' && !!(mv.rise || mv.tele) });
+      addFx(mv.kd || mv.dmg >= 12 ? 'heavy' : 'hit', sx, y, { ch: f.ch, fire: f.ch === 'ember' && !!(mv.rise || mv.fire) });
+      events.push({ type: 'hit', ids: [d.id], power, heavy: !!(mv.heavy || mv.kd), fire: f.ch === 'ember' && !!(mv.rise || mv.tele || mv.fire) });
       events.push({ type: 'hit', ids: [f.id], power: power * 0.25, echo: true });
       freeze = mv.heavy || mv.kd ? 8 : 5;
       if (f.mv === 'counter' && f.counterEx) { d.stun = 0; }
+      // کشیدن با زنجیر: سرعتی که با اصطکاک حالت «hit» دقیقاً جلوی مشت تموم بشه
+      if (mv.pull && d.st === 'hit') {
+        d.vx = -f.face * Math.max(0, Math.abs(d.x - f.x) - mv.pull) * FPS * (1 - DRAG) / DRAG;
+        popText(f, 'گرفتمت!', '#ffae54');
+      }
       if (d.st === 'ko') onKO(d);
     }
   }
@@ -551,7 +576,8 @@ export function createSim({ players }) {
     } else if (f.st === 'atk') {
       const mv = moveOf(f, f.mv);
       if (mv.proj && f.t === mv.s) spawnProj(f, mv.proj);
-      if (mv.vx && f.t >= mv.s && f.t < mv.s + mv.a) f.vx = f.face * mv.vx;
+      if (mv.vx && f.t >= (mv.vxFrom || mv.s) && f.t < mv.s + mv.a && !(mv.vxFrom && f.hitDone)) f.vx = f.face * mv.vx;
+      else if (mv.vxFrom) f.vx *= 0.8;          // هجوم بعد از ضربه ترمز می‌کنه
       if (mv.rise && f.t === mv.s) { f.vy = mv.vy; f.y = 0.01; }
       if (mv.tele) {
         f.hidden = f.t >= 4 && f.t < mv.tele;
@@ -654,7 +680,7 @@ export function createSim({ players }) {
         if (f.st === 'jump') { setState(f, 'idle'); events.push({ type: 'land', id: f.id }); }
       }
     } else if (['hit', 'bstun', 'cbstun', 'down', 'ko', 'land'].indexOf(f.st) >= 0) {
-      f.vx *= 0.86;
+      f.vx *= DRAG;
     }
     f.x += f.vx * dt;
     if (Math.abs(f.x) > WALL) {

@@ -1,0 +1,1 @@
+{"torch": {"cols": 8, "rows": 8, "frames": 64, "w": 154, "h": 224, "top": 0.1613, "loop": true}, "line": {"cols": 4, "rows": 10, "frames": 40, "w": 256, "h": 122, "top": 0.104, "loop": true}, "jet": {"cols": 6, "rows": 8, "frames": 48, "w": 224, "h": 112, "top": 0.176, "loop": false}}

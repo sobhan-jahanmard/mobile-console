@@ -51,6 +51,52 @@ test('back, forward + 1 = projectile', () => {
   assert.deepEqual(m, ['special']);
 });
 
+test('ember: chain, palm fire, pillar and blade rush have their own inputs', () => {
+  const cases = [[[D, DB, B], BTN.FP, 'lash'], [[D, DF, F], BTN.FP, 'palm'], [[D, DF, F], BTN.BK, 'pillar'], [[B, N, F], BTN.BP, 'comet']];
+  for (const [[p, q, r], b, want] of cases) {
+    assert.deepEqual(run(fight(), [[p, 4], [q, 2], [r, 2], [btn(r, b), 2], [N, 60]]), [want]);
+    assert.notDeepEqual(run(fight('frost', 'ember'), [[p, 4], [q, 2], [r, 2], [btn(r, b), 2], [N, 60]]), [want]);
+  }
+});
+
+test('the chain pulls the opponent in front of the fist', () => {
+  const sim = fight();
+  for (let i = 0; i < 60 && Math.abs(sim.snapshot().p[0].x - sim.snapshot().p[1].x) > 2.4; i++) sim.step(1 / 60, { a: F });
+  run(sim, [[N, 6], [D, 4], [DB, 2], [B, 1], [btn(B, BTN.FP), 2], [N, 48]]);
+  const [a, b] = sim.snapshot().p;
+  const gap = Math.abs(a.x - b.x);
+  assert.equal(b.st, 'hit');
+  assert.ok(b.hp < 100 && gap > 0.65 && gap < 1.0, `gap=${gap} hp=${b.hp}`);
+});
+
+test('a blocked chain does not pull', () => {
+  const sim = fight();
+  for (let i = 0; i < 60 && Math.abs(sim.snapshot().p[0].x - sim.snapshot().p[1].x) > 2.4; i++) sim.step(1 / 60, { a: F });
+  run(sim, [[N, 6], [D, 4], [DB, 2], [B, 1], [btn(B, BTN.FP), 2], [N, 48]], btn(N, BTN.BLOCK));
+  const [a, b] = sim.snapshot().p;
+  assert.ok(Math.abs(a.x - b.x) > 2 && b.hp === 100);
+});
+
+test('the blade rush stops after the hit and stays on its own side', () => {
+  const sim = fight();
+  run(sim, [[B, 4], [N, 1], [F, 3], [btn(F, BTN.BP), 2], [N, 60]]);
+  const [a, b] = sim.snapshot().p;
+  assert.ok(b.hp < 100 && a.x < b.x, `a=${a.x} b=${b.x} hp=${b.hp}`);
+});
+
+test('every ember move has an Azar clip and the clip files are complete', async () => {
+  const fs = await import('node:fs');
+  const dir = new URL('../web/games/duel/', import.meta.url);
+  const anim = JSON.parse(fs.readFileSync(new URL('models/azar/azar_anim.json', dir), 'utf8'));
+  const src = fs.readFileSync(new URL('azar.js', dir), 'utf8');
+  const used = new Set([...src.matchAll(/'((?:mv|df|n|ar|ct|cs|sp|th|rx|ul)\d\d[a-z]?_[a-z_]+)'/g)].map((m) => m[1]).filter((n) => n !== 'sp04_hearth_'));
+  assert.ok(used.size > 30);
+  for (const n of used) assert.ok(anim.clips[n], `missing clip ${n}`);
+  const bytes = anim.tracks.s.offset + anim.frames * anim.tracks.s.nodes.length * 3 * 2;
+  assert.equal(fs.statSync(new URL('models/azar/azar_anim.bin', dir)).size, bytes);
+  for (const f of ['azar.glb', 'fire.json', 'fire_torch.jpg', 'fire_line.jpg', 'fire_jet.jpg']) assert.ok(fs.existsSync(new URL('models/azar/' + f, dir)), f);
+});
+
 test('down, forward + 2 = rising flame, down + 2 alone = uppercut', () => {
   let sim = fight();
   assert.deepEqual(run(sim, [[D, 4], [DF, 2], [F, 2], [btn(F, BTN.BP), 2], [N, 50]]), ['sig']);

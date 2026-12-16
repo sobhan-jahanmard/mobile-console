@@ -200,6 +200,8 @@ form button { height:46px; width:45%; border-radius:12px; }
 #moves dl { margin:0; display:grid; grid-template-columns:1fr auto; gap:0 10px; align-items:baseline; line-height:1.32; }
 #moves dt { font-size:clamp(10px,1.3vh + .4vw,15px); color:#dbe1ec; }
 #moves dt.g { grid-column:1/-1; color:var(--muted); font-size:clamp(9px,1.1vh + .3vw,13px); margin-top:2px; border-bottom:1px solid #ffffff1a; }
+/* آتشبان ۱۰ حرکت ویژه داره: روی گوشی کوتاه خط‌ها فشرده‌تر */
+@media (orientation:landscape) and (max-height:430px) { #moves { padding:4px 12px; } #moves h2 { font-size:12px; margin:0; } #moves dl { line-height:1.14; } #moves dt.g { margin-top:0; } }
 #moves dd { margin:0; font:800 clamp(10px,1.3vh + .45vw,16px) system-ui; color:var(--lime); white-space:nowrap; unicode-bidi:isolate; }
 .with-moves .center { display:none; }
 @media (orientation:portrait) {

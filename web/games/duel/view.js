@@ -7,9 +7,12 @@ import { moveData } from './sim.js';
 // صدای بازی هم از همین ماژول در دسترس میزبانه (host.js فقط view.js رو import می‌کنه)
 export { createAudio } from './audio.js';
 import { buildArena, ARENA_DIR } from './arena.js';
+import { createFire } from './fire.js';
+import { loadAzar, createAzarFactory } from './azar.js';
 
 let loading = null;
 let MODELS = null;
+let AZAR = null;    // مدل و حرکت‌های آتشبان (azar.js)؛ اگه بار نشد، مدل قبلی (SKINNED) جاش میاد
 let ARENA = null;   // { meta, glb } میدان ساخته‌شده در Blender
 // مدل پوست‌دار (skinned) برای بعضی شخصیت‌ها؛ اگه نبود یا بار نشد، همون مدل قطعه‌ای قبلی استفاده می‌شه
 const SKINNED_SRC = { ember: '/games/duel/models/ninja/' };
@@ -25,14 +28,15 @@ function loadScript(src) {
 export function preload() {
   if (!loading) loading = (async () => {
     const models = fetch('/games/duel/models/fighters.json').then((r) => r.json());
-    const skinned = Object.entries(SKINNED_SRC).map(async ([ch, dir]) => {
+    const loadSkinned = () => Promise.all(Object.entries(SKINNED_SRC).map(async ([ch, dir]) => {
       try {
         const meta = await fetch(dir + 'ninja.json').then((r) => r.json());
         const bin = await fetch(dir + 'ninja.bin').then((r) => r.arrayBuffer());
         if (!bin.byteLength) throw new Error('Empty mesh');
         SKINNED[ch] = { meta, bin, dir };
       } catch (e) { console.warn('skinned model', ch, e); }
-    });
+    }));
+    const azar = loadAzar().then((d) => { AZAR = d; }, (e) => { console.warn('azar', e); return loadSkinned(); });
     const arena = Promise.all([
       fetch(ARENA_DIR + 'arena.json').then((r) => r.json()),
       fetch(ARENA_DIR + 'arena.glb').then((r) => { if (!r.ok) throw new Error('arena.glb ' + r.status); return r.arrayBuffer(); }),
@@ -43,9 +47,12 @@ export function preload() {
       try { await loadScript('/vendor/babylon.gltf2.js'); } catch (e) { console.warn(e); }
     }
     MODELS = await models;
-    await Promise.all(skinned);
+    await azar;
     await arena;
-    if (!window.BABYLON.SceneLoader.IsPluginForExtensionAvailable('.glb')) ARENA = null;
+    if (!window.BABYLON.SceneLoader.IsPluginForExtensionAvailable('.glb')) {
+      ARENA = null;
+      if (AZAR) { AZAR = null; await loadSkinned(); }
+    }
   })();
   return loading.catch(error => { loading = null; throw error; });
 }
@@ -355,6 +362,17 @@ function makeSkinnedMesh(scene, B, ch, skin, N, pivot, mats, look, shadow) {
   return mesh;
 }
 
+// قالب یخ (وقتی یخ زده)
+function makeIceBlock(scene, B, outer) {
+  const mat = new B.StandardMaterial('iceBlock', scene);
+  mat.diffuseColor = new B.Color3(0.6, 0.85, 1); mat.emissiveColor = new B.Color3(0.2, 0.45, 0.65);
+  mat.specularColor = new B.Color3(1, 1, 1); mat.specularPower = 96; mat.alpha = 0.5;
+  const m = B.MeshBuilder.CreateIcoSphere('iceBlock', { radius: 0.6, subdivisions: 1, flat: true }, scene);
+  m.material = mat; m.parent = outer; m.position.y = 0.95; m.scaling.set(0.72, 1.55, 0.72);
+  m.setEnabled(false); m.isPickable = false;
+  return m;
+}
+
 // ---------------- ساخت کاراکتر از مدل Blender ----------------
 function makeFighter(scene, B, ch, shadow, spark) {
   const look = LOOK[ch];
@@ -447,13 +465,7 @@ function makeFighter(scene, B, ch, shadow, spark) {
     auras.push(ps);
   }
 
-  // قالب یخ (وقتی یخ زده)
-  const iceMat = new B.StandardMaterial('iceBlock', scene);
-  iceMat.diffuseColor = new B.Color3(0.6, 0.85, 1); iceMat.emissiveColor = new B.Color3(0.2, 0.45, 0.65);
-  iceMat.specularColor = new B.Color3(1, 1, 1); iceMat.specularPower = 96; iceMat.alpha = 0.5;
-  const iceBlock = B.MeshBuilder.CreateIcoSphere('iceBlock', { radius: 0.6, subdivisions: 1, flat: true }, scene);
-  iceBlock.material = iceMat; iceBlock.parent = outer; iceBlock.position.y = 0.95; iceBlock.scaling.set(0.72, 1.55, 0.72);
-  iceBlock.setEnabled(false); iceBlock.isPickable = false;
+  const iceBlock = makeIceBlock(scene, B, outer);
 
   const lit = ['suit', 'armor', 'armor2', 'trim', 'cloth', 'skin'].map((k) => mats[k]).filter((m) => m && m.emissiveFresnelParameters);
   const overlaid = meshes.filter((m) => m.material && m.material.getClassName() === 'PBRMaterial');
@@ -554,14 +566,15 @@ function makeFighter(scene, B, ch, shadow, spark) {
       const rate = hidden ? 0 : hot ? (fire ? 220 : 120) : frozen || s.st === 'ko' ? 0 : (fire ? 28 : 16);
       for (const a of auras) a.emitRate = rate;
     },
+    release() { this.dispose(); },
     dispose() {
       for (const a of auras) a.dispose();
+      iceBlock.material.dispose();
       for (const m of meshes) if (m.skeleton) m.skeleton.dispose();
       if (mats.skin) { mats.skin.dispose(false, true); delete mats.skin; }
       outer.getChildMeshes().forEach((m) => m.dispose());
       outer.dispose();
       for (const k in mats) mats[k].dispose();
-      iceMat.dispose();
     },
   };
 }
@@ -795,6 +808,11 @@ export function createView(canvas, opts = {}) {
 
   }
 
+  // آتش و مدل آتشبان
+  const fire = AZAR ? createFire(B, scene, AZAR.fire) : null;
+  const azars = AZAR ? createAzarFactory(B, scene, AZAR, fire, { shadow: ARENA ? null : shadow, ice: (o) => makeIceBlock(scene, B, o) }) : null;
+  if (fire && arena) arena.reflect(fire.meshes);
+
   // ---- پله‌های کیفیت (برای GPU گوشی). میزبان وقتی استریم عقب می‌افته اول کیفیت رو کم می‌کنه، بعد نرخ فریم ----
   // 3: کامل (MSAA×4، bloom، بازتاب زمین) · 2: FXAA، بازتاب با تاری کمتر · 1: بدون بازتاب و bloom · 0: بدون پس‌پردازش
   const QKEY = 'mc.q3.duel';   // نسخه‌ی ۳: کیفیت‌هایی که منطق قبلی بی‌دلیل کم کرده بود برمی‌گردن
@@ -813,11 +831,13 @@ export function createView(canvas, opts = {}) {
       ipc.exposure = 1.2; ipc.contrast = 1.18;
       if (on !== ppOn) {
         ppOn = on;
-        if (on) scene.postProcessRenderPipelineManager.attachCamerasToRenderPipeline('pp', cam);
-        else scene.postProcessRenderPipelineManager.detachCamerasFromRenderPipeline('pp', cam);
+        // روشن کردن دوباره‌ی جلوه‌ها گاهی خودش pipeline رو وصل می‌کنه
+        if (on && !cam._postProcesses.some(Boolean)) scene.postProcessRenderPipelineManager.attachCamerasToRenderPipeline('pp', cam);
+        else if (!on) scene.postProcessRenderPipelineManager.detachCamerasFromRenderPipeline('pp', cam);
       }
     }
     if (arena) arena.setMirror(q >= 3 ? 2 : q >= 2 ? 1 : 0);
+    if (fire) { fire.setLinear(!!pp && q >= 1); fire.setLights(q >= 1); }
   }
   if (ARENA) {
     const saved = parseInt(localStorage.getItem(QKEY), 10);
@@ -862,6 +882,7 @@ export function createView(canvas, opts = {}) {
     const flashM = B.MeshBuilder.CreatePlane('flash' + i, { size: 0.6 }, scene);
     const fm = new B.StandardMaterial('flashM' + i, scene);
     fm.emissiveTexture = spark; fm.opacityTexture = spark; fm.disableLighting = true; fm.backFaceCulling = false;
+    fm.fogEnabled = false;   // مه روی سطح جمع‌شونده یه دایره‌ی خاکستری می‌ساخت
     fm.alphaMode = B.Engine.ALPHA_ADD;
     flashM.material = fm; flashM.isVisible = false; flashM.billboardMode = B.Mesh.BILLBOARDMODE_ALL;
     bursts.push({ ps, flash: flashM, fm, life: 0, size: 1 });
@@ -948,6 +969,13 @@ export function createView(canvas, opts = {}) {
 
   const fighters = [];
   let chars = '';
+  const makeOne = (ch) => (ch === 'ember' && azars && azars.loaded() ? azars.get() : makeFighter(scene, B, ch, shadow, spark));
+  function setFighters(list) {
+    for (const f of fighters) { if (arena) arena.unreflect(f.outer.getChildMeshes()); f.release(); }
+    fighters.length = 0;
+    for (const ch of list) fighters.push(makeOne(ch));
+    if (arena) for (const f of fighters) arena.reflect(f.outer.getChildMeshes());
+  }
   // سایه‌ی نرم زیر پای هر مبارز (زمین میدان نورش پخته شده و سایه‌ی زنده نمی‌گیره)
   const blobs = [];
   if (ARENA) {
@@ -1095,13 +1123,11 @@ export function createView(canvas, opts = {}) {
 
     const charKey = s.p.map((p) => p.ch).join();
     if (charKey !== chars) {
-      for (const f of fighters) { if (arena) arena.unreflect(f.outer.getChildMeshes()); f.dispose(); }
-      fighters.length = 0;
       chars = charKey;
-      for (const p of s.p) fighters.push(makeFighter(scene, B, p.ch, shadow, spark));
-      if (arena) for (const f of fighters) arena.reflect(f.outer.getChildMeshes());
+      setFighters(s.p.map((p) => p.ch));
     }
-    s.p.forEach((p, i) => fighters[i].update(p, now, dtFrames, s.p[1 - i]));
+    if (fire) fire.begin(dtFrames / 60, cam.position);
+    s.p.forEach((p, i) => fighters[i].update(p, now, dtFrames, s.p[1 - i], s.cin, i));
     blobs.forEach((b, i) => {
       const p = s.p[i];
       const k = clamp(1 - p.y * 0.35, 0.35, 1);
@@ -1115,6 +1141,7 @@ export function createView(canvas, opts = {}) {
     for (const f of s.fx) {
       if (f.n <= lastFx) continue;
       const iceAtk = f.ch === 'frost';
+      if (fire && f.fire && (f.k === 'hit' || f.k === 'heavy')) fire.puff(f.x, f.y, f.k === 'heavy' ? 0.85 : 0.6);
       switch (f.k) {
         case 'hit': spawnBurst(f.fire ? 'fire' : iceAtk ? 'hitIce' : 'hit', f.x, f.y); break;
         case 'heavy': spawnBurst(f.fire ? 'fire' : iceAtk ? 'heavyIce' : 'heavy', f.x, f.y); break;
@@ -1128,7 +1155,7 @@ export function createView(canvas, opts = {}) {
           break;
         }
         case 'spikes': spikeT = 0; spikeX = f.x; spikeDir = f.dir || 1; break;
-        case 'vanish': case 'appear': spawnBurst('flame', f.x, f.y); break;
+        case 'vanish': case 'appear': spawnBurst('flame', f.x, f.y); if (fire) fire.puff(f.x, f.y, 1); break;
         case 'dust': spawnBurst('dust', f.x, 0.08); break;
       }
     }
@@ -1177,7 +1204,7 @@ export function createView(canvas, opts = {}) {
       const ice = pr.k.indexOf('shard') === 0, ex = pr.k.indexOf('EX') > 0;
       if (o.type !== pr.k) {
         o.type = pr.k;
-        o.shard.setEnabled(ice); o.fireball.setEnabled(!ice);
+        o.shard.setEnabled(ice); o.fireball.setEnabled(!ice && !fire);
         const c = ice ? new B.Color3(0.45, 0.85, 1) : new B.Color3(1, 0.45, 0.08);
         o.h.material.emissiveColor = c;
         o.trail.color1 = new B.Color4(c.r, c.g, c.b, 1); o.trail.color2 = new B.Color4(1, 1, 1, 0.7);
@@ -1190,7 +1217,9 @@ export function createView(canvas, opts = {}) {
       o.shard.rotation.x = now * 12;
       o.shard.scaling.x = 2.6 * pr.f;
       if (!ice) o.fireball.scaling.setAll(1 + Math.sin(now * 35) * 0.1);
+      if (!ice && fire) fire.fireball(pr.x, pr.y, pr.f, ex, pr.a);
     });
+    if (fire) fire.end();
 
     // ---- نورها: تاریک شدن صحنه موقع ضربه‌ی نهایی ----
     const dim = s.cin || s.zm > 0.6 ? 0.35 : 1;
@@ -1284,6 +1313,30 @@ export function createView(canvas, opts = {}) {
     engine.endFrame();
   }
 
+  // ---------- گرم کردن ----------
+  // اولین باری که یه ماده کشیده می‌شه شیدرش کامپایل می‌شه (روی گوشی تا چند ثانیه). قبل از شروع مسابقه
+  // هر دو مبارز چند بار در صحنه‌ی پنهان کشیده می‌شن تا کسی وسط راند اول غیب نباشه.
+  let closed = false;
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  let stop = false;                                // صحنه بسته شد یا مسابقه‌ی واقعی شروع شد
+  async function warmUp() {
+    if (arena) await arena.ready.catch(() => {});
+    if (azars) await azars.ready.catch((e) => console.warn('azar model', e));
+    if (stop) return;
+    const t0 = performance.now();
+    const p = (ch, x, f) => ({ ch, x, y: 0, f, st: 'intro', t: 30, mv: null, hp: 100, m: 0, s: 0, cb: 0, fl: 0, n: '', c: '#fff' });
+    const snap = { ph: 'fight', pt: 0, p: [p('ember', -1, 1), p('frost', 1, -1)], pr: [], fx: [], tm: 90, sk: 0, zm: 0, msg: '', sub: '' };
+    // fl: رنگ پوشش لحظه‌ی ضربه هم شیدر خودش رو داره
+    const settle = async (limit) => {
+      do { snap.p[0].fl = snap.p[1].fl ^= 1; render(snap); await wait(60); } while (!stop && performance.now() - t0 < limit && !scene.isReady());
+      if (!stop) { render(snap); snap.p[0].fl = snap.p[1].fl = 0; render(snap); }
+    };
+    await settle(12000);
+    // شیدرهای کمترین کیفیت هم از قبل ساخته بشن تا اگه وسط مسابقه کیفیت کم شد، کسی غیب نشه
+    if (!stop && ARENA && quality > 0) { const q = quality; applyQuality(0); await settle(16000); if (!closed) applyQuality(q); }
+    console.log('duel warm-up', Math.round(performance.now() - t0), 'ms');
+  }
+
   const codeColorOn = new B.Color4(1, 1, 1, 1), codeColorOff = new B.Color4(0, 0, 0, 1);
   function drawCode(n) {
     const rects = frameCodeRects(n, W, H);
@@ -1295,11 +1348,12 @@ export function createView(canvas, opts = {}) {
   }
 
   return {
-    render,
+    render(s) { stop = true; render(s); },
+    ready: warmUp().catch((e) => console.warn('warm-up', e)),
     drawCode,
     quality: () => (ARENA ? quality : -1),
     lowerQuality: () => setQuality(quality - 1),
     raiseQuality: () => setQuality(quality + 1),
-    destroy() { scene.dispose(); engine.dispose(); },
+    destroy() { stop = closed = true; scene.dispose(); engine.dispose(); },
   };
 }

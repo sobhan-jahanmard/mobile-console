@@ -141,6 +141,8 @@ function ensureStreamView(id) {
     const r = RESOLUTIONS[S.res];
     const c = newCanvas();
     streamView = mod.createView(c, { width: r.w, height: r.h });
+    // صبر تا مدل‌ها و شیدرها آماده بشن (صفحه‌ی «در حال بارگذاری»)، ولی نه بیشتر از ۲۰ ثانیه
+    if (streamView.ready) await Promise.race([streamView.ready, new Promise((r) => setTimeout(r, 20000))]);
     streamViewId = id;
     if (streamAudio) { streamAudio.destroy(); streamAudio = null; }
     if (mod.createAudio) {

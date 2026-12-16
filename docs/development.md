@@ -23,7 +23,7 @@ Rules for a change:
 
 ## Current baseline
 
-Consolak 0.8.0 (build 800) on both iOS and Android. The host runs the server and simulation in one app. The WebView opens `/host` automatically. A TV browser opens `/tv`, and the QR code opens `/` on each guest phone. The UI is Persian and right-to-left. Physical left and right, including side selection, remain screen-relative.
+Consolak 0.9.0 (build 900) on both iOS and Android. The host runs the server and simulation in one app. The WebView opens `/host` automatically. A TV browser opens `/tv`, and the QR code opens `/` on each guest phone. The UI is Persian and right-to-left. Physical left and right, including side selection, remain screen-relative.
 
 The room supports the host plus three guests. Clash of Elements uses two active seats. The host may watch while two guests play. Use the live address displayed by the app. The screenshots below are examples from a Samsung A32 and a Chromium TV client.
 
@@ -136,7 +136,7 @@ $env:MC_URL = Read-Host "Phone URL including http and port"
 try { npm run test:console } finally { Remove-Item Env:MC_URL }
 ```
 
-## Duel art: arena and Ember model
+## Duel art: arena, Azar and the old Ember model
 
 Both are built headless in Blender 5.2 (no GUI). Outputs are committed; the sources are only needed to rebuild.
 
@@ -144,7 +144,13 @@ Both are built headless in Blender 5.2 (no GUI). Outputs are committed; the sour
   - `blender -b --factory-startup -P tools/blender/build_arena.py -- <assets> <out> preview 32` renders `preview.png` from the game camera.
   - `... -- <assets> <out> bake 128` bakes lightmaps (about 6 min on CPU) and writes `arena.glb`, `arena.json` and `lm_*.jpg`. Copy them to `web/games/duel/models/arena/`. The tiled textures in `tex/` are the Poly Haven maps resized to 1024 (floor 2048).
   - At runtime `web/games/duel/arena.js` shows floor and walls as tiled texture × baked lightmap (UV2), and props and background fully baked and unlit. It adds a wet-floor mirror, fire particles, two point lights for the fighters and an env probe for PBR metal.
-- **Ember** (yellow fire ninja): `art/ninja_fire/v2/build_ninja_fire_v2.py -- <out> --ember2` builds the hair, yellow tunic, silver armour and gold trim variant. Then run `art/ninja_fire/game/make_game_ready.py -- <out> 24000 2048` on its `ninja_fire_v2_apose.blend` and `fit_to_duel.py` on the low-poly blend. The last step writes `ninja.json`, `ninja.bin` and the basecolor, emissive, normal and ORM maps, which go to `web/games/duel/models/ninja/`. `art/` is not committed.
+- **Azar** (the fire fighter `ember`, since 0.9.0): model, 98-bone skeleton, 95 moves and simulated fire made in `art/azar/` (not committed, only on the art PC). `phone/azar.glb` comes from `build_phone.py` + `pack_glb.py`; then `<blender>/5.2/python/bin/python art/azar/pack_game.py` writes `web/games/duel/models/azar/`:
+  - `azar.glb` (64k triangles, textures, no animation), `azar_anim.bin` + `.json` (every move as int16 frames, 30 per second) and the fire flipbooks `fire_*.jpg` + `fire.json`.
+  - `web/games/duel/azar.js` picks a clip for each `sim.js` state (`ATK` maps moves to clips), stretches it so the clip's hit frame falls on the move's active frames, drops the clip's root motion (the simulation moves the fighters) and blends between clips.
+  - `web/games/duel/fire.js` draws all flames of the scene in three draw calls and drives two point lights and the embers.
+  - `createView().ready` resolves after both fighters and every shader are warmed up; the host waits for it on the loading screen (20 s at most).
+  - If the files fail to load, the game falls back to the old Ember model below.
+- **Old Ember** (yellow fire ninja, fallback only): `art/ninja_fire/v2/build_ninja_fire_v2.py -- <out> --ember2` builds the hair, yellow tunic, silver armour and gold trim variant. Then run `art/ninja_fire/game/make_game_ready.py -- <out> 24000 2048` on its `ninja_fire_v2_apose.blend` and `fit_to_duel.py` on the low-poly blend. The last step writes `ninja.json`, `ninja.bin` and the basecolor, emissive, normal and ORM maps, which go to `web/games/duel/models/ninja/`. `art/` is not committed.
 
 ## Before handing off
 
