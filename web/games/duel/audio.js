@@ -100,7 +100,11 @@ export function createAudio({ monitor = false } = {}) {
   function startMusic() {
     if (music) return;
     const buf = buffers.get(MUSIC);
-    if (!buf) { ready.then(() => { if (!music && buffers.get(MUSIC) && wantMusic) startMusic(); }); return; }
+    if (!buf) {
+      buffers.delete(MUSIC);      // هنوز نیومده، یا بار قبل خطا داده: (دوباره) بگیر
+      load(MUSIC).then((b) => { if (b && wantMusic) startMusic(); });
+      return;
+    }
     music = ctx.createBufferSource();
     music.buffer = buf; music.loop = true;
     // MP3 اول فایل یه سکوت کوتاه (۱۱۰۵ نمونه) و آخرش پدینگ داره؛ بعضی دیکدرها (WebKit) نگهش می‌دارن
@@ -166,16 +170,23 @@ export function createAudio({ monitor = false } = {}) {
     }
   }
 
-  let paused = false;
+  let paused = false, resumedAt = 0;
+  // سیستم هم می‌تونه صدا رو نگه داره (تماس، قفل صفحه، رفتن به برنامه‌ی دیگه). حالتش روی iOS «interrupted» ـه
+  // نه «suspended»، و خودش همیشه برنمی‌گرده.
+  function keepRunning() {
+    if (paused || ctx.state === 'running' || ctx.state === 'closed' || performance.now() - resumedAt < 500) return;
+    resumedAt = performance.now();
+    ctx.resume().catch(() => {});
+  }
   return {
     track: dest ? dest.stream.getAudioTracks()[0] : null,
     ready,
     events(list) {
-      if (ctx.state === 'suspended' && !paused) ctx.resume().catch(() => {});
+      keepRunning();
       for (const e of list) onEvent(e);
     },
     setPaused(p) {
-      if (p === paused) return;
+      if (p === paused) { keepRunning(); return; }
       paused = p;
       (p ? ctx.suspend() : ctx.resume()).catch(() => {});
     },

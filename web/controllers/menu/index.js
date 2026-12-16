@@ -1,5 +1,5 @@
 // دسته‌ی منو: چهارجهته + تأیید/بازگشت و اسم بازیکن. زمینه مشکیه و وسط خالی می‌مونه؛
-// نوشته‌ی وسط فقط وقتی میاد که دکمه‌ای نیست (تماشاچی، در حال بارگذاری) و راهنما فقط در توقف.
+// نوشته‌ی وسط فقط وقتی میاد که دکمه‌ای نیست (تماشاچی، در حال بارگذاری، منتظر صدای تلویزیون) و راهنما فقط در توقف.
 import { haptic, icon, ICONS, listeners, tap } from '../kit.js';
 import { title } from '/shared/labels.js';
 import { drawCross } from './cross.js';
@@ -106,7 +106,8 @@ export function mount(root, { host = false, navigate, rename, toggleStats }) {
     screenName = s.screen;
     const seated = me.side !== null, paused = s.screen === 'paused';
     const watching = !seated && (['characters', 'ready', 'loading'].includes(s.screen) || paused && !host);
-    const busy = watching || s.screen === 'loading';
+    const busy = watching || s.screen === 'loading' || s.soundWait;
+    if (s.soundWait) help = '';
     $('nav').hidden = busy;
     root.querySelector('.center').hidden = !busy;
     root.classList.toggle('with-help', !!help);
@@ -122,8 +123,8 @@ export function mount(root, { host = false, navigate, rename, toggleStats }) {
     $('address').textContent = host && !s.tv && s.address ? s.address + '/tv' : '';
     root.classList.toggle('with-address', !!$('address').textContent);
     $('action').textContent = s.screen === 'ready' ? 'آماده' : 'تأیید';
-    $('title').textContent = watching ? 'تماشاچی' : title(s);
-    $('note').textContent = watching ? 'این دور را روی تلویزیون ببین' : '';
+    $('title').textContent = s.soundWait ? 'صدای تلویزیون خاموش است' : watching ? 'تماشاچی' : title(s);
+    $('note').textContent = s.soundWait ? 'دکمه‌ی OK ریموت تلویزیون را بزن تا بازی ادامه پیدا کند' : watching ? 'این دور را روی تلویزیون ببین' : '';
   }
   return { update, destroy: off };
 }

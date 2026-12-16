@@ -28,7 +28,7 @@ function onRtc(m) {
       onTrack: (stream, track) => {
         if (track && track.kind === 'audio') {
           if (aud.srcObject !== stream) aud.srcObject = stream;
-          playWithSound();
+          trySound();
           return;
         }
         if (vid.srcObject !== stream) vid.srcObject = stream;
@@ -41,37 +41,48 @@ function onRtc(m) {
   }
   if (rx) rx.onSignal(m).catch((e) => console.warn('rtc', e));
 }
-// صدا خودکار پخش بشه: اول با صدا امتحان کن؛ اگه مرورگر تلویزیون اجازه نداد، بی‌صدا پخش کن و
-// با اولین دکمه‌ی ریموت (یا لمس/کلیک) صدا رو باز کن. بلندی صدا با کنترل خود تلویزیونه.
+// ---------- اجازه‌ی صدا ----------
+// مرورگر ممکنه تا قبل از اولین دکمه/کلیک روی همین صفحه، صدا رو پخش نکنه (بعد از هر بار باز یا تازه شدن).
+// برای همین از لحظه‌ی باز شدن با یه صدای خالی امتحان می‌کنیم. اگه بسته بود، #soundGate روی همه‌چیز میاد و
+// میزبان هم تا باز شدن صدا بازی رو نگه می‌داره ({t:'sound'}). همون عنصر audio بعداً صدای بازی رو پخش می‌کنه،
+// چون Safari اجازه رو به خود عنصر می‌ده، نه به صفحه.
 let soundBlocked = false;
 const aud = document.createElement('audio');
-aud.autoplay = true;
+aud.src = silence();
 document.body.appendChild(aud);
-function playWithSound() {
+
+function silence() {
+  const le = (n, bytes) => String.fromCharCode(...Array.from({ length: bytes }, (_, i) => (n >> (8 * i)) & 255));
+  return 'data:audio/wav;base64,' + btoa('RIFF' + le(836, 4) + 'WAVEfmt ' + le(16, 4) + le(1, 2) + le(1, 2) +
+    le(8000, 4) + le(8000, 4) + le(1, 2) + le(8, 2) + 'data' + le(800, 4) + '\x80'.repeat(800));
+}
+function trySound() {
   const p = aud.play();
-  if (!p || !p.catch) return;
-  p.then(() => setSoundHint(false)).catch(() => setSoundHint(true));
+  if (!p || !p.then) { setSoundBlocked(aud.paused); return; }
+  // فقط «اجازه نیست» یعنی بسته؛ خطاهای دیگه (مثلاً عوض شدن استریم وسط کار) نباید بازی رو قفل کنن
+  p.then(() => setSoundBlocked(false), (e) => { if (e.name === 'NotAllowedError') setSoundBlocked(true); });
 }
-function setSoundHint(on) {
+function setSoundBlocked(on) {
+  if (on === soundBlocked) return;
   soundBlocked = on;
-  let el = document.getElementById('soundHint');
-  if (on && !el) {
-    el = document.createElement('div');
-    el.id = 'soundHint';
-    el.textContent = 'برای روشن شدن صدا یک دکمه‌ی ریموت را بزن';
-    document.body.appendChild(el);
-  }
-  if (el) el.hidden = !on;
+  $('soundGate').hidden = !on;
+  if (on) $('soundBtn').focus();
+  reportSound();
 }
-function unlockSound() {
-  if (!soundBlocked) return;
-  aud.play().then(() => setSoundHint(false)).catch(() => {});
+function reportSound() { net.send({ t: 'sound', ok: !soundBlocked }); }
+for (const t of ['keydown', 'pointerdown', 'pointerup', 'click', 'touchend']) {
+  window.addEventListener(t, () => { if (soundBlocked) trySound(); }, true);
 }
-for (const t of ['keydown', 'pointerdown', 'click', 'touchend']) window.addEventListener(t, unlockSound, true);
+// تا وقتی بسته‌ست دوباره امتحان کن و به میزبان خبر بده (شاید میزبان تازه وصل شده)؛
+// اگه هم مرورگر وسط کار صدا رو نگه داشت، دوباره راهش بنداز
+setInterval(() => {
+  if (soundBlocked) reportSound();
+  if (soundBlocked || (aud.srcObject && aud.paused)) trySound();
+}, 1000);
 
 function closeRx() {
   if (rx) { rx.close(); rx = null; }
-  vid.srcObject = null; aud.srcObject = null; rtcState = ''; setSoundHint(false);
+  vid.srcObject = null; aud.srcObject = null; rtcState = '';
   setVideoOn(false);
 }
 function setVideoOn(on) {
@@ -142,7 +153,7 @@ const net = connect({
     else clock.start();
   },
   onMessage: (m) => {
-    if (m.t === 'welcome') { clock.start(); if (!m.hasHost) show('nohost', 'اپ میزبان روی گوشی باز نیست.'); }
+    if (m.t === 'welcome') { clock.start(); reportSound(); if (!m.hasHost) show('nohost', 'اپ میزبان روی گوشی باز نیست.'); }
     else if (m.t === 'hostgone') { clock.start(); e2e.clear(); show('nohost', 'میزبان قطع شد. اپ رو روی گوشی باز نگه دار.'); }
     else if (m.t === 'sync') clock.onSync(m);
     else if (m.t === 'state') onState(m);
@@ -151,6 +162,7 @@ const net = connect({
     else if (m.t.indexOf('rtc-') === 0) onRtc(m);
   },
 });
+trySound();
 
 function show(id, msg) {
   screen = id;

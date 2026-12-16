@@ -123,9 +123,14 @@ h2 { font-size:4.3vh; margin:1.5vh 0 .5vh; }
 #live span[dir] { font-family:system-ui,sans-serif; display:inline-block; min-width:7ch; }
 #live .good { color:#bef963; } #live .warn { color:#ffd166; } #live .bad { color:#ff7b72; }
 #live .foot { color:#7d8798; font-size:.75em; margin-top:.4vh; }
-#soundHint {
-  position:fixed; left:50%; bottom:4vh; transform:translateX(-50%); z-index:20;
-  padding:1.2vh 2.4vh; border-radius:999px; background:#0b0e17e6; border:1px solid #ffffff30;
-  color:#fff; font-size:2.2vh; font-weight:700;
+/* Covers everything until the browser lets this page play sound */
+#soundGate {
+  position:fixed; inset:0; z-index:20; display:grid; place-content:center; justify-items:center; text-align:center;
+  background:#0b0e15f2;
 }
-#soundHint[hidden] { display:none; }
+#soundGate svg { width:13vh; color:var(--lime); margin-bottom:2vh; }
+#soundGate button {
+  margin:5vh 0 2vh; padding:0 6vh; height:9vh; border-radius:1.6vh; font-size:3.2vh; font-weight:800;
+  background:var(--lime); color:#141a0d;
+}
+#soundGate small { font-size:2.2vh; color:var(--muted); }

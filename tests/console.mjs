@@ -10,10 +10,11 @@ const base = remote || 'http://127.0.0.1:' + port;
 const errors = [];
 let server, browser;
 
-async function open(path, width, height) {
+async function open(path, width, height, init) {
   const page = await browser.newPage({ viewport: { width, height }, hasTouch: true });
   page.on('pageerror', error => errors.push(String(error)));
   page.setDefaultTimeout(15000);
+  if (init) await page.addInitScript(init);
   await page.goto(new URL(path, base).href);
   if (path !== '/tv') await page.waitForSelector('#number:not(:empty)');
   return page;
@@ -31,7 +32,17 @@ try {
     args: ['--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'],
   });
   const host = remote ? null : await open('/host', 800, 360);
-  const tv = await open('/tv', 1280, 720);
+  // A TV browser that allows no sound until someone presses a key on this page (Playwright's own calls count as
+  // a user gesture, so the real policy cannot be tested from here).
+  const tv = await open('/tv', 1280, 720, () => {
+    const play = HTMLMediaElement.prototype.play;
+    let allowed = false;
+    window.addEventListener('keydown', () => { allowed = true; }, true);
+    window.__forbid = () => { allowed = false; document.querySelector('audio').pause(); };
+    HTMLMediaElement.prototype.play = function () {
+      return allowed || this.muted ? play.call(this) : Promise.reject(new DOMException('no gesture', 'NotAllowedError'));
+    };
+  });
   const a = host || await open('/', 800, 360);
   const b = await open('/', 844, 390);
   const menu = screen => tv.waitForSelector('#menu.on[data-screen="' + screen + '"]');
@@ -39,6 +50,15 @@ try {
   const selected = index => tv.waitForSelector('.choices div.selected:nth-child(' + index + ')');
   await menu('catalog');
   await tv.waitForSelector('#qr svg');
+  // No sound, no play: the TV asks, and the phones have no buttons until it is allowed.
+  const soundOn = async () => {
+    await tv.waitForSelector('#soundGate:not([hidden])');
+    for (const page of [a, b]) await page.waitForSelector('[data-key=ok]', { state: 'hidden' });
+    await tv.keyboard.press('Enter');
+    await tv.waitForSelector('#soundGate', { state: 'hidden' });
+    for (const page of [a, b]) await page.waitForSelector('[data-key=ok]');
+  };
+  await soundOn();
   await b.tap('#identity');
   await b.fill('#newName', 'Guest');
   await b.tap('#save');
@@ -120,6 +140,12 @@ try {
     assert.ok(feels.length && JSON.parse(feels[0]).length === 1 && JSON.parse(feels[0])[0] >= 100, 'hit vibration: ' + feels);
     assert.ok(attacker.length && attacker.every(p => p === '[28]'), 'the attacker felt more than the button: ' + attacker);
   }
+  await tv.waitForFunction(() => { const el = document.querySelector('audio'); return el.srcObject && !el.paused && el.currentTime > 0; });
+  await tv.evaluate(() => window.__forbid());      // sound lost in the middle of a match
+  await menu('paused');
+  await soundOn();
+  await tap(a, 'ok');
+  await tv.waitForSelector('#game.on');
   await tap(b, 'pause');
   await menu('paused');
   if (host) {
@@ -142,7 +168,7 @@ try {
   await tap(b, 'ok');
   await menu('catalog');
   assert.deepEqual(errors, []);
-  console.log('Passed: join, shared navigation, side and fighter picks, ready, live video, pause, reconnect, resume, exit.');
+  console.log('Passed: sound permission, join, shared navigation, side and fighter picks, ready, live video, pause, reconnect, resume, exit.');
 } finally {
   await browser?.close();
   server?.kill();

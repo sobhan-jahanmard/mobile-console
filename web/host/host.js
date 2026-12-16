@@ -17,6 +17,7 @@ const S = {
   stats: localStorage.getItem('mc.stats') === '1',
 };
 const inputs = Object.create(null);
+const mutedTvs = new Set();       // TVs whose browser does not allow sound yet (connId)
 let sim = null, loopTimer = null;
 // برای دیباگ از کنسول مرورگر
 window.__mc = { S, inputs, get sim() { return sim; }, get senders() { return senders; }, get view() { return streamView; } };
@@ -305,8 +306,10 @@ function onJoin({ id, role, name, deviceId }) {
 
 function onLeave(id) {
   if (S.tvs.delete(id)) {
+    mutedTvs.delete(id);
     stopSender(id);
     if (!S.tvs.size && S.screen === 'game') changeScreen(S, 'paused');
+    holdForSound();
   } else {
     const p = S.players.find(x => x.connId === id);
     if (!p) return;
@@ -319,6 +322,13 @@ function onLeave(id) {
   refresh();
 }
 
+// Nobody plays without sound: while every connected TV is still waiting for the browser's permission,
+// commands are ignored and a running match is paused. The TV page asks for it (#soundGate in tv.js).
+const soundWait = () => S.tvs.size > 0 && [...S.tvs].every(id => mutedTvs.has(id));
+function holdForSound() {
+  if (S.screen === 'game' && soundWait()) changeScreen(S, 'paused');
+}
+
 function prune() {
   S.players = S.players.filter(p => p.connected || (inMatch(S) && p.side !== null));
 }
@@ -327,6 +337,13 @@ function onFrom(connId, msg) {
   if (!msg || typeof msg.t !== 'string') return;
   if (msg.t === 'sync') { to(connId, { t: 'sync', c: msg.c, h: performance.now() }); return; }
   if (S.tvs.has(connId)) {
+    if (msg.t === 'sound') {
+      if (mutedTvs.has(connId) === !msg.ok) return;
+      if (msg.ok) mutedTvs.delete(connId); else mutedTvs.add(connId);
+      holdForSound();
+      refresh();
+      return;
+    }
     if (msg.t === 'lag' && S.screen === 'game') {
       if (cap.gameSecs <= WARMUP_SECS) return;
       if (msg.ms > 180) { if (++cap.lagHigh >= 3) capDown('tv lag ' + msg.ms); } else cap.lagHigh = 0;
@@ -378,7 +395,7 @@ const address = () => S.info ? S.info.ip + ':' + S.info.httpPort : '';
 function state() {
   const { screen, cursor, index, phase, results, notice, res, stats } = S;
   return {
-    screen, cursor, phase, results, notice, res, stats, tv: !!S.tvs.size,
+    screen, cursor, phase, results, notice, res, stats, tv: !!S.tvs.size, soundWait: soundWait(),
     game: S.game || S.games[index], count: S.games.length,
     players: S.players.map(p => ({
       number: p.number, name: p.name, connected: p.connected, rtt: p.rtt, color: colorOf(p),
@@ -409,8 +426,9 @@ function refresh() {
 }
 
 function command(p, key) {
+  if (soundWait()) return;
   const effect = navigate(S, p, key);
-  if (effect === 'stop') { stopLoop(); sim = null; }
+  if (effect === 'stop') { stopLoop(); sim = null; streamAudio?.stopMusic(0); }
   if (effect === 'resolution') {
     const keys = Object.keys(RESOLUTIONS);
     S.res = keys[(keys.indexOf(S.res) + 1) % keys.length];
@@ -443,6 +461,7 @@ async function startGame() {
   }
   S.results = null;
   changeScreen(S, 'game');
+  holdForSound();
   refresh();
   const STEP = 1 / 60;
   let acc = 0, last = performance.now(), overAt = 0;
