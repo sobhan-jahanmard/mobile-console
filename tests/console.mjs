@@ -108,12 +108,17 @@ try {
     for (const want of [[28], [28, 52, 28], [90], [28, 50, 28, 50, 28], [39]])
       assert.ok(feels.includes(JSON.stringify(want)), 'no button vibration ' + want + ' in ' + feels);
     // The host walks up and punches the guest, who does nothing: one long shake on the guest's phone.
+    // The host's own phone only ticks for the button: landing a hit gives the attacker nothing.
+    const attacker = [];
+    await host.exposeFunction('felt', p => { attacker.push(JSON.stringify(p)); });
+    await host.evaluate(() => { navigator.vibrate = p => { window.felt(p); return true; }; });
     feels.length = 0;
     await host.keyboard.down('KeyA');
     await host.waitForTimeout(2500);
     await host.keyboard.up('KeyA');
     for (let i = 0; i < 8 && !feels.length; i++) { await host.keyboard.press('KeyU', { delay: 60 }); await host.waitForTimeout(500); }
     assert.ok(feels.length && JSON.parse(feels[0]).length === 1 && JSON.parse(feels[0])[0] >= 100, 'hit vibration: ' + feels);
+    assert.ok(attacker.length && attacker.every(p => p === '[28]'), 'the attacker felt more than the button: ' + attacker);
   }
   await tap(b, 'pause');
   await menu('paused');
