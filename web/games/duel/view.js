@@ -7,7 +7,7 @@ import { moveData } from './sim.js';
 // صدای بازی هم از همین ماژول در دسترس میزبانه (host.js فقط view.js رو import می‌کنه)
 export { createAudio } from './audio.js';
 import { buildArena, ARENA_DIR } from './arena.js';
-import { createFire } from './fire.js';
+import { createFire, radialTexture } from './fire.js';
 import { loadAzar, createAzarFactory } from './azar.js';
 
 let loading = null;
@@ -653,11 +653,8 @@ export function createView(canvas, opts = {}) {
   };
 
   // ذره‌ها و هاله‌ها
-  const spark = tex('sparkTex', 64, (g) => {
-    const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-  }, true);
+  const WH = [255, 255, 255];
+  const spark = radialTexture(B, scene, 'sparkTex', 64, [[0, [...WH, 1]], [0.25, [...WH, 0.8]], [1, [...WH, 0]]], true);
   const haloMats = {};
   function haloMat(color, alpha, unique) {
     const keyc = color.toHexString() + alpha;
@@ -979,11 +976,7 @@ export function createView(canvas, opts = {}) {
   // سایه‌ی نرم زیر پای هر مبارز (زمین میدان نورش پخته شده و سایه‌ی زنده نمی‌گیره)
   const blobs = [];
   if (ARENA) {
-    const blobTex = new B.DynamicTexture('blobTex', { width: 128, height: 128 }, scene, false);
-    const g = blobTex.getContext();
-    const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-    gr.addColorStop(0, 'rgba(0,0,0,0.85)'); gr.addColorStop(0.5, 'rgba(0,0,0,0.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = gr; g.fillRect(0, 0, 128, 128); blobTex.hasAlpha = true; blobTex.update();
+    const blobTex = radialTexture(B, scene, 'blobTex', 128, [[0, [0, 0, 0, 0.85]], [0.5, [0, 0, 0, 0.5]], [1, [0, 0, 0, 0]]]);
     const bm = new B.StandardMaterial('blobM', scene);
     bm.diffuseTexture = blobTex; bm.useAlphaFromDiffuseTexture = true; bm.disableLighting = true;
     bm.emissiveColor = B.Color3.Black(); bm.specularColor = B.Color3.Black(); bm.alpha = 0.75;

@@ -35,6 +35,26 @@ const SEG = 6;                                     // هر شعله ۶ تکه، 
 const CAP = { torch: 72, line: 8, jet: 4 };
 const FPS = 30;
 
+/**
+ * دایره‌ی نرم (هاله، جرقه، سایه) که مستقیم از عدد ساخته می‌شه، نه از canvas.
+ * چرا: iOS به گرادیان canvas نویز یک‌واحدی اضافه می‌کنه و موقع جدا کردن رنگ از alpha بعضی کانال‌ها از ۲۵۵
+ * رد می‌شن و صفر می‌شن؛ نتیجه‌اش نقطه‌های رنگی روی هاله‌های بزرگ بود.
+ * stops: [[فاصله از مرکز ۰..۱, [r, g, b, a ۰..۱]], ...]
+ */
+export function radialTexture(B, scene, name, size, stops, mipmaps = false) {
+  const data = new Uint8Array(size * size * 4), c = size / 2;
+  for (let y = 0, o = 0; y < size; y++) for (let x = 0; x < size; x++, o += 4) {
+    const d = Math.min(1, Math.hypot(x + 0.5 - c, y + 0.5 - c) / c);
+    let i = 1; while (i < stops.length - 1 && d > stops[i][0]) i++;
+    const [p0, a] = stops[i - 1], [p1, b] = stops[i], k = Math.min(1, Math.max(0, (d - p0) / (p1 - p0)));
+    for (let j = 0; j < 4; j++) data[o + j] = Math.round((a[j] + (b[j] - a[j]) * k) * (j === 3 ? 255 : 1));
+  }
+  const t = B.RawTexture.CreateRGBATexture(data, size, size, scene, mipmaps, false,
+    mipmaps ? B.Texture.TRILINEAR_SAMPLINGMODE : B.Texture.BILINEAR_SAMPLINGMODE);
+  t.name = name; t.hasAlpha = true; t.wrapU = t.wrapV = B.Texture.CLAMP_ADDRESSMODE;
+  return t;
+}
+
 export function createFire(B, scene, meta) {
   B.Effect.ShadersStore.azfireVertexShader = VS;
   B.Effect.ShadersStore.azfireFragmentShader = FS;
