@@ -74,6 +74,10 @@ try {
     assert.equal(players[0].n, 'Guest');
   }
   if (host) {
+    // Vibration: the guest's phone ticks on its own buttons, and shakes when the host's game says it was hit.
+    const feels = [];
+    await b.exposeFunction('felt', p => { feels.push(JSON.stringify(p)); });
+    await b.evaluate(() => { navigator.vibrate = p => { window.felt(p); return true; }; });
     // The guest holds the phone upright: the pad is turned, and touches must land on the same buttons.
     const bits = () => host.evaluate(() => { const { S, inputs } = window.__mc; return inputs[S.players[1].key]; });
     const press = async (x, y, want) => {
@@ -90,7 +94,8 @@ try {
       const [cx, cy] = w > h ? [q.x, q.y] : [q.y, w - q.x];
       await press(...at(cx - q.s * .35, cy), 1);
       await press(...at(cx, cy - q.s * .35), 2);
-      await press(...at(cx, cy), 64);
+      await press(...at(150, 25), 64);                    // L1 = power
+      await press(...at(cx, 25), 32);                     // R1 = throw
       await press(...at(cx - q.s * .33, cy + q.s * .33), 5);
       await press(...at(840, 195), 16);
       await b.mouse.move(...at(120, 200)); await b.mouse.down(); await b.mouse.move(...at(170, 200)); await b.waitForTimeout(150);
@@ -98,6 +103,15 @@ try {
       await b.mouse.up();
       assert.ok(stick.x > 0.7 && Math.abs(stick.y) < 0.1, 'stick right: ' + JSON.stringify(stick));
     }
+    for (const want of [[12], [12, 52, 12], [70], [12, 50, 12, 50, 12], [18]])
+      assert.ok(feels.includes(JSON.stringify(want)), 'no button vibration ' + want + ' in ' + feels);
+    // The host walks up and punches the guest, who does nothing: one long shake on the guest's phone.
+    feels.length = 0;
+    await host.keyboard.down('KeyA');
+    await host.waitForTimeout(2500);
+    await host.keyboard.up('KeyA');
+    for (let i = 0; i < 8 && !feels.length; i++) { await host.keyboard.press('KeyU', { delay: 60 }); await host.waitForTimeout(500); }
+    assert.ok(feels.length && JSON.parse(feels[0]).length === 1 && JSON.parse(feels[0])[0] >= 100, 'hit vibration: ' + feels);
   }
   await tap(b, 'pause');
   await menu('paused');

@@ -2,7 +2,7 @@
 // فقط روی گوشی میزبان با گام ثابت ۶۰ فریم بر ثانیه اجرا می‌شه. همه‌ی زمان‌ها بر حسب فریم‌اند.
 //
 // ورودی هر بازیکن: {x, y, b}  —  b یه bitmask ـه (چیدمان سبک بازی‌های مبارزه‌ای کلاسیک):
-//   بیت ۰ «۱» مشت جلو · ۱ «۲» مشت عقب · ۲ «۳» لگد جلو · ۳ «۴» لگد عقب · ۴ دفاع · ۵ L1 (پرتاب) · ۶ R1 (قدرت)
+//   بیت ۰ «۱» مشت جلو · ۱ «۲» مشت عقب · ۲ «۳» لگد جلو · ۳ «۴» لگد عقب · ۴ دفاع · ۵ پرتاب · ۶ قدرت
 //
 // حرکات (جهت‌ها نسبت به رو به حریف: ← عقب، → جلو):
 //   ۱ ، ۲ ، ۳ ، ۴ ضربه‌های پایه ؛ ↓+۱ مشت نشسته ، ↓+۲ آپرکات (پرتاب به هوا) ، ↓+۳ لگد پایین ، ↓+۴ جارو
@@ -10,12 +10,12 @@
 //   رشته‌ها: ۱،۱،۲ · ۲،۱،۴ · ۳،۴ · ←+۲،۲ (آپرکات)  — هر رشته‌ای که نشست یا دفاع شد با حرکت ویژه کنسل می‌شه
 //   ویژه‌ها: ←→+۱ پرتابه ، ↓→+۲ حرکت امضا ، ↓←+۳ تله‌پورت (آتشبان)
 //   فقط آتشبان: ←→+۲ هجوم با شمشیر ، ↓←+۱ زنجیر (حریف رو می‌کشه جلو) ، ↓→+۱ آتش کف دست ، ↓→+۴ ستون آتش
-//   R1 نگه دار + ویژه = نسخه‌ی قوی (EX، یک خونه انرژی) ، L1+R1 با هم = ضربه‌ی نهایی (دو خونه انرژی)
-//   →→ دَش ، ←← جاخالی به عقب ، L1 یا ۱+۳ = پرتاب (دفاع رو می‌شکنه)
+//   قدرت رو نگه دار + ویژه = نسخه‌ی قوی (EX، یک خونه انرژی) ، پرتاب + قدرت با هم = ضربه‌ی نهایی (دو خونه انرژی)
+//   →→ دَش ، ←← جاخالی به عقب ، دکمه‌ی پرتاب یا ۱+۳ = پرتاب (دفاع رو می‌شکنه)
 
 const FPS = 60;
-export const BTN = { FP: 1, BP: 2, FK: 4, BK: 8, BLOCK: 16, L1: 32, R1: 64 };
-const { FP, BP, FK, BK, BLOCK, L1, R1 } = BTN;
+export const BTN = { FP: 1, BP: 2, FK: 4, BK: 8, BLOCK: 16, THROW: 32, POWER: 64 };
+const { FP, BP, FK, BK, BLOCK, THROW, POWER } = BTN;
 const ATTACK = FP | BP | FK | BK;
 
 const WALL = 4.6;
@@ -154,7 +154,7 @@ export function createSim({ players }) {
     Object.assign(f, {
       x: i === 0 ? -START_X : START_X, y: 0, vx: 0, vy: 0, face: i === 0 ? 1 : -1,
       hp: 100, st: 'intro', t: 0, mv: null, hitDone: false, stun: 0,
-      prevB: 0, buf: 0, bufT: 0, bufDir: 5, bufR1: false, bufL1: false, hist: [], prevDir: 5,
+      prevB: 0, buf: 0, bufT: 0, bufDir: 5, bufPower: false, bufThrow: false, hist: [], prevDir: 5,
       hidden: false,
       combo: 0, comboShow: 0, comboDmg: 0, flash: 0, juggle: 0, freezeImm: 0, counterHit: false, ex: false,
       parried: false,
@@ -221,7 +221,7 @@ export function createSim({ players }) {
     if (mv.ult) {
       // مکث کوتاه نمایشی قبل از ضربه‌ی نهایی
       freeze = 28; zoom = 1; addFx('ult', f.x, 1.2, { o: F.indexOf(f), ch: f.ch });
-      events.push({ type: 'hit', ids: [f.id], power: 0.5 });
+      events.push({ type: 'hit', ids: [f.id], power: 0.5, own: true });   // own: خودش شروع کرده، ضربه نخورده
       events.push({ type: 'ult', id: f.id, ch: f.ch });
     } else if (mv.tele) {
       addFx('vanish', f.x, 1.0, { ch: f.ch });
@@ -480,15 +480,15 @@ export function createSim({ players }) {
       f.hist.push(dir);
       if (f.hist.length > HIST) f.hist.shift();
     }
-    const act = pressed & (ATTACK | L1 | R1);
+    const act = pressed & (ATTACK | THROW | POWER);
     if (act) {
       f.buf = (f.bufT > 0 ? f.buf : 0) | (act & ATTACK);
-      f.bufL1 = (f.bufT > 0 && f.bufL1) || !!(act & L1);
-      f.bufR1 = (f.bufT > 0 && f.bufR1) || !!(b & R1);
+      f.bufThrow = (f.bufT > 0 && f.bufThrow) || !!(act & THROW);
+      f.bufPower = (f.bufT > 0 && f.bufPower) || !!(b & POWER);
       f.bufDir = dir; f.bufT = BUFFER;
     } else if (f.bufT > 0 && !paused) {
-      if (b & R1) f.bufR1 = true;
-      if (--f.bufT === 0) { f.buf = 0; f.bufL1 = false; f.bufR1 = false; }
+      if (b & POWER) f.bufPower = true;
+      if (--f.bufT === 0) { f.buf = 0; f.bufThrow = false; f.bufPower = false; }
     }
     return dir;
   }
@@ -499,7 +499,7 @@ export function createSim({ players }) {
     const dir = readInput(f, inp, false);
     const dirX = dir === 6 || dir === 3 || dir === 9 ? f.face : dir === 4 || dir === 1 || dir === 7 ? -f.face : 0;
     const up = dir >= 7, down = dir <= 3;
-    const clearBuf = () => { f.buf = 0; f.bufT = 0; f.bufL1 = false; f.bufR1 = false; };
+    const clearBuf = () => { f.buf = 0; f.bufT = 0; f.bufThrow = false; f.bufPower = false; };
 
     const fight = phase === 'fight';
     const holdBlock = !!(b & BLOCK);
@@ -512,13 +512,13 @@ export function createSim({ players }) {
       const bb = f.buf;
       const C = charOf(f);
       const cur = chain ? moveOf(f, f.mv) : null;
-      if (f.bufL1 && (f.bufR1 || (b & R1)) && !chain) return f.meter >= 2 * BAR ? 'ult' : null;
-      if (!bb && !f.bufL1) return null;
+      if (f.bufThrow && (f.bufPower || (b & POWER)) && !chain) return f.meter >= 2 * BAR ? 'ult' : null;
+      if (!bb && !f.bufThrow) return null;
       // حرکت ویژه (اول از همه، تا رشته‌ها جلوش رو نگیرن)
       if (!chain || cur.sc) {
         for (const sp of C.specials || []) {
           if (!(bb & sp.btn) || !motion(f, sp.motion)) continue;
-          if (f.bufR1 && C.moves[sp.move + 'EX'] && f.meter >= BAR) return sp.move + 'EX';
+          if (f.bufPower && C.moves[sp.move + 'EX'] && f.meter >= BAR) return sp.move + 'EX';
           return sp.move;
         }
       }
@@ -527,7 +527,7 @@ export function createSim({ players }) {
         for (const btn of [FP, BP, FK, BK]) if ((bb & btn) && cur.next && cur.next[btn]) return cur.next[btn];
         return null;
       }
-      if (f.bufL1 || ((bb & FP) && (bb & FK))) return 'throw';
+      if (f.bufThrow || ((bb & FP) && (bb & FK))) return 'throw';
       const row = f.bufDir <= 3 ? 2 : (f.bufDir === 4 || f.bufDir === 7) ? 4 : (f.bufDir === 6 || f.bufDir === 9) ? 6 : 5;
       for (const btn of [BP, BK, FP, FK]) {
         if (!(bb & btn)) continue;
@@ -539,7 +539,7 @@ export function createSim({ players }) {
     const canAct = ['idle', 'walkF', 'walkB', 'crouch', 'block', 'cblock'].indexOf(f.st) >= 0 && grounded(f);
     if (canAct) {
       f.face = d.x >= f.x ? 1 : -1;
-      if (fight && (f.buf || f.bufL1)) {
+      if (fight && (f.buf || f.bufThrow)) {
         const mv = chooseMove(false);
         if (mv && startMove(f, mv)) { clearBuf(); f.hist.length = 0; return; }
       }

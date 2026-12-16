@@ -489,21 +489,17 @@ function stopLoop() { if (loopTimer) { loopTimer.stop(); loopTimer = null; } }
 function handleEvents(events) {
   if (streamAudio) streamAudio.events(events);
   for (const e of events) {
-    if (e.type === 'hit') for (const k of e.ids) buzz(k, 25 + Math.round(e.power * 60));
-    else if (e.type === 'out') buzz(e.id, 250);
+    // فقط کسی که ضربه خورده لرزش محکم می‌گیره. echo و own مال خود زننده‌ست و با «ضربه خوردم» قاطی می‌شد.
+    if (e.type === 'hit' && !e.echo && !e.own) for (const k of e.ids) feel(k, { kind: 'hit', power: e.power, heavy: !!e.heavy });
+    else if (e.type === 'out') feel(e.id, { kind: 'ko' });
   }
 }
 
-function buzz(key, ms) {
-  if (key === HOST_KEY) {
-    // داخل اپ native از طریق پل لرزش انجام می‌شه (Android: AndroidBridge، iOS: webkit)
-    if (window.AndroidBridge) window.AndroidBridge.vibrate(ms);
-    else if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.haptic) window.webkit.messageHandlers.haptic.postMessage(ms);
-    else if (navigator.vibrate) navigator.vibrate(ms);
-    return;
-  }
+// خبر به دسته‌ی بازیکن؛ الگوی لرزش رو دسته‌ی خود بازی انتخاب می‌کنه (controllers/<بازی>/haptics.js)
+function feel(key, e) {
+  if (key === HOST_KEY) { controller.feel(e); return; }
   const p = S.players.find((x) => x.key === key);
-  if (p && p.connId) to(p.connId, { t: 'buzz', ms });
+  if (p && p.connId) to(p.connId, { t: 'buzz', ...e });
 }
 
 function finishGame() {

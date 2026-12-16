@@ -62,7 +62,7 @@ catalog → sides → characters → ready → loading → game → results
 - Menu commands use `{t:'nav', key, phase}`. The shared cursor controls the catalog, guide, quality, pause menu and results. Side aim and fighter selection belong to individual players. The first confirmation claims a side. A neutral confirmation takes the first free side.
 - The two occupied seats lock characters individually, then confirm readiness separately. Back unlocks or moves to the prior step. A new screen increments `phase`, invalidating delayed commands and asynchronous starts from a prior screen.
 - `roster()` returns left then right. Controller numbers are independent of seats. The host passes each character ID as `ch` to `createSim`. Both players may choose the same fighter. The current setup, TV guide and layout assume two seats and the duel controls. Extend those deliberately when adding another game type.
-- Gameplay messages use `{t:'in', x, y, b, phase}`. The button bits from low to high are 1 to 4 (front punch, back punch, front kick, back kick), guard, throw (L1 in `sim.js`) and power (R1); the order is in `web/controllers/duel/buttons.js`. Pause is a menu command, separate from the combat bitmask.
+- Gameplay messages use `{t:'in', x, y, b, phase}`. The button bits from low to high are 1 to 4 (front punch, back punch, front kick, back kick), guard, throw (R1 on the pad) and power (L1); the order is in `web/controllers/duel/buttons.js`. Pause is a menu command, separate from the combat bitmask.
 - Players and the host may pause or resume. Pause stops simulation advancement and clears inputs. Losing a fighter or the last TV during a match pauses play. A returning guest uses the same tab's session ID. A disconnected fighter keeps their seat until reconnect or exit. Losing a seated controller during setup returns both players to side selection.
 - The TV renders menus locally. Only gameplay uses the WebRTC video track. The visible frame excludes the bottom timing strip. The latency sampler still reads it from the original stream. Press D or open `/tv?stats` for diagnostics. F toggles TV fullscreen.
 
@@ -106,7 +106,7 @@ For manual testing, open `http://localhost:8080/host` on the server machine and 
 | Move or navigate | WASD or arrows |
 | Confirm / back | Enter, Space or J / K, Backspace or Escape |
 | 1, 2, 3, 4 / guard | U, I, J, K / L or Shift |
-| Throw / power | Q / E |
+| Power (L1) / throw (R1) | Q / E |
 | Pause or resume | P |
 
 ## Android over USB

@@ -17,6 +17,14 @@ The pad is landscape however the phone is held. When the screen is upright (not 
 - Sizes: use `--w1` and `--h1` (1% of the pad's width and height), `--edge`, `--safe-top` and `--safe-bottom`. Don't use `vw`, `vh`, `env()` or orientation media queries.
 - Touch: use `point(event)` and `box(element)` from `kit.js` instead of `clientX`/`clientY` and `getBoundingClientRect()`.
 
+## Vibration
+
+`haptic(pattern, strong)` in `kit.js` plays a list of `[start ms, length ms, strength 0-1, sharpness 0-1]`. Each game keeps its patterns in its own folder (`duel/haptics.js`).
+
+- Keep button ticks short and weaker than 0.75. Full strength and long vibration mean "you were hit" (`strong`), and button ticks never cut that short.
+- Make patterns differ in length or number of taps, not only in strength, with at least 50 ms between taps. Cheap motors and browsers cannot change strength.
+- The apps play the full pattern (`Haptics.java`, `Haptics.swift`). A guest in an Android browser gets on/off only. A guest in Safari on iPhone gets nothing: Safari has no vibration for web pages.
+
 ## Adding a controller for a game
 
 Create `web/controllers/<game id>/` with two files:
@@ -29,6 +37,7 @@ export function mount(root, { host, navigate, input, rename, toggleStats }) {
   // x and y from -1 to 1, b is a bitmask of pressed buttons (0 to 255) that the game's sim.js reads.
   // Call navigate('pause') to pause.
   return {
+    feel(event) {},         // optional: this player was hit ({ kind: 'hit', power, heavy } or { kind: 'ko' })
     update(state, me) {},   // after each change of the room; me.side is null for spectators
     destroy() {},           // remove listeners on window and document
   };

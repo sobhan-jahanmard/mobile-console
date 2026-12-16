@@ -2,6 +2,7 @@
 import { esc, haptic, icon, ICONS, listeners, tap } from '../kit.js';
 import { BUTTONS } from './buttons.js';
 import { COMMON_MOVES, FIGHTER_MOVES } from './moves.js';
+import { hitPattern, pressPattern } from './haptics.js';
 import { mountPad } from './pad.js';
 
 export function mount(root, { host = false, navigate, input, toggleStats }) {
@@ -39,11 +40,12 @@ export function mount(root, { host = false, navigate, input, toggleStats }) {
     $('player').textContent = 'P' + me.number;
     $('role').textContent = seated ? s.game.characters[me.character].name : 'تماشاچی';
     $('note').textContent = !seated && !host ? 'این دور را روی تلویزیون ببین' : s.notice || '';
-    if (seated) pad ||= mountPad($('pad'), { buttons: BUTTONS, onInput: input });
+    if (seated) pad ||= mountPad($('pad'), { buttons: BUTTONS, onInput: input, onPress: list => haptic(pressPattern(list)) });
     else { pad?.destroy(); pad = null; }
   }
   return {
     update,
+    feel(e) { haptic(hitPattern(e), true); },   // این بازیکن ضربه خورد
     destroy() { pad?.destroy(); off(); },
   };
 }

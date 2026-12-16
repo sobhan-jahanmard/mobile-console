@@ -1,21 +1,24 @@
 /* دسته‌ی «نبرد عناصر». همه‌چیز زیر .c-duel تا با بقیه‌ی دسته‌ها قاطی نشه.
    --u یک واحد از طرح ۸۴۴×۳۹۰ ـه؛ همه‌ی اندازه‌ها با اون بزرگ و کوچیک می‌شن. */
 .c-duel {
-  --u:min(calc(var(--h1)*.2564),calc(var(--w1)*.1185),1.9px); --guard:max(44px,calc(var(--u)*54)); 
+  --u:min(calc(var(--h1)*.2564),calc(var(--w1)*.1185),1.9px); --guard:max(44px,calc(var(--u)*54));
+  --top-h:calc(var(--u)*64); --sq:calc(var(--u)*304);
+  /* ستون وسط: بین دو دکمه‌ی بالا */
+  --mid-l:calc(var(--edge) + var(--u)*244); --mid-r:calc(var(--guard) + var(--u)*320);
   background:radial-gradient(ellipse at 50% -40%,#262d3a,transparent 70%),#11151c;
 }
 
 /* ---------- بازیکن، توقف و آمار ---------- */
 .c-duel .who {
-  position:absolute; left:calc(var(--edge) + var(--u)*10); top:max(calc(var(--u)*16),var(--safe-top));
-  display:flex; align-items:center; gap:8px; direction:ltr; pointer-events:none; font-size:14px; font-weight:600; color:#cfd6e2;
+  position:absolute; left:var(--mid-l); right:var(--mid-r); top:calc(max(var(--u)*16,var(--safe-top)) + 58px);
+  display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:4px 8px; direction:ltr; pointer-events:none; font-size:14px; font-weight:600; color:#cfd6e2; text-align:center;
 }
 .c-duel #player { font:900 13px system-ui; padding:4px 8px; border-radius:8px; background:var(--player); color:#10161b; }
 .c-duel.watching .who { left:10%; right:10%; top:45%; flex-direction:column; gap:12px; font-size:22px; text-align:center; }
 .c-duel #note { color:#aeb7c6; font-size:15px; }
 .c-duel #note:empty { display:none; }
 .c-duel #pause, .c-duel #statsBtn {
-  position:absolute; right:calc(var(--guard) + var(--u)*378); top:max(calc(var(--u)*23),var(--safe-top));
+  position:absolute; left:var(--mid-l); right:var(--mid-r); margin:0 auto; top:max(calc(var(--u)*16),var(--safe-top));
   width:calc(var(--u)*60); min-width:44px; height:44px; display:grid; place-items:center;
   border-radius:14px; background:linear-gradient(#343c4a,#1d232d); color:#e7ebf2;
   box-shadow:inset 0 1px 0 #ffffff3d,inset 0 0 0 1px #ffffff14,0 4px 0 #07090d,0 0 0 3px #07090d,0 5px 0 3px #ffffff14;
@@ -23,7 +26,7 @@
 }
 .c-duel #pause svg { width:24px; stroke-width:3.2; }
 /* Host only: toggles the FPS / latency overlay on the TV. */
-.c-duel #statsBtn { top:calc(max(var(--u)*23,var(--safe-top)) + 62px); font:700 11px/1 system-ui; align-content:center; color:#9aa5b6; }
+.c-duel #statsBtn { top:auto; bottom:calc(var(--u)*22); font:700 11px/1 system-ui; align-content:center; color:#9aa5b6; }
 .c-duel #statsBtn svg { width:17px; }
 .c-duel #statsBtn.on { color:var(--lime); }
 .c-duel #pause.pressed, .c-duel #statsBtn.pressed {
@@ -32,10 +35,10 @@
 
 /* ---------- جوی‌استیک ---------- */
 .c-duel .pad { position:absolute; inset:0; direction:ltr; }
-.c-duel .stick-zone { position:absolute; left:0; top:0; bottom:0; right:calc(var(--guard) + var(--u)*358); }
+.c-duel .stick-zone { position:absolute; left:0; top:0; bottom:0; right:calc(var(--guard) + var(--u)*320); }
 .c-duel .stick {
   position:absolute; pointer-events:none; width:calc(var(--u)*216); height:calc(var(--u)*216);
-  left:calc(var(--edge) + var(--u)*124); top:calc(50% + var(--u)*16); transform:translate(-50%,-50%);
+  left:calc(var(--edge) + var(--u)*124); top:calc(50% + var(--u)*26); transform:translate(-50%,-50%);
   border-radius:50%; background:linear-gradient(160deg,#06080b,#171c25);
   box-shadow:0 2px 0 #ffffff1f,inset 0 8px 16px #000;
 }
@@ -50,8 +53,8 @@
 
 /* ---------- مربع چهار ضربه (شکل‌ها: keys.js) ---------- */
 .c-duel .square {
-  position:absolute; width:calc(var(--u)*344); height:calc(var(--u)*344);
-  right:calc(var(--guard) + var(--u)*12); top:50%; transform:translateY(-50%);
+  position:absolute; width:var(--sq); height:var(--sq);
+  right:calc(var(--guard) + var(--u)*12); top:calc(var(--top-h) + var(--u)*12);
 }
 .c-duel .keys { width:100%; height:100%; overflow:visible; }
 .c-duel .keys .lip { fill:#ffffff17; transform:translateY(2px); }
@@ -68,22 +71,27 @@
 .c-duel .key.down .lit, .c-duel .key.down .shade { opacity:1; }
 .c-duel .key.down .num, .c-duel .key.down .sub { fill:#fff; }
 
-/* ---------- دکمه‌های گرد: قدرت (وسط مربع) و پرتاب (کنار جوی‌استیک) ---------- */
-.c-duel .round { position:absolute; width:var(--d); height:var(--d); border-radius:50%; background:#05070a; box-shadow:0 2px 0 1px #ffffff1f; }
-.c-duel .hub { --d:calc(var(--u)*92); left:50%; top:50%; margin:calc(var(--d)/-2) 0 0 calc(var(--d)/-2); }
-.c-duel .side { --d:calc(var(--u)*88); right:calc(var(--guard) + var(--u)*370); top:calc(50% + var(--u)*78); }
-.c-duel .round .cap {
-  position:absolute; inset:calc(var(--u)*3); border-radius:50%; display:grid; place-items:center; transform:translateY(calc(var(--u)*-4));
-  background:radial-gradient(circle,#2f3745 55%,#3b4555 58%,#222934);
-  box-shadow:inset 0 1.5px 1px #ffffff66,0 calc(var(--u)*6) 0 #10141b;
-  color:var(--bc); font-weight:800; font-size:calc(var(--u)*17); transition:transform .05s;
+/* ---------- بالا: قدرت (چپ) و پرتاب (راست)، چسبیده به لبه‌ی صفحه ---------- */
+.c-duel .shoulder {
+  position:absolute; top:0; height:var(--top-h); background:#05070a; overflow:hidden;
+  border-radius:0 0 calc(var(--u)*20) calc(var(--u)*20); box-shadow:0 2px 0 #ffffff1f;
 }
-.c-duel .hub .cap { background:radial-gradient(circle,#e9edf4 55%,#fff 58%,#b9c1ce); box-shadow:inset 0 1.5px 1px #fff,0 calc(var(--u)*6) 0 #737d8d; color:#12161d; }
-.c-duel .round.down .cap {
-  transform:translateY(calc(var(--u)*2)) scale(.95);
-  box-shadow:inset 0 calc(var(--u)*9) calc(var(--u)*12) #000c,inset 0 0 0 1.5px #0006;
+.c-duel .l1 { left:calc(var(--edge) + var(--u)*8); width:calc(var(--u)*232); }
+.c-duel .r1 { right:calc(var(--guard) + var(--u)*12); width:var(--sq); }
+.c-duel .shoulder .cap {
+  position:absolute; inset:0 3px 9px; border-radius:0 0 calc(var(--u)*17) calc(var(--u)*17);
+  display:flex; align-items:center; justify-content:center; gap:calc(var(--u)*9); padding-bottom:calc(var(--u)*5);
+  background:linear-gradient(#262d39,#333c4b 70%,#3d4757); transition:transform .05s;
+  box-shadow:inset 0 -1.5px 1px #ffffff59,inset 1px 0 0 #ffffff1f,inset -1px 0 0 #ffffff1f,0 6px 0 #141922;
 }
-.c-duel .hub.down .cap { box-shadow:inset 0 calc(var(--u)*9) calc(var(--u)*12) #0009; }
+.c-duel .shoulder .cap:before { content:""; position:absolute; left:22%; right:22%; bottom:calc(var(--u)*6); height:3px; border-radius:2px; background:var(--bc); }
+.c-duel .shoulder b { font:800 calc(var(--u)*25)/1 system-ui; color:var(--bc); }
+.c-duel .shoulder span { font-size:calc(var(--u)*16); font-weight:700; color:#d6dde8; }
+.c-duel .shoulder.down .cap {
+  transform:translateY(6px) scale(.975); background:linear-gradient(#4a5364,#7d889c);
+  box-shadow:inset 0 14px 16px -2px #000d,inset 0 0 0 1.5px #0007;
+}
+.c-duel .shoulder.down span { color:#fff; }
 
 /* ---------- دفاع: نوار نازک چسبیده به لبه‌ی راست ---------- */
 .c-duel .edge { position:absolute; right:0; top:0; bottom:0; width:var(--guard); background:#05070a; box-shadow:-1.5px 0 0 #ffffff1f; overflow:hidden; }

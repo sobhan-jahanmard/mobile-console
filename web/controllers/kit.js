@@ -10,10 +10,29 @@ export const ICONS = {
   stats: 'M4 19h16M6 15l4-5 3 3 5-7',
 };
 
-export function haptic(ms = 12) {
-  if (window.AndroidBridge) window.AndroidBridge.vibrate(ms);
-  else if (window.webkit?.messageHandlers?.haptic) window.webkit.messageHandlers.haptic.postMessage(ms);
-  else navigator.vibrate?.(ms);
+// Vibration. A pattern is a list of [start ms, length ms, strength 0-1, sharpness 0-1]; the apps play it as it is
+// (Core Haptics on iOS, VibrationEffect on Android). A browser can only switch the motor on and off, and Safari on
+// iPhone cannot vibrate at all. strong: something happened to the player; button ticks don't cut it short.
+const TICK = [[0, 12, 0.5, 0.8]];
+let strongUntil = 0;
+export function haptic(pattern = TICK, strong = false) {
+  const now = performance.now();
+  if (!strong && now < strongUntil) return;
+  if (strong) { const [start, length] = pattern[pattern.length - 1]; strongUntil = now + start + length; }
+  if (window.AndroidBridge) window.AndroidBridge.haptic(JSON.stringify(pattern));
+  else if (window.webkit?.messageHandlers?.haptic) window.webkit.messageHandlers.haptic.postMessage(pattern);
+  else navigator.vibrate?.(onOff(pattern));
+}
+// [on, off, on, …] for navigator.vibrate; parts that touch become one
+export function onOff(pattern) {
+  const out = [];
+  let end = 0;
+  for (const [start, length] of pattern) {
+    if (out.length && start <= end) out[out.length - 1] += start + length - end;
+    else { if (out.length) out.push(start - end); out.push(length); }
+    end = start + length;
+  }
+  return out;
 }
 
 // Use pointer events on phones even when Safari's synthetic clicks are suppressed.
@@ -37,7 +56,7 @@ export function tap(el, fn, onPress) {
 
 // The pad is always landscape; on an upright phone shell.css turns it 90 degrees. These give touch points
 // and element boxes in the pad's own left/top directions either way. Only compare them with each other.
-const upright = matchMedia('(orientation:portrait)');
+const upright = globalThis.matchMedia?.('(orientation:portrait)');
 export const point = e => upright.matches ? { x: e.clientY, y: -e.clientX } : { x: e.clientX, y: e.clientY };
 export function box(el) {
   const r = el.getBoundingClientRect();

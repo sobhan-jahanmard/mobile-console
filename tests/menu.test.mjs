@@ -5,6 +5,8 @@ import { changeScreen, dropPlayer, navigate, resetPlayer, roster } from '../web/
 import { BTN, createSim, ROSTER } from '../web/games/duel/sim.js';
 import { BUTTONS } from '../web/controllers/duel/buttons.js';
 import { hitKeys } from '../web/controllers/duel/keys.js';
+import { hitPattern, PRESS, pressPattern } from '../web/controllers/duel/haptics.js';
+import { onOff } from '../web/controllers/kit.js';
 import { COMMON_MOVES, FIGHTER_MOVES } from '../web/controllers/duel/moves.js';
 
 const game = JSON.parse(readFileSync(new URL('../web/games/duel/manifest.json', import.meta.url)));
@@ -105,19 +107,41 @@ test('the menu and every game have their own controller folder with scoped style
 
 test('duel buttons match the bits the simulation reads, and every fighter has a move list', () => {
   const bits = Object.fromEntries(BUTTONS.map((b, i) => [b.at, 1 << i]));
-  assert.deepEqual(bits, { left: BTN.FP, top: BTN.BP, bottom: BTN.FK, right: BTN.BK, edge: BTN.BLOCK, side: BTN.L1, hub: BTN.R1 });
+  assert.deepEqual(bits, { left: BTN.FP, top: BTN.BP, bottom: BTN.FK, right: BTN.BK, edge: BTN.BLOCK, l1: BTN.POWER, r1: BTN.THROW });
   for (const c of game.characters) assert.ok(FIGHTER_MOVES[c.id]?.length, c.id);
   assert.ok(COMMON_MOVES.length);
 });
 
-test('the split square gives one button, two on a shared edge, and power with the key next to it', () => {
+test('the split square gives one button, and two on a shared edge', () => {
   const hit = (x, y) => hitKeys(x, y, 172).sort();
   assert.deepEqual(hit(-120, 0), ['left']);
   assert.deepEqual(hit(0, -120), ['top']);
   assert.deepEqual(hit(0, 120), ['bottom']);
   assert.deepEqual(hit(120, 0), ['right']);
   assert.deepEqual(hit(-110, 110), ['bottom', 'left']);   // 1+3 = throw
-  assert.deepEqual(hit(0, 0), ['hub']);
-  assert.deepEqual(hit(-48, 0), ['hub', 'left']);
+  assert.equal(hit(-5, 4).length, 1);                     // near the centre: never two by accident
   assert.deepEqual(hit(-200, 0), []);
+});
+
+test('each button has its own vibration, also on motors that are only on or off', () => {
+  const ids = BUTTONS.map(b => b.at);
+  const felt = ids.map(at => JSON.stringify(onOff(PRESS[at])));
+  assert.equal(new Set(felt).size, ids.length);
+  for (const at of ids) {
+    const p = PRESS[at];
+    assert.ok(p.every(([, , strength]) => strength <= 0.75), at + ' is as strong as a hit');
+    for (let i = 1; i < p.length; i++) assert.ok(p[i][0] - p[i - 1][0] - p[i - 1][1] >= 50, at + ' gap');
+  }
+  assert.equal(pressPattern(['left', 'bottom']), PRESS.r1);
+});
+
+test('a hit is stronger and longer than any button, and grows with its power', () => {
+  const length = p => p.at(-1)[0] + p.at(-1)[1];
+  const light = hitPattern({ kind: 'hit', power: 0.3 }), strong = hitPattern({ kind: 'hit', power: 1, heavy: true }), ko = hitPattern({ kind: 'ko' });
+  assert.ok(length(light) < length(strong) && length(strong) < length(ko));
+  for (const p of [light, strong, ko]) {
+    assert.equal(p[0][2], 1);
+    assert.equal(onOff(p).length, 1);       // one solid shake, no gaps
+  }
+  for (const p of Object.values(PRESS)) assert.ok(onOff(p)[0] < onOff(light)[0]);
 });

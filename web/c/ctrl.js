@@ -113,7 +113,7 @@ const net = connect({
         break;
       case 'ping': net.send({ t: 'pong', ts: m.ts }); break;
       case 'sync': clock.onSync(m); break;
-      case 'buzz': navigator.vibrate?.(Math.min(400, m.ms | 0)); break;
+      case 'buzz': pad.feel(m); break;
     }
   },
 });

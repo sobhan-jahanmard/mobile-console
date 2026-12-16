@@ -119,16 +119,16 @@ test('special cancels a string only when it connected', () => {
   assert.deepEqual(m, ['jab', 'special']);
 });
 
-test('forward, forward = dash; R1 + L1 without meter does nothing', () => {
+test('forward, forward = dash; POWER + THROW without meter does nothing', () => {
   const sim = fight();
   let seen = false;
   for (const [inp, n] of [[F, 2], [N, 2], [F, 2]]) for (let i = 0; i < n; i++) { sim.step(1 / 60, { a: inp }); if (sim.snapshot().p[0].st === 'dashF') seen = true; }
   assert.ok(seen);
   const s2 = fight();
-  assert.deepEqual(run(s2, [[btn(N, BTN.L1 | BTN.R1), 3], [N, 20]]), []);
+  assert.deepEqual(run(s2, [[btn(N, BTN.THROW | BTN.POWER), 3], [N, 20]]), []);
 });
 
-test('L1 throws, bodies never overlap while walking into each other', () => {
+test('THROW throws, bodies never overlap while walking into each other', () => {
   const sim = fight();
   let minGap = 9;
   for (let i = 0; i < 120; i++) {
@@ -137,7 +137,7 @@ test('L1 throws, bodies never overlap while walking into each other', () => {
     minGap = Math.min(minGap, Math.abs(a.x - b.x));
   }
   assert.ok(minGap > 0.6, 'gap ' + minGap);
-  assert.deepEqual(run(sim, [[btn(N, BTN.L1), 2], [N, 10]]), ['throw']);
+  assert.deepEqual(run(sim, [[btn(N, BTN.THROW), 2], [N, 10]]), ['throw']);
 });
 
 test('block button stops mid hits, crouch-block stops sweeps', () => {

@@ -10,8 +10,6 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.VibrationEffect;
-import android.os.Vibrator;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
@@ -242,14 +240,13 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
-    /** Bridge for the page: window.AndroidBridge.vibrate(ms) / ready() / log(msg) */
+    /** Bridge for the page: window.AndroidBridge.haptic(pattern) / ready() / log(msg) */
     private class Bridge {
+        private final Haptics haptics = new Haptics(MainActivity.this);
+
         @JavascriptInterface
-        public void vibrate(int ms) {
-            Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
-            if (v == null) return;
-            int d = Math.max(10, Math.min(400, ms));
-            v.vibrate(VibrationEffect.createOneShot(d, VibrationEffect.DEFAULT_AMPLITUDE));
+        public void haptic(String pattern) {
+            haptics.play(pattern);
         }
 
         @JavascriptInterface

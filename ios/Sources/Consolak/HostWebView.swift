@@ -12,7 +12,7 @@ struct HostWebView: UIViewRepresentable {
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
-        // Bridge for vibration: window.webkit.messageHandlers.haptic.postMessage(ms)
+        // Bridge for vibration: window.webkit.messageHandlers.haptic.postMessage(pattern)
         config.userContentController.add(context.coordinator, name: "haptic")
 
         let webView = WKWebView(frame: .zero, configuration: config)
@@ -33,17 +33,11 @@ struct HostWebView: UIViewRepresentable {
     func updateUIView(_ webView: WKWebView, context: Context) {}
 
     final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
-        private let light = UIImpactFeedbackGenerator(style: .light)
-        private let heavy = UIImpactFeedbackGenerator(style: .heavy)
+        private let haptics = Haptics()
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-            guard message.name == "haptic" else { return }
-            let ms = (message.body as? NSNumber)?.intValue ?? 30
-            if ms >= 150 {
-                heavy.impactOccurred()
-            } else {
-                light.impactOccurred(intensity: min(1.0, CGFloat(ms) / 100.0 + 0.3))
-            }
+            guard message.name == "haptic", let pattern = message.body as? [[Double]] else { return }
+            haptics.play(pattern)
         }
 
         // If the web page process crashes, reload it

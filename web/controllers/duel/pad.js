@@ -1,25 +1,25 @@
 // موتور لمس دسته: جوی‌استیک شناور سمت چپ + دکمه‌ها (جا و ظاهرشون: buttons.js و keys.js).
 // b در خروجی یه bitmask ـه: دکمه‌ی i ام (به ترتیب buttons.js) = بیت i.
 // انگشت می‌تونه روی دکمه‌ها بکشه (هر دکمه‌ای که زیر انگشته فشرده می‌شه) و
-// لمس خط بین دو مثلث، یا لبه‌ی دایره‌ی وسط، هر دو دکمه رو با هم می‌زنه.
-// روی دسکتاپ با کیبورد هم کار می‌کنه (WASD / جهت‌ها + U I J K برای ۱ ۲ ۳ ۴، L دفاع، Q پرتاب، E قدرت).
+// لمس خط بین دو مثلث هر دو دکمه رو با هم می‌زنه. onPress جای دکمه‌هایی رو می‌ده که همین الان فشرده شدن (لرزش).
+// روی دسکتاپ با کیبورد هم کار می‌کنه (WASD / جهت‌ها + U I J K برای ۱ ۲ ۳ ۴، L دفاع، Q قدرت، E پرتاب).
 import { box, point } from '../kit.js';
 import { drawKeys, hitKeys } from './keys.js';
 
 const KEYS = {
   left: ['KeyU'], top: ['KeyI'], bottom: ['KeyJ', 'Space'], right: ['KeyK'],
-  edge: ['KeyL', 'ShiftLeft', 'ShiftRight'], side: ['KeyQ'], hub: ['KeyE'],
+  edge: ['KeyL', 'ShiftLeft', 'ShiftRight'], l1: ['KeyQ'], r1: ['KeyE'],
 };
 
-export function mountPad(root, { buttons, onInput }) {
+export function mountPad(root, { buttons, onInput, onPress }) {
   const bit = Object.fromEntries(buttons.map((b, i) => [b.at, i]));
   const button = (at) => buttons[bit[at]];
-  const round = (at) => `<div class="round ${at}" data-i="${bit[at]}" style="--bc:${button(at).color}"><div class="cap"><span>${button(at).label}</span></div></div>`;
+  const shoulder = (at) => `<div class="shoulder ${at}" data-i="${bit[at]}" style="--bc:${button(at).color}"><div class="cap"><b>${button(at).label}</b><span>${button(at).sub}</span></div></div>`;
   root.innerHTML = `
     <div class="pad" dir="ltr">
       <div class="stick-zone"><div class="stick"><div class="knob"></div></div></div>
-      ${round('side')}
-      <div class="square">${drawKeys(['left', 'top', 'right', 'bottom'].map((at) => [button(at), bit[at]]))}${round('hub')}</div>
+      ${shoulder('l1')}${shoulder('r1')}
+      <div class="square">${drawKeys(['left', 'top', 'right', 'bottom'].map((at) => [button(at), bit[at]]))}</div>
       <div class="edge" data-i="${bit.edge}" style="--bc:${button('edge').color}"><div class="cap"><span>${button('edge').label}</span></div></div>
     </div>`;
   const pad = root.querySelector('.pad');
@@ -60,15 +60,17 @@ export function mountPad(root, { buttons, onInput }) {
 
   // ---------- تشخیص دکمه‌ی زیر انگشت ----------
   // جای دکمه‌ها هر بار که لمسی شروع می‌شه دوباره خونده می‌شه (چرخش صفحه، تغییر اندازه)
-  let square, side, edge;
+  let square, l1, r1, edge;
   function measure() {
-    [square, side, edge] = ['.square', '.side', '.edge'].map((s) => box(root.querySelector(s)));
+    [square, l1, r1, edge] = ['.square', '.l1', '.r1', '.edge'].map((s) => box(root.querySelector(s)));
   }
+  const onShoulder = (r, x, y) => y < r.top + r.height + 3 && x > r.left - 8 && x < r.left + r.width + 8;
   function hitMask(x, y) {
     if (x >= edge.left - 4) return 1 << bit.edge;
+    if (onShoulder(l1, x, y)) return 1 << bit.l1;
+    if (onShoulder(r1, x, y)) return 1 << bit.r1;
     let m = 0;
     for (const at of hitKeys(x - square.left - square.width / 2, y - square.top - square.height / 2, square.width / 2)) m |= 1 << bit[at];
-    if (!m && Math.hypot(x - side.left - side.width / 2, y - side.top - side.height / 2) <= side.width * 0.58) m = 1 << bit.side;
     return m;
   }
 
@@ -76,6 +78,8 @@ export function mountPad(root, { buttons, onInput }) {
     let b = 0;
     for (const m of touches.values()) b |= m;
     for (const key of keys) if (key.startsWith('btn')) b |= 1 << +key.slice(3);
+    const fresh = b & ~state.b;
+    if (fresh) onPress?.(buttons.filter((_, i) => fresh & (1 << i)).map((x) => x.at));
     btnEls.forEach((el, i) => { if (el) el.classList.toggle('down', !!(b & (1 << i))); });
     state.b = b;
   }

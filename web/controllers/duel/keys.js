@@ -1,6 +1,6 @@
-// شکل چهار دکمه‌ی مثلثی: یه مربع که دو قطرش کشیده شده و وسطش جای دایره‌ی «قدرت» خالیه.
+// شکل چهار دکمه‌ی مثلثی: یه مربع که دو قطرش کشیده شده.
 // هر دکمه داخل یه گودی توی بدنه نشسته: گودی ثابته و خود دکمه موقع فشار می‌ره توش.
-export const SIZE = 344, HUB = 46;          // ضلع مربع و شعاع دایره‌ی وسط (همون واحد --u در style.css)
+export const SIZE = 344, HUB = 3;           // ضلع مربع و جای خالی کوچیک محل برخورد قطرها (همون واحد --u در style.css)
 const M = SIZE / 2;
 const TURN = { left: 0, top: 1, right: 2, bottom: 3 };
 
@@ -28,7 +28,7 @@ export function mix(a, b, t) {
   return '#' + [0, 1, 2].map((i) => Math.round(v(a, i) * t + v(b, i) * (1 - t)).toString(16).padStart(2, '0')).join('');
 }
 
-const TEXT = { left: [74, M], top: [M, 66], right: [SIZE - 74, M], bottom: [M, SIZE - 70] };
+const TEXT = { left: [82, M], top: [M, 70], right: [SIZE - 82, M], bottom: [M, SIZE - 80] };
 const DARK = '#1b212c';
 
 export function drawKeys(keys) {
@@ -61,13 +61,10 @@ export function drawKeys(keys) {
 
 // کدوم بخش مربع زیر انگشته؟ x و y نسبت به مرکز، half = نصف ضلع.
 export function hitKeys(x, y, half) {
-  const ax = Math.abs(x), ay = Math.abs(y), dist = Math.hypot(x, y), unit = half / M;
+  const ax = Math.abs(x), ay = Math.abs(y), unit = half / M;
   if (Math.max(ax, ay) > half + 8 * unit) return [];
-  const hit = [];
-  if (dist < HUB * 1.4 * unit) hit.push('hub');
-  if (dist < HUB * 0.72 * unit) return hit;
   const h = x < 0 ? 'left' : 'right', v = y < 0 ? 'top' : 'bottom';
-  // روی خط بین دو مثلث: هر دو با هم (مثلاً ۱+۳ = پرتاب)
-  if (Math.abs(ax - ay) < 15 * unit) hit.push(h, v); else hit.push(ax > ay ? h : v);
-  return hit;
+  // روی خط بین دو مثلث: هر دو با هم (مثلاً ۱+۳ = پرتاب). نزدیک مرکز فقط یکی، وگرنه اونجا همیشه دوتایی می‌شد.
+  if (Math.abs(ax - ay) < 15 * unit && Math.max(ax, ay) > 45 * unit) return [h, v];
+  return [ax > ay ? h : v];
 }

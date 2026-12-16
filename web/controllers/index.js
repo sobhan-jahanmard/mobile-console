@@ -60,5 +60,5 @@ export function createController(actions) {
     face.update(s, me, help);
   }
   load('menu');
-  return { update, reset };
+  return { update, reset, feel(e) { face?.feel?.(e); } };
 }

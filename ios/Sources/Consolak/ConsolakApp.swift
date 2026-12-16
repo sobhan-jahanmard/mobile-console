@@ -12,6 +12,8 @@ struct ConsolakApp: App {
                 .ignoresSafeArea()
                 .statusBarHidden(true)
                 .persistentSystemOverlays(.hidden)
+                // The pad has buttons on the top and right edges: the first swipe there belongs to the game
+                .defersSystemGestures(on: .all)
                 .preferredColorScheme(.dark)
         }
         .onChange(of: scenePhase) { phase in
