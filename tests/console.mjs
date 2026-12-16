@@ -98,10 +98,12 @@ try {
       await press(...at(cx, 25), 32);                     // R1 = throw
       await press(...at(cx - q.s * .33, cy + q.s * .33), 5);
       await press(...at(840, 195), 16);
-      await b.mouse.move(...at(120, 200)); await b.mouse.down(); await b.mouse.move(...at(170, 200)); await b.waitForTimeout(150);
+      await b.mouse.move(...at(120, 200)); await b.mouse.down(); await b.mouse.move(...at(125, 200)); await b.waitForTimeout(150);
+      assert.equal((await bits()).x, 0, 'a small shake of the thumb moves nothing');
+      await b.mouse.move(...at(150, 200)); await b.waitForTimeout(150);
       const stick = await bits();
       await b.mouse.up();
-      assert.ok(stick.x > 0.7 && Math.abs(stick.y) < 0.1, 'stick right: ' + JSON.stringify(stick));
+      assert.ok(stick.x > 0.95 && Math.abs(stick.y) < 0.1, 'stick right: ' + JSON.stringify(stick));
     }
     for (const want of [[12], [12, 52, 12], [70], [12, 50, 12, 50, 12], [18]])
       assert.ok(feels.includes(JSON.stringify(want)), 'no button vibration ' + want + ' in ' + feels);

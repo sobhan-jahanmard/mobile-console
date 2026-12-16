@@ -29,7 +29,8 @@ export function mountPad(root, { buttons, onInput, onPress }) {
   const btnEls = [];
   root.querySelectorAll('[data-i]').forEach((el) => { btnEls[+el.dataset.i] = el; });
 
-  const RADIUS = 60;
+  // کل مسیر شست از وسط تا آخر، و جای خنثای وسط (لرزش شست نباید مبارز رو راه ببره). اندازه‌ی ظاهرش: .stick در style.css
+  const RADIUS = 30, DEAD = 7;
   // اگه صفحه زوم شده باشه و دسته خودش رو کوچیک کرده باشه (ctrl.js)، فاصله‌های لمس باید در این ضریب ضرب بشن
   const k = () => window.__uiScale || 1;
   const capture = (el, id) => { try { el.setPointerCapture(id); } catch (e) { /* ignore */ } };
@@ -53,7 +54,7 @@ export function mountPad(root, { buttons, onInput, onPress }) {
     if (len > RADIUS) { dx *= RADIUS / len; dy *= RADIUS / len; len = RADIUS; }
     knob.style.transform = `translate(${dx}px, ${dy}px)`;
     let nx = dx / RADIUS, ny = dy / RADIUS;
-    if (len / RADIUS < 0.12) { nx = 0; ny = 0; }
+    if (len < DEAD) { nx = 0; ny = 0; }
     state.x = nx; state.y = ny;
     emit();
   }
