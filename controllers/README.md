@@ -17,6 +17,10 @@ The pad is landscape however the phone is held. When the screen is upright (not 
 - Sizes: use `--w1` and `--h1` (1% of the pad's width and height), `--edge`, `--safe-top` and `--safe-bottom`. Don't use `vw`, `vh`, `env()` or orientation media queries.
 - Touch: use `point(event)` and `box(element)` from `kit.js` instead of `clientX`/`clientY` and `getBoundingClientRect()`.
 
+## Without a TV
+
+When there is no TV, the game is on the phones, behind the pad: `#console` has the class `phones` and `s.tv` is `false`. Put that look in a `phones.css` next to `style.css` and import it there. Give the pad a transparent background, draw buttons as outlines, and keep the middle and the HUD at the top free. The optional `stats(text)` of a controller shows the FPS and latency line.
+
 ## Vibration
 
 `haptic(pattern, strong)` in `kit.js` plays a list of `[start ms, length ms, strength 0-1, sharpness 0-1]`. Each game keeps its patterns in its own folder (`duel/haptics.js`).

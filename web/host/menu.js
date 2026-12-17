@@ -1,3 +1,5 @@
+import { catalogItems } from '../shared/labels.js';
+
 // The host owns the shared cursor. Only side and fighter choices are per controller.
 export const roster = s => [0, 1].map(side => s.players.find(p => p.side === side));
 export const inMatch = s => ['game', 'paused'].includes(s.screen);
@@ -16,6 +18,12 @@ export function changeScreen(s, screen) {
   if (screen === 'characters') {
     for (const p of s.players) p.locked = p.ready = false;
   }
+}
+
+// A TV came or the last one left: the first menu has different items then
+export function screensChanged(s) {
+  if (s.screen === 'invite' && s.tv) changeScreen(s, 'catalog');
+  if (s.screen === 'catalog') s.cursor = 0;
 }
 
 export function resetPlayer(p) {
@@ -46,17 +54,18 @@ export function navigate(s, p, key) {
         s.index = wrap(s.index + delta, s.games.length);
         if (s.games.length > 1) break;
       }
-      if (delta) s.cursor = wrap(s.cursor + delta, 3);
+      if (delta) s.cursor = wrap(s.cursor + delta, catalogItems(s).length);
       if (ok) {
-        if (s.cursor === 1) return go('guide');
-        if (s.cursor === 2) return 'resolution';
+        const item = catalogItems(s)[s.cursor];
+        if (item === 'guide' || item === 'invite') return go(item);
+        if (item === 'quality') return 'resolution';
         s.game = s.games[s.index];
         go('sides');
         return 'preload';
       }
       if (back) s.cursor = 0;
       break;
-    case 'guide':
+    case 'guide': case 'invite':
       if (ok || back) go('catalog');
       break;
     case 'sides': {

@@ -2,6 +2,8 @@
 // نوشته‌ی وسط فقط وقتی میاد که دکمه‌ای نیست (تماشاچی، در حال بارگذاری، منتظر صدای تلویزیون) و راهنما فقط در توقف.
 import { haptic, icon, ICONS, listeners, tap } from '../kit.js';
 import { title } from '/shared/labels.js';
+import { layout, players } from '/shared/menu-view.js';
+import { qrSvg } from '/shared/qr.js';
 import { drawCross } from './cross.js';
 
 const KEYS = {
@@ -12,6 +14,7 @@ const KEYS = {
 
 export function mount(root, { host = false, navigate, rename, toggleStats }) {
   root.innerHTML = `
+    <div id="view" hidden></div>
     <div id="nav" dir="ltr">
       <div class="cross">${drawCross()}${['up', 'right', 'down', 'left'].map(dir =>
         `<button class="${dir}" aria-label="${dir}" data-key="${dir}"></button>`).join('')}</div>
@@ -23,7 +26,6 @@ export function mount(root, { host = false, navigate, rename, toggleStats }) {
       <div id="tools">
         <button id="statsBtn" aria-label="نمایش FPS و تأخیر روی تلویزیون" hidden>${icon(ICONS.stats)}<span>ms</span></button>
         <button id="fs" aria-label="تمام‌صفحه"></button>
-        <div class="link"><i></i><span id="link"></span></div>
       </div>
     </header>
     <div class="center" hidden><strong id="title"></strong><span id="note"></span></div>
@@ -37,7 +39,7 @@ export function mount(root, { host = false, navigate, rename, toggleStats }) {
     </div>`;
   const $ = id => root.querySelector('#' + id);
   const { on, off } = listeners();
-  let screenName = '', shownHelp = '';
+  let screenName = '', shownHelp = '', shownView = '';
 
   function send(key) {
     if (!$('edit').hidden) return;
@@ -102,14 +104,29 @@ export function mount(root, { host = false, navigate, rename, toggleStats }) {
   for (const type of ['fullscreenchange', 'webkitfullscreenchange']) on(document, type, updateFs);
   updateFs();
 
+  // بدون تلویزیون، خود منو (همون HTML تلویزیون) هم روی گوشیه و دسته‌ی شفاف روش می‌شینه. ظاهرش: phones.css
+  function showView(s) {
+    const on = s.tv === false && !!s.game;
+    $('view').hidden = !on;
+    if (!on) return;
+    const html = layout(s) + '<div class="players">' + players(s) + '</div>';
+    root.dataset.screen = s.screen;
+    if (html === shownView) return;
+    $('view').innerHTML = shownView = html;
+    const qr = root.querySelector('#view .qr');
+    if (qr && s.joinUrl) qrSvg(s.joinUrl).then(svg => { qr.innerHTML = svg; }).catch(console.error);
+  }
+
   function update(s, me, help) {
     screenName = s.screen;
     const seated = me.side !== null, paused = s.screen === 'paused';
     const watching = !seated && (['characters', 'ready', 'loading'].includes(s.screen) || paused && !host);
     const busy = watching || s.screen === 'loading' || s.soundWait;
     if (s.soundWait) help = '';
+    const phones = s.tv === false;
+    showView(s);
     $('nav').hidden = busy;
-    root.querySelector('.center').hidden = !busy;
+    root.querySelector('.center').hidden = !busy || phones;
     root.classList.toggle('with-help', !!help);
     $('help').hidden = !help;
     if (help !== shownHelp) $('help').innerHTML = shownHelp = help;
@@ -118,10 +135,7 @@ export function mount(root, { host = false, navigate, rename, toggleStats }) {
     if (paused) closeEdit();
     $('name').textContent = me.name;
     $('number').textContent = 'P' + me.number;
-    $('link').textContent = s.tv ? '' : 'بدون تلویزیون';
-    $('tools').classList.toggle('offline', !s.tv);
-    $('address').textContent = host && !s.tv && s.address ? s.address + '/tv' : '';
-    root.classList.toggle('with-address', !!$('address').textContent);
+    $('address').textContent = phones && watching ? 'تماشاچی' : '';
     $('action').textContent = s.screen === 'ready' ? 'آماده' : 'تأیید';
     $('title').textContent = s.soundWait ? 'صدای تلویزیون خاموش است' : watching ? 'تماشاچی' : title(s);
     $('note').textContent = s.soundWait ? 'دکمه‌ی OK ریموت تلویزیون را بزن تا بازی ادامه پیدا کند' : watching ? 'این دور را روی تلویزیون ببین' : '';

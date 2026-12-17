@@ -1,13 +1,17 @@
 export const sides = ['چپ', 'راست'];
+// The first menu. Without a TV (tv === false) nothing shows the QR code all the time, so it gets its own item.
+export const catalogItems = s => s.tv === false ? ['play', 'guide', 'invite', 'quality'] : ['play', 'guide', 'quality'];
 export const menuItems = s => ({
-  catalog: ['انتخاب بازی', 'راهنمای بازی', 'کیفیت تصویر · ' + s.res],
+  catalog: catalogItems(s).map(id => ({
+    play: 'انتخاب بازی', guide: 'راهنمای بازی', invite: 'دعوت دوستان (QR)', quality: 'کیفیت تصویر · ' + s.res,
+  })[id]),
   paused: ['ادامه‌ی بازی', 'خروج به منوی اصلی'],
   results: ['بازی دوباره', 'منوی اصلی'],
 })[s.screen];
 
 export function title(s) {
   return {
-    catalog: s.game?.name, guide: 'راهنمای بازی', sides: 'انتخاب سمت',
+    catalog: s.game?.name, guide: 'راهنمای بازی', invite: 'دعوت دوستان', sides: 'انتخاب سمت',
     characters: 'انتخاب مبارز', ready: 'آماده‌ای؟', loading: 'در حال بارگذاری…',
     game: s.game?.name, paused: 'توقف بازی', results: s.results?.winner ? s.results.winner.name + ' برنده شد' : 'پایان بازی',
   }[s.screen] || 'کنسول موبایل';

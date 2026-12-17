@@ -1,3 +1,4 @@
+@import url('phones.css');
 /* دسته‌ی منو. همه‌چیز زیر .c-menu تا با دسته‌ی بازی‌ها قاطی نشه.
    زمینه مشکی کامله تا صفحه‌ی OLED کم مصرف کنه. --u یک واحد از طرح ۸۴۴×۳۹۰ ـه. */
 .c-menu { --u:min(calc(var(--h1)*.2564),calc(var(--w1)*.1185),1.9px); --top:max(calc(var(--u)*12),var(--safe-top)); background:#000; }
@@ -8,14 +9,11 @@
   display:flex; align-items:center; justify-content:space-between; direction:ltr; pointer-events:none;
 }
 .c-menu header button { min-width:44px; height:44px; pointer-events:auto; }
-.c-menu #identity, .c-menu #tools, .c-menu .link { display:flex; align-items:center; direction:ltr; gap:9px; }
+.c-menu #identity, .c-menu #tools { display:flex; align-items:center; direction:ltr; gap:9px; }
 .c-menu #identity { font-size:15px; font-weight:600; color:#e9ecf2; }
 .c-menu #identity strong { font:900 14px system-ui; border-radius:8px; padding:5px 9px; background:var(--player); color:#10161b; }
 .c-menu #identity svg { width:14px; color:#7e8897; }
 .c-menu #name { max-width:calc(var(--w1)*20); white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
-.c-menu .link { gap:7px; color:#ffcf95; font-size:13px; }
-.c-menu .link i { width:7px; height:7px; border-radius:50%; background:var(--lime); }
-.c-menu .offline .link i { background:#ffbe71; }
 .c-menu #tools button { display:grid; place-items:center; align-content:center; color:#98a3b3; }
 .c-menu #tools button svg { width:20px; }
 .c-menu #statsBtn { font:700 10px/1 system-ui; }
@@ -33,6 +31,7 @@
 }
 .c-menu .cross svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
 .c-menu .cross .cap { --tilt:translateY(-2.4%); transform:var(--tilt); transition:transform .06s; }
+.c-menu .cross .ring { display:none; }      /* فقط در phones.css */
 .c-menu .cross .shade { opacity:0; }
 .c-menu .cross .arrow { fill:#fff; stroke:#fff; stroke-width:5; stroke-linejoin:round; }
 .c-menu .cross[data-down=up] .cap { --tilt:rotateX(13deg); }
@@ -94,7 +93,6 @@
   bottom:max(calc(var(--h1)*3),var(--safe-bottom)); width:min(calc(var(--w1)*30),330px); overflow:hidden; pointer-events:none;
 }
 /* دکمه‌ها کوچیک می‌شن تا لیست وسط جا بشه */
-.c-menu.with-address #help { top:calc(var(--top) + 44px); }
 .c-menu.with-help .cross { transform:translateY(-50%) scale(.76); transform-origin:0 50%; }
 .c-menu.with-help .a { --d:150; }
 .c-menu.with-help .a b { font-size:calc(var(--u)*56); }

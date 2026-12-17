@@ -1,7 +1,8 @@
-import { menuItems, sides, title } from '/shared/labels.js';
 // صفحه‌ی TV: فقط نمایش. وضعیت رو از میزبان می‌گیره و می‌کشه.
 import { connect } from '/shared/net.js';
-import { createReceiver, readFrameCode } from '/shared/rtc.js';
+import { createVideo } from '/shared/video.js';
+import { esc, layout, menuItems, players } from '/shared/menu-view.js';
+import { qrSvg } from '/shared/qr.js';
 import { createClock } from '/shared/clock.js';
 import { createWired } from './wired.js';
 
@@ -14,36 +15,9 @@ const WIRED = new URLSearchParams(location.search).has('wired');
 
 // ---------- ویدیو از گوشی (WebRTC) ----------
 const vid = $('vid');
-let rx = null, videoOn = false, rtcState = '', lastRtcReq = Date.now();
-const vfAt = new Map();           // شماره‌ی فریم -> {at: زمان رسیدن از راه WebSocket، h: زمان ساخت روی گوشی، p: دکمه‌ها}
-let lagSum = 0, lagN = 0, lagMax = 0, vFrames = 0, hostLine = '', rxLine = '';
-// اندازه‌گیری زنده (دکمه‌ی ms روی گوشی میزبان): ساعت هم‌گام با گوشی + تأخیر تصویر + دکمه تا TV
+let videoOn = false, hostLine = '', now = { avg: null, peak: null, fps: 0 };   // now: numbers of the last second (shared/video.js)
 let hostStats = null;
-const vid1 = { sum: 0, n: 0, max: 0, avg: null, peak: null };   // گوشی → نمایش روی TV
-const e2e = new Map();            // شماره‌ی بازیکن -> آخرین نمونه‌های «دکمه → TV»
 
-function onRtc(m) {
-  if (m.t === 'rtc-stop') { closeRx(); return; }
-  if (m.t === 'rtc-offer') {
-    closeRx();
-    rx = createReceiver({
-      send: (msg) => net.send(msg),
-      onTrack: (stream, track) => {
-        if (track && track.kind === 'audio') {
-          if (aud.srcObject !== stream) aud.srcObject = stream;
-          trySound();
-          return;
-        }
-        if (vid.srcObject !== stream) vid.srcObject = stream;
-        const p = vid.play();
-        if (p && p.catch) p.catch((e) => console.warn('video play', e));
-      },
-      onState: (st) => { rtcState = st; },
-    });
-    window.__rx = rx; // دیباگ
-  }
-  if (rx) rx.onSignal(m).catch((e) => console.warn('rtc', e));
-}
 // ---------- اجازه‌ی صدا ----------
 // مرورگر ممکنه تا قبل از اولین دکمه/کلیک روی همین صفحه، صدا رو پخش نکنه (بعد از هر بار باز یا تازه شدن).
 // برای همین از لحظه‌ی باز شدن با یه صدای خالی امتحان می‌کنیم. اگه بسته بود، #soundGate روی همه‌چیز میاد و
@@ -83,79 +57,27 @@ setInterval(() => {
   if (soundBlocked || (aud.srcObject && aud.paused)) trySound();
 }, 1000);
 
-function closeRx() {
-  if (rx) { rx.close(); rx = null; }
-  vid.srcObject = null; aud.srcObject = null; rtcState = '';
-  setVideoOn(false);
-}
 function setVideoOn(on) {
   videoOn = on;
   vid.hidden = !on;
   $('vidMsg').hidden = on;
 }
 
-// لحظه‌ای که یه فریم واقعاً روی صفحه می‌آد، به ساعت گوشی میزبان: تأخیر تصویر و «دکمه تا TV»
-function noteShown(f, at) {
-  const shown = clock.host(at);
-  if (shown == null || typeof f.h !== 'number') return;
-  const v = shown - f.h;
-  if (v > -50 && v < 3000) { vid1.sum += v; vid1.n++; vid1.max = Math.max(vid1.max, v); }
-  for (const p of f.p || []) {
-    const ms = shown - p.at;
-    if (!(ms > -50 && ms < 3000)) continue;
-    const list = e2e.get(p.n) || [];
-    list.push(ms);
-    if (list.length > 20) list.shift();
-    e2e.set(p.n, list);
-  }
-}
-
-// هر فریمی که واقعاً روی صفحه می‌آد: کد پایین-چپ رو می‌خونیم و با زمان رسیدنش از WebSocket مقایسه می‌کنیم
-function onVideoFrame(now, meta) {
-  vFrames++;
-  try {
-    const n = readFrameCode(vid);
-    const f = n != null && vfAt.get(n);
-    if (f) {
-      const lag = now - f.at;
-      if (lag > -50 && lag < 2000) { lagSum += lag; lagN++; lagMax = Math.max(lagMax, lag); }
-      // فریم‌هایی که قبل از این بودن و نمایش داده نشدن (رد شدن) هم پاک می‌شن؛ دکمه‌هاشون
-      // اولین بار توی همین فریم روی صفحه دیده می‌شن
-      const presses = [];
-      for (const [k, x] of vfAt) {
-        if (x.p) presses.push(...x.p);
-        vfAt.delete(k);
-        if (k === n) break;
-      }
-      f.p = presses;
-      noteShown(f, (meta && meta.expectedDisplayTime) || now);
-    }
-  } catch (e) { /* ignore */ }
-  vid.requestVideoFrameCallback(onVideoFrame);
-}
-if ('requestVideoFrameCallback' in HTMLVideoElement.prototype) vid.requestVideoFrameCallback(onVideoFrame);
-
-async function rxStats() {
-  if (!rx) { rxLine = ''; return; }
-  try {
-    const stats = await rx.pc.getStats();
-    stats.forEach((r) => {
-      if (r.type === 'inbound-rtp' && r.kind === 'video') {
-        const jb = r.jitterBufferEmittedCount ? Math.round(1000 * r.jitterBufferDelay / r.jitterBufferEmittedCount) : '?';
-        const codec = r.codecId && stats.get(r.codecId) ? stats.get(r.codecId).mimeType.replace('video/', '') : '';
-        rxLine = `${codec} ${r.frameWidth || 0}x${r.frameHeight || 0} ${Math.round(r.framesPerSecond || 0)}fps ` +
-          `dec:${r.decoderImplementation || '?'} jb:${jb}ms lost:${r.packetsLost || 0} drop:${r.framesDropped || 0}`;
-      }
-    });
-  } catch (e) { /* ignore */ }
-}
-
 const clock = createClock((msg) => net.send(msg));
+const video = createVideo({
+  vid, clock,
+  send: (msg) => net.send(msg),
+  onAudio(stream) {
+    if (aud.srcObject !== stream) aud.srcObject = stream;
+    trySound();
+  },
+  onStop() { aud.srcObject = null; setVideoOn(false); },
+});
 const wired = WIRED ? createWired({
   canvasBox: $('wiredBox'),
   send: (msg) => net.send(msg),
   onReady: (on) => { $('vidMsg').hidden = on; },
-  onShown: (f) => { vFrames++; noteShown(f, performance.now()); },
+  onShown: (f) => { video.count(); video.noteShown(f, performance.now()); },
 }) : null;
 if (WIRED) $('vidMsg').textContent = 'در حال آماده کردن بازی…';
 const net = connect({
@@ -168,13 +90,13 @@ const net = connect({
   },
   onMessage: (m) => {
     if (m.t === 'welcome') { clock.start(); reportSound(); if (!m.hasHost) show('nohost', 'اپ میزبان روی گوشی باز نیست.'); }
-    else if (m.t === 'hostgone') { wired?.hostGone(); clock.start(); e2e.clear(); show('nohost', 'میزبان قطع شد. اپ رو روی گوشی باز نگه دار.'); }
+    else if (m.t === 'hostgone') { wired?.hostGone(); clock.start(); video.presses.clear(); show('nohost', 'میزبان قطع شد. اپ رو روی گوشی باز نگه دار.'); }
     else if (m.t === 'sync') clock.onSync(m);
     else if (m.t === 'snap') wired?.onSnap(m);
     else if (m.t === 'state') { onState(m); wired?.onState(m); }
-    else if (m.t === 'vf') { vfAt.set(m.n, { at: performance.now(), h: m.h, p: m.p }); if (vfAt.size > 600) vfAt.delete(vfAt.keys().next().value); if (!videoOn && screen === 'game') setVideoOn(true); }
+    else if (m.t === 'vf') { video.onFrame(m); if (!videoOn && screen === 'game') setVideoOn(true); }
     else if (m.t === 'hoststats') { hostLine = m.line; hostStats = m; }
-    else if (m.t.indexOf('rtc-') === 0) onRtc(m);
+    else if (m.t.indexOf('rtc-') === 0) video.onRtc(m);
   },
 });
 if (!WIRED) trySound();     // the app's own WebView always allows sound
@@ -189,13 +111,10 @@ function show(id, msg) {
 let lastMenu = '';
 function onState(m) {
   state = m;
-  if (!WIRED && !rx && Date.now() - lastRtcReq > 5000) { lastRtcReq = Date.now(); net.send({ t: 'rtc-request' }); }
+  if (!WIRED) video.ask();
   if (m.joinUrl && m.joinUrl !== qrFor) {
     qrFor = m.joinUrl;
-    const qr = window.qrcode(0, 'M');
-    qr.addData(qrFor);
-    qr.make();
-    $('qr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 12, scalable: true });
+    qrSvg(qrFor).then((svg) => { $('qr').innerHTML = svg; });
     $('url').textContent = qrFor.replace(/^http:\/\//, '').replace(/\/$/, '');
   }
   if (!m.game) return;
@@ -210,17 +129,11 @@ function onState(m) {
   lastMenu = key;
   $('menu').dataset.screen = m.screen;
   $('content').innerHTML = layout(m);
-  $('players').innerHTML = m.players.map(p => `<div class="player ${p.connected ? '' : 'off'}" style="--c:${p.color}">
-    <b>P${p.number}</b><span dir="auto">${esc(p.name)}</span></div>`).join('');
+  $('players').innerHTML = players(m);
   const setup = ['sides','characters'].includes(m.screen);
   $('tips').innerHTML = `<span><b>A</b>${m.screen === 'ready' ? 'آماده' : 'تأیید'}</span>` +
     (m.screen !== 'catalog' ? '<span><b class="back">B</b>بازگشت</span>' : '') +
     (setup || menuItems(m) ? '<span><i>' + (setup ? '↔' : '↕') + '</i>انتخاب</span>' : '');
-}
-
-function choices(s) {
-  return '<div class="choices">' + menuItems(s).map((item,i) =>
-    `<div class="${i === s.cursor ? 'selected' : ''}">${item}<span>‹</span></div>`).join('') + '</div>';
 }
 
 // عکس‌ها از همون اول بار می‌شن که با عوض کردن مبارز، جای خالی دیده نشه
@@ -234,83 +147,15 @@ function loadArt(game) {
   }
 }
 
-// second: لباس دوم، وقتی هر دو بازیکن یک مبارز رو برداشتن (همون قانون sim.js)
-function portrait(ch, mirror, second) {
-  return `<div class="art ${mirror ? 'mirror' : ''}" style="--tone:${ch.color}">
-    <img src="${second && ch.image2 || ch.image}" alt=""></div>`;
-}
-
-function side(s, i) {
-  const p = s.players.find(p => p.side === i);
-  const picking = s.screen === 'sides';
-  const hover = s.players.filter(x => x.side === null && x.aim === i);
-  const ch = s.game.characters[p?.character ?? i];
-  const other = s.players.find(p => p.side === 0);
-  const second = i === 1 && !!other && !!p && s.game.characters[other.character] === ch;
-  const fixed = picking ? !!p : s.screen === 'characters' ? p.locked : p.ready;
-  const tag = picking ? (p ? 'ثبت شد' : 'جای خالی') : s.screen === 'characters'
-    ? (fixed ? 'انتخاب شد' : 'انتخاب مبارز') : fixed ? 'آماده' : 'منتظر تأیید';
-  return `<div class="side ${fixed ? 'fixed' : ''}" style="--c:${p?.color || hover[0]?.color || '#8891a3'}">
-    ${picking ? '<div class="direction">' + (i ? '→' : '←') + '</div>' : portrait(ch, i, second)}
-    <div class="caption">
-      <div class="who">${p ? 'P' + p.number + ' · ' + esc(p.name) : hover.map(x => 'P' + x.number).join(' / ') || '—'}</div>
-      <h2>${picking ? 'سمت ' + sides[i] : ch.name}</h2>
-      ${picking ? '' : '<small>' + ch.skill + '</small>'}
-      <strong>${fixed ? '✓ ' : ''}${tag}</strong>
-    </div></div>`;
-}
-
-function layout(s) {
-  const [left, right] = s.game.characters;
-  const heading = '<h1>' + esc(title(s)) + '</h1>';
-  switch (s.screen) {
-    case 'catalog':
-      return `<div class="cover">${portrait(left, false)}${portrait(right, true)}<div class="slash"></div></div>
-        <div class="catalog"><small>مبارزه‌ای　 /　 ۲ بازیکن</small>${heading}
-          <div class="en">${esc(s.game.nameEn)}</div>${choices(s)}</div>`;
-    case 'guide':
-      return `<div class="panel">${heading}
-        <div class="guide">
-          <b>حرکت</b> جوی‌استیک؛ بالا پرش، پایین نشستن، دو بار جلو یا عقب دَش
-          <b>حمله</b> ۱ و ۲ مشت، ۳ و ۴ لگد. انگشت را روی دکمه‌ها بکش یا بین دو دکمه بزن
-          <b>دفاع</b> نوار لبه‌ی راست را نگه دار. R1 یا ۱+۳ از نزدیک حریف را می‌گیرد
-          <b>کمبو</b> رشته‌هایی مثل ۱·۱·۲ و ۲·۱·۴؛ ویژه‌ها با جهت، مثل ← → ۱
-          <b>قدرت</b> L1 + ویژه نسخه‌ی قوی، L1 + R1 ضربه‌ی نهایی. لیست حرکات روی دسته در توقف
-        </div></div>`;
-    case 'sides': case 'characters': case 'ready': case 'loading':
-      return `<div class="stage">${heading}<p>${s.notice || ({
-        sides:'جهت را انتخاب کن و دکمه‌ی A را بزن',
-        characters:'با چپ و راست مبارزت را عوض کن',
-        ready:'برای شروع، هر دو بازیکن دکمه‌ی A را بزنند',
-      }[s.screen] || '')}</p></div>
-      <div class="match">${side(s,0)}<i>VS</i>${side(s,1)}</div>`;
-    case 'paused':
-      return `<div class="panel">${heading}
-        ${s.players.some(p => !p.connected) ? '<p>برای ادامه، دسته‌ی قطع‌شده را دوباره وصل کن</p>' : ''}
-        ${choices(s)}</div>`;
-    case 'results':
-      return `<div class="panel">${heading}
-        <p>${s.results.scores.map(x => esc(x.name) + '　' + x.score.toLocaleString('fa-IR')).join('　 /　 ')}</p>
-        ${choices(s)}</div>`;
-  }
-}
-function esc(s) {
-  return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-}
-
 setInterval(() => {
-  rxStats();
+  now = video.second(screen === 'game' && !WIRED);
   if (screen === 'game' && !WIRED) {
     const pings = ((state && state.players) || []).filter((p) => p.number !== 1 && p.connected).map((p) => `${p.name}:${p.rtt != null ? p.rtt : '-'}ms`).join('  ');
-    const lag = lagN ? `${Math.round(lagSum / lagN)}ms (max ${Math.round(lagMax)})` : '?';
-    if (lagN) net.send({ t: 'lag', ms: Math.round(lagSum / lagN) });
-    $('stats').innerHTML = esc(`video lag vs ws ${lag} · shown ${vFrames}fps · ${rxLine} · ${rtcState || 'no video'}`) +
+    const lag = now.lag != null ? `${now.lag}ms (max ${now.lagMax})` : '?';
+    $('stats').innerHTML = esc(`video lag vs ws ${lag} · shown ${now.fps}fps · ${video.line}`) +
       '<br>' + esc(`phone: ${hostLine}`) + '<br>' + esc(pings);
   }
-  if (vid1.n) { vid1.avg = Math.round(vid1.sum / vid1.n); vid1.peak = Math.round(vid1.max); }
   renderLive();
-  vid1.sum = 0; vid1.n = 0; vid1.max = 0;
-  lagSum = 0; lagN = 0; lagMax = 0; vFrames = 0;
 }, 1000);
 
 // ---------- نمایش زنده‌ی FPS و تأخیر (با دکمه‌ی ms روی گوشی میزبان روشن/خاموش می‌شه) ----------
@@ -324,13 +169,13 @@ function renderLive() {
   const inGame = screen === 'game';
   const hs = hostStats || {};
   const rows = [];
-  rows.push(`<div><em>FPS</em> TV ${inGame ? fps(vFrames) : '<i>–</i>'}` +
+  rows.push(`<div><em>FPS</em> TV ${inGame ? fps(now.fps) : '<i>–</i>'}` +
     (WIRED ? ' (cable)' : ` · phone ${inGame && hs.fps != null ? `${fps(hs.fps)}<small>/${hs.cap}</small>` : '<i>–</i>'}`) +
     ` · sim ${inGame && hs.sim != null ? hs.sim : '<i>–</i>'}</div>`);
-  rows.push(`<div><em>VIDEO</em> phone→TV ${inGame ? val(vid1.avg, 60, 110) + 'ms' : '<i>–</i>'}` +
-    (inGame && vid1.peak != null ? ` <small>max ${vid1.peak}</small>` : '') + '</div>');
+  rows.push(`<div><em>VIDEO</em> phone→TV ${inGame ? val(now.avg, 60, 110) + 'ms' : '<i>–</i>'}` +
+    (inGame && now.peak != null ? ` <small>max ${now.peak}</small>` : '') + '</div>');
   for (const p of hs.players || []) {
-    const list = e2e.get(p.n) || [];
+    const list = video.presses.get(p.n) || [];
     const last = list.length ? Math.round(list[list.length - 1]) : null;
     const avg = list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : null;
     const link = p.local ? '<small>on phone</small>'

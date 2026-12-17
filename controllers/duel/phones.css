@@ -1,0 +1,53 @@
+/* بدون تلویزیون: بازی پشت دسته‌ست، پس دکمه‌ها فقط خط‌ان و هیچ زمینه‌ای ندارن. همون جاها، کوچیک‌تر.
+   هر خط یه لبه‌ی تیره هم داره (--dark) تا روی جاهای روشن صحنه گم نشه. نوار جون و زمان بازی بین L1 و R1 ـه (view.js). */
+#console.phones .c-duel { --line:#ffffffb8; --dark:#0000008c; --top-h:calc(var(--u)*48); --sq:calc(var(--u)*200); background:none; }
+.phones .c-duel #pause, .phones .c-duel #statsBtn, .phones .c-duel .stick, .phones .c-duel .knob {
+  background:none; border:1.5px solid var(--line); box-shadow:0 0 0 1px var(--dark),inset 0 0 0 1px var(--dark);
+}
+
+/* ---------- توقف، آمار، تماشاچی ---------- */
+.phones .c-duel #pause, .phones .c-duel #statsBtn { left:50%; right:auto; width:36px; min-width:0; height:36px; margin:0 0 0 -18px; border-radius:12px; color:#fff; }
+.phones .c-duel #pause { top:calc(var(--h1)*12.5); }
+.phones .c-duel #pause svg { width:20px; filter:drop-shadow(0 0 1.5px #000); }
+.phones .c-duel #statsBtn { bottom:max(calc(var(--u)*10),var(--safe-bottom)); font-size:9px; text-shadow:0 0 3px #000; }
+.phones .c-duel #statsBtn svg { width:14px; }
+.phones .c-duel #statsBtn.on { color:var(--lime); }
+.phones .c-duel #pause:after, .phones .c-duel #statsBtn:after { content:""; position:absolute; inset:-9px; }
+.phones .c-duel #pause.pressed, .phones .c-duel #statsBtn.pressed { transform:none; background:#ffffff59; }
+.c-duel #live { position:absolute; left:50%; transform:translateX(-50%); bottom:calc(max(var(--u)*10,var(--safe-bottom)) + 42px); font:700 11px/1.4 ui-monospace,Consolas,monospace; white-space:nowrap; text-shadow:0 0 3px #000,0 0 2px #000; pointer-events:none; }
+.phones .c-duel .who { display:none; }
+.phones .c-duel.watching .who { display:flex; top:auto; bottom:calc(var(--u)*18); left:calc(var(--edge) + 8px); right:auto; flex-direction:row; font-size:14px; text-shadow:0 0 4px #000; }
+
+/* ---------- جوی‌استیک ---------- */
+.phones .c-duel .stick-zone { right:50%; }
+.phones .c-duel .stick { width:calc(var(--u)*112); height:calc(var(--u)*112); left:calc(var(--edge) + var(--u)*76); top:calc(50% + var(--u)*90); }
+.phones .c-duel .stick:before { display:none; }
+.phones .c-duel .stick.active { outline:none; border-color:var(--player); }
+
+/* ---------- چهار ضربه ---------- */
+.phones .c-duel .square { top:auto; bottom:max(calc(var(--u)*12),var(--safe-bottom)); }
+.phones .c-duel .keys .lip, .phones .c-duel .keys .well, .phones .c-duel .keys .shade, .phones .c-duel .keys .cap path, .phones .c-duel .keys .sub { display:none; }
+.phones .c-duel .keys .line { display:inline; fill:none; stroke:var(--line); stroke-width:2.8; }
+.phones .c-duel .keys .line.dark { stroke:var(--dark); stroke-width:6.5; }
+.phones .c-duel .keys .cap, .phones .c-duel .key.down .cap { transform:translateY(7px); }
+.phones .c-duel .keys .num { font-size:54px; stroke:#05070ce0; stroke-width:6; paint-order:stroke; stroke-linejoin:round; }
+/* زیر انگشت: فقط همون لحظه کمی رنگ می‌گیره تا معلوم باشه فشار ثبت شده */
+.phones .c-duel .key.down .line:not(.dark) { stroke:#fff; stroke-width:4; fill:var(--bc); fill-opacity:.42; }
+
+/* ---------- L1 و R1 (در گوشی‌های باریک‌تر کوتاه می‌شن تا به نوار جون نرسن) و دفاع ---------- */
+.phones .c-duel .shoulder, .phones .c-duel .edge { background:none; box-shadow:none; overflow:visible; }
+.phones .c-duel .l1 { width:min(calc(var(--u)*116),calc(var(--w1)*50 - var(--h1)*60 - var(--edge) - var(--u)*8)); }
+.phones .c-duel .r1 { width:min(calc(var(--u)*116),calc(var(--w1)*50 - var(--h1)*60 - var(--guard) - var(--u)*12)); }
+.phones .c-duel .shoulder .cap, .phones .c-duel .shoulder.down .cap {
+  inset:-2px 0 0; padding:0; transform:none; background:none; border:1.5px solid var(--line); box-shadow:0 0 0 1px var(--dark),inset 0 0 0 1px var(--dark);
+}
+.phones .c-duel .shoulder .cap:before { display:none; }
+.phones .c-duel .shoulder b { font-size:calc(var(--u)*21); text-shadow:0 0 4px #000,0 0 2px #000; }
+.phones .c-duel .shoulder span { display:none; }
+.phones .c-duel .shoulder.down .cap { border-color:#fff; background:color-mix(in srgb,var(--bc) 42%,transparent); }
+.phones .c-duel .edge .cap, .phones .c-duel .edge.down .cap {
+  inset:0; transform:none; background:none; border:solid var(--line); border-width:0 0 0 1.5px; border-radius:calc(var(--u)*14) 0 0 calc(var(--u)*14); box-shadow:-1px 0 0 var(--dark);
+}
+.phones .c-duel .edge .cap:before { left:calc(var(--u)*7); box-shadow:0 0 2px #000; }
+.phones .c-duel .edge span { text-shadow:0 0 4px #000,0 0 2px #000; }
+.phones .c-duel .edge.down .cap { background:color-mix(in srgb,var(--bc) 38%,transparent); }

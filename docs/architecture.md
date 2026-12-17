@@ -5,6 +5,7 @@ The host phone runs the server and the simulation in one app. Its WebView opens 
 ![Host menu pad](images/menu-pad.png)
 ![TV menu](images/tv-menu.png)
 ![Host game pad](images/game-pad.png)
+![The game on the phones, without a TV](images/phones-game.png)
 
 ## Files
 
@@ -13,12 +14,12 @@ The host phone runs the server and the simulation in one app. Its WebView opens 
 | `web/host/menu.js` | Host-owned navigation, seat locks, ready checks, pause and rematch transitions |
 | `web/host/host.js` | Player connections, authoritative state, input validation, fixed 60 Hz simulation, adaptive capture and WebRTC senders |
 | `controllers/` | One folder per controller, used by both the host and guests. `index.js` swaps them. See [its guide](../controllers/README.md) |
-| `controllers/menu/` | Menu pad on pure black: direction cross (`cross.js`), large A, small B, player name editor, fullscreen and TV status |
-| `controllers/duel/` | Clash of Elements pad: `pad.js` (multitouch stick and buttons, keyboard), `keys.js` (the four triangles: shape and hit areas), `buttons.js` (labels, places and bit order), `moves.js` (move list shown while paused) |
-| `web/shared/labels.js` | Menu text shared by the phones and the TV |
+| `controllers/menu/` | Menu pad on pure black: direction cross (`cross.js`), large A, small B, player name editor and fullscreen. `phones.css`: the menu itself and see-through buttons when there is no TV |
+| `controllers/duel/` | Clash of Elements pad: `pad.js` (multitouch stick and buttons, keyboard), `keys.js` (the four triangles: shape and hit areas), `buttons.js` (labels, places and bit order), `moves.js` (move list shown while paused), `phones.css` (the see-through pad over the game when there is no TV) |
+| `web/shared/labels.js`, `menu-view.js`, `qr.js` | Menu text, the menu screens as HTML and the join QR code, shared by the phones and the TV |
 | `web/c/ctrl.js` | Automatic guest connection, gesture suppression and input transmission |
 | `web/tv/` | Local menu rendering, join QR, status, results and streamed game video. `wired.js`: draws the game itself on a screen connected with a cable |
-| `web/shared/net.js`, `rtc.js` | Reconnecting WebSocket transport, WebRTC and video timing |
+| `web/shared/net.js`, `rtc.js`, `video.js` | Reconnecting WebSocket transport, WebRTC, and the receiver with its live timing (TV and guests' phones) |
 | `games/index.json`, `games/duel/` | Active game list, manifest, simulation (`sim.js`), Babylon renderer (`view.js`), sound and assets. See [its guide](../games/README.md) |
 | `scripts/dev-host.mjs` | Development HTTP server and relay. The Android and Swift hosts implement the same envelope |
 
@@ -27,7 +28,7 @@ The host phone runs the server and the simulation in one app. Its WebView opens 
 ```text
 catalog → sides → characters → ready → loading → game → results
    ↕                                             ↕        │
- guide                                         paused     └→ sides or catalog
+guide, invite (no TV)                         paused     └→ sides or catalog
                                                  └→ catalog
 ```
 
@@ -36,9 +37,22 @@ catalog → sides → characters → ready → loading → game → results
 - The two occupied seats lock characters individually, then confirm readiness separately. Back unlocks or moves to the prior step. A new screen increments `phase`, invalidating delayed commands and asynchronous starts from a prior screen.
 - `roster()` returns left then right. Controller numbers are independent of seats. The host passes each character ID as `ch` to `createSim`. Both players may choose the same fighter; the right side then wears the second outfit (`sk` in the snapshot, set by `sim.js`; the TV menu follows the same rule and shows `image2` from `manifest.json`). The current setup, TV guide and layout assume two seats and the duel controls. Extend those deliberately when adding another game type.
 - Gameplay messages use `{t:'in', x, y, b, phase}`. The button bits from low to high are 1 to 4 (front punch, back punch, front kick, back kick), guard, grab (R1 on the pad, `THROW` in the code) and power (L1); the order is in `controllers/duel/buttons.js`. Pause is a menu command, separate from the combat bitmask.
-- Players and the host may pause or resume. Pause stops simulation advancement and clears inputs. Losing a fighter or the last TV during a match pauses play. A returning guest uses the same tab's session ID. A disconnected fighter keeps their seat until reconnect or exit. Losing a seated controller during setup returns both players to side selection.
+- Players and the host may pause or resume. Pause stops simulation advancement and clears inputs. Losing a fighter or the last TV during a match pauses play; the match can then go on without a TV. A returning guest uses the same tab's session ID. A disconnected fighter keeps their seat until reconnect or exit. Losing a seated controller during setup returns both players to side selection.
 - Browsers may refuse sound until someone presses a key or clicks on the TV page, again after every reload. `tv.js` tries a silent clip as soon as it opens. While the browser refuses, it covers the page with `#soundGate`, retries on every key, click and second, and sends `{t:'sound', ok:false}`. When no connected TV may play sound, the host pauses a running match, ignores menu commands and sets `soundWait` in `state`, so the phones show what to do. A TV that has not reported counts as allowed.
 - The TV renders menus locally. Only gameplay uses the WebRTC video track. The visible frame excludes the bottom timing strip. The latency sampler still reads it from the original stream. Press D or open `/tv?stats` for diagnostics. F toggles TV fullscreen.
+
+## No TV: the game on the phones
+
+With no TV and no cable (`handheld()` in `host.js`, `tv: false` in the state) the phones are the screen. It starts by itself, and a TV can come or go at any time, also in the middle of a match.
+
+- **Host phone:** the game's canvas moves from its hidden place into `#stage`, right under the pad (`controllers/index.js`, `shell.css`).
+- **Guests:** each guest gets the same WebRTC video a TV would get, in `#stage` under its pad (`web/c/ctrl.js`, `web/shared/video.js`). The connection starts when the game's view is loaded; menus need no video. Every guest is one more encoder on the host phone.
+- **Picture:** the same number of pixels as the chosen quality, in the shape of the host phone (16:9 to 2.2:1, `pictureSize()`). `setLayout({width, height, phones})` of the view moves the HUD between L1 and R1 and lets the camera look a little lower, without loading the scene again. A phone with another shape crops the sides or the floor, never the health bars.
+- **Sound:** only from the host phone (`phoneAudio`). The guests' phones would play it late and over each other.
+- **Pad and menus:** `#console` gets the class `phones`, and each controller's `phones.css` draws the buttons as outlines with no fill; a pressed button is tinted while it is held. The menus are the TV's HTML (`menu-view.js`) with their own layout.
+- **Joining:** the first menu has an extra item with the QR code and the TV address (screen `invite`), because no TV shows them.
+- **Paused:** nothing is drawn while paused, so a phone that connects then gets the last state drawn again (`repaints`).
+- **Fairness:** the host sees the game directly and guests see it through the video, so guests see it slightly later. The **ms** button shows how much on their own screen.
 
 ## Screen on a cable
 
@@ -49,11 +63,13 @@ When a TV or monitor is connected to the host phone (USB-C or Lightning to HDMI)
 - **Sound:** the app checks if the cable carries sound (an HDMI audio output: `SoundOutput.java`, `SoundOutput.swift`) and sets `window.__cableSound` on the host page, again whenever it changes. If it does, the wired page plays the sound. If not, the host page plays it on the phone's speaker (`phoneAudio` in `host.js`), also with the iPhone's silent switch on. A monitor that claims to have sound but has no speakers cannot be detected.
 - **Loading:** the page answers every `state` with `{t:'view', key, failed}`; `key` is `<game>.<resolution>` once it can draw. While no connected screen can show the game, the host waits in `loading`, or holds the simulation if the cable went back in during a match.
 - **Host load:** with only wired screens the host page builds no view and no stream (`releaseStreamView`). If a Wi-Fi TV joins too, both work, but the phone then renders the game twice.
-- **Cable out** is a normal TV leaving: the match pauses.
+- **Cable out** is a normal TV leaving: the match pauses, and can go on on the phones.
 - Quality follows the page's own frame rate (`lowerQuality` / `raiseQuality`), measured against the screen's refresh rate, because some adapters only give 30 Hz.
 - Samsung DeX takes the display for its own desktop; choose screen mirroring in its settings instead.
 
 ## Live FPS and latency overlay
+
+Without a TV, the host's pad shows its own frame rate and render time, and each guest's pad shows `fps · video ms · btn ms` (the last press until it is on that screen).
 
 The host pad has an **ms** button (host only, next to Pause). It toggles `S.stats`, which is saved in `localStorage` and sent in `state`. While it is on, the TV shows an overlay at the bottom with these rows:
 

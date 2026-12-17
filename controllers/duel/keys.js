@@ -45,6 +45,7 @@ export function drawKeys(keys) {
     ${keys.map(([b, i]) => {
       const [x, y] = TEXT[b.at], body = outline(b.at), dish = outline(b.at, 7);
       return `<g class="key" data-i="${i}" style="--bc:${b.color}">
+        <path class="line dark" d="${outline(b.at, 2)}"/><path class="line" d="${outline(b.at, 2)}"/>
         <path class="lip" d="${outline(b.at, -3)}"/><path class="well" d="${outline(b.at, -2)}"/>
         <g clip-path="url(#kCap${i})">
           <g class="cap">

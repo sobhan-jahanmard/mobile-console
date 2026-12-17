@@ -19,6 +19,7 @@ export function drawCross() {
     <path d="${plus(9)}" fill="#ffffff08" stroke="#0006" stroke-width="1.2"/>
     <circle cx="148" cy="148" r="29" fill="#171b22" stroke="#ffffff1c" stroke-width="1.5"/>
     ${Object.keys(SHADE).map(dir => `<path class="shade ${dir}" d="${plus(0)}" fill="url(#m-${dir})"/>`).join('')}
+    <g class="ring"><circle cx="148" cy="148" r="145"/><circle cx="148" cy="148" r="38"/></g>
     ${Object.entries(ARROWS).map(([dir, [x, y, turn]]) => `<path class="arrow ${dir}" transform="translate(${x} ${y}) rotate(${turn})" d="M0-13 18 11H-18z"/>`).join('')}
     </svg>`;
 }

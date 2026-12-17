@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { changeScreen, dropPlayer, navigate, resetPlayer, roster } from '../web/host/menu.js';
+import { changeScreen, dropPlayer, navigate, resetPlayer, roster, screensChanged } from '../web/host/menu.js';
 import { BTN, createSim, ROSTER } from '../games/duel/sim.js';
 import { BUTTONS } from '../controllers/duel/buttons.js';
 import { hitKeys } from '../controllers/duel/keys.js';
@@ -38,6 +38,25 @@ test('guests share catalog navigation, then own only their side and fighter', ()
   assert.equal(a(), 'start');
   assert.equal(b(), undefined);
   assert.equal(s.screen, 'loading');
+});
+
+test('without a TV the first menu also has the QR code, and a TV that joins closes it', () => {
+  const [s, host, a] = room();
+  s.tv = false;
+  a('up'); a('up');
+  assert.equal(s.cursor, 2);
+  a();
+  assert.equal(s.screen, 'invite');
+  a('back');
+  a('up');
+  assert.equal(host(), 'resolution');
+  a('up'); a();
+  assert.equal(s.screen, 'invite');
+  s.tv = true;
+  screensChanged(s);
+  assert.deepEqual([s.screen, s.cursor], ['catalog', 0]);
+  a('up');
+  assert.equal(host(), 'resolution');
 });
 
 test('disconnect during setup cancels pending starts and removes ready flags', () => {

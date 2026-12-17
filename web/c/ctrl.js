@@ -2,6 +2,7 @@
 import { connect } from '/shared/net.js';
 import { createController } from '/controllers/index.js';
 import { createClock } from '/shared/clock.js';
+import { createVideo } from '/shared/video.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -94,13 +95,13 @@ const net = connect({
   role: 'ctrl',
   name: localStorage.getItem('mc.name') || '',
   onStatus: s => {
-    if (s === 'closed') { clock.stop(); offline('در حال اتصال دوباره…'); }
+    if (s === 'closed') { video.close(); clock.stop(); offline('در حال اتصال دوباره…'); }
     else clock.start();
   },
   onMessage(m) {
     switch (m.t) {
       // میزبان جدید ساعت (performance.now) تازه‌ای داره: هم‌گام‌سازی از اول
-      case 'hostgone': clock.start(); offline('اتصال میزبان قطع شد'); break;
+      case 'hostgone': video.close(); video.presses.clear(); clock.start(); offline('اتصال میزبان قطع شد'); break;
       case 'welcome': if (!m.hasHost) offline('میزبان وصل نیست'); else clock.start(); break;
       case 'ui':
         if (m.screen === 'full') return offline('اتاق پر است. بعد از خالی شدن جا، صفحه را تازه کن.');
@@ -109,16 +110,38 @@ const net = connect({
         if (phase !== m.phase) latest = { x: 0, y: 0, b: 0 };
         phase = m.phase;
         active = m.screen === 'game' && m.players.some(p => p.number === m.number && p.side !== null);
+        ui = m;
         pad.update(m);
+        if (onStage()) video.ask();
         break;
       case 'ping': net.send({ t: 'pong', ts: m.ts }); break;
       case 'sync': clock.onSync(m); break;
       case 'buzz': pad.feel(m); break;
+      case 'vf': video.onFrame(m); break;
+      case 'rtc-offer': case 'rtc-ice': case 'rtc-stop': video.onRtc(m); break;
     }
   },
 });
 
 const clock = createClock(msg => net.send(msg));
+
+// ---------- بدون تلویزیون: تصویر بازی روی همین گوشی، پشت دسته ----------
+// همون ویدیویی که به تلویزیون می‌رفت، بدون صدا: صدا فقط از گوشی میزبانه.
+let ui = null;
+const onStage = () => !!ui && ui.tv === false && ['game', 'paused', 'results'].includes(ui.screen);
+const vid = document.createElement('video');
+vid.autoplay = vid.muted = vid.playsInline = vid.disablePictureInPicture = vid.disableRemotePlayback = true;
+vid.setAttribute('muted', ''); vid.setAttribute('playsinline', '');
+pad.stage.append(vid);
+const video = createVideo({ vid, clock, send: msg => net.send(msg) });
+// iPhone در حالت کم‌مصرف تا اولین لمس، ویدیوی بی‌صدا رو هم پخش نمی‌کنه
+for (const t of ['pointerup', 'touchend']) addEventListener(t, () => { if (vid.srcObject && vid.paused) video.play(); }, true);
+setInterval(() => {
+  if (onStage()) video.ask();
+  const playing = onStage() && ui.screen === 'game', now = video.second(playing);
+  const press = video.presses.get(ui?.number)?.at(-1);
+  pad.stats(playing && ui.stats ? `${now.fps} fps · video ${now.avg ?? '–'} ms · btn ${press == null ? '–' : Math.round(press)} ms` : '');
+}, 1000);
 
 function offline(text) {
   active = false;

@@ -89,6 +89,63 @@ async function wiredScreen(host, tv, guest, tap) {
   await wifi.close();
   await host.waitForFunction(() => !window.__mc.view, null, slow);
   assert.equal(await host.evaluate(() => window.__mc.S.screen), 'game', 'the wired screen keeps the match going');
+  return screen;
+}
+
+// No TV and no cable: the host draws the match on its own screen and the guest gets the same video under its pad.
+async function phonesOnly(host, guest, lastScreen, tap) {
+  const slow = { timeout: 90000 };
+  const onGuest = () => guest.waitForFunction(() => {
+    const v = document.querySelector('#stage:not(.off) video');
+    return v && v.videoWidth > v.videoHeight * 1.9 && !v.paused;      // wider than a TV picture
+  }, null, slow);
+  await lastScreen.close();
+  await host.waitForFunction(() => window.__mc.S.screen === 'paused');
+  await guest.setViewportSize({ width: 844, height: 390 });
+  await guest.waitForSelector('#console.phones #view .choices .selected');
+  await onGuest();                                // also while paused
+  await tap(guest, 'ok');
+  await host.waitForFunction(() => window.__mc.S.screen === 'game');
+  const ticks = () => host.evaluate(() => window.__mc.sim.snapshot().pt);
+  const before = await ticks();
+  await host.waitForFunction(t => window.__mc.sim.snapshot().pt !== t, before, slow);
+  assert.deepEqual(await host.evaluate(() => ({
+    senders: window.__mc.senders.size, own: !!document.querySelector('#stage:not(.off) canvas'),
+  })), { senders: 1, own: true }, 'the picture is on the host phone and goes to the guest');
+  await host.waitForFunction(() => window.__audio.filter(c => c.state === 'running').length === 1);
+  assert.equal(await guest.evaluate(() => window.__audio.length), 0, 'guests play no sound');
+
+  // The see-through pad: same buttons, smaller, and nothing painted over the game
+  assert.equal(await guest.evaluate(() => getComputedStyle(document.querySelector('.c-duel')).backgroundColor), 'rgba(0, 0, 0, 0)');
+  const bits = () => host.evaluate(() => { const { S, inputs } = window.__mc; return inputs[S.players[1].key].b; });
+  const middle = sel => guest.evaluate(sel => { const r = document.querySelector(sel).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.width]; }, sel);
+  const press = async (x, y, want) => {
+    await guest.mouse.move(x, y); await guest.mouse.down(); await guest.waitForTimeout(200);
+    const got = await bits();
+    await guest.mouse.up(); await guest.waitForTimeout(80);
+    assert.equal(got, want, `touch at ${x},${y} without a TV`);
+  };
+  const [x, y, size] = await middle('.square');
+  await press(x - size * .35, y, 1);
+  await press(x, y - size * .35, 2);
+  await press(x, y + size * .35, 4);
+  await press(x + size * .35, y, 8);
+  for (const [sel, want] of [['.edge', 16], ['.r1', 32], ['.l1', 64]]) { const [a, b] = await middle(sel); await press(a, b, want); }
+
+  // A TV can come and go in the middle of a match: the picture moves there and back
+  const tv = await open('/tv', 1280, 720);
+  await tv.evaluate(() => document.body.click());
+  await tv.waitForFunction(() => document.querySelector('#vid').videoWidth === 1280, null, slow);
+  await guest.waitForFunction(() => document.querySelector('#stage').className === 'off' && !document.querySelector('#stage video').srcObject);
+  assert.equal(await host.evaluate(() => !!document.querySelector('#stage canvas')), false);
+  await tv.close();
+  await host.waitForFunction(() => window.__mc.S.screen === 'paused');
+  await onGuest();
+  await tap(guest, 'down'); await tap(guest, 'ok');
+  await guest.waitForFunction(() => document.querySelectorAll('#view .choices > div').length === 4);
+  await tap(guest, 'down'); await tap(guest, 'down'); await tap(guest, 'ok');
+  await guest.waitForSelector('#view .qr svg');      // nothing else shows the join address now
+  await tap(guest, 'back');
 }
 
 try {
@@ -238,10 +295,10 @@ try {
   await selected(2);
   await tap(b, 'ok');
   await menu('catalog');
-  if (host) await wiredScreen(host, tv, b, tap);
+  if (host) await phonesOnly(host, b, await wiredScreen(host, tv, b, tap), tap);
   assert.deepEqual(errors, []);
   console.log('Passed: sound permission, join, shared navigation, side and fighter picks, ready, live video, pause, reconnect, resume, exit'
-    + (host ? ', wired screen.' : '.'));
+    + (host ? ', wired screen, phones without a TV.' : '.'));
 } finally {
   await browser?.close();
   server?.kill();

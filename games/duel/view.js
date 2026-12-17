@@ -537,7 +537,8 @@ function makeFighter(scene, B, ch, shadow, spark, skinNo = 0) {
 // ---------------- صحنه ----------------
 export function createView(canvas, opts = {}) {
   const B = window.BABYLON;
-  const W = opts.width || 1280, H = opts.height || 720;
+  let W = opts.width || 1280, H = opts.height || 720;
+  let phones = !!opts.phones;                      // the picture is shown on phones, under the buttons of the pad
   canvas.width = W; canvas.height = H;
   const engine = new B.Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true, antialias: true, powerPreference: 'high-performance' }, false);
   engine.setSize(W, H);
@@ -1015,7 +1016,7 @@ export function createView(canvas, opts = {}) {
     combo.width = '520px'; combo.height = '100px'; combo.top = '-110px';
     combo.horizontalAlignment = al; combo.left = left ? '70px' : '-70px'; combo.textHorizontalAlignment = al;
     ui.addControl(combo);
-    hud.push({ fill, trail, name, wins, segs, meterLbl, combo, trailW: 1, shown: {} });
+    hud.push({ left, al, alOpp, wrap, frame, winsBox, meter, fill, trail, name, wins, segs, meterLbl, combo, trailW: 1, shown: {} });
   }
   const timer = new G.TextBlock();
   timer.color = '#ffffff'; timer.fontSize = 84; timer.fontWeight = 'bold'; timer.fontFamily = FONT;
@@ -1041,11 +1042,35 @@ export function createView(canvas, opts = {}) {
     pops.push({ t, life: 0, x: 0, y: 0 });
   }
   let popIdx = 0;
+  // Where the HUD goes. On a TV it uses the whole width. On phones the pad's L1 and R1 are in the top corners and its
+  // pause button is under the timer (controllers/duel/phones.css), so everything moves between them, in one smaller row.
+  function layoutHud() {
+    const px = (n) => n + 'px';
+    for (const h of hud) {
+      const out = h.left ? 1 : -1;
+      h.wrap.horizontalAlignment = phones ? G.Control.HORIZONTAL_ALIGNMENT_CENTER : h.al;
+      h.wrap.left = px(out * (phones ? -353 : 50)); h.wrap.top = phones ? '36px' : '34px';
+      h.wrap.width = h.frame.width = phones ? '540px' : '780px';
+      h.frame.height = phones ? '34px' : '44px';
+      h.name.fontSize = phones ? 30 : 34; h.name.top = phones ? '34px' : '48px';
+      h.name.width = phones ? '260px' : 1; h.name.horizontalAlignment = h.al;
+      h.winsBox.top = phones ? '42px' : '54px';
+      h.meter.width = phones ? '180px' : '420px'; h.meter.height = phones ? '18px' : '20px'; h.meter.top = phones ? '50px' : '104px';
+      h.meter.horizontalAlignment = phones ? h.alOpp : h.al; h.meter.left = px(phones ? out * -96 : 0);
+      for (const { seg } of h.segs) { seg.width = phones ? '90px' : '210px'; seg.height = h.meter.height; }
+      h.meterLbl.top = phones ? '76px' : '128px';
+      h.combo.left = px(out * (phones ? 300 : 70)); h.combo.top = phones ? '-190px' : '-110px';
+      h.shown = {};
+    }
+    timer.fontSize = phones ? 76 : 84; timer.top = phones ? '8px' : '18px'; timer.height = phones ? '100px' : '110px';
+    banner.fontSize = phones ? 130 : 150;
+  }
+  layoutHud();
   const setText = (tb, v) => { if (tb.text !== v) tb.text = v; };
   const fa = (n) => Number(n).toLocaleString('fa-IR');
   const project = (x, y) => {
     const v = B.Vector3.Project(new B.Vector3(x, y, 0), B.Matrix.Identity(), scene.getTransformMatrix(), cam.viewport.toGlobal(W, H));
-    return { x: (v.x / W - 0.5) * 1920, y: (v.y / H - 0.5) * 1080 };
+    return { x: (v.x / W - 0.5) * 1080 * W / H, y: (v.y / H - 0.5) * 1080 };
   };
   function showPop(f) {
     const p = pops[popIdx++ % pops.length];
@@ -1229,6 +1254,7 @@ export function createView(canvas, opts = {}) {
       cam.position.x += (Math.random() - 0.5) * amp; cam.position.y += (Math.random() - 0.5) * amp;
     }
     cam.setTarget(curTgt);
+    if (phones) cam.rotation.x += 0.085;           // look a little lower: the fighters stand above the buttons
 
     // ---- HUD ----
     s.p.forEach((p, i) => {
@@ -1241,7 +1267,7 @@ export function createView(canvas, opts = {}) {
       }
       if (h.trailW > w) { if (!s.fz) h.trailW = Math.max(w, h.trailW - 0.005 * dtFrames); h.trail.width = Math.max(0.001, h.trailW); }
       else if (h.trailW < w) { h.trailW = w; h.trail.width = Math.max(0.001, w); }
-      const label = `${p.n}  ·  ${p.ch === 'ember' ? 'آتشبان' : 'یخ‌زاد'}`;
+      const label = phones ? p.n : `${p.n}  ·  ${p.ch === 'ember' ? 'آتشبان' : 'یخ‌زاد'}`;
       if (h.shown.n !== label) { h.shown.n = label; h.name.text = label; h.name.color = p.c; }
       if (h.shown.s !== p.s) { h.shown.s = p.s; h.wins.forEach((e, k) => { e.background = k < p.s ? '#ffd166' : '#333344'; }); }
       const m = Math.round(p.m);
@@ -1312,6 +1338,12 @@ export function createView(canvas, opts = {}) {
     render(s) { stop = true; render(s); },
     ready: warmUp().catch((e) => console.warn('warm-up', e)),
     drawCode,
+    // Same scene, other screen: the picture's size, and phones or TV. Draw a frame after it.
+    setLayout(o) {
+      W = o.width; H = o.height; phones = !!o.phones;
+      engine.setSize(W, H);
+      layoutHud();
+    },
     quality: () => (ARENA ? quality : -1),
     lowerQuality: () => setQuality(quality - 1),
     raiseQuality: () => setQuality(quality + 1),

@@ -1,9 +1,8 @@
 // Authoritative console, simulation and WebRTC sender in the host WebView.
 import { connect, getInfo } from '/shared/net.js';
 import { createController } from '/controllers/index.js';
-import { changeScreen, dropPlayer, inMatch, navigate, resetPlayer, roster } from './menu.js';
+import { changeScreen, dropPlayer, inMatch, navigate, resetPlayer, roster, screensChanged } from './menu.js';
 import { createSender, drawFrameCode, RESOLUTIONS } from '/shared/rtc.js';
-
 
 const PALETTE = ['#c0f86e', '#7dd9ff', '#ffa574', '#d7a0ff'];
 const MAX_PLAYERS = 4;
@@ -15,16 +14,19 @@ const S = {
   players: [me], tvs: new Set(), info: null, results: null,
   res: RESOLUTIONS[localStorage.getItem('mc.res')] ? localStorage.getItem('mc.res') : '720p',
   stats: localStorage.getItem('mc.stats') === '1',
+  get tv() { return this.tvs.size > 0; },
 };
 const inputs = Object.create(null);
 // Screens on a cable (/tv?wired, opened by the app on the connected display): connId -> {key, failed}.
 // They are in S.tvs too, but draw the game themselves (web/tv/wired.js), so they get states instead of video.
 const wired = new Map();
 const hasStreamTv = () => S.tvs.size > wired.size;
+// No TV at all: the phones show the game themselves. This one draws it, the guests get the same video a TV would.
+const handheld = () => !S.tvs.size;
 const mutedTvs = new Set();       // TVs whose browser does not allow sound yet (connId)
 let sim = null, loopTimer = null;
 // برای دیباگ از کنسول مرورگر
-window.__mc = { S, inputs, get sim() { return sim; }, get senders() { return senders; }, get view() { return streamView; }, wired, get phoneAudio() { return phoneAudio; } };
+window.__mc = { S, inputs, get sim() { return sim; }, get senders() { return senders; }, get view() { return streamView; }, get canvas() { return streamCv; }, wired, get phoneAudio() { return phoneAudio; } };
 
 // ---------- شبکه ----------
 const net = connect({
@@ -43,10 +45,12 @@ const to = (target, msg) => net.send({ t: 'to', to: target, msg });
 // و موقع عوض شدن بازی/کیفیت، اتصال ویدیو با منبع جدید از نو ساخته می‌شه.
 let streamCv = null, streamView = null, streamViewId = null, streamTrack = null, mediaStream = null;
 // صدای بازی: روی همین گوشی ساخته می‌شه و کنار تصویر داخل استریم به تلویزیون می‌ره
-let streamAudio = null;
+let streamAudio = null, streamAudioNew = false;
+let streamPhones = false;      // the picture is laid out for phones (handheld), not for a TV
+let lastSnap = null, repaints = 0;
 let viewQueue = Promise.resolve();
 let frameNo = 0;
-const senders = new Map(); // tv connId -> sender
+const senders = new Map(); // connId of a TV, or of a guest's phone when there is no TV -> sender
 const perf = { renderMs: 0, renderMax: 0, ticks: 0, steps: 0, enc: '' };
 
 // ---------- Latency measurement ----------
@@ -71,13 +75,30 @@ function noteUplink(p, ms) {
   u.sum += ms; u.n++; u.max = Math.max(u.max, ms);
 }
 
+// A TV gets the resolution as it is. Phones are wider: the same number of pixels (so the same work for this phone's
+// GPU and encoder) in the shape of this phone. The other phones fill their screen with it (#stage in shell.css).
+function pictureSize() {
+  const { w, h } = RESOLUTIONS[S.res];
+  if (!handheld()) return { w, h };
+  const a = Math.max(innerWidth, innerHeight), b = Math.min(innerWidth, innerHeight);
+  const shape = Math.max(w / h, Math.min(2.2, a / b || 2)), even = (n) => Math.floor(n / 16) * 16;
+  const height = even(Math.sqrt(w * h / shape));
+  return { w: even(height * shape), h: height };
+}
+
 function newCanvas() {
-  const r = RESOLUTIONS[S.res];
+  const r = pictureSize();
   const c = document.createElement('canvas');
   c.width = r.w; c.height = r.h;
-  c.style.cssText = `position:fixed;left:-20000px;top:0;width:${r.w}px;height:${r.h}px;pointer-events:none`;
-  document.body.appendChild(c);
+  placeCanvas(c);
   return c;
+}
+// On this phone's own screen, or out of sight when a TV shows it
+function placeCanvas(c) {
+  const parent = handheld() ? controller.stage : document.body;
+  c.style.cssText = handheld() ? ''
+    : `position:fixed;left:-20000px;top:0;width:${c.width}px;height:${c.height}px;pointer-events:none`;
+  if (c.parentNode !== parent) parent.append(c);
 }
 
 function useCanvas(c) {
@@ -90,7 +111,7 @@ function useCanvas(c) {
   if (streamTrack && 'contentHint' in streamTrack) streamTrack.contentHint = 'motion';
   if (streamAudio && streamAudio.track) mediaStream.addTrack(streamAudio.track);
   // replaceTrack روی بعضی دیکدرها بعد از عوض شدن منبع گیر می‌کنه؛ اتصال تازه مطمئن‌تره (حدود نیم ثانیه، توی لابی)
-  for (const id of [...senders.keys()]) startSender(id);
+  for (const id of [...senders.keys()]) if (watching(id)) startSender(id); else stopSender(id);
   if (oldTrack) oldTrack.stop();
   if (old && old !== c) old.remove();
 }
@@ -127,7 +148,11 @@ function startSender(tvId) {
     maxBitrate: RESOLUTIONS[S.res].bitrate,
     localIp: S.info && S.info.ip,
     send: (msg) => to(tvId, msg),
-    onState: (st) => { console.log('rtc', tvId, st); if (st === 'failed') setTimeout(() => S.tvs.has(tvId) && startSender(tvId), 1000); },
+    onState: (st) => {
+      console.log('rtc', tvId, st);
+      if (st === 'connected') repaints = 4;        // the match may be paused: show it the last picture anyway
+      if (st === 'failed') setTimeout(() => watching(tvId) && startSender(tvId), 1000);
+    },
   });
   senders.set(tvId, snd);
 }
@@ -135,14 +160,60 @@ function stopSender(tvId) {
   const s0 = senders.get(tvId);
   if (s0) { s0.close(); senders.delete(tvId); to(tvId, { t: 'rtc-stop' }); }
 }
+// Who gets the video: every TV on Wi-Fi, or every guest when there is no TV
+const watching = (id) => handheld() ? S.players.some(p => p.connId === id) : S.tvs.has(id) && !wired.has(id);
 function syncSenders() {
-  for (const id of S.tvs) if (!wired.has(id) && !senders.has(id)) startSender(id);
+  for (const id of [...senders.keys()]) if (!watching(id)) stopSender(id);
+  // Guests draw the menus themselves, so they need no connection before there is a game
+  const ids = handheld() ? (streamView ? S.players.map(p => p.connId).filter(Boolean) : []) : [...S.tvs];
+  for (const id of ids) if (watching(id) && !senders.has(id)) startSender(id);
 }
+
+// A screen or a guest came or went: give the picture the right shape, place and sound, and connect who should see it.
+// The scene stays loaded, so a TV can come and go in the middle of a match.
+function syncPicture() {
+  if (handheld() && S.game) ensureStreamView(S.game.id).catch(console.error);
+  viewQueue = viewQueue.catch(console.error).then(async () => {
+    if (wired.size && !hasStreamTv()) { syncSenders(); return; }
+    if (streamView) {
+      const { w, h } = pictureSize();
+      let changed = streamPhones !== handheld() || streamCv.width !== w || streamCv.height !== h;
+      if (changed) {
+        if (!streamView.setLayout) { const id = streamViewId; streamViewId = null; await buildStreamView(id); return; }
+        streamPhones = handheld();
+        streamView.setLayout({ width: w, height: h, phones: streamPhones });
+        placeCanvas(streamCv);
+        repaints = 4;
+      }
+      changed = syncStreamAudio(await import(`/games/${streamViewId}/view.js`)) || changed;
+      if (changed) useCanvas(streamCv);
+    }
+    syncSenders();
+  });
+}
+// The sound inside the video, only for TVs. Without one this phone plays it (syncPhoneAudio).
+function syncStreamAudio(mod) {
+  const want = hasStreamTv() && !!mod.createAudio;
+  if (want === !!streamAudio) return false;
+  if (want) {
+    try { streamAudio = mod.createAudio(); streamAudioNew = true; } catch (e) { console.warn('audio', e); }
+  } else { streamAudio.destroy(); streamAudio = null; }
+  return true;
+}
+// Nothing moves while a match is paused or over, but a screen that just joined or changed still needs a picture
+setInterval(() => {
+  if (!repaints) return;
+  repaints--;
+  if (S.screen === 'game' || !lastSnap || !streamView) return;
+  streamView.render(lastSnap);
+  drawCode();
+  pushFrame();
+}, 300);
 
 // ---------- Screens on a cable ----------
 const viewKey = () => `${S.game.id}.${S.res}`;
 // Nothing can show the game right now (the wired page is still loading it): the match waits
-const screenNotReady = () => wired.size > 0 && !hasStreamTv() && ![...wired.values()].some(w => w.key === viewKey());
+const screenNotReady = () => handheld() ? !streamView || streamViewId !== S.game?.id : wired.size > 0 && !hasStreamTv() && ![...wired.values()].some(w => w.key === viewKey());
 async function wiredReady(phase) {
   for (const t0 = performance.now(); screenNotReady() && phase === S.phase && performance.now() - t0 < 40000;) {
     if ([...wired.values()].every(w => w.failed === viewKey())) throw new Error('the wired screen could not load the game');
@@ -156,14 +227,15 @@ function sendWired(snap, events) {
   if (wiredPresses.length) m.p = wiredPresses.splice(0);
   for (const id of wired.keys()) to(id, m);
 }
-// ---------- Sound of a screen on a cable ----------
+// ---------- Sound from this phone ----------
+// Without a TV the sound comes from this phone only: the guests' phones would play it late and over each other.
 // The app says if the cable carries sound (window.__cableSound and the 'cablesound' event; SoundOutput.java and
 // SoundOutput.swift). If it does, the wired page plays it. If not, this phone plays it on its own speaker.
 let phoneAudio = null, phoneAudioFor = '', phoneAudioNew = false;
 const cableSound = () => window.__cableSound !== false;
 const matchAudio = () => [streamAudio, phoneAudio].filter(Boolean);
 function syncPhoneAudio() {
-  const want = wired.size && !hasStreamTv() && !cableSound() && S.game ? S.game.id : '';
+  const want = S.game && (handheld() || !hasStreamTv() && !cableSound()) ? S.game.id : '';
   if (want === phoneAudioFor) return;
   phoneAudioFor = want;
   if (phoneAudio) { phoneAudio.destroy(); phoneAudio = null; }
@@ -193,24 +265,25 @@ function releaseStreamView() {
 // نمای بازی رو (یک بار) می‌سازه؛ درخواست‌های هم‌زمان پشت سر هم اجرا می‌شن
 function ensureStreamView(id) {
   viewQueue = viewQueue.catch(console.error).then(async () => {
-    if (streamViewId === id && streamView) return;
-    const mod = await import(`/games/${id}/view.js`);
-    if (mod.preload) await mod.preload();
-    if (streamView) { try { streamView.destroy(); } catch (e) { /* ignore */ } streamView = null; }
-    const r = RESOLUTIONS[S.res];
-    const c = newCanvas();
-    streamView = mod.createView(c, { width: r.w, height: r.h });
-    // صبر تا مدل‌ها و شیدرها آماده بشن (صفحه‌ی «در حال بارگذاری»)، ولی نه بیشتر از ۲۰ ثانیه
-    if (streamView.ready) await Promise.race([streamView.ready, new Promise((r) => setTimeout(r, 20000))]);
-    streamViewId = id;
-    if (streamAudio) { streamAudio.destroy(); streamAudio = null; }
-    if (mod.createAudio) {
-      try { streamAudio = mod.createAudio(); } catch (e) { console.warn('audio', e); }
-    }
-    loadCapLevel();
-    useCanvas(c);
+    if (streamViewId !== id || !streamView) await buildStreamView(id);
   });
   return viewQueue;
+}
+async function buildStreamView(id) {
+  const mod = await import(`/games/${id}/view.js`);
+  if (mod.preload) await mod.preload();
+  if (streamView) { try { streamView.destroy(); } catch (e) { /* ignore */ } streamView = null; }
+  const c = newCanvas();
+  streamPhones = handheld();
+  streamView = mod.createView(c, { width: c.width, height: c.height, phones: streamPhones });
+  // صبر تا مدل‌ها و شیدرها آماده بشن (صفحه‌ی «در حال بارگذاری»)، ولی نه بیشتر از ۲۰ ثانیه
+  if (streamView.ready) await Promise.race([streamView.ready, new Promise((r) => setTimeout(r, 20000))]);
+  streamViewId = id;
+  if (streamAudio) { streamAudio.destroy(); streamAudio = null; }
+  syncStreamAudio(mod);
+  loadCapLevel();
+  useCanvas(c);
+  syncPicture();          // a TV may have come or gone while this was loading
 }
 
 // ---------- نرخ فریم تطبیقی ----------
@@ -256,19 +329,22 @@ function capDown(reason) {
   console.log(`capture -> ${CAP_LEVELS[cap.level].fps}fps (${reason})`);
 }
 
+function drawCode() {
+  frameNo = (frameNo + 1) & 0xffff;
+  if (streamView.drawCode) streamView.drawCode(frameNo);
+  else drawFrameCode(streamCv.getContext('2d'), frameNo, streamCv.width, streamCv.height);
+}
 function renderStreamFrame(snap) {
-  if (!streamView || !senders.size) return;
+  if (!streamView || !senders.size && !handheld()) return;
   let live = false;
   for (const snd of senders.values()) if (snd.pc.connectionState === 'connected') live = true;
-  if (!live) return;
+  if (!live && !handheld()) return;
   const pat = CAP_LEVELS[cap.level].pat;
   if (!pat[cap.tick++ % pat.length]) return;   // این فریم ساخته نمی‌شه (برای GPU گوشی هم سبک‌تره)
   cap.pushed++;
   const t0 = performance.now();
   streamView.render(snap);
-  frameNo = (frameNo + 1) & 0xffff;
-  if (streamView.drawCode) streamView.drawCode(frameNo);
-  else drawFrameCode(streamCv.getContext('2d'), frameNo, streamCv.width, streamCv.height);
+  drawCode();
   pushFrame();
   const t1 = performance.now();
   const dt = t1 - t0;
@@ -324,6 +400,7 @@ setInterval(async () => {
   const msg = { t: 'hoststats', line, fps: perf.ticks, sim: perf.steps, cap: CAP_LEVELS[cap.level].fps, res: S.res, players };
   perf.renderMs = 0; perf.renderMax = 0; perf.ticks = 0; perf.steps = 0; perf.enc = enc;
   if (S.screen === 'game' || S.stats) to('tv', msg);
+  controller.stats(S.screen === 'game' && S.stats ? `${msg.fps} fps · ${avg.toFixed(1)} ms` : '');
 }, 1000);
 
 function handle(m) {
@@ -337,16 +414,19 @@ function handle(m) {
 
 function onJoin({ id, role, name, deviceId }) {
   if (role === 'tv') {
+    const first = handheld();
     S.tvs.add(id);
+    if (first) screensChanged(S);
     if (String(deviceId).startsWith('wired-')) {
       wired.set(id, { key: '', failed: '' });
+      syncPicture();
       releaseStreamView();
       refresh();
       return;
     }
     refresh();
-    startSender(id);
     if (S.game) ensureStreamView(S.game.id).catch(console.error);    // not built while only a wired screen was here
+    syncPicture();
     return;
   }
   const key = 'guest-' + (deviceId || id);
@@ -367,6 +447,7 @@ function onJoin({ id, role, name, deviceId }) {
   Object.assign(p, { connected: true, connId: id, rtt: null });
   if (name) p.name = String(name).slice(0, 12);
   refresh();
+  if (handheld()) syncPicture();
 }
 
 function onLeave(id) {
@@ -375,13 +456,18 @@ function onLeave(id) {
     wired.delete(id);
     stopSender(id);
     releaseStreamView();
-    if (!S.tvs.size && S.screen === 'game') changeScreen(S, 'paused');
+    if (handheld()) {
+      if (S.screen === 'game') changeScreen(S, 'paused');
+      screensChanged(S);
+    }
+    syncPicture();
     holdForSound();
   } else {
     const p = S.players.find(x => x.connId === id);
     if (!p) return;
     p.connected = false;
     p.connId = null;
+    stopSender(id);
     delete inputs[p.key];
     dropPlayer(S, p);
     prune();
@@ -400,6 +486,33 @@ function prune() {
   S.players = S.players.filter(p => p.connected || (inMatch(S) && p.side !== null));
 }
 
+// Messages about the video, from a TV or from a guest's phone that shows the game. true: it was one
+function onVideo(connId, msg) {
+  if (msg.t === 'lag') {
+    if (S.screen !== 'game' || cap.gameSecs <= WARMUP_SECS) return true;
+    if (msg.ms > 180) { if (++cap.lagHigh >= 3) capDown('tv lag ' + msg.ms); } else cap.lagHigh = 0;
+    // برگشت: کیفیت (اگه ساخت تصویر جا داره) بعد از ۳۰ ثانیه تأخیر کم؛ نرخ فریم بعد از cap.wait ثانیه
+    if (msg.ms < 120 && cap.behind === 0) {
+      cap.good++;
+      const roomy = cap.renderAvg < (1000 / CAP_LEVELS[cap.level].fps) * 0.35;
+      if (roomy && cap.good >= 30 && streamView && streamView.raiseQuality && streamView.raiseQuality()) {
+        cap.good = 0;
+        console.log(`quality -> ${streamView.quality()} (recovered)`);
+      } else if (cap.level > 0 && cap.good >= cap.wait) {
+        cap.level--; cap.good = 0; cap.upAt = cap.gameSecs; localStorage.setItem(capKey(), cap.level);
+        console.log(`capture -> ${CAP_LEVELS[cap.level].fps}fps (recovered)`);
+      }
+    } else if (msg.ms >= 120) cap.good = 0;
+    return true;
+  }
+  const snd = senders.get(connId);
+  if (snd && (msg.t === 'rtc-answer' || msg.t === 'rtc-ice')) snd.onSignal(msg).catch(console.warn);
+  else if (msg.t === 'rtc-request' && watching(connId) && (streamView || !handheld()) &&
+    (!snd || ['failed', 'closed', 'disconnected'].includes(snd.pc.connectionState))) startSender(connId);
+  else return false;
+  return true;
+}
+
 function onFrom(connId, msg) {
   if (!msg || typeof msg.t !== 'string') return;
   if (msg.t === 'sync') { to(connId, { t: 'sync', c: msg.c, h: performance.now() }); return; }
@@ -416,31 +529,12 @@ function onFrom(connId, msg) {
       refresh();
       return;
     }
-    if (msg.t === 'lag' && S.screen === 'game') {
-      if (cap.gameSecs <= WARMUP_SECS) return;
-      if (msg.ms > 180) { if (++cap.lagHigh >= 3) capDown('tv lag ' + msg.ms); } else cap.lagHigh = 0;
-      // برگشت: کیفیت (اگه ساخت تصویر جا داره) بعد از ۳۰ ثانیه تأخیر کم؛ نرخ فریم بعد از cap.wait ثانیه
-      if (msg.ms < 120 && cap.behind === 0) {
-        cap.good++;
-        const roomy = cap.renderAvg < (1000 / CAP_LEVELS[cap.level].fps) * 0.35;
-        if (roomy && cap.good >= 30 && streamView && streamView.raiseQuality && streamView.raiseQuality()) {
-          cap.good = 0;
-          console.log(`quality -> ${streamView.quality()} (recovered)`);
-        } else if (cap.level > 0 && cap.good >= cap.wait) {
-          cap.level--; cap.good = 0; cap.upAt = cap.gameSecs; localStorage.setItem(capKey(), cap.level);
-          console.log(`capture -> ${CAP_LEVELS[cap.level].fps}fps (recovered)`);
-        }
-      } else if (msg.ms >= 120) cap.good = 0;
-      return;
-    }
-    const snd = senders.get(connId);
-    if (snd && (msg.t === 'rtc-answer' || msg.t === 'rtc-ice')) snd.onSignal(msg).catch(console.warn);
-    else if (msg.t === 'rtc-request' && !wired.has(connId) &&
-      (!snd || ['failed', 'closed', 'disconnected'].includes(snd.pc.connectionState))) startSender(connId);
+    onVideo(connId, msg);
     return;
   }
   const p = S.players.find(x => x.connId === connId);
   if (!p || p.local) return;
+  if (handheld() && onVideo(connId, msg)) return;
   if (msg.t === 'in' && msg.phase === S.phase && S.screen === 'game' && p.side !== null) {
     const b = (+msg.b || 0) & 0xff;
     inputs[p.key] = { x: +msg.x || 0, y: +msg.y || 0, b };
@@ -467,7 +561,8 @@ const address = () => S.info ? S.info.ip + ':' + S.info.httpPort : '';
 function state() {
   const { screen, cursor, index, phase, results, notice, res, stats } = S;
   return {
-    screen, cursor, phase, results, notice, res, stats, tv: !!S.tvs.size, soundWait: soundWait(), cableSound: cableSound(),
+    screen, cursor, phase, results, notice, res, stats, tv: S.tv, soundWait: soundWait(), cableSound: cableSound(),
+    joinUrl: address() ? 'http://' + address() + '/' : '',
     game: S.game || S.games[index], count: S.games.length,
     players: S.players.map(p => ({
       number: p.number, name: p.name, connected: p.connected, rtt: p.rtt, color: colorOf(p),
@@ -477,7 +572,7 @@ function state() {
 }
 
 function broadcastState() {
-  to('tv', { t: 'state', ...state(), joinUrl: address() ? 'http://' + address() + '/' : '' });
+  to('tv', { t: 'state', ...state() });
 }
 
 let lastPhase = -1;
@@ -492,7 +587,7 @@ function refresh() {
   syncPhoneAudio();
   const ui = state();
   for (const p of S.players) {
-    if (p.local) controller.update({ ...ui, number: p.number, address: address() });
+    if (p.local) controller.update({ ...ui, number: p.number });
     else if (p.connId) to(p.connId, { t: 'ui', ...ui, number: p.number });
   }
   broadcastState();
@@ -534,6 +629,7 @@ async function startGame() {
     return;
   }
   S.results = null;
+  lastSnap = null;
   changeScreen(S, 'game');
   holdForSound();
   refresh();
@@ -562,8 +658,10 @@ async function startGame() {
     // فقط وقتی وضعیت عوض شده فریم جدید بساز و بفرست
     if (stepped) {
       const snap = sim.snapshot();
+      lastSnap = snap;
       sendWired(snap, all);
       if (phoneAudio && phoneAudioNew) { phoneAudioNew = false; phoneAudio.join(snap); }
+      if (streamAudio && streamAudioNew) { streamAudioNew = false; streamAudio.join(snap); }
       renderStreamFrame(snap);
     }
     if (sim.over) {

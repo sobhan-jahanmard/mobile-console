@@ -3,6 +3,10 @@
 //   وسط بازی «x»     → controllers/x/   (اسم پوشه = id بازی)
 // هر پوشه index.js و style.css خودش رو داره. قرارداد: controllers/README.md
 
+//
+// بدون تلویزیون (s.tv === false) خود بازی پشت دسته دیده می‌شه: #stage زیر همه‌ست (بوم میزبان یا ویدیوی مهمان) و
+// کلاس phones روی #console ظاهر شفاف دسته‌ها رو روشن می‌کنه (phones.css هر پوشه).
+
 const styled = Object.create(null);
 function loadStyle(id) {
   return styled[id] ??= new Promise((resolve, reject) => {
@@ -17,6 +21,10 @@ function loadStyle(id) {
 
 export function createController(actions) {
   const root = document.getElementById('console');
+  const stage = document.createElement('div');
+  stage.id = 'stage';
+  stage.className = 'off';
+  root.before(stage);
   const loaded = Object.create(null), loading = Object.create(null);
   let ui = null, face = null, faceId = null;
 
@@ -36,11 +44,14 @@ export function createController(actions) {
   }
   function reset() {
     ui = null;
+    stage.className = 'off';
     unmount();
   }
   function update(s) {
     ui = s;
-    const game = s.game?.id;
+    const game = s.game?.id, phones = s.tv === false;
+    root.classList.toggle('phones', phones);
+    stage.classList.toggle('off', !(phones && ['game', 'paused', 'results'].includes(s.screen)));
     load('menu');
     if (game) load(game);               // از همون منو آماده می‌شه تا شروع بازی معطل نمونه
     const id = s.screen === 'game' ? game : 'menu';
@@ -60,5 +71,5 @@ export function createController(actions) {
     face.update(s, me, help);
   }
   load('menu');
-  return { update, reset, feel(e) { face?.feel?.(e); } };
+  return { update, reset, stage, feel(e) { face?.feel?.(e); }, stats(text) { face?.stats?.(text); } };
 }
