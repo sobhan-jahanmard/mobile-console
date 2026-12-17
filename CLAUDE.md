@@ -11,3 +11,22 @@ Since 2026-12-15 this branch (`mobile-host`) continues **version 1**, where a ph
 - Before testing on a device, ask the user which one to use first (iPhone or Android), and continue with that one.
 - Other work is kept in tags and branches: `v0.6.0-windows-host` (Windows host) and `v0.7.0-android-kombat` (Android host running Kombat on UE 5.8, branch `kombat-ue`). Don't bring them in unless the user asks.
 - Details: [docs/development.md](docs/development.md) → "Current focus: iOS and Android together".
+
+## Several sessions, one build
+
+Since 2026-12-17 the user gives changes to several sessions and later asks one of them for a build. That build must contain the changes of **all** sessions.
+
+When you make a change:
+
+- Work in the main folder `D:\projects\consolak` on the branch `mobile-host`. Don't make a worktree or a new branch unless the user asks. If your session is already in a worktree, merge its branch into `mobile-host` in the main folder when the change is done.
+- When the change is done and the tests pass, **commit it right away** on `mobile-host`, without asking. Commit only the files you changed, by name (no `git add -A`): other sessions may be in the middle of their own work.
+- **Don't push, build, install or change the version.** A push to `mobile-host` starts the iOS and Android build.
+- Never undo what you didn't make: no `git stash`, `git restore`, `git checkout -- <file>`, `git reset --hard` or `git clean`. If a file you need has someone else's uncommitted edits, build on top of them.
+
+When the user asks for a build or a device test:
+
+1. Run `git status`, `git worktree list` and `git log origin/mobile-host..HEAD`, and gather everything: commit finished leftovers from other sessions and merge finished worktree branches. If something looks half done, ask the user before including it.
+2. Raise the version, run the tests and commit.
+3. Push once (asking for the build is the permission to push), and build Android with `npm run build:mobile`.
+4. Download the `.ipa` from the `Mobile build` run and install it on the device the user chose.
+5. Tell the user which changes are in the build, from all sessions.
