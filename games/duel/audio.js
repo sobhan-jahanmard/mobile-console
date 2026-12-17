@@ -1,0 +1,200 @@
+// نبرد عناصر — صدا. روی گوشی میزبان ساخته می‌شه و مستقیم داخل همون استریم WebRTC تصویر
+// به تلویزیون می‌ره (track صدا کنار track تصویر). پس صدا از بلندگوی تلویزیون پخش می‌شه و
+// با کنترل خود تلویزیون کم و زیاد می‌شه؛ گوشی میزبان ساکت می‌مونه.
+//
+// ورودی: رویدادهای sim (hit, block, swing, ann, …). فایل‌ها: /games/duel/assets/audio/*.mp3
+// (فایل نبود؟ اون صدا فقط پخش نمی‌شه، بازی خراب نمی‌شه.)
+
+const DIR = '/games/duel/assets/audio/';
+const VARIANTS = {
+  whoosh_light: 3, whoosh_heavy: 2, hit_light: 3, hit_heavy: 3, block: 2, bodyfall: 2,
+};
+const SINGLE = [
+  'land', 'jump', 'throw_grab', 'fire_cast', 'fire_impact', 'fire_whoosh', 'ice_cast', 'ice_shatter',
+  'ult_charge', 'ult_impact',
+  'ann_round1', 'ann_round2', 'ann_round3', 'ann_final_round', 'ann_fight', 'ann_ko', 'ann_flawless',
+  'ann_wins', 'ann_time', 'ann_finisher',
+];
+const MUSIC = 'music_fight';
+const MUSIC_VOL = 0.34;
+const MUSIC_LEN = 108.0;      // طول دقیق لوپ music_fight (ثانیه)
+
+export function createAudio({ monitor = false } = {}) {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  const ctx = new AC({ latencyHint: 'interactive' });
+  const master = ctx.createGain();
+  master.gain.value = 0.9;
+  // کمپرسور ملایم روی کل خروجی: ضربه‌های پشت سر هم کلیپ نکنن
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -14; comp.knee.value = 10; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.15;
+  master.connect(comp);
+  const sfxBus = ctx.createGain(); sfxBus.connect(master);
+  const musicBus = ctx.createGain(); musicBus.gain.value = MUSIC_VOL; musicBus.connect(master);
+  const annBus = ctx.createGain(); annBus.gain.value = 1.1; annBus.connect(master);
+
+  let dest = null;
+  if (ctx.createMediaStreamDestination) {
+    dest = ctx.createMediaStreamDestination();
+    comp.connect(dest);
+  }
+  if (monitor || !dest) comp.connect(ctx.destination);
+
+  const buffers = new Map();
+  const loading = new Map();
+  function load(name) {
+    if (buffers.has(name) || loading.has(name)) return loading.get(name) || Promise.resolve(buffers.get(name));
+    const p = fetch(DIR + name + '.mp3')
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
+      .then((ab) => new Promise((ok, bad) => ctx.decodeAudioData(ab, ok, bad)))
+      .then((buf) => { buffers.set(name, buf); return buf; })
+      .catch(() => { buffers.set(name, null); return null; })
+      .finally(() => loading.delete(name));
+    loading.set(name, p);
+    return p;
+  }
+  const names = [...SINGLE, MUSIC];
+  for (const k in VARIANTS) for (let i = 1; i <= VARIANTS[k]; i++) names.push(`${k}_${i}`);
+  const ready = Promise.all(names.map(load));
+
+  const lastPick = {};
+  function pick(name) {
+    const n = VARIANTS[name];
+    if (!n) return name;
+    let i = 1 + Math.floor(Math.random() * n);
+    if (n > 1 && i === lastPick[name]) i = (i % n) + 1;   // دو بار پشت سر هم همون نسخه نه
+    lastPick[name] = i;
+    return `${name}_${i}`;
+  }
+
+  // صداهای هم‌زمان رو محدود کن (گوشی ضعیف + جلوگیری از شلوغی)
+  const voices = [];
+  const MAX_VOICES = 14;
+  function play(name, { vol = 1, rate = 1, jitter = 0.06, bus = sfxBus, delay = 0 } = {}) {
+    const buf = buffers.get(pick(name));
+    if (!buf) return null;
+    if (voices.length >= MAX_VOICES) { try { voices.shift().stop(); } catch (e) { /* ignore */ } }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * jitter);
+    const g = ctx.createGain();
+    g.gain.value = vol;
+    src.connect(g); g.connect(bus);
+    src.start(ctx.currentTime + delay);
+    voices.push(src);
+    src.onended = () => { const i = voices.indexOf(src); if (i >= 0) voices.splice(i, 1); g.disconnect(); };
+    return src;
+  }
+
+  // گوینده: موسیقی کمی پایین می‌ره تا صداش واضح باشه
+  function announce(name) {
+    const src = play(name, { bus: annBus, jitter: 0 });
+    if (!src) return;
+    const t = ctx.currentTime;
+    musicBus.gain.cancelScheduledValues(t);
+    musicBus.gain.setTargetAtTime(MUSIC_VOL * 0.35, t, 0.05);
+    musicBus.gain.setTargetAtTime(MUSIC_VOL, t + src.buffer.duration, 0.3);
+  }
+
+  let music = null;
+  function startMusic() {
+    if (music) return;
+    const buf = buffers.get(MUSIC);
+    if (!buf) {
+      buffers.delete(MUSIC);      // هنوز نیومده، یا بار قبل خطا داده: (دوباره) بگیر
+      load(MUSIC).then((b) => { if (b && wantMusic) startMusic(); });
+      return;
+    }
+    music = ctx.createBufferSource();
+    music.buffer = buf; music.loop = true;
+    // MP3 اول فایل یه سکوت کوتاه (۱۱۰۵ نمونه) و آخرش پدینگ داره؛ بعضی دیکدرها (WebKit) نگهش می‌دارن
+    // و لوپ یه وقفه‌ی کوچیک می‌گیره. اگه طول بافر از طول واقعی آهنگ بیشتره، از روی اون رد شو.
+    const pad = buf.duration - MUSIC_LEN > 0.015 ? 1105 / 44100 : 0;
+    music.loopStart = pad; music.loopEnd = pad + Math.min(MUSIC_LEN, buf.duration - pad);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, ctx.currentTime);
+    g.gain.linearRampToValueAtTime(1, ctx.currentTime + 1.2);
+    music.connect(g); g.connect(musicBus);
+    music.start();
+    music._g = g;
+  }
+  function stopMusic(fade = 1.5) {
+    wantMusic = false;
+    if (!music) return;
+    const m = music; music = null;
+    const t = ctx.currentTime;
+    m._g.gain.cancelScheduledValues(t);
+    m._g.gain.setValueAtTime(m._g.gain.value, t);
+    m._g.gain.linearRampToValueAtTime(0, t + fade);
+    try { m.stop(t + fade + 0.05); } catch (e) { /* ignore */ }
+  }
+  let wantMusic = false;
+
+  const ANN = {
+    fight: 'ann_fight', ko: 'ann_ko', flawless: 'ann_flawless', wins: 'ann_wins', time: 'ann_time',
+    finisher: 'ann_finisher', final: 'ann_final_round',
+  };
+
+  function onEvent(e) {
+    switch (e.type) {
+      case 'swing':
+        if (e.fire) play('fire_whoosh', { vol: 0.8 });
+        play(e.heavy ? 'whoosh_heavy' : 'whoosh_light', { vol: e.heavy ? 0.75 : 0.55 });
+        break;
+      case 'hit': {
+        if (e.echo) break;
+        const p = Math.min(1.2, 0.55 + (e.power || 0.5) * 0.5);
+        if (e.ult) { play('ult_impact', { vol: 1.1, jitter: 0 }); break; }
+        if (e.ice) play('ice_shatter', { vol: 0.9 });
+        if (e.fire) play('fire_impact', { vol: 0.85 });
+        play(e.heavy ? 'hit_heavy' : 'hit_light', { vol: p, rate: e.heavy ? 0.92 : 1.05 });
+        break;
+      }
+      case 'block': play('block', { vol: 0.75 }); break;
+      case 'cast': play(e.ch === 'frost' ? 'ice_cast' : 'fire_cast', { vol: e.ex ? 1 : 0.85, rate: e.ex ? 0.9 : 1 }); break;
+      case 'grab': play('throw_grab', { vol: 1 }); break;
+      case 'tele': play('fire_whoosh', { vol: 0.9, rate: 0.85 }); break;
+      case 'appear': play('fire_whoosh', { vol: 0.9, rate: 1.15 }); break;
+      case 'ult': play('ult_charge', { vol: 1, jitter: 0 }); break;
+      case 'jump': play('jump', { vol: 0.45 }); break;
+      case 'land': play('land', { vol: 0.5 }); break;
+      case 'dash': play('whoosh_light', { vol: 0.4, rate: 0.8 }); break;
+      case 'fall': play('bodyfall', { vol: 0.9 }); break;
+      case 'wall': play('hit_heavy', { vol: 0.9, rate: 0.8 }); play('bodyfall', { vol: 0.8, delay: 0.05 }); break;
+      case 'shatter': play('ice_shatter', { vol: 0.8 }); break;
+      case 'ann':
+        if (e.k === 'round') announce('ann_round' + Math.min(3, e.n || 1));
+        else if (ANN[e.k]) announce(ANN[e.k]);
+        if (e.k === 'fight') { wantMusic = true; startMusic(); }
+        if (e.k === 'wins') stopMusic(2.5);
+        break;
+    }
+  }
+
+  let paused = false, resumedAt = 0;
+  // سیستم هم می‌تونه صدا رو نگه داره (تماس، قفل صفحه، رفتن به برنامه‌ی دیگه). حالتش روی iOS «interrupted» ـه
+  // نه «suspended»، و خودش همیشه برنمی‌گرده.
+  function keepRunning() {
+    if (paused || ctx.state === 'running' || ctx.state === 'closed' || performance.now() - resumedAt < 500) return;
+    resumedAt = performance.now();
+    ctx.resume().catch(() => {});
+  }
+  return {
+    track: dest ? dest.stream.getAudioTracks()[0] : null,
+    ready,
+    events(list) {
+      keepRunning();
+      for (const e of list) onEvent(e);
+    },
+    setPaused(p) {
+      if (p === paused) { keepRunning(); return; }
+      paused = p;
+      (p ? ctx.suspend() : ctx.resume()).catch(() => {});
+    },
+    stopMusic,
+    destroy() {
+      stopMusic(0.2);
+      setTimeout(() => ctx.close().catch(() => {}), 400);
+    },
+  };
+}

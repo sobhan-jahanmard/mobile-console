@@ -17,5 +17,3 @@ dist/
 # Source art, backups and logs: kept local, not needed for builds
 art/
 
-# Kombat (UE 5.8) lives on branch kombat-ue; its build output stays on disk when switching here
-/games/

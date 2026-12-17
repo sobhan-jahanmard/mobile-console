@@ -2,7 +2,7 @@ import CoreHaptics
 import Foundation
 
 /// Plays the vibration patterns that web/ sends: [[start ms, length ms, strength 0-1, sharpness 0-1], ...].
-/// Android has the same in Haptics.java. The patterns themselves live in web/controllers/.
+/// Android has the same in Haptics.java. The patterns themselves live in controllers/.
 /// Use it on the main thread.
 final class Haptics {
     /// Parts up to this length are single taps.

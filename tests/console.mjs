@@ -22,7 +22,7 @@ async function open(path, width, height, init) {
 
 try {
   if (!remote) {
-    server = spawn(process.execPath, ['server/dev-host.mjs'], {
+    server = spawn(process.execPath, ['scripts/dev-host.mjs'], {
       env: { ...process.env, PORT: port, HOST_IP: '127.0.0.1' }, stdio: ['ignore','pipe','inherit'],
     });
     await once(server.stdout, 'data');

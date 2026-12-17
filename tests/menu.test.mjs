@@ -2,14 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { changeScreen, dropPlayer, navigate, resetPlayer, roster } from '../web/host/menu.js';
-import { BTN, createSim, ROSTER } from '../web/games/duel/sim.js';
-import { BUTTONS } from '../web/controllers/duel/buttons.js';
-import { hitKeys } from '../web/controllers/duel/keys.js';
-import { hitPattern, PRESS, pressPattern } from '../web/controllers/duel/haptics.js';
-import { forMotor, onOff } from '../web/controllers/kit.js';
-import { COMMON_MOVES, FIGHTER_MOVES } from '../web/controllers/duel/moves.js';
+import { BTN, createSim, ROSTER } from '../games/duel/sim.js';
+import { BUTTONS } from '../controllers/duel/buttons.js';
+import { hitKeys } from '../controllers/duel/keys.js';
+import { hitPattern, PRESS, pressPattern } from '../controllers/duel/haptics.js';
+import { forMotor, onOff } from '../controllers/kit.js';
+import { COMMON_MOVES, FIGHTER_MOVES } from '../controllers/duel/moves.js';
 
-const game = JSON.parse(readFileSync(new URL('../web/games/duel/manifest.json', import.meta.url)));
+const game = JSON.parse(readFileSync(new URL('../games/duel/manifest.json', import.meta.url)));
 function room() {
   const players = [1, 2, 3].map(number => resetPlayer({ number, connected: true, local: number === 1 }));
   const s = { phase: 0, index: 0, games: [game], players };
@@ -93,9 +93,9 @@ test('rematch returns to side selection with clean slots', () => {
 });
 
 test('the menu and every game have their own controller folder with scoped styles', () => {
-  const { games } = JSON.parse(readFileSync(new URL('../web/games/index.json', import.meta.url)));
+  const { games } = JSON.parse(readFileSync(new URL('../games/index.json', import.meta.url)));
   for (const id of ['menu', ...games]) {
-    const read = file => readFileSync(new URL('../web/controllers/' + id + '/' + file, import.meta.url), 'utf8');
+    const read = file => readFileSync(new URL('../controllers/' + id + '/' + file, import.meta.url), 'utf8');
     assert.match(read('index.js'), /export function mount\(/);
     const css = read('style.css').replace(/\/\*[\s\S]*?\*\//g, '');
     for (const [, selectors] of css.matchAll(/([^{}]+)\{/g)) {

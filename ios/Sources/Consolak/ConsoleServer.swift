@@ -2,7 +2,7 @@ import Foundation
 import Network
 
 /// Manages the two local servers: HTTP (files) on 8080 and the WebSocket relay on 8081.
-/// Same behavior as server/dev-host.mjs.
+/// Same behavior as scripts/dev-host.mjs.
 final class ConsoleServer: ObservableObject {
     static let shared = ConsoleServer()
     static let httpPort: UInt16 = 8080

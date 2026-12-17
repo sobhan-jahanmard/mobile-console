@@ -1,0 +1,61 @@
+# Architecture
+
+The host phone runs the server and the simulation in one app. Its WebView opens `/host`, a TV browser opens `/tv`, and the QR code opens `/` on each guest phone. The room supports the host plus three guests. Clash of Elements uses two seats, so the host may watch while two guests play. The UI is Persian and right-to-left; physical left and right, including side selection, stay screen-relative.
+
+![Host menu pad](images/menu-pad.png)
+![TV menu](images/tv-menu.png)
+![Host game pad](images/game-pad.png)
+
+## Files
+
+| File | Responsibility |
+|---|---|
+| `web/host/menu.js` | Host-owned navigation, seat locks, ready checks, pause and rematch transitions |
+| `web/host/host.js` | Player connections, authoritative state, input validation, fixed 60 Hz simulation, adaptive capture and WebRTC senders |
+| `controllers/` | One folder per controller, used by both the host and guests. `index.js` swaps them. See [its guide](../controllers/README.md) |
+| `controllers/menu/` | Menu pad on pure black: direction cross (`cross.js`), large A, small B, player name editor, fullscreen and TV status |
+| `controllers/duel/` | Clash of Elements pad: `pad.js` (multitouch stick and buttons, keyboard), `keys.js` (the four triangles: shape and hit areas), `buttons.js` (labels, places and bit order), `moves.js` (move list shown while paused) |
+| `web/shared/labels.js` | Menu text shared by the phones and the TV |
+| `web/c/ctrl.js` | Automatic guest connection, gesture suppression and input transmission |
+| `web/tv/` | Local menu rendering, join QR, status, results and streamed game video |
+| `web/shared/net.js`, `rtc.js` | Reconnecting WebSocket transport, WebRTC and video timing |
+| `games/index.json`, `games/duel/` | Active game list, manifest, simulation (`sim.js`), Babylon renderer (`view.js`), sound and assets. See [its guide](../games/README.md) |
+| `scripts/dev-host.mjs` | Development HTTP server and relay. The Android and Swift hosts implement the same envelope |
+
+## State and messages
+
+```text
+catalog → sides → characters → ready → loading → game → results
+   ↕                                             ↕        │
+ guide                                         paused     └→ sides or catalog
+                                                 └→ catalog
+```
+
+- The host receives relay joins and sends `state` to TVs and a personalized `ui` to each guest. The local controller calls the same navigation function directly. Player names are untrusted text. Use textContent or escape them.
+- Menu commands use `{t:'nav', key, phase}`. The shared cursor controls the catalog, guide, quality, pause menu and results. Side aim and fighter selection belong to individual players. The first confirmation claims a side. A neutral confirmation takes the first free side.
+- The two occupied seats lock characters individually, then confirm readiness separately. Back unlocks or moves to the prior step. A new screen increments `phase`, invalidating delayed commands and asynchronous starts from a prior screen.
+- `roster()` returns left then right. Controller numbers are independent of seats. The host passes each character ID as `ch` to `createSim`. Both players may choose the same fighter; the right side then wears the second outfit (`sk` in the snapshot, set by `sim.js`; the TV menu follows the same rule and shows `image2` from `manifest.json`). The current setup, TV guide and layout assume two seats and the duel controls. Extend those deliberately when adding another game type.
+- Gameplay messages use `{t:'in', x, y, b, phase}`. The button bits from low to high are 1 to 4 (front punch, back punch, front kick, back kick), guard, grab (R1 on the pad, `THROW` in the code) and power (L1); the order is in `controllers/duel/buttons.js`. Pause is a menu command, separate from the combat bitmask.
+- Players and the host may pause or resume. Pause stops simulation advancement and clears inputs. Losing a fighter or the last TV during a match pauses play. A returning guest uses the same tab's session ID. A disconnected fighter keeps their seat until reconnect or exit. Losing a seated controller during setup returns both players to side selection.
+- Browsers may refuse sound until someone presses a key or clicks on the TV page, again after every reload. `tv.js` tries a silent clip as soon as it opens. While the browser refuses, it covers the page with `#soundGate`, retries on every key, click and second, and sends `{t:'sound', ok:false}`. When no connected TV may play sound, the host pauses a running match, ignores menu commands and sets `soundWait` in `state`, so the phones show what to do. A TV that has not reported counts as allowed.
+- The TV renders menus locally. Only gameplay uses the WebRTC video track. The visible frame excludes the bottom timing strip. The latency sampler still reads it from the original stream. Press D or open `/tv?stats` for diagnostics. F toggles TV fullscreen.
+
+## Live FPS and latency overlay
+
+The host pad has an **ms** button (host only, next to Pause). It toggles `S.stats`, which is saved in `localStorage` and sent in `state`. While it is on, the TV shows an overlay at the bottom with these rows:
+
+| Row | Meaning |
+|---|---|
+| `FPS TV · phone · sim` | Video frames the TV displayed in the last second · frames the host rendered and the capture cap · simulation steps |
+| `VIDEO phone→TV` | Time from the host finishing a frame until the TV displays it (capture, encode, Wi-Fi, decode and compositor). Average and maximum over the last second |
+| `Pn ping` | Host to guest WebSocket round trip, every two seconds |
+| `Pn btn→phone` | Guest sends an input until the host receives it (one way) |
+| `Pn btn→TV` | Guest or host button press until the first frame that contains it is displayed on the TV. The last value and the average of the last 20 presses |
+
+How it works:
+
+- `web/shared/clock.js` syncs each guest and TV to the host's `performance.now()`, NTP-style, with `{t:'sync', c}` and the reply `{t:'sync', c, h}`. Of the last 12 samples it keeps the one with the lowest round trip. The error is at most half of that RTT; the overlay shows it as `clock sync ±n ms`.
+- Guests add `ts` (send time) and `at` (time of the latest input change) to `{t:'in'}`, both on the host clock. Old hosts ignore them.
+- The host records new button bits (presses, not holds) and attaches them to the next rendered frame's `{t:'vf', n, h, p}`. `h` is the render time and `p` is `[{n: player, at}]`.
+- The TV reads the frame number from the video's code strip in `requestVideoFrameCallback`, converts `expectedDisplayTime` to host time and subtracts. Presses from frames the TV skipped are counted on the next displayed frame.
+- Not included: the touchscreen's own delay before the browser gets the event, and the TV panel's processing after the browser composites the frame. To measure true glass-to-glass latency, film the phone and TV together with a slow-motion camera.

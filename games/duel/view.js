@@ -1,0 +1,1320 @@
+// نبرد عناصر — نمای سه‌بعدی با Babylon.js. روی گوشی میزبان رندر می‌شه و به TV استریم می‌شه.
+// قطعه‌های زره کاراکترها در Blender ساخته شدن (scripts/blender/build_fighters.py → models/fighters.json)
+// و روی یه اسکلت ساده با انیمیشن کدی (ژست + IK پا) سوار می‌شن. منطق بازی در sim.js ـه.
+
+import { frameCodeRects } from '/shared/rtc.js';
+import { moveData, GRAB } from './sim.js';
+// صدای بازی هم از همین ماژول در دسترس میزبانه (host.js فقط view.js رو import می‌کنه)
+export { createAudio } from './audio.js';
+import { buildArena, ARENA_DIR } from './arena.js';
+import { createFire, radialTexture } from './fire.js';
+import { loadAzar, createAzarFactory } from './azar.js';
+
+let loading = null;
+let MODELS = null;
+let AZAR = null;    // مدل و حرکت‌های آتشبان (azar.js)؛ اگه بار نشد، مدل قطعه‌ای ساده (fighters.json) جاش میاد
+let ARENA = null;   // { meta, glb } میدان ساخته‌شده در Blender
+function loadScript(src) {
+  return new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = src; s.onload = res; s.onerror = () => rej(new Error('load ' + src));
+    document.head.appendChild(s);
+  });
+}
+// موتور Babylon و مدل‌ها فقط وقتی این بازی انتخاب بشه بارگذاری می‌شن (از داخل خود APK)
+export function preload() {
+  if (!loading) loading = (async () => {
+    const models = fetch('/games/duel/assets/models/fighters.json').then((r) => r.json());
+    const azar = loadAzar().then((d) => { AZAR = d; }, (e) => { console.warn('azar', e); });
+    const arena = Promise.all([
+      fetch(ARENA_DIR + 'arena.json').then((r) => r.json()),
+      fetch(ARENA_DIR + 'arena.glb').then((r) => { if (!r.ok) throw new Error('arena.glb ' + r.status); return r.arrayBuffer(); }),
+    ]).then(([meta, glb]) => { ARENA = { meta, glb }; }, (e) => console.warn('arena', e));
+    if (!window.BABYLON) await loadScript('/vendor/babylon.js');
+    if (!window.BABYLON.GUI) await loadScript('/vendor/babylon.gui.js');
+    if (!window.BABYLON.SceneLoader.IsPluginForExtensionAvailable('.glb')) {
+      try { await loadScript('/vendor/babylon.gltf2.js'); } catch (e) { console.warn(e); }
+    }
+    MODELS = await models;
+    await azar;
+    await arena;
+    if (!window.BABYLON.SceneLoader.IsPluginForExtensionAvailable('.glb')) {
+      ARENA = null;
+      AZAR = null;
+    }
+  })();
+  return loading.catch(error => { loading = null; throw error; });
+}
+
+const PI = Math.PI;
+const L_THIGH = 0.42, L_SHIN = 0.42, HIP_Y = 0.95, ANKLE_Y = 0.08;
+const lerp = (a, b, t) => a + (b - a) * t;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+
+// ---------------- شخصیت‌ها: رنگ‌ها ----------------
+const LOOK = {
+  frost: {
+    suit: '#0e1626', armor: '#7d98b4', armor2: '#27496f', trim: '#b9cce0', glow: '#86ecff', ice: '#aeeeff', cloth: '#21508f',
+    rim: '#5fd8ff', spec: { armor: 0.9, trim: 1, ice: 1 }, emis: { glow: 1, ice: 0.42 },
+    aura: ['#d8f8ff', '#5fc8ff'],
+    second: { cloth: '#54237e', armor2: '#58357f' },     // لباس دوم: فقط روپوش عوض می‌شه
+  },
+  ember: {
+    suit: '#140c0b', armor: '#2c2524', armor2: '#7d1c11', trim: '#cf8f3e', glow: '#ff7a1a', ice: '#ff9a3a', cloth: '#8f1b10',
+    rim: '#ff6a20', spec: { armor: 0.55, trim: 0.9, ice: 0.6 }, emis: { glow: 1, ice: 0.6 },
+    aura: ['#fff0a0', '#ff5010'],
+  },
+};
+const PART_NODE = {
+  torso: 'chest', waist: 'spine', pelvis: 'hips', neck: 'neck', head: 'head',
+  lsh: 'lsh', rsh: 'rsh', lel: 'lel', rel: 'rel', lhip: 'lhip', rhip: 'rhip',
+  lknee: 'lknee', rknee: 'rknee', lankle: 'lankle', rankle: 'rankle',
+};
+
+// ---------------- ژست‌ها ----------------
+// زاویه‌ها به رادیان. X منفی = تاب دادن اندام به جلو؛ زانو مثبت = خم؛ آرنج منفی = خم.
+// Z مثبت روی بازو = به سمت +X (برای دست چپ یعنی به داخل). برای پاها lfz/rfz → IK.
+const STANCE = {
+  hy: -0.08, hz: 0, hRx: 0.05, hRy: 0.55, spRx: 0.08, spRy: 0.15, hdRx: -0.05, hdRy: -0.65,
+  lsX: -1.05, lsY: -0.35, lsZ: -0.1, leX: -1.75,
+  rsX: -0.8, rsY: -0.3, rsZ: 0.3, reX: -2.1,
+  lfz: 0.3, lfx: -0.06, rfz: -0.28, rfx: 0.08,
+};
+const P = (o) => Object.assign({}, STANCE, o);
+const AIR = { hy: 0, lfz: undefined, rfz: undefined };
+
+const POSES = {
+  stance: STANCE,
+  crouch: P({ hy: -0.4, hRx: 0.25, spRx: 0.3, hdRx: -0.3, lfz: 0.35, rfz: -0.25, lsX: -1.2, rsX: -1.0 }),
+  block: P({ hRy: 0.25, spRy: 0.05, hdRx: 0.25, hdRy: -0.3, lsX: -1.45, lsY: 0, lsZ: 0.45, leX: -2.35, rsX: -1.4, rsY: 0, rsZ: -0.35, reX: -2.35 }),
+  cblock: P({ hy: -0.4, hRx: 0.3, hRy: 0.25, spRx: 0.35, hdRx: 0.1, hdRy: -0.3, lfz: 0.35, rfz: -0.25,
+    lsX: -1.5, lsY: 0, lsZ: 0.45, leX: -2.35, rsX: -1.45, rsY: 0, rsZ: -0.35, reX: -2.35 }),
+  // مشت عقب (دست راست) صاف، با چرخش کامل بالاتنه
+  cross: P({ hRy: 0.05, spRy: -0.75, spRx: 0.18, hdRy: 0.15, rsX: -1.55, rsY: 0, rsZ: -0.12, reX: -0.05,
+    lsX: -1.15, lsY: -0.2, lsZ: 0.35, leX: -2.25, lfz: 0.42, rfz: -0.36, hz: 0.1 }),
+  // هوک: دست راست خم و از کنار
+  hook: P({ hRy: -0.1, spRy: -0.95, spRx: 0.12, hdRy: 0.25, rsX: -1.35, rsY: 0.1, rsZ: -0.95, reX: -1.45,
+    lsX: -1.2, lsZ: 0.35, leX: -2.2, lfz: 0.42, rfz: -0.38, hz: 0.06 }),
+  // لگد چرخشی بلند
+  round: P({ hRy: 1.15, spRy: -0.5, spRx: -0.42, hdRy: -0.7, hdRx: 0.25, hy: 0, lfz: 0.04, lfx: 0,
+    rfz: undefined, rhX: -1.9, rhZ: 0.3, rkX: 0.08, lsX: -0.6, lsZ: -0.6, leX: -1.5, rsX: 0.35, rsZ: 0.7, reX: -0.5 }),
+  // پاشنه‌ی چرخان (آخر رشته‌ی ۲،۱،۴)
+  spin: P({ hRy: 1.2, spRy: -0.45, spRx: -0.55, hdRy: -0.8, hdRx: 0.3, hy: 0.02, lfz: 0.02, lfx: 0,
+    rfz: undefined, rhX: -2.15, rhZ: 0.35, rkX: 0.02, lsX: -0.3, lsZ: -0.9, leX: -0.9, rsX: 0.5, rsZ: 0.9, reX: -0.4 }),
+  // مشت نشسته
+  cjab: P({ hy: -0.4, hRx: 0.25, spRx: 0.3, hdRx: -0.3, lfz: 0.35, rfz: -0.25, hRy: 0.3, spRy: -0.2,
+    lsX: -1.45, lsY: 0.05, lsZ: 0.05, leX: -0.1, rsX: -1.0, reX: -2.2 }),
+  // لگد پایین از حالت نشسته
+  lowkick: P({ hy: -0.42, hRx: 0.3, hRy: 0.85, spRx: 0.4, spRy: -0.3, hdRx: -0.35, hdRy: -0.5, lfz: 0.18, lfx: -0.1,
+    rfz: undefined, rhX: -1.25, rhZ: 0.25, rkX: 0.1, lsX: -1.1, lsZ: 0.2, leX: -1.9, rsX: -0.8, rsZ: 0.5, reX: -1.6 }),
+  // لگد پیش‌رونده
+  lunge: P({ hRy: 1.0, spRy: -0.45, spRx: -0.15, hdRy: -0.55, hdRx: 0.1, hy: -0.04, hz: 0.18, lfz: 0.1, lfx: 0,
+    rfz: undefined, rhX: -1.55, rhZ: 0.2, rkX: 0.05, lsX: -1.0, lsZ: -0.3, leX: -1.7, rsX: 0.2, rsZ: 0.6, reX: -0.7 }),
+  jab: P({ hRy: 0.3, spRy: -0.2, hdRy: -0.15, lsX: -1.55, lsY: 0.05, lsZ: 0.05, leX: -0.05, rsX: -1.0, reX: -2.2, spRx: 0.15, hz: 0.05 }),
+  kick: P({ hRy: 1.1, spRy: -0.5, spRx: -0.35, hdRy: -0.6, hdRx: 0.2, hy: -0.02, lfz: 0.05, lfx: 0,
+    rfz: undefined, rhX: -1.65, rhZ: 0.25, rkX: 0.1, lsX: -0.8, lsZ: -0.5, leX: -1.6, rsX: 0.3, rsZ: 0.6, reX: -0.6 }),
+  upper: P({ hy: 0.05, hRy: 0.15, spRy: -0.15, spRx: -0.25, hdRx: 0.3, hdRy: -0.2, rsX: -2.9, rsY: 0.2, rsZ: -0.1, reX: -0.5,
+    lsX: -0.6, leX: -1.8, lfz: 0.15, rfz: -0.15 }),
+  sweep: P({ hy: -0.55, hRx: 0.4, hRy: 0.9, spRx: 0.45, spRy: -0.3, hdRx: -0.4, hdRy: -0.5, lfz: 0.15, lfx: -0.15,
+    rfz: undefined, rhX: -1.45, rhZ: 0.35, rkX: 0.05, lsX: 0.2, lsZ: -0.9, leX: -0.4, rsX: -0.7, rsZ: 0.8, reX: -0.6 }),
+  cast: P({ hRy: 0.15, spRy: -0.1, spRx: 0.1, hdRy: -0.1, lsX: -1.5, lsY: 0.25, lsZ: 0.1, leX: -0.15, rsX: -1.5, rsY: -0.2, rsZ: -0.1, reX: -0.15, lfz: 0.38, rfz: -0.38 }),
+  castWind: P({ hRy: 0.9, spRy: 0.3, spRx: -0.05, hdRy: -0.9, lsX: -0.3, lsZ: 0.4, leX: -1.8, rsX: -0.2, rsZ: 0.4, reX: -1.9, lfz: 0.35, rfz: -0.35 }),
+  throwIce: P({ hRy: 0.05, spRy: -0.35, spRx: 0.2, hdRy: -0.2, lsX: -1.7, lsY: 0.1, lsZ: 0.05, leX: -0.1, rsX: -0.6, rsZ: 0.5, reX: -1.6, lfz: 0.4, rfz: -0.32 }),
+  throwIceWind: P({ hRy: 1.0, spRy: 0.35, spRx: -0.1, hdRy: -0.95, lsX: -2.6, lsZ: -0.3, leX: -1.5, rsX: -1.2, rsZ: 0.2, reX: -1.8, lfz: 0.3, rfz: -0.36 }),
+  parry: P({ hRy: 0.35, spRy: 0, spRx: 0.12, hdRx: 0.15, hdRy: -0.35, lsX: -1.25, lsY: 0, lsZ: 0.75, leX: -1.55, rsX: -1.3, rsY: 0, rsZ: -0.7, reX: -1.5, lfz: 0.36, rfz: -0.36, hy: -0.15 }),
+  palm: P({ hRy: 0.0, spRy: -0.4, spRx: 0.05, hdRy: -0.2, lsX: -1.6, lsZ: 0.2, leX: -0.1, rsX: -1.55, rsZ: -0.25, reX: -0.15, lfz: 0.45, rfz: -0.4, hz: 0.1 }),
+  jump: P(Object.assign({}, AIR, { lhX: -1.1, lkX: 1.6, rhX: -0.4, rkX: 1.4, lsX: -1.2, rsX: -1.0 })),
+  apunch: P(Object.assign({}, AIR, { lhX: -1.0, lkX: 1.5, rhX: -0.5, rkX: 1.5,
+    hRy: 0.3, spRy: -0.2, lsX: -1.9, lsY: 0.05, leX: -0.1, rsX: -1.0, reX: -2.2, spRx: 0.3, hdRx: 0.1, hdRy: -0.15 })),
+  akick: P(Object.assign({}, AIR, { lhX: -0.6, lkX: 1.7, rhX: -1.05, rhZ: 0.2, rkX: 0.05,
+    hRy: 0.9, spRy: -0.4, spRx: -0.2, hdRy: -0.5, lsX: -0.6, lsZ: -0.6, leX: -1.2, rsX: 0.2, rsZ: 0.6, reX: -0.5 })),
+  rise: P(Object.assign({}, AIR, { lhX: -1.3, lkX: 1.7, rhX: -0.2, rkX: 0.5, hRy: 0.2, spRy: -0.2, spRx: -0.3, hdRx: 0.35,
+    rsX: -3.0, rsY: 0.2, rsZ: -0.15, reX: -0.2, lsX: -0.5, lsZ: -0.4, leX: -1.6 })),
+  dashF: P({ hy: -0.12, hz: 0.06, spRx: 0.42, hdRx: -0.35, hRx: 0.15, lsX: -1.4, leX: -1.9, rsX: -0.4, rsZ: 0.5, reX: -1.8, lfz: 0.48, rfz: -0.42 }),
+  dashB: P({ hy: -0.06, hz: -0.05, spRx: -0.22, hdRx: 0.15, lsX: -0.9, lsZ: -0.4, leX: -1.6, rsX: -0.4, rsZ: 0.6, reX: -1.5, lfz: 0.1, rfz: -0.45 }),
+  elbow: P({ hRy: -0.2, spRy: -0.7, spRx: 0.25, hdRy: 0.1, lsX: -1.5, lsY: 0.4, lsZ: 0.6, leX: -2.5, rsX: -0.5, rsZ: 0.4, reX: -1.8, lfz: 0.5, rfz: -0.32, hz: 0.12 }),
+  grab: P({ hRy: 0.1, spRy: -0.1, spRx: 0.2, hdRy: -0.15, lsX: -1.5, lsZ: 0.25, leX: -0.5, rsX: -1.45, rsZ: -0.2, reX: -0.55, lfz: 0.4, rfz: -0.3, hz: 0.06 }),
+  toss2: P({ hRy: 0.5, spRy: 0.3, spRx: 0.1, hdRy: -0.6, lsX: -1.5, lsY: -0.3, lsZ: 0.1, leX: -0.8, rsX: -1.5, rsZ: -0.3, reX: -0.5, lfz: 0.36, rfz: -0.3 }),
+  toss: P({ hRy: -0.9, spRy: -0.8, spRx: -0.3, hdRy: 0.6, hdRx: 0.2, lsX: -2.6, lsZ: 0.2, leX: -0.6, rsX: -2.4, rsZ: -0.3, reX: -0.6, lfz: 0.15, rfz: -0.45 }),
+  slamWind: P({ hy: 0.02, spRx: -0.3, hdRx: 0.35, hRy: 0.1, spRy: 0, hdRy: -0.2, lsX: -3.0, lsZ: 0.3, leX: -0.4, rsX: -3.0, rsZ: -0.3, reX: -0.4, lfz: 0.3, rfz: -0.3 }),
+  slam: P({ hy: -0.5, hRx: 0.4, spRx: 0.65, hdRx: -0.4, hRy: 0.1, spRy: 0, hdRy: -0.2, lsX: -1.0, lsZ: 0.25, leX: -0.15, rsX: -1.0, rsZ: -0.25, reX: -0.15, lfz: 0.45, rfz: -0.35 }),
+  hit: P({ hz: -0.08, spRx: -0.45, hdRx: -0.5, hRx: -0.1, lsX: -0.5, lsZ: -0.5, leX: -1.0, rsX: -0.3, rsZ: 0.6, reX: -1.2, lfz: 0.35, rfz: -0.35 }),
+  hitMid: P({ hz: -0.1, hy: -0.12, spRx: 0.55, hdRx: 0.35, hRx: 0.1, lsX: -0.9, lsZ: 0.3, leX: -1.8, rsX: -0.8, rsZ: -0.2, reX: -1.9, lfz: 0.3, rfz: -0.4 }),
+  fly: P(Object.assign({}, AIR, { lhX: -0.5, lkX: 0.6, rhX: -0.2, rkX: 0.4, spRx: -0.5, hdRx: -0.6,
+    lsX: 0.6, lsZ: -1.2, leX: -0.3, rsX: 0.7, rsZ: 1.2, reX: -0.3 })),
+  // گرفتن: از پشت نگه داشتن ، عقب بردن تیغه ، فرو کردن
+  choke: P({ hRy: 0.35, spRy: 0, spRx: 0.02, hdRy: -0.3, lsX: -1.6, lsY: 0.1, lsZ: 0.35, leX: -1.15, rsX: -1.15, rsZ: -0.1, reX: -1.5, lfz: 0.3, rfz: -0.3 }),
+  stabWind: P({ hRy: 1.0, spRy: 0.35, spRx: -0.05, hdRy: -1.0, lsX: -1.55, lsY: -0.5, lsZ: 0.1, leX: -0.2, rsX: 0.35, rsY: 0, rsZ: 0.35, reX: -1.75, lfz: 0.38, rfz: -0.4, hy: -0.12 }),
+  stab: P({ hRy: 0.05, spRy: -0.75, spRx: 0.2, hdRy: 0.2, rsX: -1.5, rsY: 0, rsZ: -0.12, reX: -0.05, lsX: -0.7, lsZ: -0.2, leX: -1.9, lfz: 0.52, rfz: -0.46, hy: -0.16, hz: 0.12 }),
+  held: P({ hRy: 0.15, spRy: 0, spRx: -0.22, hdRx: -0.45, hdRy: 0, hy: -0.01, lsX: -1.75, lsY: 0, lsZ: 0.35, leX: -2.2, rsX: -1.7, rsY: 0, rsZ: -0.35, reX: -2.2, lfz: 0.14, rfz: -0.12 }),
+  stumble: P({ hRy: 0.1, spRy: 0, spRx: 0.4, hdRx: 0.15, hdRy: 0, hy: -0.14, lsX: -1.3, lsZ: -0.3, leX: -0.8, rsX: -1.1, rsZ: 0.4, reX: -0.8, lfz: 0.34, rfz: -0.34 }),
+  arch: P({ hRy: 0.05, spRy: 0, spRx: -0.6, hdRx: -0.65, hdRy: 0, hy: -0.1, hz: 0.06, lsX: 0.2, lsZ: -1.15, leX: -0.7, rsX: 0.2, rsZ: 1.15, reX: -0.7, lfz: 0.2, rfz: -0.24 }),
+  slump: P({ hRy: 0.05, spRy: 0, spRx: 0.3, hdRx: 0.5, hdRy: 0, hy: -0.2, lsX: -0.5, lsZ: 0.15, leX: -1.5, rsX: -0.45, rsZ: -0.15, reX: -1.5, lfz: 0.16, rfz: -0.2 }),
+  kneel: P(Object.assign({}, AIR, { hRy: 0, spRy: 0, spRx: 0.35, hdRx: 0.55, hdRy: 0, hy: -0.45, lhX: -0.06, lkX: 1.62, lhZ: -0.05, rhX: 0.02, rkX: 1.55, rhZ: 0.05, lsX: -0.35, lsZ: -0.1, leX: -0.9, rsX: -0.3, rsZ: 0.1, reX: -0.9 })),
+  prone: P(Object.assign({}, AIR, { hRy: 0, spRy: 0, spRx: -0.06, hdRx: -0.15, hdRy: 0.7, hy: 0, lhX: 0.04, lkX: 0.12, lhZ: -0.14, rhX: 0.0, rkX: 0.3, rhZ: 0.18, lsX: -2.5, lsZ: -0.5, leX: -0.9, rsX: -0.2, rsZ: 0.6, reX: -0.5 })),
+  down: P(Object.assign({}, AIR, { lhX: -0.3, lkX: 0.5, rhX: 0.1, rkX: 0.3, spRx: 0, hRx: 0, hRy: 0, spRy: 0, hdRx: -0.1, hdRy: 0,
+    lsX: 0.4, lsZ: -1.4, leX: -0.3, rsX: 0.3, rsZ: 1.3, reX: -0.4 })),
+  win: P({ hy: 0, hRy: 0.9, spRy: 0.3, spRx: -0.15, hdRy: -0.6, hdRx: -0.25, rsX: -0.4, rsZ: 2.9, rsY: 0, reX: -0.4,
+    lsX: -0.3, lsZ: -0.4, leX: -1.9, lfz: 0.2, rfz: -0.2 }),
+  introFrost: P({ hy: 0, hRy: 0.15, spRy: 0, spRx: -0.05, hdRx: 0.1, hdRy: -0.3, lsX: -1.35, lsY: 0, lsZ: 0.95, leX: -1.9, rsX: -1.35, rsY: 0, rsZ: -0.95, reX: -1.9, lfz: 0.12, rfz: -0.12, lfx: -0.1, rfx: 0.1 }),
+  introEmber: P({ hy: -0.05, hRy: 0.4, spRy: 0.1, spRx: 0.05, hdRx: -0.2, hdRy: -0.5, lsX: -1.6, lsZ: 0.5, leX: -2.2, rsX: -1.6, rsZ: -0.5, reX: -2.2, lfz: 0.3, rfz: -0.3, lfx: -0.15, rfx: 0.15 }),
+};
+
+function legIK(hipH, fz) {
+  const dy = -(hipH - ANKLE_Y);
+  let d = Math.hypot(fz, dy);
+  d = clamp(d, 0.2, L_THIGH + L_SHIN - 0.002);
+  const knee = PI - Math.acos(clamp((L_THIGH * L_THIGH + L_SHIN * L_SHIN - d * d) / (2 * L_THIGH * L_SHIN), -1, 1));
+  const a = Math.atan2(fz, -dy) + Math.acos(clamp((L_THIGH * L_THIGH + d * d - L_SHIN * L_SHIN) / (2 * L_THIGH * d), -1, 1));
+  return [-a, knee];
+}
+function resolvePose(p) {
+  const out = Object.assign({}, p);
+  const hipH = HIP_Y + p.hy - 0.05;
+  if (p.lfz !== undefined) { const [h, k] = legIK(hipH, p.lfz); out.lhX = h; out.lkX = k; out.lhZ = p.lfx || 0; }
+  if (p.rfz !== undefined) { const [h, k] = legIK(hipH, p.rfz); out.rhX = h; out.rkX = k; out.rhZ = p.rfx || 0; }
+  for (const k of ['lhX', 'lkX', 'lhZ', 'rhX', 'rkX', 'rhZ']) if (out[k] === undefined) out[k] = 0;
+  return out;
+}
+const R = {};
+for (const k in POSES) R[k] = resolvePose(POSES[k]);
+const KEYS = Object.keys(R.stance).filter((k) => typeof R.stance[k] === 'number');
+function mix(a, b, t) { const o = {}; for (const k of KEYS) o[k] = lerp(a[k], b[k], t); return o; }
+
+// ژست‌های پشت سر هم: [[فریم, ژست], …]
+function keyed(t, list) {
+  for (let i = 1; i < list.length; i++) if (t < list[i][0]) return mix(list[i - 1][1], list[i][1], ease((t - list[i - 1][0]) / (list[i][0] - list[i - 1][0])));
+  return mix(list[list.length - 1][1], list[list.length - 1][1], 0);
+}
+// انیمیشن یه حرکت: شروع → اوج در فریم‌های فعال → برگشت
+function strike(p, mv, base, key, wind) {
+  if (p.t < mv.s) return wind ? mix(base, wind, ease(p.t / mv.s)) : mix(base, key, ease(p.t / mv.s) * 0.95);
+  if (p.t < mv.s + mv.a || mv.air) return key;
+  return mix(key, R.stance, ease((p.t - mv.s - mv.a) / Math.max(1, mv.r)));
+}
+
+// نام حرکت → ژست کلیدی و ژست پایه
+const MOVE_POSE = {
+  jab: ['jab'], jab2: ['jab'], crossJab: ['jab'], cross: ['cross'], hook: ['hook'],
+  kick: ['kick'], kickRound: ['round'], round: ['round'], spin: ['spin', 'stance', 'castWind'],
+  cjab: ['cjab', 'crouch'], upper: ['upper', 'crouch'], lowkick: ['lowkick', 'crouch'], sweep: ['sweep', 'crouch'],
+  hammer: ['slam', 'stance', 'slamWind'], bupper: ['upper'], lunge: ['lunge', 'dashF'],
+  apunch: ['apunch', 'jump'], akick: ['akick', 'jump'],
+};
+
+function targetPose(p, now) {
+  switch (p.st) {
+    case 'intro': {
+      const w = Object.assign({}, p.ch === 'ember' ? R.introEmber : R.introFrost);
+      w.spRx += Math.sin(now * 3) * 0.03;
+      return w;
+    }
+    case 'crouch': case 'land': return R.crouch;
+    case 'block': case 'bstun': return R.block;
+    case 'cblock': case 'cbstun': return R.cblock;
+    case 'jump': return R.jump;
+    case 'hit': return p.hh ? R.hit : R.hitMid;
+    case 'cin': { const w = Object.assign({}, R.hit); w.spRx += Math.sin(now * 40) * 0.12; w.hdRx += Math.sin(now * 33) * 0.2; return w; }
+    case 'fly': return R.fly;
+    case 'thrown': {
+      // یقه‌اش رو گرفتن → چرخید → از پشت گیر افتاد → تیغ → زانو → با صورت زمین
+      const w = keyed(p.t, [[0, R.hitMid], [8, R.held], [36, R.held], [46, R.stumble], [58, R.held], [86, R.held], [97, R.stumble], [GRAB.stab - 1, R.slump], [GRAB.stab + 3, R.arch], [122, R.slump], [GRAB.burst + 2, R.arch], [140, R.slump], [156, R.kneel], [163, R.kneel], [174, R.prone]]);
+      if (p.t < 90) { const k = Math.sin(p.t * 0.55); w.lhX += k * 0.12; w.rhX -= k * 0.12; w.hdRy += k * 0.12; w.spRx += k * 0.04; }
+      return w;
+    }
+    case 'down': case 'ko': return p.pn ? R.prone : R.down;
+    case 'getup': return p.pn ? keyed(p.t, [[0, R.prone], [9, R.kneel], [22, R.stance]]) : mix(R.down, R.stance, ease(p.t / 22));
+    case 'dashF': return R.dashF;
+    case 'dashB': return R.dashB;
+    case 'throwing': return keyed(p.t, [[0, R.grab], [34, R.grab], [46, R.toss2], [60, R.choke], [86, R.choke], [100, R.stabWind], [104, R.stabWind], [GRAB.stab, R.stab], [GRAB.burst - 3, R.stab], [GRAB.burst, R.palm], [138, R.stab], [150, R.stabWind], [178, R.stance]]);
+    case 'win': {
+      const w = mix(R.stance, R.win, ease(p.t / 20));
+      w.hy += Math.abs(Math.sin(now * 5)) * 0.06 * ease(p.t / 20);
+      return w;
+    }
+    case 'atk': {
+      const mv = moveData(p.ch, p.mv);
+      if (!mv) return R.stance;
+      const m = p.mv.replace('EX', '');
+      switch (m) {
+        case 'special':
+          return p.ch === 'frost' ? strike(p, mv, R.stance, R.throwIce, R.throwIceWind) : strike(p, mv, R.stance, R.cast, R.castWind);
+        case 'sig':
+          if (p.ch === 'frost') return p.t < mv.s ? mix(R.stance, R.parry, ease(p.t / mv.s)) : p.t < mv.s + mv.a ? R.parry : mix(R.parry, R.stance, ease((p.t - mv.s - mv.a) / mv.r));
+          return p.t < mv.s ? mix(R.crouch, R.rise, ease(p.t / mv.s)) : R.rise;
+        case 'counter': return strike(p, mv, R.parry, R.palm);
+        case 'tele':
+          // قبل از ظاهر شدن: آماده‌ی کوبیدن از بالا ؛ بعد: کوبش
+          return p.t < mv.tele ? R.slamWind : strike(Object.assign({}, p, { t: p.t - mv.tele }), Object.assign({}, mv, { s: mv.s - mv.tele }), R.slamWind, R.slam);
+        case 'dashatk': return strike(p, mv, R.dashF, R.elbow);
+        case 'throw': return R.grab;
+        case 'ult':
+          if (p.ch === 'frost') return p.t < mv.s ? mix(R.stance, R.slamWind, ease(p.t / mv.s)) : p.t < mv.s + mv.a ? R.slam : mix(R.slam, R.stance, ease((p.t - mv.s - mv.a) / mv.r));
+          return p.t < mv.s ? mix(R.stance, R.castWind, ease(p.t / mv.s)) : p.t < mv.s + mv.a ? R.dashF : mix(R.jab, R.stance, ease((p.t - mv.s - mv.a) / mv.r));
+        default: {
+          const mp = MOVE_POSE[m];
+          const key = R[mp ? mp[0] : m];
+          if (!key) return R.stance;
+          const base = mp && mp[1] ? R[mp[1]] : mv.air ? R.jump : R.stance;
+          return strike(p, mv, base, key, mp && mp[2] ? R[mp[2]] : null);
+        }
+      }
+    }
+    case 'walkF': case 'walkB': {
+      const w = Object.assign({}, R.stance);
+      const ph = p.x * 6 * (p.st === 'walkF' ? 1 : -1) * p.f;
+      const s = Math.sin(ph);
+      const legs = resolvePose(Object.assign({}, POSES.stance, { lfz: 0.3 + s * 0.17, rfz: -0.28 - s * 0.17 }));
+      w.lhX = legs.lhX; w.lkX = legs.lkX + Math.max(0, Math.cos(ph)) * 0.35;
+      w.rhX = legs.rhX; w.rkX = legs.rkX + Math.max(0, -Math.cos(ph)) * 0.35;
+      w.hy += Math.abs(Math.cos(ph)) * 0.02;
+      w.spRx += p.st === 'walkF' ? 0.06 : -0.04;
+      return w;
+    }
+    default: {
+      const w = Object.assign({}, R.stance);
+      const b = Math.sin(now * 3.6 + (p.ch === 'ember' ? 1.3 : 0));
+      const legs = resolvePose(Object.assign({}, POSES.stance, { hy: STANCE.hy - 0.025 + b * 0.025 }));
+      w.hy = STANCE.hy - 0.025 + b * 0.025;
+      w.lhX = legs.lhX; w.lkX = legs.lkX; w.rhX = legs.rhX; w.rkX = legs.rkX;
+      w.spRx += b * 0.03; w.leX += b * 0.06; w.reX -= b * 0.05;
+      return w;
+    }
+  }
+}
+
+// ---------------- اسکلت ----------------
+// گره‌ها با ژست‌های کدی می‌چرخن. مدل‌های پوست‌دار جای شانه/گردن رو خودشون می‌دن؛ پاها ثابت‌ان (IK به طولشون وابسته‌ست)
+const DEFAULT_RIG = {
+  hips: { parent: '', offset: [0, HIP_Y, 0] },
+  spine: { parent: 'hips', offset: [0, 0.1, 0] },
+  chest: { parent: 'spine', offset: [0, 0.26, 0] },
+  neck: { parent: 'chest', offset: [0, 0.3, 0] },
+  head: { parent: 'neck', offset: [0, 0.1, 0] },
+  lsh: { parent: 'chest', offset: [-0.24, 0.2, 0] }, rsh: { parent: 'chest', offset: [0.24, 0.2, 0] },
+  lel: { parent: 'lsh', offset: [0, -0.28, 0] }, rel: { parent: 'rsh', offset: [0, -0.28, 0] },
+  lhip: { parent: 'hips', offset: [-0.11, -0.05, 0] }, rhip: { parent: 'hips', offset: [0.11, -0.05, 0] },
+  lknee: { parent: 'lhip', offset: [0, -L_THIGH, 0] }, rknee: { parent: 'rhip', offset: [0, -L_THIGH, 0] },
+  lankle: { parent: 'lknee', offset: [0, -L_SHIN, 0] }, rankle: { parent: 'rknee', offset: [0, -L_SHIN, 0] },
+};
+
+// قالب یخ (وقتی یخ زده)
+function makeIceBlock(scene, B, outer) {
+  const mat = new B.StandardMaterial('iceBlock', scene);
+  mat.diffuseColor = new B.Color3(0.6, 0.85, 1); mat.emissiveColor = new B.Color3(0.1, 0.28, 0.42);
+  mat.specularColor = new B.Color3(1, 1, 1); mat.specularPower = 96; mat.alpha = 0.3;
+  const m = B.MeshBuilder.CreateIcoSphere('iceBlock', { radius: 0.6, subdivisions: 1, flat: true }, scene);
+  m.material = mat; m.parent = outer; m.position.y = 0.95; m.scaling.set(1.02, 1.75, 0.85);
+  m.setEnabled(false); m.isPickable = false;
+  return m;
+}
+
+// ---------------- ساخت کاراکتر از مدل Blender ----------------
+function makeFighter(scene, B, ch, shadow, spark, skinNo = 0) {
+  const look = skinNo ? Object.assign({}, LOOK[ch], LOOK[ch].second) : LOOK[ch];
+  const mats = {};
+  const rimC = B.Color3.FromHexString(look.rim);
+  for (const name of ['suit', 'armor', 'armor2', 'trim', 'glow', 'ice', 'cloth']) {
+    const m = new B.StandardMaterial(ch + name, scene);
+    const c = B.Color3.FromHexString(look[name]);
+    const sp = (look.spec && look.spec[name]) || (name === 'suit' || name === 'cloth' ? 0.08 : 0.35);
+    m.diffuseColor = c;
+    m.specularColor = new B.Color3(sp, sp, sp);
+    m.specularPower = name === 'armor' || name === 'trim' ? 64 : 24;
+    m.maxSimultaneousLights = 5;
+    const em = look.emis && look.emis[name];
+    if (em) {
+      m.emissiveColor = c.scale(em);
+      if (em >= 1) m.disableLighting = true;
+    } else {
+      // لبه‌ی نورانی (fresnel) به رنگ عنصر شخصیت؛ مرکز برای برق زدن ضربه استفاده می‌شه
+      m.emissiveColor = B.Color3.White();
+      const fp = new B.FresnelParameters();
+      fp.bias = 0.05; fp.power = name === 'cloth' || name === 'suit' ? 3.5 : 2.4;
+      fp.leftColor = rimC.scale(name === 'suit' || name === 'cloth' ? 0.1 : 0.2);
+      fp.rightColor = B.Color3.Black();
+      m.emissiveFresnelParameters = fp;
+    }
+    mats[name] = m;
+  }
+
+  const outer = new B.TransformNode('fighter', scene);
+  const inner = new B.TransformNode('inner', scene); inner.parent = outer; inner.rotation.y = PI / 2;
+  const pivot = new B.TransformNode('pivot', scene); pivot.parent = inner;
+  const N = {};
+  for (const name in DEFAULT_RIG) {
+    const r = DEFAULT_RIG[name];
+    const n = new B.TransformNode(name, scene);
+    n.parent = r.parent ? N[r.parent] : pivot;
+    n.position.set(r.offset[0], r.offset[1], r.offset[2]);
+    N[name] = n;
+  }
+  const { hips, spine, chest, head } = N;
+
+  const meshes = [];
+  // مش‌ها از داده‌ی Blender
+  const data = MODELS.chars[ch];
+  const sp = MODELS.scale.p, sn = MODELS.scale.n;
+  for (const part in data) {
+    const parent = N[PART_NODE[part]];
+    for (const chunk of data[part]) {
+      const mesh = new B.Mesh(ch + part + chunk.m, scene);
+      const vd = new B.VertexData();
+      vd.positions = Float32Array.from(chunk.p, (v) => v / sp);
+      vd.normals = Float32Array.from(chunk.n, (v) => v / sn);
+      // Blender راست‌گرده و Babylon چپ‌گرد: ترتیب رأس‌ها برعکس می‌شه
+      const idx = new Uint32Array(chunk.i.length);
+      for (let i = 0; i < chunk.i.length; i += 3) { idx[i] = chunk.i[i]; idx[i + 1] = chunk.i[i + 2]; idx[i + 2] = chunk.i[i + 1]; }
+      vd.indices = idx;
+      vd.applyToMesh(mesh, false);
+      mesh.material = mats[chunk.m];
+      mesh.parent = parent;
+      mesh.isPickable = false;
+      if (chunk.m !== 'glow') shadow.addShadowCaster(mesh);
+      meshes.push(mesh);
+    }
+  }
+
+  // هاله‌ی عنصری دور مشت‌ها (شعله برای آتشبان، بخار سرد برای یخ‌زاد)
+  const auras = [];
+  const fire = ch === 'ember';
+  for (const s of ['l', 'r']) {
+    const em = B.MeshBuilder.CreateBox('auraEm', { size: 0.01 }, scene);
+    em.isVisible = false; em.parent = N[s + 'el']; em.position.set(0, -0.3, 0.02);
+    const ps = new B.ParticleSystem('aura', 60, scene);
+    ps.particleTexture = spark; ps.emitter = em;
+    const c1 = B.Color3.FromHexString(look.aura[0]), c2 = B.Color3.FromHexString(look.aura[1]);
+    ps.color1 = new B.Color4(c1.r, c1.g, c1.b, 0.9); ps.color2 = new B.Color4(c2.r, c2.g, c2.b, 0.7);
+    ps.colorDead = new B.Color4(c2.r * 0.3, c2.g * 0.3, c2.b * 0.3, 0);
+    ps.minEmitBox = new B.Vector3(-0.04, -0.04, -0.04); ps.maxEmitBox = new B.Vector3(0.04, 0.04, 0.04);
+    ps.minSize = fire ? 0.05 : 0.035; ps.maxSize = fire ? 0.12 : 0.08;
+    ps.minLifeTime = 0.15; ps.maxLifeTime = fire ? 0.4 : 0.6;
+    ps.emitRate = fire ? 28 : 16;
+    ps.direction1 = new B.Vector3(-0.1, fire ? 1 : -0.2, -0.1); ps.direction2 = new B.Vector3(0.1, fire ? 1.4 : 0.1, 0.1);
+    ps.minEmitPower = 0.2; ps.maxEmitPower = 0.5;
+    ps.gravity = new B.Vector3(0, fire ? 0.8 : -0.4, 0);
+    ps.blendMode = B.ParticleSystem.BLENDMODE_ADD;
+    ps.start();
+    auras.push(ps);
+  }
+
+  const iceBlock = makeIceBlock(scene, B, outer);
+  // تیغه‌ی یخی که موقع «گرفتن» از مشت راست بیرون می‌زنه
+  const blade = B.MeshBuilder.CreateCylinder('iceBlade', { height: 1, diameterTop: 0.13, diameterBottom: 0, tessellation: 4 }, scene);
+  blade.material = mats.ice; blade.parent = N.rel; blade.isPickable = false; blade.setEnabled(false);
+
+  const lit = ['suit', 'armor', 'armor2', 'trim', 'cloth'].map((k) => mats[k]).filter((m) => m.emissiveFresnelParameters);
+  const cur = Object.assign({}, R.stance);
+  let flash = -1;
+  const glowMat = mats.glow;
+  const glowBase = glowMat.emissiveColor.clone();
+
+  // نوک دست‌ها و پاها، و این‌که چقدر جلوتر از گره‌شون هستن
+  const TIPS = [[N.lel, -0.36, 0.05], [N.rel, -0.36, 0.05], [N.lankle, -0.02, 0.14], [N.rankle, -0.02, 0.14], [N.lknee, 0, 0.07], [N.rknee, 0, 0.07]];
+  const tipV = new B.Vector3(), tipW = new B.Vector3();
+  let shift = 0;
+  function reachNow(s) {
+    for (const n of [outer, inner, pivot, hips, spine, chest, N.lsh, N.rsh, N.lel, N.rel, N.lhip, N.rhip, N.lknee, N.rknee, N.lankle, N.rankle]) n.computeWorldMatrix(true);
+    let tip = 0;
+    for (const [n, y, e] of TIPS) {
+      B.Vector3.TransformCoordinatesToRef(tipV.set(0, y, 0), n.getWorldMatrix(), tipW);
+      tip = Math.max(tip, (tipW.x - outer.position.x) * s.f + e);
+    }
+    return tip;
+  }
+
+  function apply(p) {
+    hips.position.set(0, HIP_Y + p.hy, p.hz);
+    hips.rotation.set(p.hRx, p.hRy, 0);
+    spine.rotation.set(p.spRx * 0.5, p.spRy * 0.5, 0);
+    chest.rotation.set(p.spRx * 0.5, p.spRy * 0.5, 0);
+    head.rotation.set(p.hdRx, p.hdRy, 0);
+    N.lsh.rotation.set(p.lsX, p.lsY, p.lsZ); N.lel.rotation.set(p.leX, 0, 0);
+    N.rsh.rotation.set(p.rsX, p.rsY, p.rsZ); N.rel.rotation.set(p.reX, 0, 0);
+    N.lhip.rotation.set(p.lhX, -p.hRy * 0.6, p.lhZ); N.lknee.rotation.set(p.lkX, 0, 0); N.lankle.rotation.set(-(p.lhX + p.lkX) * 0.85, 0, 0);
+    N.rhip.rotation.set(p.rhX, -p.hRy * 0.6, p.rhZ); N.rknee.rotation.set(p.rkX, 0, 0); N.rankle.rotation.set(-(p.rhX + p.rkX) * 0.85, 0, 0);
+  }
+  apply(cur);
+  const CENTER = [
+    () => B.Color3.Black(),
+    () => B.Color3.Black(),
+    () => new B.Color3(0.2, 0.18, 0.16),   // ضربه خورده
+    () => new B.Color3(0.15, 0.35, 0.55),   // یخ‌زده
+    () => new B.Color3(0.12, 0.3, 0.45),    // حالت دفع
+    () => new B.Color3(0.3, 0.12, 0.4),     // حرکت قدرتی
+  ];
+
+  return {
+    outer, meshes, N,
+    update(s, now, dtFrames, opp) {
+      outer.position.x = s.x;
+      outer.position.y = s.y;
+      outer.scaling.x = s.f;
+      // تله‌پورت: موقع محو بودن دیده نمی‌شه
+      const hidden = !!s.hd;
+      if (outer.isEnabled() === hidden) outer.setEnabled(!hidden);
+      const frozen = s.st === 'frozen';
+      iceBlock.setEnabled(frozen);
+      if (!frozen) {
+        const tgt = targetPose(s, now);
+        const direct = s.st === 'atk' || s.st === 'getup' || s.st === 'throwing' || s.st === 'thrown';
+        const fast = s.st === 'hit' || s.st === 'bstun' || s.st === 'cbstun' || s.st === 'dashF' || s.st === 'dashB';
+        const rate = direct ? 1 : fast ? 0.55 : 0.3;
+        const k = 1 - Math.pow(1 - rate, dtFrames);
+        for (const key of KEYS) cur[key] = lerp(cur[key], tgt[key], k);
+        apply(cur);
+      } else {
+        iceBlock.rotation.y = Math.sin(now * 2) * 0.05;
+      }
+      // چرخش کامل بدن در شروع پاشنه‌ی چرخان و جارو
+      let spinY = 0;
+      if (s.st === 'atk' && (s.mv === 'spin' || s.mv === 'sweep')) {
+        const mv = moveData(s.ch, s.mv);
+        if (mv && s.t < mv.s) spinY = PI * 2 * ease(s.t / mv.s);
+      }
+      // گرفته شده: مهاجم می‌چرخوندش (sim جهت رو وسط چرخش عوض می‌کنه و مدل آینه می‌شه، پس زاویه از π برمی‌گرده)
+      const [g0, g1] = GRAB.turn;
+      if (s.st === 'thrown' && s.t > g0 && s.t < g1) spinY = PI * Math.abs(ease((s.t - g0) / (g1 - g0)) - (s.t < (g0 + g1) / 2 ? 0 : 1));
+      // با صورت افتاده: پشتش به حریفه، موقع بلند شدن برمی‌گرده
+      if (s.pn) spinY = s.st === 'getup' ? PI * (1 - ease((s.t - 8) / 13)) : PI;
+      inner.rotation.y = PI / 2 + spinY;
+      // ضربه از نزدیک: بدن به اندازه‌ای عقب‌تر نشون داده می‌شه که دست و پا روی بدن حریف بایسته، نه داخلش
+      let room = 9, lean = 0;
+      if (s.st === 'atk' && opp && opp.st !== 'down' && opp.st !== 'ko' && Math.abs(opp.y - s.y) < 1.2) {
+        const mv = moveData(s.ch, s.mv), dist = (opp.x - s.x) * s.f;
+        if (mv && mv.reach && s.mv !== 'throw' && dist > 0 && dist < 2.2) {
+          outer.position.x = s.x;
+          room = dist - 0.13 - reachNow(s);
+          if (s.t >= mv.s - 2 && s.t < mv.s + mv.a + 4 && !mv.air) lean = Math.min(0.2, room); else lean = Math.min(0, room);
+        }
+      }
+      shift = Math.max(-0.8, Math.min(lerp(shift, lean, 1 - Math.pow(0.5, dtFrames)), room));
+      outer.position.x = s.x + shift * s.f;
+      const bk = s.st === 'throwing' ? ease((s.t - 88) / 10) * (1 - ease((s.t - 152) / 8)) : 0;
+      if (blade.isEnabled() !== bk > 0.01) blade.setEnabled(bk > 0.01);
+      if (bk > 0.01) { blade.scaling.set(0.55, 0.95 * bk, 1); blade.position.set(0, -0.3 - 0.475 * bk, 0.02); }
+      // افتادن / پرتاب شدن
+      let pitch = 0, lift = 0;
+      if (s.pn) { const k = s.st === 'getup' ? 1 - ease(s.t / 12) : 1; pitch = PI / 2 * k; lift = 0.12 * k; }
+      else if (s.st === 'down' || s.st === 'ko') { pitch = -PI / 2; lift = 0.12; }
+      else if (s.st === 'fly') pitch = -clamp(0.4 + s.t * 0.05, 0, 1.4);
+      else if (s.st === 'thrown') { const k = clamp((s.t - 160) / 12, 0, 1); pitch = PI / 2 * k * k; lift = 0.12 * k; }
+      else if (s.st === 'getup') { pitch = -PI / 2 * (1 - ease(s.t / 22)); lift = 0.12 * (1 - ease(s.t / 22)); }
+      const pk = s.st === 'thrown' || s.pn ? 1 : 1 - Math.pow(0.7, dtFrames);
+      pivot.rotation.x = lerp(pivot.rotation.x, pitch, pk);
+      pivot.position.y = lift;
+      pivot.position.z = pivot.rotation.x < -0.5 && s.st !== 'thrown' ? -0.25 * Math.min(1, -pivot.rotation.x / (PI / 2)) : 0;
+
+      // برق زدن موقع ضربه / رنگ یخ‌زدگی / حالت دفع / حرکت قدرتی
+      const parrying = s.st === 'atk' && s.ch === 'frost' && s.mv && s.mv.indexOf('sig') === 0;
+      const want = s.fl > 0 ? 2 : frozen ? 3 : parrying ? 4 : s.ex ? 5 : 0;
+      if (want !== flash) {
+        flash = want;
+        const c = CENTER[want]();
+        for (const m of lit) m.emissiveFresnelParameters.rightColor = c;
+      }
+      // تپش نور گدازه / کریستال
+      const pulse = 0.8 + Math.sin(now * (fire ? 6 : 2.5)) * 0.2;
+      glowMat.emissiveColor.copyFrom(glowBase).scaleInPlace(pulse);
+      // شدت هاله‌ی مشت‌ها
+      const mv = s.mv || '';
+      const hot = s.st === 'atk' && (mv === 'ult' || mv.indexOf('special') === 0 || mv.indexOf('sig') === 0 || mv === 'counter');
+      const rate = hidden ? 0 : hot ? (fire ? 220 : 120) : frozen || s.st === 'ko' ? 0 : (fire ? 28 : 16);
+      for (const a of auras) a.emitRate = rate;
+    },
+    release() { this.dispose(); },
+    dispose() {
+      for (const a of auras) a.dispose();
+      iceBlock.material.dispose(); blade.dispose();
+      outer.getChildMeshes().forEach((m) => m.dispose());
+      outer.dispose();
+      for (const k in mats) mats[k].dispose();
+    },
+  };
+}
+
+// ---------------- صحنه ----------------
+export function createView(canvas, opts = {}) {
+  const B = window.BABYLON;
+  const W = opts.width || 1280, H = opts.height || 720;
+  canvas.width = W; canvas.height = H;
+  const engine = new B.Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true, antialias: true, powerPreference: 'high-performance' }, false);
+  engine.setSize(W, H);
+  engine.enableOfflineSupport = false;
+  const scene = new B.Scene(engine);
+  scene.clearColor = new B.Color4(0.03, 0.03, 0.07, 1);
+  scene.ambientColor = new B.Color3(0.25, 0.25, 0.3);
+  scene.fogMode = B.Scene.FOGMODE_EXP2;
+  scene.fogDensity = 0.03;
+  scene.fogColor = new B.Color3(0.05, 0.05, 0.11);
+  scene.skipPointerMovePicking = true;
+
+  const cam = new B.FreeCamera('cam', new B.Vector3(0, 1.6, -6.5), scene);
+  cam.fov = 0.72; cam.minZ = 0.1; cam.maxZ = 90;
+  cam.setTarget(new B.Vector3(0, 1.1, 0));
+
+  // نور: آسمان + نور اصلی با سایه + نور پشت + دو آتشدان (چپ یخی، راست آتشین)
+  const hemi = new B.HemisphericLight('hemi', new B.Vector3(0, 1, -0.3), scene);
+  hemi.intensity = 0.42; hemi.diffuse = new B.Color3(0.65, 0.72, 1); hemi.groundColor = new B.Color3(0.14, 0.09, 0.12);
+  const key = new B.DirectionalLight('key', new B.Vector3(0.35, -1, 0.55), scene);
+  key.position = new B.Vector3(-4, 10, -6);
+  key.intensity = 1.2; key.diffuse = new B.Color3(1, 0.93, 0.85);
+  const rim = new B.DirectionalLight('rim', new B.Vector3(-0.2, -0.3, -1), scene);
+  rim.intensity = 0.7; rim.diffuse = new B.Color3(0.5, 0.55, 0.9); rim.specular = new B.Color3(0.6, 0.65, 1);
+  const LIGHTS = { hemi: 0.42, key: 1.2, rim: 0.7 };
+  if (ARENA) {
+    // میدان آتش: نور گرم مشعل‌ها از جلو، نور مه‌آلود دروازه از پشت (لبه‌ی بدن)
+    scene.clearColor = new B.Color4(0.3, 0.25, 0.21, 1);
+    scene.fogDensity = 0.011;
+    scene.fogColor = new B.Color3(0.3, 0.24, 0.19);
+    hemi.diffuse = new B.Color3(0.85, 0.74, 0.66); hemi.groundColor = new B.Color3(0.22, 0.13, 0.08);
+    key.direction = new B.Vector3(0.25, -0.75, 0.6);
+    key.diffuse = new B.Color3(1, 0.82, 0.62);
+    rim.diffuse = new B.Color3(1, 0.88, 0.7); rim.specular = new B.Color3(1, 0.9, 0.75);
+    LIGHTS.hemi = 0.5; LIGHTS.key = 0.95; LIGHTS.rim = 1.0;
+    key.shadowEnabled = false;   // زمین نور پخته داره؛ سایه‌ی زیر پا جداگونه کشیده می‌شه
+  }
+
+  const shadow = new B.ShadowGenerator(1024, key);
+  shadow.usePercentageCloserFiltering = true;
+  shadow.filteringQuality = B.ShadowGenerator.QUALITY_LOW;
+  shadow.bias = 0.002; shadow.darkness = 0.3;
+  key.shadowMinZ = 1; key.shadowMaxZ = 25;
+
+  // پس‌پردازش: bloom برای آتش و جلوه‌ها، tone mapping سینمایی، vignette، MSAA
+  let pp = null;
+  if (ARENA && !opts.lowQuality) {
+    pp = new B.DefaultRenderingPipeline('pp', true, scene, [cam]);
+    pp.samples = engine.webGLVersion >= 2 ? 4 : 1;
+    pp.fxaaEnabled = pp.samples < 2;
+    pp.bloomEnabled = true; pp.bloomThreshold = 0.7; pp.bloomWeight = 0.45; pp.bloomKernel = 48; pp.bloomScale = 0.5;
+    pp.imageProcessingEnabled = true;
+    const ip = pp.imageProcessing;
+    ip.toneMappingEnabled = true; ip.toneMappingType = B.ImageProcessingConfiguration.TONEMAPPING_ACES;
+    ip.exposure = 1.2; ip.contrast = 1.18;
+    ip.vignetteEnabled = true; ip.vignetteWeight = 2.4; ip.vignetteStretch = 0.25;
+    ip.vignetteColor = new B.Color4(0.05, 0.02, 0, 0); ip.vignetteCameraFov = cam.fov;
+  }
+
+  const std = (name, col, spec = 0.1) => {
+    const m = new B.StandardMaterial(name, scene);
+    m.diffuseColor = col; m.specularColor = new B.Color3(spec, spec, spec); m.maxSimultaneousLights = 5;
+    return m;
+  };
+  const tex = (name, size, draw, alpha = false) => {
+    const t = new B.DynamicTexture(name, { width: size, height: size }, scene, true);
+    draw(t.getContext(), size); t.hasAlpha = alpha; t.update(); return t;
+  };
+
+  // ذره‌ها و هاله‌ها
+  const WH = [255, 255, 255];
+  const spark = radialTexture(B, scene, 'sparkTex', 64, [[0, [...WH, 1]], [0.25, [...WH, 0.8]], [1, [...WH, 0]]], true);
+  const haloMats = {};
+  function haloMat(color, alpha, unique) {
+    const keyc = color.toHexString() + alpha;
+    if (!unique && haloMats[keyc]) return haloMats[keyc];
+    const m = new B.StandardMaterial('halo', scene);
+    m.diffuseTexture = spark; m.opacityTexture = spark; m.emissiveColor = color;
+    m.disableLighting = true; m.alpha = alpha; m.backFaceCulling = false; m.fogEnabled = false;
+    m.alphaMode = B.Engine.ALPHA_ADD;
+    if (!unique) haloMats[keyc] = m;
+    return m;
+  }
+  function halo(parent, size, color, alpha = 0.8, pos = null, unique = false) {
+    const h = B.MeshBuilder.CreatePlane('halo', { size }, scene);
+    h.material = haloMat(color, alpha, unique); h.billboardMode = B.Mesh.BILLBOARDMODE_ALL; h.isPickable = false;
+    if (parent) h.parent = parent;
+    if (pos) h.position.copyFrom(pos);
+    return h;
+  }
+  const braziers = [];
+  let arena = null;
+  if (ARENA) {
+    // میدان Blender: حیاط معبد آتش با نور پخته
+    arena = buildArena(scene, B, ARENA, { spark, halo, flames: !!AZAR });
+    arena.ready.catch((e) => console.warn('arena load', e));
+  } else {
+    // کف و سکو
+    const floorTex = tex('floorTex', 512, (g) => {
+      g.fillStyle = '#26232f'; g.fillRect(0, 0, 512, 512);
+      for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
+        const v = 38 + ((x * 7 + y * 13) % 5) * 6;
+        g.fillStyle = `rgb(${v},${v - 3},${v + 9})`;
+        g.fillRect(x * 128 + 3, y * 128 + 3, 122, 122);
+        for (let i = 0; i < 50; i++) {
+          g.fillStyle = `rgba(0,0,0,${Math.random() * 0.12})`;
+          g.fillRect(x * 128 + Math.random() * 120, y * 128 + Math.random() * 120, 2 + Math.random() * 10, 2 + Math.random() * 6);
+        }
+      }
+    });
+    floorTex.uScale = 7; floorTex.vScale = 3;
+    const floorMat = std('floor', new B.Color3(1, 1, 1), 0.3);
+    floorMat.diffuseTexture = floorTex; floorMat.specularPower = 40;
+    const floor = B.MeshBuilder.CreateGround('floor', { width: 30, height: 14 }, scene);
+    floor.position.z = 2.5; floor.material = floorMat; floor.receiveShadows = true;
+
+    const stage = B.MeshBuilder.CreateBox('stage', { width: 11, height: 0.12, depth: 3.2 }, scene);
+    stage.position.set(0, -0.055, 0.2);
+    const stageMat = std('stageMat', new B.Color3(0.2, 0.18, 0.24), 0.45); stageMat.specularPower = 48;
+    stage.material = stageMat; stage.receiveShadows = true;
+    // نشان عناصر روی سکو: نیمه‌ی یخی و نیمه‌ی آتشین
+    const sigil = B.MeshBuilder.CreateGround('sigil', { width: 3.4, height: 3.4 }, scene);
+    sigil.position.set(0, 0.012, 0.25);
+    const sigilMat = new B.StandardMaterial('sigilMat', scene);
+    sigilMat.diffuseTexture = tex('sigilTex', 512, (g, n) => {
+      g.clearRect(0, 0, n, n);
+      const c = n / 2;
+      const circle = (r, w, col) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.arc(c, c, r, 0, PI * 2); g.stroke(); };
+      g.save(); g.beginPath(); g.rect(0, 0, c, n); g.clip();
+      circle(230, 10, 'rgba(120,220,255,0.85)'); circle(195, 4, 'rgba(120,220,255,0.6)');
+      for (let i = 0; i < 12; i++) { const a = i / 12 * PI * 2; g.fillStyle = 'rgba(150,230,255,0.75)'; g.fillRect(c + Math.cos(a) * 212 - 6, c + Math.sin(a) * 212 - 6, 12, 12); }
+      g.restore();
+      g.save(); g.beginPath(); g.rect(c, 0, c, n); g.clip();
+      circle(230, 10, 'rgba(255,140,50,0.85)'); circle(195, 4, 'rgba(255,140,50,0.6)');
+      for (let i = 0; i < 12; i++) { const a = i / 12 * PI * 2; g.fillStyle = 'rgba(255,170,80,0.75)'; g.beginPath(); g.arc(c + Math.cos(a) * 212, c + Math.sin(a) * 212, 7, 0, PI * 2); g.fill(); }
+      g.restore();
+      g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(c, c - 230); g.bezierCurveTo(c + 120, c - 100, c - 120, c + 100, c, c + 230); g.stroke();
+    }, true);
+    sigilMat.useAlphaFromDiffuseTexture = true;
+    sigilMat.emissiveColor = new B.Color3(0.55, 0.55, 0.55); sigilMat.specularColor = B.Color3.Black();
+    sigil.material = sigilMat;
+
+    const trimMat = std('trim', new B.Color3(0.5, 0.36, 0.2), 0.7);
+    trimMat.emissiveColor = new B.Color3(0.1, 0.05, 0.02);
+    for (const z of [-1.4, 1.8]) {
+      const t = B.MeshBuilder.CreateBox('trim', { width: 11.1, height: 0.05, depth: 0.08 }, scene);
+      t.position.set(0, 0.012, z); t.material = trimMat;
+    }
+
+    // معبد پس‌زمینه
+    const stoneMat = std('stone', new B.Color3(0.23, 0.21, 0.28), 0.08);
+    for (let i = -3; i <= 3; i++) {
+      const px = i * 3.2, pz = 5 + Math.abs(i) * 0.4;
+      const col = B.MeshBuilder.CreateCylinder('col', { height: 6, diameter: 0.7, tessellation: 12 }, scene);
+      col.position.set(px, 3, pz); col.material = stoneMat;
+      for (const yy of [0.15, 6.1]) {
+        const c = B.MeshBuilder.CreateBox('cap', { width: 1.0, height: 0.3, depth: 1.0 }, scene);
+        c.position.set(px, yy, pz); c.material = stoneMat;
+      }
+    }
+    const beam = B.MeshBuilder.CreateBox('beam', { width: 22, height: 0.6, depth: 1.2 }, scene);
+    beam.position.set(0, 6.5, 5.6); beam.material = stoneMat;
+    // پرچم‌ها: آبی سمت چپ، قرمز سمت راست
+    for (const [bx, colr] of [[-4.8, new B.Color3(0.12, 0.3, 0.6)], [-1.6, new B.Color3(0.12, 0.3, 0.6)], [1.6, new B.Color3(0.6, 0.12, 0.06)], [4.8, new B.Color3(0.6, 0.12, 0.06)]]) {
+      const ban = B.MeshBuilder.CreatePlane('banner', { width: 1.0, height: 2.6 }, scene);
+      ban.position.set(bx, 4.8, 5.05);
+      const bm = std('banM', colr, 0.05); bm.backFaceCulling = false; bm.emissiveColor = colr.scale(0.25);
+      ban.material = bm;
+    }
+    // آسمان و کوه‌ها
+    const sky = B.MeshBuilder.CreatePlane('sky', { width: 90, height: 34 }, scene);
+    sky.position.set(0, 9, 26);
+    const skyMat = new B.StandardMaterial('skyMat', scene);
+    skyMat.emissiveTexture = tex('skyTex', 512, (g, n) => {
+      const gr = g.createLinearGradient(0, 0, 0, n);
+      gr.addColorStop(0, '#05040d'); gr.addColorStop(0.55, '#141030'); gr.addColorStop(1, '#2a1a3a');
+      g.fillStyle = gr; g.fillRect(0, 0, n, n);
+      for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * 0.7})`; g.fillRect(Math.random() * n, Math.random() * n * 0.6, 1.5, 1.5); }
+      const mount = (base, amp, col, seed) => {
+        g.fillStyle = col; g.beginPath(); g.moveTo(0, n);
+        for (let x = 0; x <= n; x += 8) g.lineTo(x, base - amp * (0.5 + 0.5 * Math.sin(x * 0.011 + seed) * Math.cos(x * 0.027 + seed * 2)) - Math.abs(Math.sin(x * 0.05 + seed)) * amp * 0.25);
+        g.lineTo(n, n); g.fill();
+      };
+      mount(n * 0.78, 120, '#1a1430', 1); mount(n * 0.86, 80, '#100c20', 4);
+    });
+    skyMat.disableLighting = true; skyMat.fogEnabled = false;
+    sky.material = skyMat;
+    const moon = B.MeshBuilder.CreateDisc('moon', { radius: 2.3, tessellation: 48 }, scene);
+    moon.position.set(2.5, 9.5, 25);
+    const moonMat = new B.StandardMaterial('moonMat', scene);
+    moonMat.emissiveColor = new B.Color3(0.92, 0.85, 0.75); moonMat.disableLighting = true; moonMat.fogEnabled = false;
+    moon.material = moonMat;
+
+    halo(null, 10, new B.Color3(1, 0.85, 0.65), 0.45, new B.Vector3(2.5, 9.5, 24.9));
+
+    // آتشدان‌ها: چپ یخ آبی، راست آتش
+    for (const [tx, ice] of [[-5.3, true], [5.3, false]]) {
+      const col = ice ? new B.Color3(0.45, 0.85, 1) : new B.Color3(1, 0.55, 0.15);
+      const pole = B.MeshBuilder.CreateCylinder('pole', { height: 1.8, diameterTop: 0.08, diameterBottom: 0.16, tessellation: 8 }, scene);
+      pole.position.set(tx, 0.9, 1.6); pole.material = trimMat;
+      const bowl = B.MeshBuilder.CreateCylinder('bowl', { height: 0.22, diameterTop: 0.5, diameterBottom: 0.2, tessellation: 12 }, scene);
+      bowl.position.set(tx, 1.86, 1.6); bowl.material = trimMat;
+      const flames = new B.ParticleSystem('brazier', 90, scene);
+      flames.particleTexture = spark; flames.emitter = new B.Vector3(tx, 2.0, 1.6);
+      flames.minEmitBox = new B.Vector3(-0.12, 0, -0.12); flames.maxEmitBox = new B.Vector3(0.12, 0, 0.12);
+      flames.color1 = new B.Color4(col.r, col.g, col.b, 1); flames.color2 = new B.Color4(1, 1, 1, 0.8);
+      flames.colorDead = new B.Color4(col.r * 0.4, col.g * 0.2, col.b * 0.4, 0);
+      flames.minSize = 0.12; flames.maxSize = 0.32; flames.minLifeTime = 0.25; flames.maxLifeTime = 0.6;
+      flames.emitRate = 70; flames.blendMode = B.ParticleSystem.BLENDMODE_ADD;
+      flames.direction1 = new B.Vector3(-0.1, 1, -0.1); flames.direction2 = new B.Vector3(0.1, 1.5, 0.1);
+      flames.minEmitPower = 0.6; flames.maxEmitPower = 1.2; flames.gravity = new B.Vector3(0, 1.2, 0);
+      flames.start();
+      const light = new B.PointLight('brazierL', new B.Vector3(tx, 2.4, 1.3), scene);
+      light.diffuse = col; light.specular = col.scale(0.4);
+      light.intensity = 0.9; light.range = 9;
+      const h = halo(null, 1.8, col, 0.8, new B.Vector3(tx, 2.15, 1.5));
+      braziers.push({ light, h, seed: Math.random() * 10 });
+    }
+
+  }
+
+  // آتش و مدل آتشبان
+  const fire = AZAR ? createFire(B, scene, AZAR.fire) : null;
+  const azars = AZAR ? createAzarFactory(B, scene, AZAR, fire, { shadow: ARENA ? null : shadow, ice: (o) => makeIceBlock(scene, B, o) }) : null;
+  if (fire && arena) arena.reflect(fire.meshes);
+
+  // ---- پله‌های کیفیت (برای GPU گوشی). میزبان وقتی استریم عقب می‌افته اول کیفیت رو کم می‌کنه، بعد نرخ فریم ----
+  // 3: کامل (MSAA×4، bloom، بازتاب زمین) · 2: FXAA، بازتاب با تاری کمتر · 1: بدون بازتاب و bloom · 0: بدون پس‌پردازش
+  const QKEY = 'mc.q3.duel';   // نسخه‌ی ۳: کیفیت‌هایی که منطق قبلی بی‌دلیل کم کرده بود برمی‌گردن
+  let quality = 3, ppOn = true;
+  function applyQuality(q) {
+    quality = q;
+    if (pp) {
+      const on = q >= 1;
+      pp.samples = q >= 3 && engine.webGLVersion >= 2 ? 4 : 1;
+      pp.fxaaEnabled = on && q < 3;
+      pp.bloomEnabled = q >= 2;
+      pp.imageProcessingEnabled = on;
+      // بدون pipeline، tone mapping داخل خود شیدر مواد انجام می‌شه
+      const ipc = scene.imageProcessingConfiguration;
+      ipc.toneMappingEnabled = !on; ipc.toneMappingType = B.ImageProcessingConfiguration.TONEMAPPING_ACES;
+      ipc.exposure = 1.2; ipc.contrast = 1.18;
+      if (on !== ppOn) {
+        ppOn = on;
+        // روشن کردن دوباره‌ی جلوه‌ها گاهی خودش pipeline رو وصل می‌کنه
+        if (on && !cam._postProcesses.some(Boolean)) scene.postProcessRenderPipelineManager.attachCamerasToRenderPipeline('pp', cam);
+        else if (!on) scene.postProcessRenderPipelineManager.detachCamerasFromRenderPipeline('pp', cam);
+      }
+    }
+    if (arena) arena.setMirror(q >= 3 ? 2 : q >= 2 ? 1 : 0);
+    if (fire) { fire.setLinear(!!pp && q >= 1); fire.setLights(q >= 1); }
+  }
+  if (ARENA) {
+    const saved = parseInt(localStorage.getItem(QKEY), 10);
+    applyQuality(saved >= 0 && saved <= 3 ? saved : 3);
+  }
+  function setQuality(q) {
+    if (!ARENA || q < 0 || q > 3 || q === quality) return false;
+    applyQuality(q);
+    try { localStorage.setItem(QKEY, String(q)); } catch (e) { /* ignore */ }
+    console.log('duel quality ->', q);
+    return true;
+  }
+
+  // ذرات معلق: برف سمت چپ، خاکستر داغ سمت راست
+  for (const side of [true, false]) {
+    const ice = side && !ARENA;   // میدان آتش: دو طرف خاکستر داغ
+    const ps = new B.ParticleSystem('motes', 70, scene);
+    ps.particleTexture = spark;
+    ps.emitter = new B.Vector3(side ? -4 : 4, ice ? 5 : 0.2, 2.5);
+    ps.minEmitBox = new B.Vector3(-4.5, 0, -2); ps.maxEmitBox = new B.Vector3(4.5, 0, 3);
+    if (ice) { ps.color1 = new B.Color4(0.8, 0.95, 1, 0.8); ps.color2 = new B.Color4(0.5, 0.8, 1, 0.5); ps.colorDead = new B.Color4(0.4, 0.6, 1, 0); }
+    else { ps.color1 = new B.Color4(1, 0.6, 0.2, 0.8); ps.color2 = new B.Color4(1, 0.35, 0.1, 0.5); ps.colorDead = new B.Color4(0.5, 0.1, 0, 0); }
+    ps.minSize = 0.02; ps.maxSize = 0.06; ps.minLifeTime = 4; ps.maxLifeTime = 7;
+    ps.emitRate = 9; ps.blendMode = B.ParticleSystem.BLENDMODE_ADD;
+    ps.direction1 = new B.Vector3(-0.2, ice ? -1 : 1, 0); ps.direction2 = new B.Vector3(0.2, ice ? -0.6 : 1, 0.2);
+    ps.minEmitPower = 0.2; ps.maxEmitPower = 0.45; ps.gravity = new B.Vector3(0, ice ? -0.03 : 0.05, 0);
+    ps.start();
+  }
+
+  // ---------- جلوه‌های ضربه ----------
+  const bursts = [];
+  for (let i = 0; i < 5; i++) {
+    const ps = new B.ParticleSystem('hit' + i, 70, scene);
+    ps.particleTexture = spark; ps.emitter = new B.Vector3(0, -10, 0);
+    ps.minSize = 0.04; ps.maxSize = 0.14; ps.minLifeTime = 0.12; ps.maxLifeTime = 0.35;
+    ps.minEmitPower = 2; ps.maxEmitPower = 6; ps.updateSpeed = 0.016;
+    ps.direction1 = new B.Vector3(-1, -1, -1); ps.direction2 = new B.Vector3(1, 1, 1);
+    ps.gravity = new B.Vector3(0, -9, 0);
+    ps.blendMode = B.ParticleSystem.BLENDMODE_ADD;
+    ps.emitRate = 0; ps.manualEmitCount = 0;
+    ps.start();
+    const flashM = B.MeshBuilder.CreatePlane('flash' + i, { size: 0.6 }, scene);
+    const fm = new B.StandardMaterial('flashM' + i, scene);
+    fm.emissiveTexture = spark; fm.opacityTexture = spark; fm.disableLighting = true; fm.backFaceCulling = false;
+    fm.fogEnabled = false;   // مه روی سطح جمع‌شونده یه دایره‌ی خاکستری می‌ساخت
+    fm.alphaMode = B.Engine.ALPHA_ADD;
+    flashM.material = fm; flashM.isVisible = false; flashM.billboardMode = B.Mesh.BILLBOARDMODE_ALL;
+    bursts.push({ ps, flash: flashM, fm, life: 0, size: 1 });
+  }
+  let burstIdx = 0;
+  const C4 = (r, g, b, a = 1) => new B.Color4(r, g, b, a);
+  const KIND = {
+    hit: { c1: C4(1, 0.9, 0.5), c2: C4(1, 0.45, 0.1), n: 26, size: 0.7, flash: new B.Color3(1, 0.85, 0.55), grav: -9 },
+    hitIce: { c1: C4(0.9, 1, 1), c2: C4(0.3, 0.75, 1), n: 26, size: 0.7, flash: new B.Color3(0.6, 0.9, 1), grav: -9 },
+    heavy: { c1: C4(1, 1, 0.85), c2: C4(1, 0.25, 0.1), n: 50, size: 1.15, flash: new B.Color3(1, 0.6, 0.35), grav: -9 },
+    heavyIce: { c1: C4(1, 1, 1), c2: C4(0.25, 0.65, 1), n: 50, size: 1.15, flash: new B.Color3(0.55, 0.85, 1), grav: -9 },
+    fire: { c1: C4(1, 0.85, 0.3), c2: C4(1, 0.25, 0.02), n: 60, size: 0.6, flash: new B.Color3(1, 0.5, 0.1), grav: 3 },
+    block: { c1: C4(0.7, 0.9, 1), c2: C4(0.3, 0.5, 1), n: 18, size: 0.55, flash: new B.Color3(0.55, 0.75, 1), grav: -9 },
+    shatter: { c1: C4(0.95, 1, 1), c2: C4(0.5, 0.85, 1), n: 70, size: 1.2, flash: new B.Color3(0.7, 0.95, 1), grav: -12 },
+    flame: { c1: C4(1, 0.8, 0.25), c2: C4(1, 0.2, 0.02), n: 90, size: 0.7, flash: new B.Color3(1, 0.45, 0.08), grav: 6 },
+    dust: { c1: C4(0.55, 0.5, 0.45, 0.6), c2: C4(0.3, 0.27, 0.25, 0.4), n: 30, size: 0.01, flash: new B.Color3(0, 0, 0), grav: -2 },
+  };
+  function spawnBurst(kind, x, y) {
+    const k = KIND[kind] || KIND.hit;
+    const b = bursts[burstIdx++ % bursts.length];
+    b.ps.emitter = new B.Vector3(x, y, -0.1);
+    b.ps.color1 = k.c1; b.ps.color2 = k.c2; b.ps.colorDead = new B.Color4(0, 0, 0, 0);
+    b.ps.gravity.y = k.grav;
+    b.ps.maxSize = kind === 'shatter' ? 0.2 : 0.14;
+    b.ps.manualEmitCount = k.n;
+    b.flash.position.set(x, y, -0.15);
+    b.flash.scaling.setAll(k.size);
+    b.fm.emissiveColor = k.flash;
+    b.flash.isVisible = true; b.life = 6; b.size = k.size;
+  }
+
+  // حلقه‌ی دفع (ضدحمله‌ی یخ‌زاد)
+  const ringMat = new B.StandardMaterial('ringM', scene);
+  ringMat.emissiveColor = new B.Color3(0.5, 0.9, 1); ringMat.disableLighting = true; ringMat.alphaMode = B.Engine.ALPHA_ADD;
+  const ring = B.MeshBuilder.CreateTorus('ring', { diameter: 0.6, thickness: 0.05, tessellation: 32 }, scene);
+  ring.rotation.x = PI / 2; ring.material = ringMat; ring.setEnabled(false); ring.isPickable = false;
+  let ringLife = 0;
+
+  // هاله‌ی بزرگ ضربه‌ی نهایی
+  const ultHalo = halo(null, 1, new B.Color3(1, 1, 1), 0.9, null, true);
+  ultHalo.setEnabled(false);
+  let ultLife = 0;
+
+  // تیغه‌های یخ ضربه‌ی نهایی یخ‌زاد
+  const spikeMat = new B.StandardMaterial('spikeM', scene);
+  spikeMat.diffuseColor = new B.Color3(0.65, 0.9, 1); spikeMat.emissiveColor = new B.Color3(0.25, 0.55, 0.8);
+  spikeMat.specularColor = new B.Color3(1, 1, 1); spikeMat.specularPower = 96;
+  const spikes = [];
+  for (let i = 0; i < 9; i++) {
+    const sp = B.MeshBuilder.CreateCylinder('spike', { height: 1, diameterTop: 0, diameterBottom: 0.38, tessellation: 5 }, scene);
+    sp.material = spikeMat; sp.setEnabled(false); sp.isPickable = false;
+    shadow.addShadowCaster(sp);
+    spikes.push(sp);
+  }
+  let spikeT = -1, spikeX = 0, spikeDir = 1;
+
+  // ---------- پرتابه‌ها ----------
+  const projs = [];
+  function projVisual() {
+    const root = new B.TransformNode('proj', scene);
+    const shard = B.MeshBuilder.CreatePolyhedron('shard', { type: 1, size: 0.16 }, scene);
+    shard.scaling.set(2.6, 0.75, 0.75);
+    const shM = new B.StandardMaterial('shardM', scene);
+    shM.diffuseColor = new B.Color3(0.7, 0.95, 1); shM.emissiveColor = new B.Color3(0.45, 0.85, 1); shM.specularColor = new B.Color3(1, 1, 1);
+    shard.material = shM; shard.parent = root;
+    const fireball = B.MeshBuilder.CreateSphere('fireball', { diameter: 0.3, segments: 10 }, scene);
+    const fbM = new B.StandardMaterial('fbM', scene);
+    fbM.emissiveColor = new B.Color3(1, 0.75, 0.3); fbM.disableLighting = true;
+    fireball.material = fbM; fireball.parent = root;
+    const em = B.MeshBuilder.CreateBox('pem', { size: 0.01 }, scene); em.isVisible = false; em.parent = root;
+    const trail = new B.ParticleSystem('ptrail', 150, scene);
+    trail.particleTexture = spark; trail.emitter = em;
+    trail.minEmitBox = new B.Vector3(-0.06, -0.06, -0.06); trail.maxEmitBox = new B.Vector3(0.06, 0.06, 0.06);
+    trail.minLifeTime = 0.15; trail.maxLifeTime = 0.4;
+    trail.emitRate = 180; trail.minEmitPower = 0.1; trail.maxEmitPower = 0.5;
+    trail.blendMode = B.ParticleSystem.BLENDMODE_ADD;
+    trail.start();
+    const h = halo(root, 1.2, new B.Color3(1, 1, 1), 0.85, null, true);
+    return { root, shard, fireball, trail, h, type: null };
+  }
+
+  // صحنه‌ی ثابت: ماتریس‌ها یک بار حساب بشن (برای CPU ضعیف گوشی)
+  for (const m of scene.meshes) if (m.billboardMode === B.Mesh.BILLBOARDMODE_NONE && m.name !== 'spike' && m.name !== 'ring') m.freezeWorldMatrix();
+
+  const fighters = [];
+  let chars = '';
+  const makeOne = (ch, sk) => (ch === 'ember' && azars && azars.loaded() ? azars.get() : makeFighter(scene, B, ch, shadow, spark, sk));
+  const reflected = (f) => f.outer.getChildMeshes().concat(f.extra || []);
+  function setFighters(list) {
+    for (const f of fighters) { if (arena) arena.unreflect(reflected(f)); f.release(); }
+    fighters.length = 0;
+    for (const p of list) fighters.push(makeOne(p.ch, p.sk | 0));
+    if (arena) for (const f of fighters) arena.reflect(reflected(f));
+  }
+  // سایه‌ی نرم زیر پای هر مبارز (زمین میدان نورش پخته شده و سایه‌ی زنده نمی‌گیره)
+  const blobs = [];
+  if (ARENA) {
+    const blobTex = radialTexture(B, scene, 'blobTex', 128, [[0, [0, 0, 0, 0.85]], [0.5, [0, 0, 0, 0.5]], [1, [0, 0, 0, 0]]]);
+    const bm = new B.StandardMaterial('blobM', scene);
+    bm.diffuseTexture = blobTex; bm.useAlphaFromDiffuseTexture = true; bm.disableLighting = true;
+    bm.emissiveColor = B.Color3.Black(); bm.specularColor = B.Color3.Black(); bm.alpha = 0.75;
+    for (let i = 0; i < 2; i++) {
+      const p = B.MeshBuilder.CreateGround('blob' + i, { width: 1.3, height: 0.75 }, scene);
+      p.material = bm; p.position.y = 0.035; p.isPickable = false; p.renderingGroupId = 0;
+      blobs.push(p);
+    }
+  }
+
+  // ---------------- HUD ----------------
+  const G = B.GUI;
+  const ui = G.AdvancedDynamicTexture.CreateFullscreenUI('hud', true, scene);
+  ui.idealHeight = 1080; ui.renderAtIdealSize = false;
+  const FONT = 'Vazirmatn, Tahoma, "Noto Sans Arabic", sans-serif';
+  const HL = G.Control.HORIZONTAL_ALIGNMENT_LEFT, HR = G.Control.HORIZONTAL_ALIGNMENT_RIGHT, VT = G.Control.VERTICAL_ALIGNMENT_TOP;
+  const hud = [];
+  for (let i = 0; i < 2; i++) {
+    const left = i === 0;
+    const al = left ? HL : HR, alOpp = left ? HR : HL;
+    const wrap = new G.Rectangle();
+    wrap.width = '780px'; wrap.height = '170px'; wrap.thickness = 0;
+    wrap.horizontalAlignment = al; wrap.verticalAlignment = VT;
+    wrap.left = left ? '50px' : '-50px'; wrap.top = '34px';
+    ui.addControl(wrap);
+    const frame = new G.Rectangle();
+    frame.height = '44px'; frame.width = '780px'; frame.cornerRadius = 4;
+    frame.color = '#0a0608'; frame.thickness = 4; frame.background = '#1a0e14';
+    frame.verticalAlignment = VT;
+    wrap.addControl(frame);
+    const trail = new G.Rectangle();
+    trail.thickness = 0; trail.background = '#ff3b3b'; trail.height = 1; trail.width = 1; trail.horizontalAlignment = alOpp;
+    frame.addControl(trail);
+    const fill = new G.Rectangle();
+    fill.thickness = 0; fill.background = '#ffd166'; fill.height = 1; fill.width = 1; fill.horizontalAlignment = alOpp;
+    frame.addControl(fill);
+    const shine = new G.Rectangle();
+    shine.thickness = 0; shine.background = 'rgba(255,255,255,0.2)'; shine.height = '34%'; shine.verticalAlignment = VT;
+    frame.addControl(shine);
+    const name = new G.TextBlock();
+    name.color = '#ffffff'; name.fontSize = 34; name.fontFamily = FONT; name.fontWeight = 'bold';
+    name.height = '50px'; name.top = '48px'; name.outlineWidth = 5; name.outlineColor = '#000000';
+    name.verticalAlignment = VT; name.textHorizontalAlignment = al;
+    wrap.addControl(name);
+    const winsBox = new G.StackPanel();
+    winsBox.isVertical = false; winsBox.height = '34px'; winsBox.top = '54px'; winsBox.width = '90px';
+    winsBox.verticalAlignment = VT; winsBox.horizontalAlignment = alOpp;
+    wrap.addControl(winsBox);
+    const wins = [];
+    for (let k = 0; k < 2; k++) {
+      const e = new G.Ellipse();
+      e.width = '30px'; e.height = '30px'; e.thickness = 3; e.color = '#000000'; e.background = '#333344';
+      e.paddingLeft = '4px'; e.paddingRight = '4px';
+      winsBox.addControl(e); wins.push(e);
+    }
+    // نوار قدرت: دو خونه
+    const meter = new G.StackPanel();
+    meter.isVertical = false; meter.height = '20px'; meter.width = '420px'; meter.top = '104px';
+    meter.verticalAlignment = VT; meter.horizontalAlignment = al;
+    wrap.addControl(meter);
+    const segs = [];
+    for (let k = 0; k < 2; k++) {
+      const seg = new G.Rectangle();
+      seg.width = '210px'; seg.height = '20px'; seg.thickness = 3; seg.color = '#000000'; seg.background = '#1c1630';
+      seg.paddingLeft = '3px'; seg.paddingRight = '3px'; seg.cornerRadius = 3;
+      const sf = new G.Rectangle();
+      sf.thickness = 0; sf.width = 0.001; sf.background = '#7b5cff'; sf.horizontalAlignment = al;
+      seg.addControl(sf);
+      meter.addControl(seg); segs.push({ seg, sf });
+    }
+    if (!left) segs.reverse();
+    const meterLbl = new G.TextBlock();
+    meterLbl.text = ''; meterLbl.color = '#e0d4ff'; meterLbl.fontSize = 24; meterLbl.fontFamily = FONT; meterLbl.fontWeight = 'bold';
+    meterLbl.outlineWidth = 4; meterLbl.outlineColor = '#000'; meterLbl.height = '34px'; meterLbl.top = '128px';
+    meterLbl.verticalAlignment = VT; meterLbl.textHorizontalAlignment = al;
+    wrap.addControl(meterLbl);
+    const combo = new G.TextBlock();
+    combo.text = ''; combo.color = '#ffd166'; combo.fontSize = 70; combo.fontFamily = FONT; combo.fontWeight = 'bold';
+    combo.outlineWidth = 9; combo.outlineColor = '#000000';
+    combo.width = '520px'; combo.height = '100px'; combo.top = '-110px';
+    combo.horizontalAlignment = al; combo.left = left ? '70px' : '-70px'; combo.textHorizontalAlignment = al;
+    ui.addControl(combo);
+    hud.push({ fill, trail, name, wins, segs, meterLbl, combo, trailW: 1, shown: {} });
+  }
+  const timer = new G.TextBlock();
+  timer.color = '#ffffff'; timer.fontSize = 84; timer.fontWeight = 'bold'; timer.fontFamily = FONT;
+  timer.outlineWidth = 8; timer.outlineColor = '#000000';
+  timer.verticalAlignment = VT; timer.top = '18px'; timer.height = '110px';
+  ui.addControl(timer);
+  const banner = new G.TextBlock();
+  banner.color = '#ffd166'; banner.fontSize = 150; banner.fontWeight = 'bold'; banner.fontFamily = FONT;
+  banner.outlineWidth = 14; banner.outlineColor = '#2a0a00';
+  banner.shadowColor = 'rgba(255,120,0,0.8)'; banner.shadowBlur = 30; banner.top = '-40px';
+  ui.addControl(banner);
+  const subBanner = new G.TextBlock();
+  subBanner.color = '#ffffff'; subBanner.fontSize = 56; subBanner.fontWeight = 'bold'; subBanner.fontFamily = FONT;
+  subBanner.outlineWidth = 8; subBanner.outlineColor = '#000'; subBanner.top = '90px';
+  ui.addControl(subBanner);
+  // متن‌های شناور («ضدحمله!»، «یخ زد!» …)
+  const pops = [];
+  for (let i = 0; i < 6; i++) {
+    const t = new G.TextBlock();
+    t.text = ''; t.fontSize = 54; t.fontFamily = FONT; t.fontWeight = 'bold'; t.outlineWidth = 8; t.outlineColor = '#000';
+    t.width = '700px'; t.height = '90px'; t.isVisible = false;
+    ui.addControl(t);
+    pops.push({ t, life: 0, x: 0, y: 0 });
+  }
+  let popIdx = 0;
+  const setText = (tb, v) => { if (tb.text !== v) tb.text = v; };
+  const fa = (n) => Number(n).toLocaleString('fa-IR');
+  const project = (x, y) => {
+    const v = B.Vector3.Project(new B.Vector3(x, y, 0), B.Matrix.Identity(), scene.getTransformMatrix(), cam.viewport.toGlobal(W, H));
+    return { x: (v.x / W - 0.5) * 1920, y: (v.y / H - 0.5) * 1080 };
+  };
+  function showPop(f) {
+    const p = pops[popIdx++ % pops.length];
+    const sc = project(f.x, f.y || 2.1);
+    p.t.text = f.text; p.t.color = f.color || '#ffd166';
+    p.x = clamp(sc.x, -700, 700); p.y = clamp(sc.y - 40, -300, 300);
+    p.t.left = p.x + 'px'; p.t.top = p.y + 'px';
+    p.t.isVisible = true; p.life = 60; p.t.alpha = 1;
+  }
+
+  // ---------------- رندر هر فریم ----------------
+  let lastNow = performance.now();
+  let lastFx = 0;
+  const camPos = new B.Vector3(0, 1.6, -6.5), camTgt = new B.Vector3(0, 1.1, 0);
+  const curTgt = new B.Vector3(0, 1.1, 0);
+  let lightK = 1;
+
+  function render(s) {
+    if (!s) return;
+    const nowMs = performance.now();
+    const dtFrames = clamp((nowMs - lastNow) / (1000 / 60), 0.5, 4);
+    lastNow = nowMs;
+    const now = nowMs / 1000;
+
+    const charKey = s.p.map((p) => p.ch + (p.sk | 0)).join();
+    if (charKey !== chars) {
+      chars = charKey;
+      setFighters(s.p);
+    }
+    if (fire) { fire.begin(dtFrames / 60, cam.position); if (arena) arena.burn(fire); }
+    s.p.forEach((p, i) => fighters[i].update(p, now, dtFrames, s.p[1 - i], s.cin, i));
+    blobs.forEach((b, i) => {
+      const p = s.p[i];
+      const k = clamp(1 - p.y * 0.35, 0.35, 1);
+      b.position.x = p.x; b.scaling.set(k, 1, k);
+      b.isVisible = !p.hd;
+    });
+
+    // ---- جلوه‌های جدید ----
+    const maxN = s.fx.length ? s.fx[s.fx.length - 1].n : 0;
+    if (maxN < lastFx) lastFx = 0;                 // بازی جدید شروع شده
+    for (const f of s.fx) {
+      if (f.n <= lastFx) continue;
+      const iceAtk = f.ch === 'frost';
+      if (fire && f.fire && (f.k === 'hit' || f.k === 'heavy')) fire.puff(f.x, f.y, f.k === 'heavy' ? 0.85 : 0.6);
+      switch (f.k) {
+        case 'hit': spawnBurst(f.fire ? 'fire' : iceAtk ? 'hitIce' : 'hit', f.x, f.y); break;
+        case 'heavy': spawnBurst(f.fire ? 'fire' : iceAtk ? 'heavyIce' : 'heavy', f.x, f.y); break;
+        case 'block': spawnBurst('block', f.x, f.y); break;
+        case 'shatter': case 'freeze': spawnBurst('shatter', f.x, f.y); break;
+        case 'parry': ring.position.set(f.x, f.y, -0.2); ring.setEnabled(true); ringLife = 14; spawnBurst('block', f.x, f.y); break;
+        case 'text': showPop(f); break;
+        case 'ult': {
+          ultHalo.material.emissiveColor = f.ch === 'ember' ? new B.Color3(1, 0.45, 0.1) : new B.Color3(0.4, 0.85, 1);
+          ultHalo.position.set(f.x, 1.2, -0.3); ultHalo.setEnabled(true); ultLife = 40;
+          break;
+        }
+        case 'spikes': spikeT = 0; spikeX = f.x; spikeDir = f.dir || 1; break;
+        case 'vanish': case 'appear': spawnBurst('flame', f.x, f.y); if (fire) fire.puff(f.x, f.y, 1); break;
+        case 'dust': spawnBurst('dust', f.x, 0.08); break;
+      }
+    }
+    lastFx = Math.max(lastFx, maxN);
+
+    for (const bb of bursts) if (bb.life > 0) {
+      bb.life -= dtFrames;
+      bb.flash.scaling.setAll(bb.size * (1 + (6 - bb.life) * 0.22));
+      bb.fm.alpha = Math.max(0, bb.life / 6);
+      if (bb.life <= 0) bb.flash.isVisible = false;
+    }
+    if (ringLife > 0) {
+      ringLife -= dtFrames;
+      ring.scaling.setAll(1 + (14 - ringLife) * 0.22);
+      ringMat.alpha = Math.max(0, ringLife / 14);
+      if (ringLife <= 0) ring.setEnabled(false);
+    }
+    if (ultLife > 0) {
+      ultLife -= dtFrames * (s.fz ? 0.5 : 1);
+      ultHalo.scaling.setAll(1.5 + (40 - ultLife) * 0.12);
+      ultHalo.material.alpha = Math.max(0, ultLife / 40) * 0.9;
+      if (ultLife <= 0) ultHalo.setEnabled(false);
+    }
+    if (spikeT >= 0) {
+      const prev = spikeT;
+      if (!s.fz) spikeT += dtFrames;
+      spikes.forEach((sp, i) => {
+        const t = spikeT - i * 2.2;
+        const h = (1.0 + (i % 3) * 0.22) * (t < 0 ? 0 : t < 5 ? ease(t / 5) : t < 34 ? 1 : 1 - ease((t - 34) / 10));
+        sp.setEnabled(h > 0.01);
+        sp.scaling.set(1, Math.max(0.01, h), 1);
+        sp.position.set(spikeX + spikeDir * (0.55 + i * 0.36), h / 2 - 0.05, (i % 2 ? 0.12 : -0.1));
+        sp.rotation.z = -spikeDir * 0.18;
+        if (prev - i * 2.2 <= 0 && t > 0) spawnBurst('shatter', sp.position.x, 0.2);
+      });
+      if (spikeT > 70) { spikeT = -1; spikes.forEach((sp) => sp.setEnabled(false)); }
+    }
+
+    // ---- پرتابه‌ها ----
+    while (projs.length < s.pr.length) projs.push(projVisual());
+    projs.forEach((o, i) => {
+      const pr = s.pr[i];
+      const on = !!pr;
+      if (o.root.isEnabled() !== on) { o.root.setEnabled(on); if (on) o.trail.start(); else o.trail.stop(); }
+      if (!pr) return;
+      const ice = pr.k.indexOf('shard') === 0, ex = pr.k.indexOf('EX') > 0;
+      if (o.type !== pr.k) {
+        o.type = pr.k;
+        o.shard.setEnabled(ice); o.fireball.setEnabled(!ice && !fire);
+        const c = ice ? new B.Color3(0.45, 0.85, 1) : new B.Color3(1, 0.45, 0.08);
+        o.h.material.emissiveColor = c;
+        o.trail.color1 = new B.Color4(c.r, c.g, c.b, 1); o.trail.color2 = new B.Color4(1, 1, 1, 0.7);
+        o.trail.colorDead = new B.Color4(c.r * 0.3, c.g * 0.2, c.b * 0.2, 0);
+        o.trail.minSize = ice ? 0.05 : 0.12; o.trail.maxSize = ice ? 0.16 : 0.34;
+        o.trail.gravity = new B.Vector3(0, ice ? -1 : 1.5, 0);
+        // گوی آتش خودش شعله‌ی واقعی داره؛ ذره‌های تار لازم نیست
+        o.trail.emitRate = !ice && fire ? 0 : 180;
+        o.h.material.alpha = !ice && fire ? 0.35 : 0.85;
+        o.root.scaling.setAll(ex ? 1.45 : 1);
+      }
+      o.root.position.set(pr.x, pr.y, 0);
+      o.shard.rotation.x = now * 12;
+      o.shard.scaling.x = 2.6 * pr.f;
+      if (!ice) o.fireball.scaling.setAll(1 + Math.sin(now * 35) * 0.1);
+      if (!ice && fire) fire.fireball(pr.x, pr.y, pr.f, ex, pr.a);
+    });
+    if (fire) fire.end();
+
+    // ---- نورها: تاریک شدن صحنه موقع ضربه‌ی نهایی ----
+    const dim = s.cin || s.zm > 0.6 ? 0.35 : 1;
+    lightK = lerp(lightK, dim, 1 - Math.pow(0.85, dtFrames));
+    hemi.intensity = LIGHTS.hemi * lightK; key.intensity = LIGHTS.key * (0.4 + 0.6 * lightK); rim.intensity = LIGHTS.rim * (0.5 + 0.5 * lightK);
+    if (arena) arena.update(now, lightK);
+    for (const br of braziers) {
+      const f = 0.85 + Math.sin(now * 13 + br.seed) * 0.08 + Math.sin(now * 29 + br.seed * 2) * 0.06;
+      br.light.intensity = 0.9 * f * lightK;
+      br.h.scaling.setAll(0.9 + f * 0.2);
+    }
+
+    // ---- دوربین ----
+    const [a, b] = s.p;
+    let kf = 1 - Math.pow(0.86, dtFrames);
+    if (s.cin) {
+      // نمای نزدیک و چرخان روی کسی که ضربه‌ی نهایی رو می‌خوره
+      const v = s.p[1 - s.cin.a], att = s.p[s.cin.a];
+      const ang = -0.6 + s.cin.t * 0.012;
+      const cx = v.x * 0.7 + att.x * 0.3;
+      camTgt.set(cx, 1.15, 0);
+      camPos.set(cx + Math.sin(ang) * 2.6, 0.9 + s.cin.t * 0.004, -Math.cos(ang) * 2.6);
+      kf = 1 - Math.pow(0.9, dtFrames);
+    } else if (a.st === 'throwing' || b.st === 'throwing') {
+      // گرفتن: نزدیک می‌شه و آروم دورشون می‌چرخه
+      const g = a.st === 'throwing' ? a : b, v = g === a ? b : a, k = ease(g.t / 40), out = ease((g.t - 150) / 30);
+      const ang = g.f * (0.12 + 0.34 * ease((g.t - 50) / 70)) * (1 - out), cx = (g.x + v.x) / 2, r = lerp(4.9, 3.5, k * (1 - out));
+      camTgt.set(cx, 1.1 - 0.12 * ease((g.t - 140) / 30), 0);
+      camPos.set(cx + Math.sin(ang) * r, 1.55, -Math.cos(ang) * r);
+      kf = 1 - Math.pow(0.9, dtFrames);
+    } else if (s.ph === 'intro') {
+      const t = ease(s.pt / 100);
+      camTgt.set(0, 1.2, 0);
+      camPos.set(lerp(-3.5, 0, t), lerp(3.2, 1.75, t), lerp(-3.2, -(4.6 + Math.abs(a.x - b.x) * 0.55), t));
+      kf = 0.2;
+    } else {
+      const mid = (a.x + b.x) / 2;
+      const dist = Math.abs(a.x - b.x);
+      const maxY = Math.max(a.y, b.y);
+      const zm = s.zm || 0;
+      let focusX = clamp(mid, -2.4, 2.4);
+      if (s.ph === 'ko' || s.ph === 'over') {
+        const loser = a.st === 'ko' ? a : b.st === 'ko' ? b : null;
+        if (loser) focusX = lerp(focusX, loser.x, 0.4);
+      }
+      camTgt.set(focusX, 1.12 + maxY * 0.35 - zm * 0.1, 0);
+      camPos.set(camTgt.x * 0.92, 1.72 + maxY * 0.3 - zm * 0.45, -Math.min(8.3, 4.6 + dist * 0.55) * (1 - zm * 0.3));        // عقب‌تر از ۸.۵ متر پشت دیوار میدانه
+    }
+    cam.position.x = lerp(cam.position.x, camPos.x, kf);
+    cam.position.y = lerp(cam.position.y, camPos.y, kf);
+    cam.position.z = lerp(cam.position.z, camPos.z, kf);
+    curTgt.x = lerp(curTgt.x, camTgt.x, kf); curTgt.y = lerp(curTgt.y, camTgt.y, kf); curTgt.z = lerp(curTgt.z, camTgt.z, kf);
+    if (s.sk > 0) {
+      const amp = s.sk * 0.1;
+      cam.position.x += (Math.random() - 0.5) * amp; cam.position.y += (Math.random() - 0.5) * amp;
+    }
+    cam.setTarget(curTgt);
+
+    // ---- HUD ----
+    s.p.forEach((p, i) => {
+      const h = hud[i];
+      const w = clamp(p.hp / 100, 0, 1);
+      if (h.shown.hp !== p.hp) {
+        h.shown.hp = p.hp;
+        h.fill.width = Math.max(0.001, w);
+        h.fill.background = w > 0.5 ? '#ffd166' : w > 0.25 ? '#ff9f43' : '#ff4d5e';
+      }
+      if (h.trailW > w) { if (!s.fz) h.trailW = Math.max(w, h.trailW - 0.005 * dtFrames); h.trail.width = Math.max(0.001, h.trailW); }
+      else if (h.trailW < w) { h.trailW = w; h.trail.width = Math.max(0.001, w); }
+      const label = `${p.n}  ·  ${p.ch === 'ember' ? 'آتشبان' : 'یخ‌زاد'}`;
+      if (h.shown.n !== label) { h.shown.n = label; h.name.text = label; h.name.color = p.c; }
+      if (h.shown.s !== p.s) { h.shown.s = p.s; h.wins.forEach((e, k) => { e.background = k < p.s ? '#ffd166' : '#333344'; }); }
+      const m = Math.round(p.m);
+      if (h.shown.m !== m) {
+        h.shown.m = m;
+        h.segs.forEach((sg, k) => {
+          const v = clamp((m - k * 100) / 100, 0, 1);
+          sg.sf.width = Math.max(0.001, v);
+          sg.sf.background = v >= 1 ? '#c4a8ff' : '#6a4fd8';
+          sg.seg.color = v >= 1 ? '#e8dcff' : '#000000';
+        });
+        setText(h.meterLbl, m >= 200 ? 'ضربه‌ی نهایی آماده!' : m >= 100 ? 'حرکت قدرتی آماده' : '');
+      }
+      setText(h.combo, p.cb >= 2 ? `${fa(p.cb)} ضربه!` : '');
+    });
+    setText(timer, fa(s.tm));
+    setText(banner, s.msg || '');
+    setText(subBanner, s.sub || '');
+    for (const p of pops) if (p.life > 0) {
+      p.life -= dtFrames;
+      p.t.top = (p.y - (60 - p.life) * 1.4) + 'px';
+      p.t.alpha = clamp(p.life / 20, 0, 1);
+      if (p.life <= 0) p.t.isVisible = false;
+    }
+
+    engine.beginFrame();
+    scene.render();
+    engine.endFrame();
+  }
+
+  // ---------- گرم کردن ----------
+  // اولین باری که یه ماده کشیده می‌شه شیدرش کامپایل می‌شه (روی گوشی تا چند ثانیه). قبل از شروع مسابقه
+  // هر دو مبارز چند بار در صحنه‌ی پنهان کشیده می‌شن تا کسی وسط راند اول غیب نباشه.
+  let closed = false;
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  let stop = false;                                // صحنه بسته شد یا مسابقه‌ی واقعی شروع شد
+  async function warmUp() {
+    if (arena) await arena.ready.catch(() => {});
+    if (azars) await azars.ready.catch((e) => console.warn('azar model', e));
+    if (stop) return;
+    const t0 = performance.now();
+    const p = (ch, x, f) => ({ ch, x, y: 0, f, st: 'intro', t: 30, mv: null, hp: 100, m: 0, s: 0, cb: 0, fl: 0, n: '', c: '#fff' });
+    const snap = { ph: 'fight', pt: 0, p: [p('ember', -1, 1), p('frost', 1, -1)], pr: [], fx: [], tm: 90, sk: 0, zm: 0, msg: '', sub: '' };
+    // fl: رنگ پوشش لحظه‌ی ضربه هم شیدر خودش رو داره
+    const settle = async (limit) => {
+      // پرتاب زنجیر هم گرم بشه و تیغه‌ی یخ یخ‌زاد (شیدر خودشون رو دارن)
+      const chain = (on) => { Object.assign(snap.p[0], on ? { st: 'atk', mv: 'lash', t: 20 } : { st: 'intro', mv: null, t: 30 }); Object.assign(snap.p[1], on ? { st: 'throwing', t: 110 } : { st: 'intro', t: 30 }); };
+      do { snap.p[0].fl = snap.p[1].fl ^= 1; chain(snap.p[0].fl); render(snap); await wait(60); } while (!stop && performance.now() - t0 < limit && !scene.isReady());
+      if (!stop) { chain(1); render(snap); chain(0); snap.p[0].fl = snap.p[1].fl = 0; render(snap); }
+    };
+    await settle(12000);
+    // شیدرهای کمترین کیفیت هم از قبل ساخته بشن تا اگه وسط مسابقه کیفیت کم شد، کسی غیب نشه
+    if (!stop && ARENA && quality > 0) { const q = quality; applyQuality(0); await settle(16000); if (!closed) applyQuality(q); }
+    console.log('duel warm-up', Math.round(performance.now() - t0), 'ms');
+  }
+
+  const codeColorOn = new B.Color4(1, 1, 1, 1), codeColorOff = new B.Color4(0, 0, 0, 1);
+  function drawCode(n) {
+    const rects = frameCodeRects(n, W, H);
+    for (const r of rects) {
+      engine.enableScissor(r.x, H - r.y - r.h, r.w, r.h);
+      engine.clear(r.on ? codeColorOn : codeColorOff, true, false, false);
+    }
+    engine.disableScissor();
+  }
+
+  return {
+    render(s) { stop = true; render(s); },
+    ready: warmUp().catch((e) => console.warn('warm-up', e)),
+    drawCode,
+    quality: () => (ARENA ? quality : -1),
+    lowerQuality: () => setQuality(quality - 1),
+    raiseQuality: () => setQuality(quality + 1),
+    destroy() { stop = closed = true; scene.dispose(); engine.dispose(); },
+  };
+}

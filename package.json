@@ -6,7 +6,7 @@
   "scripts": {
     "test": "node --test tests/menu.test.mjs tests/duel.test.mjs tests/native-parity.test.mjs",
     "test:console": "node tests/console.mjs",
-    "dev": "node server/dev-host.mjs",
+    "dev": "node scripts/dev-host.mjs",
     "version": "node scripts/version.mjs",
     "sync:ios": "node scripts/sync-ios.mjs",
     "build:android": "node scripts/build-android.mjs",

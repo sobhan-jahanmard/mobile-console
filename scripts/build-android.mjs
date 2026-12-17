@@ -1,7 +1,7 @@
 // Builds the Android app on this machine: dist/Consolak-<version>-android.apk.
 //   npm run build:android               build only
 //   npm run build:android -- --install  also install over USB and start it
-// Gradle copies web/ into the app's assets on every build.
+// Gradle copies web/, games/ and controllers/ into the app's assets on every build.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';

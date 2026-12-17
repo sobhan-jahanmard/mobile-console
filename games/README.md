@@ -1,0 +1,30 @@
+# Games
+
+One folder per game. `index.json` lists the ids of the games in the menu; only these are active.
+
+```text
+games/
+  index.json            {"games":["duel"]}
+  duel/                 Clash of Elements
+    manifest.json       name, players, colors, fighters and their menu pictures
+    sim.js              rules and moves: 60 steps a second, no graphics, runs in tests
+    view.js             Babylon.js scene, camera, the ice fighter, effects
+    azar.js  fire.js    the fire fighter and all flames
+    arena.js            the temple courtyard
+    audio.js            sound effects, announcer, music
+    assets/
+      audio/            mp3 files and CREDITS.md
+      images/           full-body menu pictures
+      models/           arena/, azar/, fighters.json
+```
+
+## Adding a game
+
+1. Create `games/<id>/` with `manifest.json`, `sim.js`, `view.js` and `assets/`.
+2. Create `controllers/<id>/` ([guide](../controllers/README.md)).
+3. Add the id to `games/index.json`.
+4. Load files by their full address, such as `/games/<id>/assets/audio/hit.mp3`.
+
+The host (`web/host/host.js`) loads `sim.js` and `view.js` by the game's id. The menu, the TV guide and the two seats are still made for a two-player game ([architecture](../docs/architecture.md)).
+
+How the duel models are made: [docs/art.md](../docs/art.md).

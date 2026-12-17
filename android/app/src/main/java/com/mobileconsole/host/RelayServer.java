@@ -25,7 +25,7 @@ import java.util.regex.Pattern;
 
 /**
  * WebSocket relay between the host page (inside the app's WebView) and the TV/controllers.
- * The protocol matches server/dev-host.mjs and the iOS version:
+ * The protocol matches scripts/dev-host.mjs and the iOS version:
  *   client → server:  {t:'hello', role:'host'|'tv'|'ctrl', name, deviceId}
  *   server → client:  {t:'welcome', id, hasHost}
  *   server → host:    {t:'join', id, role, name, deviceId} / {t:'leave', id}

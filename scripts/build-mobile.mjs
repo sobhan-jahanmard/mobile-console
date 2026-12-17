@@ -1,4 +1,4 @@
-// Builds both apps from the same web/ and native code, as one step.
+// Builds both apps from the same web/, games/, controllers/ and native code, as one step.
 //   npm run build:mobile
 // 1. Tests (menus, and that the Java and Swift hosts still speak the same protocol)
 // 2. Android: built here (dist/Consolak-<version>-android.apk)

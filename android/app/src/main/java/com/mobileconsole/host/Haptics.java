@@ -12,7 +12,7 @@ import java.util.List;
 
 /**
  * Plays the vibration patterns that web/ sends: [[start ms, length ms, strength 0-1, sharpness 0-1], ...].
- * iOS has the same in Haptics.swift. The patterns themselves live in web/controllers/; kit.js makes the short
+ * iOS has the same in Haptics.swift. The patterns themselves live in controllers/; kit.js makes the short
  * ones longer for Android motors before they get here.
  */
 class Haptics {

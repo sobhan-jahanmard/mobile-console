@@ -16,6 +16,8 @@ on:
     branches: [main, mobile-host]
     paths:
       - "web/**"
+      - "games/**"
+      - "controllers/**"
       - "ios/**"
       - "android/**"
       - "scripts/**"
@@ -74,7 +76,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Copy web/ into ios/web
+      - name: Copy web/, games/ and controllers/ into ios/web
         run: node scripts/sync-ios.mjs
 
       - name: Generate Xcode project

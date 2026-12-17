@@ -2,7 +2,7 @@ import Foundation
 import Network
 
 /// WebSocket relay between the host page (inside the app's WKWebView) and the TV/controllers.
-/// The protocol matches server/dev-host.mjs:
+/// The protocol matches scripts/dev-host.mjs:
 ///   client → server:  {t:'hello', role:'host'|'tv'|'ctrl', name, deviceId}
 ///   server → client:  {t:'welcome', id, hasHost}
 ///   server → host:    {t:'join', id, role, name, deviceId} / {t:'leave', id}

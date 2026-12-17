@@ -33,9 +33,12 @@ android {
     }
 }
 
-// Copies the root web/ folder (game list, TV, controller, games) into the app's assets
+// Puts web/ (host, TV, guest page), games/ and controllers/ together in the app's assets.
+// iOS does the same in scripts/sync-ios.mjs.
 val syncWeb = tasks.register<Sync>("syncWeb") {
     from(rootProject.file("../web"))
+    from(rootProject.file("../games")) { into("games") }
+    from(rootProject.file("../controllers")) { into("controllers") }
     into(layout.projectDirectory.dir("src/main/assets/web"))
 }
 tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(syncWeb) }

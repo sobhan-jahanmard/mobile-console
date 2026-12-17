@@ -1,7 +1,7 @@
 // منطق مبارزه: رشته‌ها، حرکت‌های ویژه، دَش و جدا موندن بدن‌ها
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSim, BTN } from '../web/games/duel/sim.js';
+import { createSim, BTN } from '../games/duel/sim.js';
 
 const N = { x: 0, y: 0, b: 0 };
 const F = { x: 1, y: 0, b: 0 }, B = { x: -1, y: 0, b: 0 }, D = { x: 0, y: 1, b: 0 };
@@ -86,15 +86,15 @@ test('the blade rush stops after the hit and stays on its own side', () => {
 
 test('every ember move has an Azar clip and the clip files are complete', async () => {
   const fs = await import('node:fs');
-  const dir = new URL('../web/games/duel/', import.meta.url);
-  const anim = JSON.parse(fs.readFileSync(new URL('models/azar/azar_anim.json', dir), 'utf8'));
+  const dir = new URL('../games/duel/', import.meta.url);
+  const anim = JSON.parse(fs.readFileSync(new URL('assets/models/azar/azar_anim.json', dir), 'utf8'));
   const src = fs.readFileSync(new URL('azar.js', dir), 'utf8');
   const used = new Set([...src.matchAll(/'((?:mv|df|n|ar|ct|cs|sp|th|rx|ul)\d\d[a-z]?_[a-z_]+)'/g)].map((m) => m[1]).filter((n) => n !== 'sp04_hearth_'));
   assert.ok(used.size > 30);
   for (const n of used) assert.ok(anim.clips[n], `missing clip ${n}`);
   const bytes = anim.tracks.s.offset + anim.frames * anim.tracks.s.nodes.length * 3 * 2;
-  assert.equal(fs.statSync(new URL('models/azar/azar_anim.bin', dir)).size, bytes);
-  for (const f of ['azar.glb', 'fire.json', 'fire_torch.jpg', 'fire_line.jpg', 'fire_jet.jpg']) assert.ok(fs.existsSync(new URL('models/azar/' + f, dir)), f);
+  assert.equal(fs.statSync(new URL('assets/models/azar/azar_anim.bin', dir)).size, bytes);
+  for (const f of ['azar.glb', 'fire.json', 'fire_torch.jpg', 'fire_line.jpg', 'fire_jet.jpg']) assert.ok(fs.existsSync(new URL('assets/models/azar/' + f, dir)), f);
 });
 
 test('down, forward + 2 = rising flame, down + 2 alone = uppercut', () => {
@@ -210,7 +210,7 @@ test('the second player gets the second outfit only when both picked the same fi
 
 test('every fighter has a full-body picture for both outfits', async () => {
   const { readFile, stat } = await import('node:fs/promises');
-  const web = new URL('../web', import.meta.url);
-  const game = JSON.parse(await readFile(new URL('../web/games/duel/manifest.json', import.meta.url), 'utf8'));
-  for (const c of game.characters) for (const src of [c.image, c.image2]) assert.ok((await stat(new URL(web + src))).size > 10000, src);
+  const root = new URL('..', import.meta.url);
+  const game = JSON.parse(await readFile(new URL('../games/duel/manifest.json', import.meta.url), 'utf8'));
+  for (const c of game.characters) for (const src of [c.image, c.image2]) assert.ok((await stat(new URL('.' + src, root))).size > 10000, src);
 });
