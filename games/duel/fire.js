@@ -4,29 +4,38 @@
 //
 // هر تصویر فقط مقدار نور شعله رو داره (ریشه‌ی دوم)؛ رنگ داخل شیدر ساخته می‌شه: نازک = سرخ، ضخیم = نارنجی، مغز = زرد.
 
-export const AZAR_DIR = '/games/duel/assets/models/azar/';
+export const AZAR_DIR = '/games/duel/assets/models/azar/', FROST_DIR = '/games/duel/assets/models/frost/';
 
 const VS = `precision highp float;
 attribute vec3 position; attribute vec2 uv; attribute vec3 fire;
 uniform mat4 viewProjection; varying vec2 q; varying vec3 f;
 void main() { q = uv; f = fire; gl_Position = viewProjection * vec4(position, 1.); }`;
 // lin: با پس‌پردازش، صحنه خطیه و tone mapping بعداً انجام می‌شه؛ بدونش رنگ نهایی همین‌جا نوشته می‌شه
-const FS = `precision highp float;
+const READ = `precision highp float;
 varying vec2 q; varying vec3 f;
 uniform sampler2D book; uniform vec4 grid; uniform float lin; uniform float gain;
-float cell(float n) {
+vec3 cell(float n) {
   n = mod(n, grid.z);
   float c = mod(n, grid.x), r = floor((n + .01) / grid.x);
   vec2 p = clamp(vec2(f.z > 0. ? q.x : 1. - q.x, q.y), vec2(.006), vec2(.994));
-  return texture2D(book, vec2((c + p.x) / grid.x, 1. - (r + 1. - p.y) / grid.y)).r;
+  return texture2D(book, vec2((c + p.x) / grid.x, 1. - (r + 1. - p.y) / grid.y)).rgb;
 }
 void main() {
   float n = floor(f.x);
-  float s = mix(cell(n), cell(n + 1.), fract(f.x));
-  float L = s * s * grid.w * gain * f.y;
+  vec3 t = mix(cell(n), cell(n + 1.), fract(f.x)); float s = t.r;
+`;
+const FS = READ + `  float L = s * s * grid.w * gain * f.y;
   vec3 c = 1. - exp(-vec3(2.6, .62, .055) * pow(vec3(L), vec3(1.15, 1.75, 2.6)));
   vec3 col = lin > .5 ? c * 1.25 : pow(c, vec3(.4545));
   gl_FragColor = vec4(col, clamp(c.r * .3 + c.g * .5, 0., 1.));
+}`;
+
+// بخار سرد (art/frost/vapour.py): قرمز = چقدر پشتش رو می‌پوشونه، سبز = چقدر نور خورده. برعکس شعله، پشتش رو واقعاً می‌گیره
+const COLD_FS = READ + `
+  float a = clamp(s * s * grid.w * gain * f.y, 0., 1.);
+  vec3 col = mix(vec3(.10, .30, .66), vec3(.62, .84, 1.), clamp(pow(a, .55) * 1.05, 0., 1.)) * (.45 + .70 * t.g);
+  if (lin < .5) col = pow(col * .9, vec3(.4545));
+  gl_FragColor = vec4(col * a, a * .82);
 }`;
 
 const SEG = 6;                                     // هر شعله ۶ تکه، تا نوکش بتونه خم بشه
@@ -39,6 +48,7 @@ const BOOKS = {
   jet: { cap: 4, gain: 0.7, back: 0.075, side: 0.46 },     // کف دست
   pillar: { cap: 8, gain: 0.44, back: 0.035 },     // ستون زیر پا
   burst: { cap: 8, gain: 0.26, back: 0.45 },        // انفجار لحظه‌ی ضربه (یک‌بار پخش می‌شه)
+  cold: { cap: 20, gain: 1.5, back: 0.165, cold: true },      // بخار سرد دست‌های یخ‌زاد
 };
 const FPS = 30;
 
@@ -64,14 +74,14 @@ export function radialTexture(B, scene, name, size, stops, mipmaps = false) {
 
 export function createFire(B, scene, meta) {
   B.Effect.ShadersStore.azfireVertexShader = VS;
-  B.Effect.ShadersStore.azfireFragmentShader = FS;
+  B.Effect.ShadersStore.azfireFragmentShader = FS; B.Effect.ShadersStore.azcoldVertexShader = VS; B.Effect.ShadersStore.azcoldFragmentShader = COLD_FS;
   const engine = scene.getEngine();
   const books = {};
   for (const name in BOOKS) {
     const m = meta[name], K = BOOKS[name], cap = K.cap, across = K.side !== undefined, nv = cap * (SEG + 1) * 2;
-    const mat = new B.ShaderMaterial('azfire_' + name, scene, { vertex: 'azfire', fragment: 'azfire' },
+    const mat = new B.ShaderMaterial('azfire_' + name, scene, { vertex: K.cold ? 'azcold' : 'azfire', fragment: K.cold ? 'azcold' : 'azfire' },
       { attributes: ['position', 'uv', 'fire'], uniforms: ['viewProjection', 'grid', 'lin', 'gain'], samplers: ['book'], needAlphaBlending: true });
-    mat.setTexture('book', new B.Texture(AZAR_DIR + `fire_${name}.jpg`, scene, false, true, B.Texture.TRILINEAR_SAMPLINGMODE));
+    mat.setTexture('book', new B.Texture(K.cold ? FROST_DIR + 'cold.jpg' : AZAR_DIR + `fire_${name}.jpg`, scene, false, true, B.Texture.TRILINEAR_SAMPLINGMODE));
     mat.setVector4('grid', new B.Vector4(m.cols, m.rows, m.frames, m.top));
     mat.setFloat('lin', 0); mat.setFloat('gain', K.gain);
     mat.backFaceCulling = false; mat.disableDepthWrite = true; mat.alphaMode = B.Constants.ALPHA_PREMULTIPLIED;

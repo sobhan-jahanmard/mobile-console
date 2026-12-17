@@ -762,8 +762,8 @@ export function createView(canvas, opts = {}) {
   }
 
   // آتش، یخ و مدل مبارزها
-  const fire = BODIES ? createFire(B, scene, BODIES.azar.fire) : null;
-  const ice = BODIES ? createIce(B, scene, { lamp: fire.lamp }) : null;
+  const fire = BODIES ? createFire(B, scene, { ...BODIES.azar.fire, cold: BODIES.frost.cold }) : null;
+  const ice = BODIES ? createIce(B, scene, fire) : null;
   const bodies = {};
   if (BODIES) {
     const lib = clipLibrary([BODIES.azar, BODIES.frost]), o = { shadow: ARENA ? null : shadow, encase: ice.encase };

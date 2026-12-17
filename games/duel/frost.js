@@ -1,11 +1,11 @@
-// یخ‌زاد: جدول حرکت‌ها و جلوه‌های خودش (بلور دست‌ها، تیر یخ بین دو کف دست، ردّ یخ زیر سُر خوردن). مدل و انیمیشن: rig.js ، یخ: ice.js
+// یخ‌زاد: جدول حرکت‌ها و جلوه‌های خودش (بخار سرد کف دست‌ها، تیر یخ بین دو کف دست، ردّ یخ زیر سُر خوردن). مدل و انیمیشن: rig.js ، یخ: ice.js
 // فایل‌ها از art/frost/pack_frost.py → models/frost. فریم‌های کلیپ‌ها با فریم‌های sim.js یکی‌اند.
 
 import { moveData } from './sim.js';
-import { FROST_DIR } from './ice.js';
-import { clamp, defineKind, lerp, loadFiles, smooth, withParents } from './rig.js';
+import { FROST_DIR } from './fire.js';
+import { clamp, defineKind, loadFiles, smooth, withParents } from './rig.js';
 
-export const loadFrost = () => loadFiles(FROST_DIR, { glb: 'frost.glb', bin: 'frost_anim.bin', anim: 'frost_anim.json', cloth: 'frost_light.jpg' });
+export const loadFrost = () => loadFiles(FROST_DIR, { glb: 'frost.glb', bin: 'frost_anim.bin', anim: 'frost_anim.json', cloth: 'frost_light.jpg', cold: 'cold.json' });
 
 // limb: دست یا پایی که می‌زنه (ازش بخار سرد می‌ریزه)
 const same = (n) => () => [[0, 0], [n, n]];
@@ -29,37 +29,45 @@ export const frostKind = (ice) => defineKind('frost', {
 });
 
 function iceLook({ B, N, outer }, ice) {
-  const nodes = withParents(N, ['hand_l', 'hand_r', 'ball_l', 'ball_r']);
-  const left = ice.mesh('iceHandL', ice.hands.l, ice.handMat, N.hand_l), right = ice.mesh('iceHandR', ice.hands.r, ice.handMat, N.hand_r);
-  const arm = ice.mesh('iceArm', ice.hands.arm, ice.handMat, N.lowerarm_r), fan = ice.mesh('iceFan', ice.hands.fan, ice.handMat, outer);
-  fan.setEnabled(false);
-  const meshes = [left, right, arm, fan], pl = new B.Vector3(), pr = new B.Vector3(), v = new B.Vector3();
+  const nodes = withParents(N, ['plume_01', 'hand_l', 'hand_r', 'ball_l', 'ball_r']);
+  const pl = new B.Vector3(), pr = new B.Vector3(), v = new B.Vector3(), lag = {}, d1 = {}, d2 = {};
   const palm = (n, y, out) => { v.set(0, y, 0); B.Vector3.TransformCoordinatesToRef(v, N[n].getWorldMatrix(), out); return out; };
-  let kl = 1, kr = 1, slideX = 0, lastT = 0, kf = 0;
+  let grow = 0, slideX = 0, lastT = 0;
+  // بخار از حرکت دست عقب می‌مونه
+  function drag(id, p, dt, k, out) {
+    const L = lag[id] || (lag[id] = { x: p.x, y: p.y, vx: 0, vy: 0 }), w = Math.min(1, dt * 7);
+    let x = (p.x - L.x) / dt, y = (p.y - L.y) / dt;
+    if (x * x + y * y > 400) x = y = 0;
+    L.vx += (x - L.vx) * w; L.vy += (y - L.vy) * w; L.x = p.x; L.y = p.y;
+    const n = Math.hypot(L.vx, L.vy) * k, c = n > 0.5 ? 0.5 / n : 1;
+    out.x = -L.vx * k * c; out.y = -L.vy * k * c;
+    return out;
+  }
   return {
-    meshes,
+    meshes: [],
     update({ s, hidden, frozen, dtFrames, now, index }) {
       for (const n of nodes) n.computeWorldMatrix(true);
       palm('hand_l', 0.08, pl); palm('hand_r', 0.08, pr);
-      const a = s.st === 'atk' ? ATK[s.mv] : null, m = a ? moveData('frost', s.mv) : null;
+      const a = s.st === 'atk' ? ATK[s.mv] : null, m = a ? moveData('frost', s.mv) : null, dt = Math.max(0.001, dtFrames / 60);
       const active = !!m && s.t >= m.s - 2 && s.t <= m.s + (m.a || 1) + 2;
-      // بلورهای مشتی که می‌زنه یا سرما جمع می‌کنه بزرگ می‌شن
-      const gather = s.mv === 'shot' && a ? clamp(s.t / 14, 0, 1) * (s.t < m.s + 6 ? 1 : 0) : 0;
-      const u = 1 - Math.pow(0.7, dtFrames);
-      kl = lerp(kl, 1 + (active && a.limb === 'hand_l' ? 0.55 : 0) + gather * 0.5, u); kr = lerp(kr, 1 + (active && a.limb === 'hand_r' ? 0.75 : 0) + gather * 0.5, u);
-      left.scaling.setAll(kl); right.scaling.setAll(kr);
       if (hidden) return;
-      // بخار سرد: کمی همیشه از دست‌ها، بیشتر از دست و پایی که ضربه می‌زنه
-      if (!frozen) { ice.chill(pl.x, pl.y, pl.z, 0.07, 0.9); ice.chill(pr.x, pr.y, pr.z, 0.06, 0.6); }
-      if (active && a.limb) { const p = palm(a.limb, 0.05, v.clone()); ice.chill(p.x, p.y, p.z, 0.09, 5); }
-      // بلور بزرگ بالای کف دست: شروع راند و پیروزی
-      const show = s.st === 'intro' ? smooth((s.t - 18) / 16) * smooth((62 - s.t) / 10) : s.st === 'win' ? smooth((s.t - 12) / 20) : 0;
-      kf = show; if (fan.isEnabled() !== kf > 0.01) fan.setEnabled(kf > 0.01);
-      if (kf > 0.01) {
-        fan.position.set((pl.x - outer.position.x) * outer.scaling.x, pl.y - outer.position.y + 0.035 + Math.sin(now * 2.2) * 0.008, pl.z);
-        fan.rotation.y = now * 0.7; fan.scaling.setAll(kf);
-        ice.chill(pl.x, pl.y + 0.15, pl.z, 0.16, 3 * kf);
+      // بخار سرد: از کف دست چپ بالا می‌ره (مثل شعله‌ی آتشبان)، از مشت راست کمی. شروع راند و پیروزی: ستون بلند
+      const show = s.st === 'intro' ? smooth((s.t - 12) / 16) * smooth((66 - s.t) / 12) : s.st === 'win' ? smooth((s.t - 10) / 20) : 0;
+      const gather = s.mv === 'shot' && a ? smooth(s.t / 10) * smooth((m.s + 8 - s.t) / 8) : 0;
+      const want = frozen || s.st === 'ko' ? 0 : 1; grow += (want - grow) * (1 - Math.pow(0.88, dtFrames));
+      if (grow > 0.03) {
+        const p = N.plume_01.getAbsolutePosition(), T = ice.frame() * 1.5 + index * 23, f = ice.flame, px = p.x, py = p.y - 0.03, pz = p.z;
+        const d = drag('l', p, dt, 0.13, d1), e = drag('r', pr, dt, 0.13, d2), H = 1.1 + 0.4 * show, hit = (n) => (active && a.limb === n ? 0.5 : 0) + gather * 0.35;
+        f('cold', px, py, pz + 0.03, 0, 1, 0, H, d.x, d.y, 0, T, (0.95 + 0.2 * show) * grow, false);
+        f('cold', px, py, pz - 0.06, 0, 1, 0, H * 0.72, d.x * 1.2, d.y, 0, T + 31, 0.7 * grow, true);
+        if (hit('hand_l')) f('cold', pl.x, pl.y - 0.02, pl.z - 0.08, 0, 1, 0, 1, d.x * 1.5, d.y, 0, T + 12, hit('hand_l') * grow, true);
+        // دور مشت راست: هوای سرد از روی دست پایین می‌ریزه
+        f('cold', pr.x, pr.y + 0.03, pr.z - 0.04, -s.f * 0.5, -0.86, 0, 0.55 + 0.3 * hit('hand_r'), e.x, e.y, 0, T + 47, (0.6 + hit('hand_r')) * grow, false);
+        f('cold', pr.x, pr.y - 0.02, pr.z - 0.06, 0, 1, 0, 0.45 + 0.4 * hit('hand_r'), e.x, e.y, 0, T + 19, (0.55 + hit('hand_r')) * grow, true);
+        ice.chill(px, py + 0.1, pz, 0.12, 0.5 + 2 * show);
+        ice.lamp(0, px, py + 0.2, pz - 0.25, (0.7 + 0.9 * show) * grow, true);
       }
+      if (active && a.limb) { const p = palm(a.limb, 0.05, v.clone()); ice.chill(p.x, p.y, p.z, 0.09, 4); }
       // تیر یخ: بین دو دست جمع می‌شه و همراه دست‌ها جلو می‌ره تا sim پرتابش کنه
       if (a && s.mv === 'shot' && s.t > 3 && s.t < m.s) {
         const k = smooth((s.t - 3) / 12), x = (pl.x + pr.x) / 2, y = (pl.y + pr.y) / 2, z = (pl.z + pr.z) / 2;
@@ -78,6 +86,6 @@ function iceLook({ B, N, outer }, ice) {
       }
       lastT = s.st === 'atk' ? s.t : 0;
     },
-    release() { kl = kr = 1; lastT = 0; fan.setEnabled(false); },
+    release() { grow = 0; lastT = 0; for (const k in lag) delete lag[k]; },
   };
 }

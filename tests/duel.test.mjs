@@ -99,7 +99,7 @@ test('every move has a clip and the clip files are complete', async () => {
   assert.ok(used.size > 45);
   for (const n of used) assert.ok(clips[n], `missing clip ${n}`);
   for (const n of Object.keys(anims[1])) assert.ok(used.has(n), `clip ${n} is never shown`);
-  for (const f of ['frost.glb', 'frost_light.jpg', 'ice.jpg', 'mist.jpg']) assert.ok(fs.existsSync(new URL('assets/models/frost/' + f, dir)), f);
+  for (const f of ['frost.glb', 'frost_light.jpg', 'ice.jpg', 'mist.jpg', 'cold.jpg', 'cold.json']) assert.ok(fs.existsSync(new URL('assets/models/frost/' + f, dir)), f);
   for (const f of ['azar.glb', 'fire.json', 'fire_torch.jpg', 'fire_line.jpg', 'fire_jet.jpg']) assert.ok(fs.existsSync(new URL('assets/models/azar/' + f, dir)), f);
 });
 

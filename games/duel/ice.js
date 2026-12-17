@@ -1,12 +1,10 @@
-// یخ واقعی‌نما: یه شیدر برای همه‌ی یخ‌های صحنه (بلورهای دست، پرتابه، پوسته‌ی حریف یخ‌زده، خرده‌یخ، یخ روی زمین).
+// یخ واقعی‌نما: یه شیدر برای همه‌ی یخ‌های صحنه (پرتابه، پوسته‌ی حریف یخ‌زده، خرده‌یخ، یخ روی زمین).
 // - نور محیط میدان از داخل یخ می‌شکنه و از روش بازتاب می‌شه، پس مشعل‌ها توی یخ دیده می‌شن.
 // - ترک‌ها و ابرهای سفید در سه عمق خونده می‌شن (models/frost/ice.jpg)، برای همین داخل یخ عمق داره.
 // - سطح‌ها تخت‌اند و لبه‌ها برق می‌زنن.
 // همه‌ی خرده‌یخ‌ها و بلورهای زمین با هم یک draw call‌اند. هر فریم: begin → ... → end.
 
-import { radialTexture } from './fire.js';
-
-export const FROST_DIR = '/games/duel/assets/models/frost/';
+import { FROST_DIR, radialTexture } from './fire.js';
 
 const VS = `precision highp float;
 attribute vec3 position; attribute vec3 normal;
@@ -274,24 +272,6 @@ export function createIce(B, scene, opts = {}) {
     opts.lamp && opts.lamp(1, x, y + 0.05, z - 0.35, 5 * light * k, true);
   }
 
-  // ---------- بلورهای دست ----------
-  const handMat = material('iceHand', { tile: 5, alpha: 0.8 });
-  const fistShape = (seed, back, big) => {          // back: پشت دست در محور x استخوان دست
-    const s = shape(), r = random(seed);
-    for (let i = 0; i < 4; i++) crystal(s, r, [back * 0.022, 0.085, -0.032 + i * 0.023], [back * (0.45 + r() * 0.5), 1, (i - 1.5) * 0.22 + (r() - 0.5) * 0.2], big * (0.085 + r() * 0.055), 0.013 + r() * 0.005);
-    for (let i = 0; i < 4; i++) crystal(s, r, [back * 0.03, 0.02 + r() * 0.05, (r() - 0.5) * 0.06], [back * (0.9 + r() * 0.5), 0.5 + r() * 0.7, (r() - 0.5) * 1.1], big * (0.05 + r() * 0.06), 0.011 + r() * 0.005);
-    return s;
-  };
-  const armShape = (seed, back) => {
-    const s = shape(), r = random(seed);
-    for (let i = 0; i < 6; i++) crystal(s, r, [back * 0.05, 0.07 + i * 0.026, (r() - 0.5) * 0.05], [back, -0.55 - r() * 0.5, (r() - 0.5) * 0.9], 0.06 + r() * 0.06, 0.012 + r() * 0.004);
-    return s;
-  };
-  const fan = shape(), fr = random(77);            // بلور بزرگ بالای کف دست چپ (شروع راند و پیروزی)
-  crystal(fan, fr, [0, 0.0, 0], [0, 1, 0], 0.34, 0.036);
-  for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283 + fr() * 0.4; crystal(fan, fr, [Math.cos(a) * 0.022, 0, Math.sin(a) * 0.022], [Math.cos(a) * (0.5 + fr() * 0.5), 1, Math.sin(a) * (0.5 + fr() * 0.5)], 0.12 + fr() * 0.13, 0.017 + fr() * 0.010); }
-  const hands = { l: fistShape(3, -1, 1.25), r: fistShape(9, 1, 1), arm: armShape(15, 1), fan };
-
   // ---------- حریف یخ‌زده ----------
   const rock = shape(), rk = random(41);            // بلورهایی که از دور پاها بالا میان
   for (let i = 0; i < 15; i++) {
@@ -324,7 +304,7 @@ export function createIce(B, scene, opts = {}) {
   }
 
   return {
-    mesh, hands, handMat, encase, shards, spike, floe, chill, cloud, dart,
+    flame: opts.flame, frame: opts.frame, lamp: opts.lamp, encase, shards, spike, floe, chill, cloud, dart,
     // برخورد: خرده‌یخ، بخار و گرد برف
     hit(x, y, dir, power) { shards(x, y, Math.round(7 + 12 * power), 2.4 + 1.8 * power, dir * 0.8, 0.65 + 0.4 * power, 0.06); cloud(x, y, 0.12 + 0.1 * power, 22 * power, 0.12); flash = { x, y, k: 3 + 4 * power, t: 0.13, life: 0.13 }; },
     shatter(x, y = 0.95) {
