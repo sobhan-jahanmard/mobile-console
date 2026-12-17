@@ -25,6 +25,6 @@ games/
 3. Add the id to `games/index.json`.
 4. Load files by their full address, such as `/games/<id>/assets/audio/hit.mp3`.
 
-The host (`web/host/host.js`) loads `sim.js` and `view.js` by the game's id. The menu, the TV guide and the two seats are still made for a two-player game ([architecture](../docs/architecture.md)).
+The host (`web/host/host.js`) loads `sim.js` and `view.js` by the game's id. On a screen connected with a cable, `web/tv/wired.js` loads `view.js` instead and gets each `snapshot()` and the events as JSON, so keep them plain data. The menu, the TV guide and the two seats are still made for a two-player game ([architecture](../docs/architecture.md)).
 
 How the duel models are made: [docs/art.md](../docs/art.md).

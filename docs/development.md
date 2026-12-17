@@ -31,6 +31,8 @@ npm run dev
 
 The unit tests exercise menu transitions, disconnects, rematches and character persistence. The console test launches its own development server on ports 18570 and 18571, then opens a host, TV and guest. It drives touch controls, verifies the video stream, checks that a paused simulation stays frozen and reconnects a guest. Set `MC_TEST_PORT` to change its base port. By default it uses installed Chrome. Set `CHROMIUM_PATH` to a Chromium executable for a different installation.
 
+To try the screen on a cable without one, open `http://localhost:8080/tv?wired` next to `/host`: it is the page both apps open on a connected display.
+
 For manual testing, open `http://localhost:8080/host` on the server machine and use the printed URLs for the TV and guests. Keep the host tab foregrounded when measuring performance. The host's `window.__mc` exposes the session, inputs, simulation, senders and view for diagnostics.
 
 | Action | Keyboard |

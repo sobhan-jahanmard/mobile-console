@@ -52,6 +52,18 @@ test('both hosts serve /api/info', () => {
   assert.match(swift, /"\/api\/info"/);
 });
 
+test('both hosts open the same TV page on a display connected with a cable', () => {
+  const page = '/tv?wired';
+  assert.ok(java.includes(`PAGE = "${page}"`) && swift.includes(`page = "${page}"`));
+  assert.match(java, /externalDisplay\.start\(\)/);
+  assert.match(java, /externalDisplay\.stop\(\)/);
+  // Swift: named in code and, by its fixed Objective-C name, in Info.plist
+  const plist = fs.readFileSync(path.join(root, 'ios/Info.plist'), 'utf8');
+  assert.match(swift, /@objc\(ExternalDisplaySceneDelegate\)/);
+  assert.match(plist, /<string>ExternalDisplaySceneDelegate<\/string>/);
+  assert.match(fs.readFileSync(path.join(root, 'web/tv/tv.js'), 'utf8'), /has\('wired'\)/);
+});
+
 test('both hosts play the same vibration patterns from the page', () => {
   assert.match(java, /@JavascriptInterface\s+public void haptic\(String/);
   assert.match(swift, /name: "haptic"/);

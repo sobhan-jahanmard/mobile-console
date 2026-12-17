@@ -3,11 +3,14 @@ import { menuItems, sides, title } from '/shared/labels.js';
 import { connect } from '/shared/net.js';
 import { createReceiver, readFrameCode } from '/shared/rtc.js';
 import { createClock } from '/shared/clock.js';
+import { createWired } from './wired.js';
 
 const $ = (id) => document.getElementById(id);
 let state = null;
 let screen = 'nohost';
 let qrFor = '';
+// /tv?wired: the host app opened this page itself, on a screen connected to the phone with a cable
+const WIRED = new URLSearchParams(location.search).has('wired');
 
 // ---------- ویدیو از گوشی (WebRTC) ----------
 const vid = $('vid');
@@ -91,6 +94,22 @@ function setVideoOn(on) {
   $('vidMsg').hidden = on;
 }
 
+// لحظه‌ای که یه فریم واقعاً روی صفحه می‌آد، به ساعت گوشی میزبان: تأخیر تصویر و «دکمه تا TV»
+function noteShown(f, at) {
+  const shown = clock.host(at);
+  if (shown == null || typeof f.h !== 'number') return;
+  const v = shown - f.h;
+  if (v > -50 && v < 3000) { vid1.sum += v; vid1.n++; vid1.max = Math.max(vid1.max, v); }
+  for (const p of f.p || []) {
+    const ms = shown - p.at;
+    if (!(ms > -50 && ms < 3000)) continue;
+    const list = e2e.get(p.n) || [];
+    list.push(ms);
+    if (list.length > 20) list.shift();
+    e2e.set(p.n, list);
+  }
+}
+
 // هر فریمی که واقعاً روی صفحه می‌آد: کد پایین-چپ رو می‌خونیم و با زمان رسیدنش از WebSocket مقایسه می‌کنیم
 function onVideoFrame(now, meta) {
   vFrames++;
@@ -109,20 +128,7 @@ function onVideoFrame(now, meta) {
         if (k === n) break;
       }
       f.p = presses;
-      // لحظه‌ای که این فریم واقعاً روی صفحه می‌آد، به ساعت گوشی میزبان
-      const shown = clock.host((meta && meta.expectedDisplayTime) || now);
-      if (shown != null && typeof f.h === 'number') {
-        const v = shown - f.h;
-        if (v > -50 && v < 3000) { vid1.sum += v; vid1.n++; vid1.max = Math.max(vid1.max, v); }
-        for (const p of f.p || []) {
-          const ms = shown - p.at;
-          if (!(ms > -50 && ms < 3000)) continue;
-          const list = e2e.get(p.n) || [];
-          list.push(ms);
-          if (list.length > 20) list.shift();
-          e2e.set(p.n, list);
-        }
-      }
+      noteShown(f, (meta && meta.expectedDisplayTime) || now);
     }
   } catch (e) { /* ignore */ }
   vid.requestVideoFrameCallback(onVideoFrame);
@@ -145,24 +151,33 @@ async function rxStats() {
 }
 
 const clock = createClock((msg) => net.send(msg));
+const wired = WIRED ? createWired({
+  canvasBox: $('wiredBox'),
+  send: (msg) => net.send(msg),
+  onReady: (on) => { $('vidMsg').hidden = on; },
+  onShown: (f) => { vFrames++; noteShown(f, performance.now()); },
+}) : null;
+if (WIRED) $('vidMsg').textContent = 'در حال آماده کردن بازی…';
 const net = connect({
   role: 'tv',
-  id: 'tv-' + Math.random().toString(36).slice(2, 8),
+  // The host knows a wired screen by this prefix and sends it game states instead of video
+  id: (WIRED ? 'wired-' : 'tv-') + Math.random().toString(36).slice(2, 8),
   onStatus: (s) => {
-    if (s === 'closed') { clock.stop(); show('nohost', 'اتصال قطع شد، دوباره وصل می‌شم…'); }
+    if (s === 'closed') { wired?.hostGone(); clock.stop(); show('nohost', 'اتصال قطع شد، دوباره وصل می‌شم…'); }
     else clock.start();
   },
   onMessage: (m) => {
     if (m.t === 'welcome') { clock.start(); reportSound(); if (!m.hasHost) show('nohost', 'اپ میزبان روی گوشی باز نیست.'); }
-    else if (m.t === 'hostgone') { clock.start(); e2e.clear(); show('nohost', 'میزبان قطع شد. اپ رو روی گوشی باز نگه دار.'); }
+    else if (m.t === 'hostgone') { wired?.hostGone(); clock.start(); e2e.clear(); show('nohost', 'میزبان قطع شد. اپ رو روی گوشی باز نگه دار.'); }
     else if (m.t === 'sync') clock.onSync(m);
-    else if (m.t === 'state') onState(m);
+    else if (m.t === 'snap') wired?.onSnap(m);
+    else if (m.t === 'state') { onState(m); wired?.onState(m); }
     else if (m.t === 'vf') { vfAt.set(m.n, { at: performance.now(), h: m.h, p: m.p }); if (vfAt.size > 600) vfAt.delete(vfAt.keys().next().value); if (!videoOn && screen === 'game') setVideoOn(true); }
     else if (m.t === 'hoststats') { hostLine = m.line; hostStats = m; }
     else if (m.t.indexOf('rtc-') === 0) onRtc(m);
   },
 });
-trySound();
+if (!WIRED) trySound();     // the app's own WebView always allows sound
 
 function show(id, msg) {
   screen = id;
@@ -174,7 +189,7 @@ function show(id, msg) {
 let lastMenu = '';
 function onState(m) {
   state = m;
-  if (!rx && Date.now() - lastRtcReq > 5000) { lastRtcReq = Date.now(); net.send({ t: 'rtc-request' }); }
+  if (!WIRED && !rx && Date.now() - lastRtcReq > 5000) { lastRtcReq = Date.now(); net.send({ t: 'rtc-request' }); }
   if (m.joinUrl && m.joinUrl !== qrFor) {
     qrFor = m.joinUrl;
     const qr = window.qrcode(0, 'M');
@@ -285,7 +300,7 @@ function esc(s) {
 
 setInterval(() => {
   rxStats();
-  if (screen === 'game') {
+  if (screen === 'game' && !WIRED) {
     const pings = ((state && state.players) || []).filter((p) => p.number !== 1 && p.connected).map((p) => `${p.name}:${p.rtt != null ? p.rtt : '-'}ms`).join('  ');
     const lag = lagN ? `${Math.round(lagSum / lagN)}ms (max ${Math.round(lagMax)})` : '?';
     if (lagN) net.send({ t: 'lag', ms: Math.round(lagSum / lagN) });
@@ -310,7 +325,7 @@ function renderLive() {
   const hs = hostStats || {};
   const rows = [];
   rows.push(`<div><em>FPS</em> TV ${inGame ? fps(vFrames) : '<i>–</i>'}` +
-    ` · phone ${inGame && hs.fps != null ? `${fps(hs.fps)}<small>/${hs.cap}</small>` : '<i>–</i>'}` +
+    (WIRED ? ' (cable)' : ` · phone ${inGame && hs.fps != null ? `${fps(hs.fps)}<small>/${hs.cap}</small>` : '<i>–</i>'}`) +
     ` · sim ${inGame && hs.sim != null ? hs.sim : '<i>–</i>'}</div>`);
   rows.push(`<div><em>VIDEO</em> phone→TV ${inGame ? val(vid1.avg, 60, 110) + 'ms' : '<i>–</i>'}` +
     (inGame && vid1.peak != null ? ` <small>max ${vid1.peak}</small>` : '') + '</div>');
@@ -364,7 +379,7 @@ function wakeFsButton() {
   if (fsElement()) idleTimer = setTimeout(() => fsBtn.classList.add('idle'), 3000);
 }
 
-if (canFullscreen) {
+if (canFullscreen && !WIRED) {
   fsBtn.hidden = false;
   fsBtn.addEventListener('click', toggleFullscreen);
   document.addEventListener('fullscreenchange', updateFsButton);

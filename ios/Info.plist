@@ -18,6 +18,25 @@
         <true/>
     </dict>
 
+    <!-- A display connected with a cable shows the TV page (ExternalDisplay.swift) instead of mirroring the pad -->
+    <key>UIApplicationSceneManifest</key>
+    <dict>
+        <key>UIApplicationSupportsMultipleScenes</key>
+        <true/>
+        <key>UISceneConfigurations</key>
+        <dict>
+            <key>UIWindowSceneSessionRoleExternalDisplayNonInteractive</key>
+            <array>
+                <dict>
+                    <key>UISceneConfigurationName</key>
+                    <string>External Display</string>
+                    <key>UISceneDelegateClassName</key>
+                    <string>ExternalDisplaySceneDelegate</string>
+                </dict>
+            </array>
+        </dict>
+    </dict>
+
     <!-- The host phone is also a controller: landscape only -->
     <key>UISupportedInterfaceOrientations</key>
     <array>

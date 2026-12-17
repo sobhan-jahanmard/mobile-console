@@ -3,17 +3,19 @@ import UIKit
 import WebKit
 
 /// The host UI (shared menu state, game loop, host controller) runs as a web page from the app's own local server.
+/// isPad: false is the TV page on a connected display (ExternalDisplay.swift).
 struct HostWebView: UIViewRepresentable {
     let url: URL
+    var isPad = true
 
-    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeCoordinator() -> Coordinator { Coordinator(haptics: isPad ? Haptics() : nil) }
 
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
         // Bridge for vibration: window.webkit.messageHandlers.haptic.postMessage(pattern)
-        config.userContentController.add(context.coordinator, name: "haptic")
+        if isPad { config.userContentController.add(context.coordinator, name: "haptic") }
 
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.isOpaque = false
@@ -32,12 +34,23 @@ struct HostWebView: UIViewRepresentable {
 
     func updateUIView(_ webView: WKWebView, context: Context) {}
 
+    // Leave the relay at once when the view goes away (cable pulled), not when iOS gets around to freeing the page
+    static func dismantleUIView(_ webView: WKWebView, coordinator: Coordinator) {
+        webView.navigationDelegate = nil
+        webView.loadHTMLString("", baseURL: nil)
+    }
+
     final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
-        private let haptics = Haptics()
+        private let haptics: Haptics?
+
+        init(haptics: Haptics?) {
+            self.haptics = haptics
+            super.init()
+        }
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
             guard message.name == "haptic", let pattern = message.body as? [[Double]] else { return }
-            haptics.play(pattern)
+            haptics?.play(pattern)
         }
 
         // If the web page process crashes, reload it

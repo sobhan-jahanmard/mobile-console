@@ -9,6 +9,11 @@ body { font-size:2.65vh; }
   width:min(100vw,177.77778vh); height:min(100vh,56.25vw);
   clip-path:inset(0 0 2.9%); transform:translateY(1.45%);
 }
+/* A screen on a cable: the game is drawn right here (wired.js), so there is no strip to hide. */
+#wiredBox { position:absolute; inset:0; display:grid; place-items:center; pointer-events:none; }
+#wiredBox:empty { display:none; }
+#wiredBox canvas { width:min(100vw,177.77778vh); height:min(100vh,56.25vw); }
+#vidMsg { position:relative; z-index:1; }
 #stats { position:absolute; bottom:1vh; left:2vw; font:1.55vh monospace; direction:ltr; background:#080b12ad; }
 .fs-btn {
   position:fixed; z-index:4; top:5vh; left:4vw; height:5vh; width:5vh; padding:1vh;

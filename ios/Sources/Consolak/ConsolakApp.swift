@@ -33,6 +33,16 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         ConsoleServer.shared.start()
         return true
     }
+
+    // A display connected with a cable gets its own window (ExternalDisplay.swift); SwiftUI keeps the phone's window
+    func application(
+        _ application: UIApplication,
+        configurationForConnecting connectingSceneSession: UISceneSession,
+        options: UIScene.ConnectionOptions
+    ) -> UISceneConfiguration {
+        if connectingSceneSession.role == .windowExternalDisplayNonInteractive { return ExternalDisplay.configuration() }
+        return UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
+    }
 }
 
 struct ContentView: View {
@@ -41,6 +51,7 @@ struct ContentView: View {
     var body: some View {
         ZStack {
             Color.black
+            ExternalDisplayRegistration()
             if server.isReady {
                 HostWebView(url: URL(string: "http://127.0.0.1:\(ConsoleServer.httpPort)/host")!)
             } else if let error = server.error {

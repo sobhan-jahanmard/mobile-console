@@ -46,6 +46,7 @@ public class MainActivity extends Activity {
     private final StringBuilder diagLog = new StringBuilder();
     private volatile boolean pageReady = false;
     private ConsoleServer server;
+    private ExternalDisplay externalDisplay;
     private WifiManager.WifiLock wifiLock;
     private final Handler main = new Handler(Looper.getMainLooper());
     private long backPressedAt = 0;
@@ -94,6 +95,7 @@ public class MainActivity extends Activity {
         server.start();
         acquireWifiLock();
         addDiag(server.status());
+        externalDisplay = new ExternalDisplay(this, server::httpPort);
 
         // --- WebView
         WebSettings s = web.getSettings();
@@ -208,6 +210,18 @@ public class MainActivity extends Activity {
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) hideSystemUi();
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        externalDisplay.start();
+    }
+
+    @Override
+    protected void onStop() {
+        externalDisplay.stop();
+        super.onStop();
     }
 
     @Override

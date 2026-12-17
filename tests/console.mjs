@@ -16,8 +16,63 @@ async function open(path, width, height, init) {
   page.setDefaultTimeout(15000);
   if (init) await page.addInitScript(init);
   await page.goto(new URL(path, base).href);
-  if (path !== '/tv') await page.waitForSelector('#number:not(:empty)');
+  if (!path.startsWith('/tv')) await page.waitForSelector('#number:not(:empty)');
   return page;
+}
+
+// The app opens /tv?wired on a display connected with a cable: that page draws the game itself.
+async function wiredScreen(host, tv, guest, tap) {
+  const slow = { timeout: 90000 };       // the software GPU builds the scene slowly
+  const plug = () => open('/tv?wired', 1920, 1080);
+  const menu = (page, screen) => page.waitForSelector('#menu.on[data-screen="' + screen + '"]');
+  const drawn = page => page.waitForFunction(() => {
+    const c = document.querySelector('#wiredBox canvas');
+    if (!c || document.body.dataset.view !== 'game' || !document.querySelector('#vidMsg').hidden) return false;
+    const t = document.createElement('canvas'); t.width = 64; t.height = 36;
+    const g = t.getContext('2d'); g.drawImage(c, 0, 0, 64, 36);
+    return new Set(g.getImageData(0, 0, 64, 36).data).size > 20;
+  }, null, slow);
+  const ticks = () => host.evaluate(() => { const s = window.__mc.sim.snapshot(); return s.ph + s.pt; });
+
+  let screen = await plug();
+  await menu(screen, 'catalog');
+  await screen.waitForSelector('#qr svg');
+  await tv.close();
+  await host.waitForFunction(() => window.__mc.S.tvs.size === 1 && !window.__mc.view);
+  await tap(host, 'ok');
+  await menu(screen, 'sides');
+  await tap(host, 'left'); await tap(host, 'ok');
+  await tap(guest, 'right'); await tap(guest, 'ok');
+  await menu(screen, 'characters');
+  await tap(host, 'ok'); await tap(guest, 'ok');
+  await menu(screen, 'ready');
+  await tap(host, 'ok'); await tap(guest, 'ok');
+  await drawn(screen);
+  assert.deepEqual(await host.evaluate(() => ({ senders: window.__mc.senders.size, view: !!window.__mc.view })),
+    { senders: 0, view: false }, 'the host page must not render or encode for a wired screen');
+  assert.equal(await screen.locator('#soundGate').isHidden(), true);
+  assert.equal(await screen.locator('#fsBtn').isHidden(), true);
+
+  await screen.close();                     // cable out: the match pauses
+  await host.waitForFunction(() => window.__mc.S.screen === 'paused');
+  screen = await plug();                    // and back in: resuming waits until the new page can draw
+  await menu(screen, 'paused');
+  await tap(host, 'ok');
+  await host.waitForFunction(() => window.__mc.S.screen === 'game');
+  const before = await ticks();
+  if (![...await host.evaluate(() => [...window.__mc.wired.values()].map(w => w.key))].some(Boolean)) {
+    await host.waitForTimeout(200);
+    if (![...await host.evaluate(() => [...window.__mc.wired.values()].map(w => w.key))].some(Boolean))
+      assert.equal(await ticks(), before, 'the match ran while no screen could show it');
+  }
+  await drawn(screen);
+
+  const wifi = await open('/tv', 1280, 720);       // a Wi-Fi TV can join next to it
+  await wifi.waitForFunction(() => document.querySelector('#vid').videoWidth > 0, null, slow);
+  await host.waitForFunction(() => !!window.__mc.view, null, slow);
+  await wifi.close();
+  await host.waitForFunction(() => !window.__mc.view, null, slow);
+  assert.equal(await host.evaluate(() => window.__mc.S.screen), 'game', 'the wired screen keeps the match going');
 }
 
 try {
@@ -167,8 +222,10 @@ try {
   await selected(2);
   await tap(b, 'ok');
   await menu('catalog');
+  if (host) await wiredScreen(host, tv, b, tap);
   assert.deepEqual(errors, []);
-  console.log('Passed: sound permission, join, shared navigation, side and fighter picks, ready, live video, pause, reconnect, resume, exit.');
+  console.log('Passed: sound permission, join, shared navigation, side and fighter picks, ready, live video, pause, reconnect, resume, exit'
+    + (host ? ', wired screen.' : '.'));
 } finally {
   await browser?.close();
   server?.kill();

@@ -17,7 +17,7 @@ The host phone runs the server and the simulation in one app. Its WebView opens 
 | `controllers/duel/` | Clash of Elements pad: `pad.js` (multitouch stick and buttons, keyboard), `keys.js` (the four triangles: shape and hit areas), `buttons.js` (labels, places and bit order), `moves.js` (move list shown while paused) |
 | `web/shared/labels.js` | Menu text shared by the phones and the TV |
 | `web/c/ctrl.js` | Automatic guest connection, gesture suppression and input transmission |
-| `web/tv/` | Local menu rendering, join QR, status, results and streamed game video |
+| `web/tv/` | Local menu rendering, join QR, status, results and streamed game video. `wired.js`: draws the game itself on a screen connected with a cable |
 | `web/shared/net.js`, `rtc.js` | Reconnecting WebSocket transport, WebRTC and video timing |
 | `games/index.json`, `games/duel/` | Active game list, manifest, simulation (`sim.js`), Babylon renderer (`view.js`), sound and assets. See [its guide](../games/README.md) |
 | `scripts/dev-host.mjs` | Development HTTP server and relay. The Android and Swift hosts implement the same envelope |
@@ -39,6 +39,18 @@ catalog → sides → characters → ready → loading → game → results
 - Players and the host may pause or resume. Pause stops simulation advancement and clears inputs. Losing a fighter or the last TV during a match pauses play. A returning guest uses the same tab's session ID. A disconnected fighter keeps their seat until reconnect or exit. Losing a seated controller during setup returns both players to side selection.
 - Browsers may refuse sound until someone presses a key or clicks on the TV page, again after every reload. `tv.js` tries a silent clip as soon as it opens. While the browser refuses, it covers the page with `#soundGate`, retries on every key, click and second, and sends `{t:'sound', ok:false}`. When no connected TV may play sound, the host pauses a running match, ignores menu commands and sets `soundWait` in `state`, so the phones show what to do. A TV that has not reported counts as allowed.
 - The TV renders menus locally. Only gameplay uses the WebRTC video track. The visible frame excludes the bottom timing strip. The latency sampler still reads it from the original stream. Press D or open `/tv?stats` for diagnostics. F toggles TV fullscreen.
+
+## Screen on a cable
+
+When a TV or monitor is connected to the host phone (USB-C or Lightning to HDMI), the app opens `/tv?wired` on it instead of letting the system mirror the pad. Nobody has to open a browser, and the screen itself needs no Wi-Fi; guests still join over Wi-Fi or the phone's hotspot with the QR code.
+
+- **Native:** `ExternalDisplay.java` (a `Presentation` per display, only while the app is on screen) and `ExternalDisplay.swift` (a scene with the external display role; on iOS 27 also a registered scene accessory). Both only open the page in a second WebView. Casting (AirPlay, Miracast) gives the same kind of display.
+- **No video:** the page joins as a TV whose id starts with `wired-`. The host sends it `{t:'snap', s, e, p, h}` on every simulation step: the state, the sound events, the button presses for the latency overlay and the send time. `web/tv/wired.js` draws it with the game's `view.js` and plays `audio.js` there (`monitor: true`), so nothing is encoded and the sound goes out through the cable.
+- **Loading:** the page answers every `state` with `{t:'view', key, failed}`; `key` is `<game>.<resolution>` once it can draw. While no connected screen can show the game, the host waits in `loading`, or holds the simulation if the cable went back in during a match.
+- **Host load:** with only wired screens the host page builds no view and no stream (`releaseStreamView`). If a Wi-Fi TV joins too, both work, but the phone then renders the game twice.
+- **Cable out** is a normal TV leaving: the match pauses.
+- Quality follows the page's own frame rate (`lowerQuality` / `raiseQuality`), measured against the screen's refresh rate, because some adapters only give 30 Hz.
+- Samsung DeX takes the display for its own desktop; choose screen mirroring in its settings instead.
 
 ## Live FPS and latency overlay
 

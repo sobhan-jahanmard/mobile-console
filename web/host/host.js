@@ -17,10 +17,14 @@ const S = {
   stats: localStorage.getItem('mc.stats') === '1',
 };
 const inputs = Object.create(null);
+// Screens on a cable (/tv?wired, opened by the app on the connected display): connId -> {key, failed}.
+// They are in S.tvs too, but draw the game themselves (web/tv/wired.js), so they get states instead of video.
+const wired = new Map();
+const hasStreamTv = () => S.tvs.size > wired.size;
 const mutedTvs = new Set();       // TVs whose browser does not allow sound yet (connId)
 let sim = null, loopTimer = null;
 // برای دیباگ از کنسول مرورگر
-window.__mc = { S, inputs, get sim() { return sim; }, get senders() { return senders; }, get view() { return streamView; } };
+window.__mc = { S, inputs, get sim() { return sim; }, get senders() { return senders; }, get view() { return streamView; }, wired };
 
 // ---------- شبکه ----------
 const net = connect({
@@ -50,13 +54,16 @@ const perf = { renderMs: 0, renderMax: 0, ticks: 0, steps: 0, enc: '' };
 // its time (at, on the host clock). The next frame sent carries that time, so the TV can measure
 // "button press → on TV" right when it shows that frame.
 const pressQueue = [];            // presses not yet in a frame: {n: player number, at}
+const wiredPresses = [];          // the same for wired screens, which get every state
 const lastButtons = Object.create(null);
 function notePress(p, b, at) {
   const prev = lastButtons[p.key] || 0;
   lastButtons[p.key] = b;
   if (!(b & ~prev) || at == null) return;           // only new presses count, not holds or releases
-  pressQueue.push({ n: p.number, at: Math.round(at * 10) / 10 });
-  if (pressQueue.length > 8) pressQueue.shift();
+  for (const q of [pressQueue, wiredPresses]) {
+    q.push({ n: p.number, at: Math.round(at * 10) / 10 });
+    if (q.length > 8) q.shift();
+  }
 }
 function noteUplink(p, ms) {
   if (!(ms > -50 && ms < 3000)) return;
@@ -129,7 +136,36 @@ function stopSender(tvId) {
   if (s0) { s0.close(); senders.delete(tvId); to(tvId, { t: 'rtc-stop' }); }
 }
 function syncSenders() {
-  for (const id of S.tvs) if (!senders.has(id)) startSender(id);
+  for (const id of S.tvs) if (!wired.has(id) && !senders.has(id)) startSender(id);
+}
+
+// ---------- Screens on a cable ----------
+const viewKey = () => `${S.game.id}.${S.res}`;
+// Nothing can show the game right now (the wired page is still loading it): the match waits
+const screenNotReady = () => wired.size > 0 && !hasStreamTv() && ![...wired.values()].some(w => w.key === viewKey());
+async function wiredReady(phase) {
+  for (const t0 = performance.now(); screenNotReady() && phase === S.phase && performance.now() - t0 < 40000;) {
+    if ([...wired.values()].every(w => w.failed === viewKey())) throw new Error('the wired screen could not load the game');
+    await new Promise(r => setTimeout(r, 50));
+  }
+}
+function sendWired(snap, events) {
+  if (!wired.size) return;
+  const m = { t: 'snap', h: Math.round(performance.now() * 10) / 10, s: snap };
+  if (events.length) m.e = events;
+  if (wiredPresses.length) m.p = wiredPresses.splice(0);
+  for (const id of wired.keys()) to(id, m);
+}
+// Only wired screens left: this page has no picture to build, so free its memory and GPU
+function releaseStreamView() {
+  viewQueue = viewQueue.catch(console.error).then(() => {
+    if (!wired.size || hasStreamTv()) return;
+    if (streamView) { try { streamView.destroy(); } catch (e) { /* ignore */ } }
+    if (streamAudio) streamAudio.destroy();
+    if (streamTrack) streamTrack.stop();
+    if (streamCv) streamCv.remove();
+    streamView = streamViewId = streamAudio = streamTrack = streamCv = mediaStream = null;
+  });
 }
 
 // نمای بازی رو (یک بار) می‌سازه؛ درخواست‌های هم‌زمان پشت سر هم اجرا می‌شن
@@ -280,8 +316,15 @@ function handle(m) {
 function onJoin({ id, role, name, deviceId }) {
   if (role === 'tv') {
     S.tvs.add(id);
+    if (String(deviceId).startsWith('wired-')) {
+      wired.set(id, { key: '', failed: '' });
+      releaseStreamView();
+      refresh();
+      return;
+    }
     refresh();
     startSender(id);
+    if (S.game) ensureStreamView(S.game.id).catch(console.error);    // not built while only a wired screen was here
     return;
   }
   const key = 'guest-' + (deviceId || id);
@@ -307,7 +350,9 @@ function onJoin({ id, role, name, deviceId }) {
 function onLeave(id) {
   if (S.tvs.delete(id)) {
     mutedTvs.delete(id);
+    wired.delete(id);
     stopSender(id);
+    releaseStreamView();
     if (!S.tvs.size && S.screen === 'game') changeScreen(S, 'paused');
     holdForSound();
   } else {
@@ -337,6 +382,11 @@ function onFrom(connId, msg) {
   if (!msg || typeof msg.t !== 'string') return;
   if (msg.t === 'sync') { to(connId, { t: 'sync', c: msg.c, h: performance.now() }); return; }
   if (S.tvs.has(connId)) {
+    if (msg.t === 'view') {
+      const w = wired.get(connId);
+      if (w) Object.assign(w, { key: String(msg.key || ''), failed: String(msg.failed || '') });
+      return;
+    }
     if (msg.t === 'sound') {
       if (mutedTvs.has(connId) === !msg.ok) return;
       if (msg.ok) mutedTvs.delete(connId); else mutedTvs.add(connId);
@@ -363,7 +413,7 @@ function onFrom(connId, msg) {
     }
     const snd = senders.get(connId);
     if (snd && (msg.t === 'rtc-answer' || msg.t === 'rtc-ice')) snd.onSignal(msg).catch(console.warn);
-    else if (msg.t === 'rtc-request' &&
+    else if (msg.t === 'rtc-request' && !wired.has(connId) &&
       (!snd || ['failed', 'closed', 'disconnected'].includes(snd.pc.connectionState))) startSender(connId);
     return;
   }
@@ -414,7 +464,7 @@ function refresh() {
     lastPhase = S.phase;
     for (const k of Object.keys(inputs)) delete inputs[k];
     for (const k of Object.keys(lastButtons)) delete lastButtons[k];
-    pressQueue.length = 0;
+    pressQueue.length = wiredPresses.length = 0;
     prune();
   }
   const ui = state();
@@ -436,7 +486,7 @@ function command(p, key) {
     if (mediaStream) applyResolution();
   }
   refresh();
-  if (effect === 'preload') ensureStreamView(S.game.id).catch(console.error);
+  if (effect === 'preload' && (hasStreamTv() || !wired.size)) ensureStreamView(S.game.id).catch(console.error);
   if (effect === 'start') startGame();
 }
 
@@ -445,7 +495,8 @@ async function startGame() {
   const phase = S.phase;
   try {
     const { createSim } = await import('/games/' + g.id + '/sim.js');
-    await ensureStreamView(g.id);
+    if (hasStreamTv() || !wired.size) await ensureStreamView(g.id);
+    await wiredReady(phase);
     if (phase !== S.phase) return;
     sim = createSim({ players: roster(S).map(p => ({
       id: p.key, name: p.name, color: colorOf(p), ch: g.characters[p.character].id,
@@ -469,7 +520,7 @@ async function startGame() {
   loopTimer = startLoop(() => {
     const now = performance.now();
     if (streamAudio) streamAudio.setPaused(S.screen === 'paused');
-    if (S.screen === 'paused') {
+    if (S.screen === 'paused' || screenNotReady()) {
       if (overAt) overAt += now - last;
       last = now;
       return;
@@ -477,15 +528,20 @@ async function startGame() {
     acc += Math.min(0.25, (now - last) / 1000);
     last = now;
     let stepped = false;
+    const all = [];
     while (acc >= STEP) {
       const events = sim.step(STEP, inputs);
       perf.steps++;
-      if (events.length) handleEvents(events);
+      if (events.length) { handleEvents(events); all.push(...events); }
       acc -= STEP;
       stepped = true;
     }
     // فقط وقتی وضعیت عوض شده فریم جدید بساز و بفرست
-    if (stepped) renderStreamFrame(sim.snapshot());
+    if (stepped) {
+      const snap = sim.snapshot();
+      sendWired(snap, all);
+      renderStreamFrame(snap);
+    }
     if (sim.over) {
       if (!overAt) overAt = now;
       else if (now - overAt > 3000) finishGame();
