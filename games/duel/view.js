@@ -1,9 +1,9 @@
 // نبرد عناصر — نمای سه‌بعدی با Babylon.js. روی گوشی میزبان رندر می‌شه و به TV استریم می‌شه.
-// مبارزها: rig.js (بدن) با azar.js و frost.js. اگه فایل‌هاشون بار نشه، همون دو نفر از قطعه‌های ساده ساخته می‌شن
+// مبارزها: rig.js (بدن) با azar.js و frost.js و shadow.js. اگه فایل‌هاشون بار نشه، همه از قطعه‌های ساده ساخته می‌شن
 // (scripts/blender/build_fighters.py → models/fighters.json) روی یه اسکلت ساده با انیمیشن کدی. منطق بازی در sim.js ـه.
 
 import { frameCodeRects } from '/shared/rtc.js';
-import { moveData, GRAB } from './sim.js';
+import { CHARS, moveData, GRAB } from './sim.js';
 // صدای بازی هم از همین ماژول در دسترس میزبانه (host.js فقط view.js رو import می‌کنه)
 export { createAudio } from './audio.js';
 import { buildArena, ARENA_DIR } from './arena.js';
@@ -12,10 +12,11 @@ import { createIce } from './ice.js';
 import { clipLibrary, createFighters } from './rig.js';
 import { azarKind, loadAzar } from './azar.js';
 import { frostKind, loadFrost } from './frost.js';
+import { loadShadow, shadowKind } from './shadow.js';
 
 let loading = null;
 let MODELS = null;
-let BODIES = null;  // { azar, frost } مدل‌ها و حرکت‌ها؛ اگه بار نشدن، مدل قطعه‌ای ساده (fighters.json) جاشون میاد
+let BODIES = null;  // { azar, frost, shadow } مدل‌ها و حرکت‌ها؛ اگه بار نشدن، مدل قطعه‌ای ساده (fighters.json) جاشون میاد
 let ARENA = null;   // { meta, glb } میدان ساخته‌شده در Blender
 function loadScript(src) {
   return new Promise((res, rej) => {
@@ -28,7 +29,7 @@ function loadScript(src) {
 export function preload() {
   if (!loading) loading = (async () => {
     const models = fetch('/games/duel/assets/models/fighters.json').then((r) => r.json());
-    const bodies = Promise.all([loadAzar(), loadFrost()]).then(([azar, frost]) => { BODIES = { azar, frost }; }, (e) => { console.warn('fighters', e); });
+    const bodies = Promise.all([loadAzar(), loadFrost(), loadShadow()]).then(([azar, frost, shadow]) => { BODIES = { azar, frost, shadow }; }, (e) => { console.warn('fighters', e); });
     const arena = Promise.all([
       fetch(ARENA_DIR + 'arena.json').then((r) => r.json()),
       fetch(ARENA_DIR + 'arena.glb').then((r) => { if (!r.ok) throw new Error('arena.glb ' + r.status); return r.arrayBuffer(); }),
@@ -67,6 +68,12 @@ const LOOK = {
     suit: '#140c0b', armor: '#2c2524', armor2: '#7d1c11', trim: '#cf8f3e', glow: '#ff7a1a', ice: '#ff9a3a', cloth: '#8f1b10',
     rim: '#ff6a20', spec: { armor: 0.55, trim: 0.9, ice: 0.6 }, emis: { glow: 1, ice: 0.6 },
     aura: ['#fff0a0', '#ff5010'],
+  },
+  shadow: {
+    suit: '#08080a', armor: '#1b1c20', armor2: '#111216', trim: '#4a4c55', glow: '#a98bff', ice: '#5a4a8a', cloth: '#0d0d10',
+    rim: '#8a7ad0', spec: { armor: 0.7, trim: 0.8, ice: 0.6 }, emis: { glow: 1, ice: 0.3 },
+    aura: ['#4a3a80', '#141020'],
+    second: { cloth: '#34353b', armor2: '#2a2b30' },
   },
 };
 const PART_NODE = {
@@ -766,9 +773,10 @@ export function createView(canvas, opts = {}) {
   const ice = BODIES ? createIce(B, scene, fire) : null;
   const bodies = {};
   if (BODIES) {
-    const lib = clipLibrary([BODIES.azar, BODIES.frost]), o = { shadow: ARENA ? null : shadow, encase: ice.encase };
+    const lib = clipLibrary([BODIES.azar, BODIES.frost, BODIES.shadow]), o = { shadow: ARENA ? null : shadow, encase: ice.encase };
     bodies.ember = createFighters(B, scene, lib, BODIES.azar, azarKind(fire), o);
     bodies.frost = createFighters(B, scene, lib, BODIES.frost, frostKind(ice), o);
+    bodies.shadow = createFighters(B, scene, lib, BODIES.shadow, shadowKind(fire), o);
   }
   if (fire && arena) arena.reflect(fire.meshes);
 
@@ -854,6 +862,8 @@ export function createView(canvas, opts = {}) {
     heavy: { c1: C4(1, 1, 0.85), c2: C4(1, 0.25, 0.1), n: 50, size: 1.15, flash: new B.Color3(1, 0.6, 0.35), grav: -9 },
     heavyIce: { c1: C4(1, 1, 1), c2: C4(0.25, 0.65, 1), n: 50, size: 1.15, flash: new B.Color3(0.55, 0.85, 1), grav: -9 },
     fire: { c1: C4(1, 0.85, 0.3), c2: C4(1, 0.25, 0.02), n: 60, size: 0.6, flash: new B.Color3(1, 0.5, 0.1), grav: 3 },
+    hitShade: { c1: C4(0.5, 0.47, 0.62), c2: C4(0.2, 0.15, 0.36), n: 12, size: 0.01, flash: new B.Color3(0, 0, 0), grav: -9 },
+    heavyShade: { c1: C4(0.6, 0.56, 0.74), c2: C4(0.2, 0.14, 0.4), n: 22, size: 0.01, flash: new B.Color3(0, 0, 0), grav: -9 },
     block: { c1: C4(0.7, 0.9, 1), c2: C4(0.3, 0.5, 1), n: 18, size: 0.55, flash: new B.Color3(0.55, 0.75, 1), grav: -9 },
     shatter: { c1: C4(0.95, 1, 1), c2: C4(0.5, 0.85, 1), n: 70, size: 1.2, flash: new B.Color3(0.7, 0.95, 1), grav: -12 },
     flame: { c1: C4(1, 0.8, 0.25), c2: C4(1, 0.2, 0.02), n: 90, size: 0.7, flash: new B.Color3(1, 0.45, 0.08), grav: 6 },
@@ -1101,9 +1111,14 @@ export function createView(canvas, opts = {}) {
     if (maxN < lastFx) lastFx = 0;                 // بازی جدید شروع شده
     for (const f of s.fx) {
       if (f.n <= lastFx) continue;
-      const iceAtk = f.ch === 'frost';
+      const iceAtk = f.ch === 'frost', dark = f.ch === 'shadow';
+      if (fire && dark) {
+        if (f.k === 'vanish' || f.k === 'appear') fire.smoke(f.x, f.y, 1.05, f.k === 'vanish' ? 1 : 2);
+        else if (f.k === 'hit' || f.k === 'heavy' || f.k === 'slam') fire.smoke(f.x, f.k === 'slam' ? 0.25 : f.y, f.k === 'hit' ? 0.45 : f.k === 'heavy' ? 0.8 : 1.15);
+      }
+      if (fire && f.k === 'fade') fire.smoke(f.x, f.y, 0.5);
       if (fire && f.fire && (f.k === 'hit' || f.k === 'heavy')) fire.puff(f.x, f.y, f.k === 'heavy' ? 0.85 : 0.6);
-      if (ice) {
+      if (ice && !dark) {
         const dir = f.o === undefined ? Math.sign(f.x - s.p[iceAtk && s.p[0].ch === 'frost' ? 0 : 1].x) : 0;
         if (iceAtk && (f.k === 'hit' || f.k === 'heavy')) ice.hit(f.x, f.y, dir, f.k === 'heavy' ? 1 : 0.4);
         else if (f.k === 'chips') ice.hit(f.x, f.y, 0, 1.5);
@@ -1116,10 +1131,10 @@ export function createView(canvas, opts = {}) {
         }
       }
       switch (f.k) {
-        case 'hit': spawnBurst(f.fire ? 'fire' : iceAtk ? 'hitIce' : 'hit', f.x, f.y); break;
-        case 'heavy': spawnBurst(f.fire ? 'fire' : iceAtk ? 'heavyIce' : 'heavy', f.x, f.y); break;
+        case 'hit': spawnBurst(f.fire ? 'fire' : iceAtk ? 'hitIce' : dark ? 'hitShade' : 'hit', f.x, f.y); break;
+        case 'heavy': spawnBurst(f.fire ? 'fire' : iceAtk ? 'heavyIce' : dark ? 'heavyShade' : 'heavy', f.x, f.y); break;
         case 'block': spawnBurst('block', f.x, f.y); break;
-        case 'shatter': case 'freeze': case 'slam': spawnBurst('shatter', f.x, f.y); break;
+        case 'shatter': case 'freeze': case 'slam': spawnBurst(dark ? 'dust' : 'shatter', f.x, f.y); break;
         case 'chips': spawnBurst('hitIce', f.x, f.y); break;
         case 'text': showPop(f); break;
         case 'ult': {
@@ -1127,7 +1142,7 @@ export function createView(canvas, opts = {}) {
           ultHalo.position.set(f.x, 1.2, -0.3); ultHalo.setEnabled(true); ultLife = 40;
           break;
         }
-        case 'vanish': case 'appear': spawnBurst('flame', f.x, f.y); if (fire) fire.puff(f.x, f.y, 1); break;
+        case 'vanish': case 'appear': if (dark) break; spawnBurst('flame', f.x, f.y); if (fire) fire.puff(f.x, f.y, 1); break;
         case 'dust': spawnBurst('dust', f.x, 0.08); break;
       }
     }
@@ -1146,8 +1161,9 @@ export function createView(canvas, opts = {}) {
       if (ultLife <= 0) ultHalo.setEnabled(false);
     }
     // ---- پرتابه‌ها ----
-    const icy = (pr) => pr.k === 'iceshot';
-    const thrown = ice ? s.pr.filter((pr) => !icy(pr)) : s.pr;
+    const icy = (pr) => pr.k === 'iceshot', inky = (pr) => pr.k === 'bolt';
+    const thrown = ice ? s.pr.filter((pr) => !icy(pr) && !inky(pr)) : s.pr;
+    if (fire) for (const pr of s.pr) if (inky(pr)) fire.darkbolt(pr.x, pr.y, 0, pr.f, pr.a, 0.95, 1);
     if (ice) for (const pr of s.pr) if (icy(pr)) { ice.dart(pr.x, pr.y, 0, pr.f, 1.1, now * 14, 1.1); ice.chill(pr.x - pr.f * 0.2, pr.y, 0, 0.12, 12); }
     while (projs.length < thrown.length) projs.push(projVisual());
     projs.forEach((o, i) => {
@@ -1248,13 +1264,13 @@ export function createView(canvas, opts = {}) {
       }
       if (h.trailW > w) { if (!s.fz) h.trailW = Math.max(w, h.trailW - 0.005 * dtFrames); h.trail.width = Math.max(0.001, h.trailW); }
       else if (h.trailW < w) { h.trailW = w; h.trail.width = Math.max(0.001, w); }
-      const label = phones ? p.n : `${p.n}  ·  ${p.ch === 'ember' ? 'آتشبان' : 'یخ‌زاد'}`;
+      const label = phones ? p.n : `${p.n}  ·  ${CHARS[p.ch].name}`;
       if (h.shown.n !== label) { h.shown.n = label; h.name.text = label; h.name.color = p.c; }
       if (h.shown.s !== p.s) { h.shown.s = p.s; h.wins.forEach((e, k) => { e.background = k < p.s ? '#ffd166' : '#333344'; }); }
       const m = Math.round(p.m);
       if (h.shown.m !== m) {
         h.shown.m = m;
-        h.meter.isVisible = m >= 0;                // یخ‌زاد نوار قدرت نداره
+        h.meter.isVisible = m >= 0;                // یخ‌زاد و شبگرد نوار قدرت ندارن
         h.segs.forEach((sg, k) => {
           const v = clamp((m - k * 100) / 100, 0, 1);
           sg.sf.width = Math.max(0.001, v);
@@ -1292,24 +1308,28 @@ export function createView(canvas, opts = {}) {
     if (stop) return;
     const t0 = performance.now();
     const p = (ch, x, f) => ({ ch, x, y: 0, f, st: 'intro', t: 30, mv: null, hp: 100, m: 0, s: 0, cb: 0, fl: 0, n: '', c: '#fff' });
-    const snap = { ph: 'fight', pt: 0, p: [p('ember', -1, 1), p('frost', 1, -1)], pr: [], fx: [], tm: 90, sk: 0, zm: 0, msg: '', sub: '' };
+    // سه مبارز و دو جا: شبگرد نوبتی جای یخ‌زاد میاد
+    const ice2 = p('frost', 1, -1), dark2 = p('shadow', 1, -1);
+    const snap = { ph: 'fight', pt: 0, p: [p('ember', -1, 1), ice2], pr: [], fx: [], tm: 90, sk: 0, zm: 0, msg: '', sub: '' };
     // fl: رنگ پوشش لحظه‌ی ضربه هم شیدر خودش رو داره
-    const settle = async (limit) => {
+    const settle = async (limit, partner) => {
+      snap.p[1] = partner;
       // جلوه‌هایی که شیدر خودشون رو دارن هم گرم بشن: زنجیر، تیر یخ، پوسته‌ی یخ و خرده‌یخ
       const [e, f] = snap.p;
       const pose = (k) => {
         Object.assign(e, k === 1 ? { st: 'atk', mv: 'lash', t: 20 } : k === 2 ? { st: 'frozen', mv: null, t: 20, fr: 10 } : { st: 'intro', mv: null, t: 30 });
-        Object.assign(f, k === 1 ? { st: 'atk', mv: 'shot', t: 12 } : k === 2 ? { st: 'frozen', mv: null, t: 20, fr: 10 } : { st: 'intro', mv: null, t: 30 });
+        Object.assign(f, k === 1 ? { st: 'atk', mv: f === dark2 ? 'bolt' : 'shot', t: 12 } : k === 2 ? { st: 'frozen', mv: null, t: 20, fr: 10 } : { st: 'intro', mv: null, t: 30 });
         if (ice) ice.warm();
+        if (fire) fire.smoke(0, 1, 0.5, 1);
         e.fl = f.fl = k & 1; render(snap);
       };
       let n = 0;
       do { pose(n++ % 3); await wait(60); } while (!stop && performance.now() - t0 < limit && (n < 4 || !scene.isReady()));
       if (!stop) for (const k of [1, 2, 0]) pose(k);
     };
-    await settle(12000);
+    await settle(9000, dark2); await settle(14000, ice2);
     // شیدرهای کمترین کیفیت هم از قبل ساخته بشن تا اگه وسط مسابقه کیفیت کم شد، کسی غیب نشه
-    if (!stop && ARENA && quality > 0) { const q = quality; applyQuality(0); await settle(16000); if (!closed) applyQuality(q); }
+    if (!stop && ARENA && quality > 0) { const q = quality; applyQuality(0); await settle(16000, dark2); await settle(17000, ice2); if (!closed) applyQuality(q); }
     console.log('duel warm-up', Math.round(performance.now() - t0), 'ms');
   }
 

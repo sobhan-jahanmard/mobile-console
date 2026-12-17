@@ -94,7 +94,7 @@ test('pause, reconnect, resume and exit preserve control of the match', () => {
 
 test('selected characters persist across rounds, including mirror matches', () => {
   assert.deepEqual(game.characters.map(c => c.id), ROSTER);
-  for (const picks of [['ember', 'frost'], ['ember', 'ember'], ['frost', 'frost']]) {
+  for (const picks of [['ember', 'frost'], ['ember', 'ember'], ['frost', 'frost'], ['shadow', 'frost'], ['shadow', 'shadow']]) {
     const sim = createSim({ players: picks.map((ch, id) => ({ id, ch })) });
     for (let i = 0; i < 6000; i++) sim.step(1 / 60, {});
     assert.equal(sim.snapshot().rd, 2);

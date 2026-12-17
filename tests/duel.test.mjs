@@ -87,19 +87,20 @@ test('the blade rush stops after the hit and stays on its own side', () => {
 test('every move has a clip and the clip files are complete', async () => {
   const fs = await import('node:fs');
   const dir = new URL('../games/duel/', import.meta.url);
-  const anims = ['azar', 'frost'].map((n) => {
+  const anims = ['azar', 'frost', 'shadow'].map((n) => {
     const anim = JSON.parse(fs.readFileSync(new URL(`assets/models/${n}/${n}_anim.json`, dir), 'utf8'));
     const bytes = anim.tracks.s.offset + anim.frames * anim.tracks.s.nodes.length * 3 * 2;
     assert.equal(fs.statSync(new URL(`assets/models/${n}/${n}_anim.bin`, dir)).size, bytes);
     return anim.clips;
   });
   const clips = Object.assign({}, ...anims);
-  const src = ['rig.js', 'azar.js', 'frost.js'].map((f) => fs.readFileSync(new URL(f, dir), 'utf8')).join('\n');
-  const used = new Set([...src.matchAll(/'((?:mv|df|n|ar|ct|cs|sp|th|rx|ul|fr)\d\d[a-z]?_[a-z_]+)'/g)].map((m) => m[1]).filter((n) => n !== 'sp04_hearth_'));
+  const src = ['rig.js', 'azar.js', 'frost.js', 'shadow.js'].map((f) => fs.readFileSync(new URL(f, dir), 'utf8')).join('\n');
+  const used = new Set([...src.matchAll(/'((?:mv|df|n|ar|ct|cs|sp|th|rx|ul|fr|sh)\d\d[a-z]?_[a-z_]+)'/g)].map((m) => m[1]).filter((n) => n !== 'sp04_hearth_'));
   assert.ok(used.size > 45);
   for (const n of used) assert.ok(clips[n], `missing clip ${n}`);
-  for (const n of Object.keys(anims[1])) assert.ok(used.has(n), `clip ${n} is never shown`);
+  for (const n of [...Object.keys(anims[1]), ...Object.keys(anims[2])]) assert.ok(used.has(n), `clip ${n} is never shown`);
   for (const f of ['frost.glb', 'frost_light.jpg', 'ice.jpg', 'mist.jpg', 'cold.jpg', 'cold.json']) assert.ok(fs.existsSync(new URL('assets/models/frost/' + f, dir)), f);
+  for (const f of ['shadow.glb', 'shadow_grey.jpg']) assert.ok(fs.existsSync(new URL('assets/models/shadow/' + f, dir)), f);
   for (const f of ['azar.glb', 'fire.json', 'fire_torch.jpg', 'fire_line.jpg', 'fire_jet.jpg']) assert.ok(fs.existsSync(new URL('assets/models/azar/' + f, dir)), f);
 });
 
@@ -211,6 +212,7 @@ test('the grab of the fire fighter takes about three seconds, ends face down, an
 test('the second player gets the second outfit only when both picked the same fighter', () => {
   assert.deepEqual(fight('ember', 'ember').snapshot().p.map(p => p.sk || 0), [0, 1]);
   assert.deepEqual(fight('frost', 'frost').snapshot().p.map(p => p.sk || 0), [0, 1]);
+  assert.deepEqual(fight('shadow', 'shadow').snapshot().p.map(p => p.sk || 0), [0, 1]);
   assert.deepEqual(fight('ember', 'frost').snapshot().p.map(p => p.sk || 0), [0, 0]);
 });
 
@@ -341,4 +343,49 @@ test('ice fighter: jump is 4 frames of take-off, 1.2 m high, one attack per jump
   }
   assert.ok(top > 1.1 && top < 1.3, 'top ' + top); assert.ok(air > 32 && air < 40, 'air ' + air);
   assert.equal(moves[0], 'akick');
+});
+
+// ---------------- شبگرد ----------------
+const BOLT = ICE, STRIKE = SLIDE;
+const darkFight = (gap = 0.9, foe = 'ember') => near(fight('shadow', foe), gap);
+
+test('shadow fighter: every button gives its own move, and only those', () => {
+  const cases = [[P1, 'jab'], [P2, 'straight'], [K1, 'lowkick'], [K2, 'round'], [btn(D, BTN.BP), 'upper'], [btn(D, BTN.BK), 'sweep'], [btn(N, BTN.THROW), 'throw'], [BOLT, 'bolt'], [STRIKE, 'strike'],
+    [btn(D, BTN.FP), null], [btn(N, L1 | BTN.THROW), null]];
+  for (const [inp, want] of cases) assert.deepEqual(run(darkFight(3), [[{ ...inp, b: 0 }, 5], [inp, 2], [N, 60]]), want ? [want] : [], want || 'nothing');
+  assert.equal(darkFight().snapshot().p[0].m, -1, 'no power bar');
+});
+
+test('shadow bolt: one in the air, no freeze, a guard stops it, and it opens a combo', () => {
+  let sim = darkFight(3), most = 0;
+  for (let i = 0; i < 160; i++) { sim.step(1 / 60, { a: i % 4 < 2 ? BOLT : N }); const s = sim.snapshot(); most = Math.max(most, s.pr.length); assert.notEqual(s.p[1].st, 'frozen'); }
+  assert.equal(most, 1);
+  sim = darkFight(3); run(sim, [[BOLT, 2], [N, 60]]); assert.equal(lost(sim), 5);
+  sim = darkFight(3); run(sim, [[BOLT, 2], [N, 60]], GUARD); assert.equal(lost(sim), 0);
+  sim = darkFight(1.1);
+  assert.deepEqual(run(sim, [[BOLT, 2], [N, 22], [P2, 2], [N, 18], [K2, 2], [N, 40]]), ['bolt', 'straight', 'round']);
+  assert.equal(lost(sim), 13.6);
+});
+
+test('shadow strike: he is gone for a moment, comes out behind and launches', () => {
+  const sim = darkFight(2.4), x0 = sim.snapshot().p[0].x, fx = [];
+  run(sim, [[STRIKE, 2]]);
+  for (let i = 0; i < 40; i++) { sim.step(1 / 60, {}); fx.push(...sim.snapshot().fx.map((f) => f.k)); }
+  const [a, b] = sim.snapshot().p;
+  assert.ok(x0 < b.x && a.x > b.x, `a=${a.x} b=${b.x}`);
+  assert.ok(fx.includes('vanish') && fx.includes('appear'));
+  assert.equal(b.st, 'fly'); assert.equal(lost(sim), 9);
+});
+
+test('shadow strike: the guard still works, a far opponent is out of reach, and at the wall he stays in front', () => {
+  let sim = darkFight(2.4); run(sim, [[STRIKE, 2], [N, 30]], GUARD);
+  assert.equal(lost(sim), 0);
+  sim = fight('shadow', 'ember'); apart(sim, 6); const far = sim.snapshot().p[0].x;
+  run(sim, [[STRIKE, 2], [N, 50]]);
+  assert.ok(Math.abs(sim.snapshot().p[0].x - far) < 1 && lost(sim) === 0);
+  sim = darkFight(1.6);
+  for (let i = 0; i < 500; i++) sim.step(1 / 60, { a: F, b: F.x > 0 ? { x: 1, y: 0, b: 0 } : N });
+  near(sim, 1.6); run(sim, [[STRIKE, 2], [N, 40]]);
+  const [a, b] = sim.snapshot().p;
+  assert.ok(Number.isFinite(a.x) && Math.abs(a.x - b.x) > 0.3);
 });

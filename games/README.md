@@ -9,15 +9,16 @@ games/
     manifest.json       name, players, colors, fighters and their menu pictures
     sim.js              rules and moves: 60 steps a second, no graphics, runs in tests
     view.js             Babylon.js scene, camera, HUD, effects
-    rig.js              body shared by both fighters: skeleton, clips, outfits, frozen shell
+    rig.js              body shared by all fighters: skeleton, clips, outfits, frozen shell
     azar.js  fire.js    the fire fighter and all flames
     frost.js  ice.js    the ice fighter and all ice
+    shadow.js  cape.js  the shadow fighter (his smoke is in fire.js) and his floating cape
     arena.js            the temple courtyard
     audio.js            sound effects, announcer, music
     assets/
       audio/            mp3 files and CREDITS.md
       images/           full-body menu pictures
-      models/           arena/, azar/, frost/, fighters.json
+      models/           arena/, azar/, frost/, shadow/, fighters.json
 ```
 
 ## Adding a game

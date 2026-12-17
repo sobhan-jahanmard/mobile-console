@@ -31,6 +31,14 @@ Everything is built headless in Blender 5.2 (no GUI). The outputs are committed 
 - `fr31_throw_pair` and `fr32_thrown` are timed by `SLAM` in `sim.js`.
 - Balance: `node scripts/duel-balance.mjs` lets two equal bots play both fighters; keep the ice fighter near 50%.
 
+## Shadow fighter
+
+- The shadow ninja `shadow` is Azar's body and skeleton without sword, chain and hair, made in `art/shadow/` (not committed). Steps: `build_shadow.py` (model, both outfits) → `build_moves.py -- pack` (15 clips from `moves_shadow.py`) → `pack_shadow.py` with Blender's python, which writes `games/duel/assets/models/shadow/`. `sheet_shadow.py` draws a pose sheet, `concept1.py` the approved picture, `portrait_shadow.py` the menu pictures.
+- Look (`shadow_look.py`): two blacks, matt cloth and graphite. The second outfit swaps them. Only the eyes, the clasp and the belt stone glow.
+- The cape has no bones and no clips. `games/duel/cape.js` simulates a 9 × 13 cloth at 60 steps a second, sewn to `spine_03` (`SEAM`, measured by `cape_anchor.py`), kept out of the body by eight capsules and drawn as a smooth 25 × 37 surface. A teleport or a long jump hangs it up again; a frozen fighter freezes it.
+- His smoke has no pictures of its own: the books `shade`, `shadeBall` and `shadeBurst` in `fire.js` draw the vapour and fire flipbooks with a dark shader. Keep it black; violet is only a thin edge.
+- He is thrown with `fr32_thrown` and throws with `sh31_throw_pair`, timed by `SLAM` in `sim.js`.
+
 ## Simple parts
 
 - If the files of either fighter fail to load, both are drawn from simple parts.

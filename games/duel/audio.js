@@ -147,14 +147,18 @@ export function createAudio({ monitor = false } = {}) {
         if (e.ult) { play('ult_impact', { vol: 1.1, jitter: 0 }); break; }
         if (e.ice) play('ice_shatter', { vol: 0.9 });
         if (e.fire) play('fire_impact', { vol: 0.85 });
+        if (e.dark) play('whoosh_heavy', { vol: 0.8, rate: 0.5 });
         play(e.heavy ? 'hit_heavy' : 'hit_light', { vol: p, rate: e.heavy ? 0.92 : 1.05 });
         break;
       }
       case 'block': play('block', { vol: 0.75 }); break;
-      case 'cast': play(e.ch === 'frost' ? 'ice_cast' : 'fire_cast', { vol: e.ex ? 1 : 0.85, rate: e.ex ? 0.9 : 1 }); break;
+      case 'cast':
+        if (e.ch === 'shadow') { play('whoosh_heavy', { vol: 0.8, rate: 0.55 }); play('ult_charge', { vol: 0.35, rate: 1.7 }); break; }      // صدای بم و کشیده
+        play(e.ch === 'frost' ? 'ice_cast' : 'fire_cast', { vol: e.ex ? 1 : 0.85, rate: e.ex ? 0.9 : 1 }); break;
       case 'grab': play('throw_grab', { vol: 1 }); break;
-      case 'tele': play('fire_whoosh', { vol: 0.9, rate: 0.85 }); break;
-      case 'appear': play('fire_whoosh', { vol: 0.9, rate: 1.15 }); break;
+      case 'tele': case 'appear':
+        if (e.ch === 'shadow') { play('whoosh_heavy', { vol: 0.9, rate: e.type === 'tele' ? 0.6 : 1.1 }); break; }
+        play('fire_whoosh', { vol: 0.9, rate: e.type === 'tele' ? 0.85 : 1.15 }); break;
       case 'ult': play('ult_charge', { vol: 1, jitter: 0 }); break;
       case 'jump': play('jump', { vol: 0.45 }); break;
       case 'land': play('land', { vol: 0.5 }); break;

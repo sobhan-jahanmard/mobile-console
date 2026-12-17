@@ -4,7 +4,7 @@
 //
 // هر تصویر فقط مقدار نور شعله رو داره (ریشه‌ی دوم)؛ رنگ داخل شیدر ساخته می‌شه: نازک = سرخ، ضخیم = نارنجی، مغز = زرد.
 
-export const AZAR_DIR = '/games/duel/assets/models/azar/', FROST_DIR = '/games/duel/assets/models/frost/';
+export const AZAR_DIR = '/games/duel/assets/models/azar/', FROST_DIR = '/games/duel/assets/models/frost/', SHADOW_DIR = '/games/duel/assets/models/shadow/';
 
 const VS = `precision highp float;
 attribute vec3 position; attribute vec2 uv; attribute vec3 fire;
@@ -13,7 +13,7 @@ void main() { q = uv; f = fire; gl_Position = viewProjection * vec4(position, 1.
 // lin: با پس‌پردازش، صحنه خطیه و tone mapping بعداً انجام می‌شه؛ بدونش رنگ نهایی همین‌جا نوشته می‌شه
 const READ = `precision highp float;
 varying vec2 q; varying vec3 f;
-uniform sampler2D book; uniform vec4 grid; uniform float lin; uniform float gain;
+uniform sampler2D book; uniform vec4 grid; uniform float lin; uniform float gain; uniform float glow;
 vec3 cell(float n) {
   n = mod(n, grid.z);
   float c = mod(n, grid.x), r = floor((n + .01) / grid.x);
@@ -38,6 +38,15 @@ const COLD_FS = READ + `
   gl_FragColor = vec4(col * a, a * .82);
 }`;
 
+// دود سیاه شبگرد: همون فریم‌های بخار و آتش، ولی نور نمی‌ده؛ پشتش رو می‌پوشونه و فقط لبه‌ی نازکش کمی بنفشه
+const SHADE_FS = READ + `
+  float a = 1. - exp(-s * s * grid.w * gain * f.y);
+  float rim = a * (1. - a) * (1. - a) * 4.;
+  vec3 col = vec3(.0042, .0040, .0046) * (.5 + 1.6 * t.g) * a + vec3(.034, .027, .052) * rim * glow;
+  if (lin < .5) col = pow(col, vec3(.4545)) * .55;
+  gl_FragColor = vec4(col, a * .93);
+}`;
+
 const SEG = 6;                                     // هر شعله ۶ تکه، تا نوکش بتونه خم بشه
 // back: ریشه‌ی شعله در تصویر (سهم از پایین؛ برای آتش‌های خوابیده از چپ) · side: وسط آتش‌های خوابیده · gain: روشنایی
 const BOOKS = {
@@ -48,7 +57,11 @@ const BOOKS = {
   jet: { cap: 4, gain: 0.7, back: 0.075, side: 0.46 },     // کف دست
   pillar: { cap: 8, gain: 0.44, back: 0.035 },     // ستون زیر پا
   burst: { cap: 8, gain: 0.26, back: 0.45 },        // انفجار لحظه‌ی ضربه (یک‌بار پخش می‌شه)
-  cold: { cap: 20, gain: 1.5, back: 0.165, cold: true },      // بخار سرد دست‌های یخ‌زاد
+  cold: { cap: 20, gain: 1.5, back: 0.165, ink: 'azcold', img: FROST_DIR + 'cold.jpg' },      // بخار سرد دست‌های یخ‌زاد
+  // دود شبگرد عکس تازه نداره: از همون فریم‌ها با رنگ دیگه کشیده می‌شه
+  shade: { cap: 72, gain: 4.2, back: 0.165, ink: 'azshade', of: 'cold', img: FROST_DIR + 'cold.jpg', glow: 0.35 },
+  shadeBall: { cap: 10, gain: 0.5, back: 0.8, side: 0.5, ink: 'azshade', of: 'ball', glow: 2.6 },
+  shadeBurst: { cap: 14, gain: 0.2, back: 0.45, ink: 'azshade', of: 'burst', glow: 0.25 },
 };
 const FPS = 30;
 
@@ -73,17 +86,16 @@ export function radialTexture(B, scene, name, size, stops, mipmaps = false) {
 }
 
 export function createFire(B, scene, meta) {
-  B.Effect.ShadersStore.azfireVertexShader = VS;
-  B.Effect.ShadersStore.azfireFragmentShader = FS; B.Effect.ShadersStore.azcoldVertexShader = VS; B.Effect.ShadersStore.azcoldFragmentShader = COLD_FS;
+  for (const [n, fs] of [['azfire', FS], ['azcold', COLD_FS], ['azshade', SHADE_FS]]) { B.Effect.ShadersStore[n + 'VertexShader'] = VS; B.Effect.ShadersStore[n + 'FragmentShader'] = fs; }
   const engine = scene.getEngine();
   const books = {};
   for (const name in BOOKS) {
-    const m = meta[name], K = BOOKS[name], cap = K.cap, across = K.side !== undefined, nv = cap * (SEG + 1) * 2;
-    const mat = new B.ShaderMaterial('azfire_' + name, scene, { vertex: K.cold ? 'azcold' : 'azfire', fragment: K.cold ? 'azcold' : 'azfire' },
-      { attributes: ['position', 'uv', 'fire'], uniforms: ['viewProjection', 'grid', 'lin', 'gain'], samplers: ['book'], needAlphaBlending: true });
-    mat.setTexture('book', new B.Texture(K.cold ? FROST_DIR + 'cold.jpg' : AZAR_DIR + `fire_${name}.jpg`, scene, false, true, B.Texture.TRILINEAR_SAMPLINGMODE));
+    const K = BOOKS[name], m = meta[K.of || name], ink = K.ink || 'azfire', cap = K.cap, across = K.side !== undefined, nv = cap * (SEG + 1) * 2;
+    const mat = new B.ShaderMaterial('azfire_' + name, scene, { vertex: ink, fragment: ink },
+      { attributes: ['position', 'uv', 'fire'], uniforms: ['viewProjection', 'grid', 'lin', 'gain', 'glow'], samplers: ['book'], needAlphaBlending: true });
+    mat.setTexture('book', new B.Texture(K.img || AZAR_DIR + `fire_${K.of || name}.jpg`, scene, false, true, B.Texture.TRILINEAR_SAMPLINGMODE));
     mat.setVector4('grid', new B.Vector4(m.cols, m.rows, m.frames, m.top));
-    mat.setFloat('lin', 0); mat.setFloat('gain', K.gain);
+    mat.setFloat('lin', 0); mat.setFloat('gain', K.gain); mat.setFloat('glow', K.glow || 0);
     mat.backFaceCulling = false; mat.disableDepthWrite = true; mat.alphaMode = B.Constants.ALPHA_PREMULTIPLIED;
     const mesh = new B.Mesh('flame_' + name, scene);
     const P = new Float32Array(nv * 3), U = new Float32Array(nv * 2), F = new Float32Array(nv * 3), idx = [];
@@ -129,7 +141,7 @@ export function createFire(B, scene, meta) {
   ps.startDirectionFunction = (w, out) => out.set((Math.random() - 0.5) * 0.7, 0.5 + Math.random() * 1.1, (Math.random() - 0.5) * 0.7);
   ps.start();
 
-  const puffs = [];
+  const puffs = [], veils = [];
   let ex = 0, ey = 0, ez = 0, time = 0;
 
   // یک شعله: پایه p، جهت u (واحد)، بلندی H، کشیدگی نوک d، فریم، شدت. along: محور ثابت عرض (لبه‌ی شمشیر)
@@ -161,9 +173,9 @@ export function createFire(B, scene, meta) {
   const flicker = () => 0.82 + 0.12 * Math.sin(time * 23) + 0.09 * Math.sin(time * 37 + 1) + 0.06 * Math.sin(time * 61);
   const spark = (x, y, z, r) => { hot.push(x, y, z, r); };
   // قوی‌ترین منبع هر چراغ در این فریم برنده است
-  // cold: نور آبی یخ
-  const WARM = new B.Color3(1, 0.42, 0.1), COLD = new B.Color3(0.28, 0.62, 1);
-  const lamp = (i, x, y, z, k, cold) => { const L = lamps[i]; if (k > L.want) { L.want = k; L.x = x; L.y = y; L.z = z; L.l.diffuse = L.l.specular = cold ? COLD : WARM; } };
+  // cold: نور آبی یخ · 'violet': تیر سایه
+  const WARM = new B.Color3(1, 0.42, 0.1), COLD = new B.Color3(0.28, 0.62, 1), VIOLET = new B.Color3(0.42, 0.18, 1);
+  const lamp = (i, x, y, z, k, cold) => { const L = lamps[i]; if (k > L.want) { L.want = k; L.x = x; L.y = y; L.z = z; L.l.diffuse = L.l.specular = cold === 'violet' ? VIOLET : cold ? COLD : WARM; } };
 
   return {
     flame, flicker, spark, lamp,
@@ -172,6 +184,17 @@ export function createFire(B, scene, meta) {
     eye(out) { out.x = ex; out.y = ey; out.z = ez; return out; },
     // انفجار شعله موقع ضربه
     puff(x, y, size) { puffs.push({ x, y, size, t: 0, seed: Math.random() * 60 }); if (puffs.length > 4) puffs.shift(); },
+    // دود سیاه: ضربه (کوچیک) یا غیب و ظاهر شدن (tall 1: ستون دود از زمین · 2: همون، ولی بیشترش پشت بدن تا خودش دیده بشه)
+    smoke(x, y, size, tall) { veils.push({ x, y, size, tall, t: 0, seed: Math.random() * 60 }); if (veils.length > 5) veils.shift(); },
+    // تیر سایه: هسته‌ی سیاه با لبه‌ی بنفش و دنباله‌ی دود
+    darkbolt(x, y, z, dir, age, size, power) {
+      const T = time * FPS * 1.4, wob = Math.sin(age * 0.4) * 0.02;
+      flame('shadeBall', x + dir * 0.05, y + wob, z + 0.04, dir, 0, 0, 1.75 * size, 0, 0, 0, T + 13, 0.8 * power, dir < 0);
+      flame('shadeBall', x + dir * 0.07, y, z - 0.05, dir, 0, 0, 1.35 * size, 0, 0, 0, T, 1.25 * power, dir < 0);
+      flame('shadeBall', x + dir * 0.03, y - wob, z - 0.09, -dir, 0, 0, 0.6 * size, 0, 0, 0, T + 7, 1.1 * power, dir > 0);
+      for (let i = 0; i < 3; i++) flame('shade', x - dir * (0.1 + i * 0.16), y + Math.sin(age * 0.5 + i * 2) * 0.05, -0.12 + i * 0.06, -dir, 0.12 * (i - 1), 0, 1.3 * size, 0, 0.06, 0, T + i * 21, 1.2 * power, i & 1);
+      lamp(1, x, y + 0.1, z - 0.4, 1.1 * power * size, 'violet');
+    },
     // گوی آتش: سر گرد و دنباله‌ی کشیده؛ دو لایه با فریم‌های جدا تا حجم داشته باشه
     fireball(x, y, dir, big, age) {
       const T = time * FPS * 1.5, s = big ? 1.5 : 1.15, wob = Math.sin(age * 0.35) * 0.03;
@@ -195,6 +218,23 @@ export function createFire(B, scene, meta) {
         flame('burst', p.x + Math.sin(p.seed) * 0.12, p.y + 0.1, -0.2, Math.sin(a + 2), Math.cos(a + 2), 0, p.size * 1.25, 0, 0, 0, Math.max(0, fr - 2), 0.7, p.seed < 30);
         spark(p.x, p.y, -0.2, 0.2); spark(p.x, p.y, -0.2, 0.35);
         lamp(1, p.x, p.y, -0.6, 8 * (1 - k) * p.size);
+      }
+      for (let i = veils.length - 1; i >= 0; i--) {
+        const p = veils[i], life = p.tall ? 34 : 22; p.t += dt * 60;
+        if (p.t > life) { veils.splice(i, 1); continue; }
+        const k = p.t / life, out = (1 - k) * (1 - k), fr = Math.min(meta.burst.frames - 1.01, 4 + p.t * (p.tall ? 0.45 : 0.6));
+        for (let j = 0; j < (p.tall ? 3 : 1); j++) {
+          const a = p.seed * 7 + j * 2.1;
+          flame('shadeBurst', p.x + Math.sin(a) * 0.1 * p.size, p.y + (p.tall ? (j - 1) * 0.45 : 0), p.tall === 2 ? 0.24 : j & 1 ? -0.3 : -0.16, Math.sin(a), Math.cos(a), 0, p.size * (1.7 - j * 0.15), 0, 0.15 * k, 0, Math.max(0, fr - j), (1.5 - k) * Math.min(1, out * 2.2), j & 1);
+        }
+        // رشته‌های دود: دور ضربه به همه طرف، و برای غیب شدن از زمین تا بالای سر
+        const open = 1 - (1 - k) * (1 - k) * (1 - k);
+        for (let j = 0; j < (p.tall ? 12 : 7); j++) {
+          const a = p.seed * 3 + j * 2.4, T = p.seed + p.t * 1.1 + j * 17, z = (p.tall === 2 ? j % 4 === 1 : j % 3) ? -0.3 + (j % 2) * 0.08 : 0.2;
+          if (p.tall) { const u = ((j * 5) % 12) / 12, w = Math.sin(a) * (0.16 + 0.3 * open); flame('shade', p.x + w, Math.max(0.02, p.y - 0.95 + u * 1.25 + 0.3 * open), z, w * 0.9, 1, 0, 1.15 + 0.6 * k, w * 0.3, 0.1, 0, T, 1.5 * Math.min(1, out * 1.6), j & 1); }
+          else flame('shade', p.x + Math.cos(a) * 0.22 * open * p.size, p.y + Math.sin(a) * 0.22 * open * p.size, z, Math.cos(a), Math.sin(a) + 0.15, 0, p.size * (0.7 + 0.8 * open), 0, 0.12 * k, 0, T, 1.4 * out, j & 1);
+        }
+        lamp(1, p.x, p.y, -0.6, 1.2 * out * p.size, 'violet');
       }
     },
     end() {
