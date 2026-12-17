@@ -35,7 +35,7 @@
 }
 .c-menu #view .catalog small { display:none; }
 .c-menu #view .en { color:var(--lime); font-size:calc(var(--u)*13); }
-.c-menu #view .choices { display:grid; gap:calc(var(--u)*8); margin-top:calc(var(--u)*14); }
+.c-menu #view .choices { display:grid; gap:calc(var(--u)*7); margin-top:calc(var(--u)*10); }
 .c-menu #view .choices div {
   height:calc(var(--u)*46); padding:0 calc(var(--u)*18); display:flex; align-items:center; justify-content:space-between;
   border:1.5px solid #ffffff5c; border-radius:calc(var(--u)*13); font-size:calc(var(--u)*16); font-weight:700;

@@ -23,6 +23,11 @@
   position:absolute; left:50%; transform:translateX(-50%); top:var(--top); line-height:44px; white-space:nowrap;
   direction:ltr; font:600 14px/44px ui-monospace,monospace; color:#dfe4ec; pointer-events:none;
 }
+.c-menu #tvAddress {
+  position:absolute; left:50%; transform:translateX(-50%); top:max(calc(var(--u)*4),var(--safe-top)); white-space:nowrap; z-index:1;
+  font-size:12px; line-height:1.5; color:#98a3b3; pointer-events:none;
+}
+.c-menu #tvAddress bdi { font:600 12px ui-monospace,monospace; color:#dfe4ec; }
 
 /* ---------- چهارجهته ---------- */
 .c-menu .cross {

@@ -30,6 +30,7 @@ export function mount(root, { host = false, navigate, rename, toggleStats }) {
     </header>
     <div class="center" hidden><strong id="title"></strong><span id="note"></span></div>
     <div id="address"></div>
+    <div id="tvAddress" hidden>تلویزیون <bdi dir="ltr"></bdi></div>
     <div id="help" hidden></div>
     <div id="edit" hidden>
       <form><label for="newName">نام بازیکن</label>
@@ -136,6 +137,9 @@ export function mount(root, { host = false, navigate, rename, toggleStats }) {
     $('name').textContent = me.name;
     $('number').textContent = 'P' + me.number;
     $('address').textContent = phones && watching && !host ? 'تماشاچی' : '';
+    // نشانی‌ای که مرورگر تلویزیون باید باز کنه؛ در توقف جاش مال لیست حرکاته
+    $('tvAddress').hidden = !host || !s.joinUrl || !!help;
+    $('tvAddress').lastElementChild.textContent = s.joinUrl.replace('http://', '') + 'tv';
     $('action').textContent = s.screen === 'ready' ? 'آماده' : 'تأیید';
     $('title').textContent = s.soundWait ? 'صدای تلویزیون خاموش است' : watching ? 'تماشاچی' : title(s);
     $('note').textContent = s.soundWait ? 'دکمه‌ی OK ریموت تلویزیون را بزن تا بازی ادامه پیدا کند' : watching ? 'این دور را روی تلویزیون ببین' : '';
