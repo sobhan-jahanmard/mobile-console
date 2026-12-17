@@ -13,15 +13,23 @@ Everything is built headless in Blender 5.2 (no GUI). The outputs are committed 
 
 - **Azar** (the fire fighter `ember`, since 0.9.0): model, 98-bone skeleton, 99 moves and simulated fire made in `art/azar/` (not committed, only on the main PC). Steps: `build8.py` on `azar4_hoodie.blend` (model) → `build_anims8.py` (moves from `moves8.py`; the scene must run at 60 fps) → `build_phone8.py` + `pack_glb.py` (`phone/azar.glb` and both cloth textures) → `fire8.sh` (about 25 min, writes `fire/v8/`) + `fire_book8.py` (fire flipbooks); then `<blender>/5.2/python/bin/python art/azar/pack_game.py` writes `games/duel/assets/models/azar/`:
   - `azar.glb` (textures, no animation), `azar_red.jpg` (second outfit, same layout as the body texture), `azar_anim.bin` + `.json` (every move as int16 frames, 30 per second) and the fire flipbooks `fire_*.jpg` + `fire.json`.
-  - `games/duel/azar.js` picks a clip for each `sim.js` state (`ATK` maps moves to clips), stretches it so the clip's hit frame falls on the move's active frames, drops the clip's root motion (the simulation moves the fighters) and blends between clips.
+  - `games/duel/rig.js` (both fighters) picks a clip for each `sim.js` state, stretches it so the clip's hit frame falls on the move's active frames, drops the clip's root motion (the simulation moves the fighters) and blends between clips. `azar.js` has his move-to-clip map (`ATK`) and his fire.
   - `games/duel/fire.js` draws all flames of the scene, one draw call per flipbook (torch, blade, ball, bowl, jet, pillar, burst), and drives two point lights and the embers.
   - `createView().ready` resolves after both fighters and every shader are warmed up; the host waits for it on the loading screen (20 s at most).
-  - Strikes at point-blank range: both fighters are drawn slightly further back so hands and feet stop on the opponent instead of inside them (`shift` in `azar.js` and `view.js`). The simulation does not change.
+  - Strikes at point-blank range: both fighters are drawn slightly further back so hands and feet stop on the opponent instead of inside them (`shift` in `rig.js` and `view.js`). The simulation does not change.
   - After changing only poses in `mv_*.py`: run `audit8.py` on `azar8.blend` (lists legs twisted the wrong way and arms going through the sword on the back), then `rebake8.py` on `azar8_phone.blend` and `pack_game.py`. Run `build_anims8.py` too, so `azar8.blend` stays the same.
   - The grab is timed by `GRAB` in `sim.js`; both fighters follow the same frame counter.
-  - Menu pictures (`games/duel/assets/images/`, full body, transparent): `portrait8.py` for Azar, `frost_portrait.js` for the ice fighter, both in `art/azar/`.
-  - If the files fail to load, the fighter is drawn from simple parts (`fighters.json`), like the ice fighter.
+  - Menu pictures (`games/duel/assets/images/`, full body, transparent): `art/azar/portrait8.py` and `art/frost/portrait_frost.py`.
 
-## Ice fighter and simple parts
+## Ice fighter
 
-- `scripts/blender/build_fighters.py` writes `games/duel/assets/models/fighters.json`: the body parts of the ice fighter, and a simple fire fighter used only when Azar cannot load.
+- The ice fighter `frost` is Azar's body and skeleton without sword and chain, made in `art/frost/` (not committed, only on the main PC). It reads `art/azar/azar8.blend` and never changes it. Steps: `build_frost.py` (model, both outfits) → `build_moves.py -- pack` (17 clips from `moves_frost.py`, one clip frame = one `sim.js` frame) → `ice_tex.py` (`ice.jpg`: cracks, clouds and height in R, G, B; `mist.jpg`) → `pack_frost.py` with Blender's python, which writes `games/duel/assets/models/frost/`. `sheet_frost.py` draws a pose sheet, `concept1.py` the approved picture.
+- He has clips only for his own moves (`fr..`). Walking, guarding, reactions and falls come from Azar's clips: `clipLibrary` in `rig.js` joins both files.
+- `games/duel/ice.js` draws all ice with one shader: the arena's env probe refracted through and reflected on flat facets, cracks read at three depths, and no tone mapping on the lowest quality level (`lin`). It covers the hand crystals, the projectile, the shell and crystals of a frozen opponent (`encase`), splinters and ground spikes (one draw call), ice on the floor, mist and snow dust.
+- `fr31_throw_pair` and `fr32_thrown` are timed by `SLAM` in `sim.js`.
+- Balance: `node scripts/duel-balance.mjs` lets two equal bots play both fighters; keep the ice fighter near 50%.
+
+## Simple parts
+
+- If the files of either fighter fail to load, both are drawn from simple parts.
+- `scripts/blender/build_fighters.py` writes `games/duel/assets/models/fighters.json`: simple versions of both fighters, used only then.

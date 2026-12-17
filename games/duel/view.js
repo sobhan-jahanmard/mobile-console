@@ -1,6 +1,6 @@
 // نبرد عناصر — نمای سه‌بعدی با Babylon.js. روی گوشی میزبان رندر می‌شه و به TV استریم می‌شه.
-// قطعه‌های زره کاراکترها در Blender ساخته شدن (scripts/blender/build_fighters.py → models/fighters.json)
-// و روی یه اسکلت ساده با انیمیشن کدی (ژست + IK پا) سوار می‌شن. منطق بازی در sim.js ـه.
+// مبارزها: rig.js (بدن) با azar.js و frost.js. اگه فایل‌هاشون بار نشه، همون دو نفر از قطعه‌های ساده ساخته می‌شن
+// (scripts/blender/build_fighters.py → models/fighters.json) روی یه اسکلت ساده با انیمیشن کدی. منطق بازی در sim.js ـه.
 
 import { frameCodeRects } from '/shared/rtc.js';
 import { moveData, GRAB } from './sim.js';
@@ -8,11 +8,14 @@ import { moveData, GRAB } from './sim.js';
 export { createAudio } from './audio.js';
 import { buildArena, ARENA_DIR } from './arena.js';
 import { createFire, radialTexture } from './fire.js';
-import { loadAzar, createAzarFactory } from './azar.js';
+import { createIce } from './ice.js';
+import { clipLibrary, createFighters } from './rig.js';
+import { azarKind, loadAzar } from './azar.js';
+import { frostKind, loadFrost } from './frost.js';
 
 let loading = null;
 let MODELS = null;
-let AZAR = null;    // مدل و حرکت‌های آتشبان (azar.js)؛ اگه بار نشد، مدل قطعه‌ای ساده (fighters.json) جاش میاد
+let BODIES = null;  // { azar, frost } مدل‌ها و حرکت‌ها؛ اگه بار نشدن، مدل قطعه‌ای ساده (fighters.json) جاشون میاد
 let ARENA = null;   // { meta, glb } میدان ساخته‌شده در Blender
 function loadScript(src) {
   return new Promise((res, rej) => {
@@ -25,7 +28,7 @@ function loadScript(src) {
 export function preload() {
   if (!loading) loading = (async () => {
     const models = fetch('/games/duel/assets/models/fighters.json').then((r) => r.json());
-    const azar = loadAzar().then((d) => { AZAR = d; }, (e) => { console.warn('azar', e); });
+    const bodies = Promise.all([loadAzar(), loadFrost()]).then(([azar, frost]) => { BODIES = { azar, frost }; }, (e) => { console.warn('fighters', e); });
     const arena = Promise.all([
       fetch(ARENA_DIR + 'arena.json').then((r) => r.json()),
       fetch(ARENA_DIR + 'arena.glb').then((r) => { if (!r.ok) throw new Error('arena.glb ' + r.status); return r.arrayBuffer(); }),
@@ -36,11 +39,11 @@ export function preload() {
       try { await loadScript('/vendor/babylon.gltf2.js'); } catch (e) { console.warn(e); }
     }
     MODELS = await models;
-    await azar;
+    await bodies;
     await arena;
     if (!window.BABYLON.SceneLoader.IsPluginForExtensionAvailable('.glb')) {
       ARENA = null;
-      AZAR = null;
+      BODIES = null;
     }
   })();
   return loading.catch(error => { loading = null; throw error; });
@@ -200,6 +203,7 @@ const MOVE_POSE = {
   kick: ['kick'], kickRound: ['round'], round: ['round'], spin: ['spin', 'stance', 'castWind'],
   cjab: ['cjab', 'crouch'], upper: ['upper', 'crouch'], lowkick: ['lowkick', 'crouch'], sweep: ['sweep', 'crouch'],
   hammer: ['slam', 'stance', 'slamWind'], bupper: ['upper'], lunge: ['lunge', 'dashF'],
+  straight: ['cross'], shot: ['throwIce', 'stance', 'throwIceWind'], slide: ['sweep', 'crouch'],
   apunch: ['apunch', 'jump'], akick: ['akick', 'jump'],
 };
 
@@ -210,7 +214,7 @@ function targetPose(p, now) {
       w.spRx += Math.sin(now * 3) * 0.03;
       return w;
     }
-    case 'crouch': case 'land': return R.crouch;
+    case 'crouch': case 'land': case 'prejump': case 'recoil': return R.crouch;
     case 'block': case 'bstun': return R.block;
     case 'cblock': case 'cbstun': return R.cblock;
     case 'jump': return R.jump;
@@ -239,18 +243,15 @@ function targetPose(p, now) {
       const m = p.mv.replace('EX', '');
       switch (m) {
         case 'special':
-          return p.ch === 'frost' ? strike(p, mv, R.stance, R.throwIce, R.throwIceWind) : strike(p, mv, R.stance, R.cast, R.castWind);
+          return strike(p, mv, R.stance, R.cast, R.castWind);
         case 'sig':
-          if (p.ch === 'frost') return p.t < mv.s ? mix(R.stance, R.parry, ease(p.t / mv.s)) : p.t < mv.s + mv.a ? R.parry : mix(R.parry, R.stance, ease((p.t - mv.s - mv.a) / mv.r));
           return p.t < mv.s ? mix(R.crouch, R.rise, ease(p.t / mv.s)) : R.rise;
-        case 'counter': return strike(p, mv, R.parry, R.palm);
         case 'tele':
           // قبل از ظاهر شدن: آماده‌ی کوبیدن از بالا ؛ بعد: کوبش
           return p.t < mv.tele ? R.slamWind : strike(Object.assign({}, p, { t: p.t - mv.tele }), Object.assign({}, mv, { s: mv.s - mv.tele }), R.slamWind, R.slam);
         case 'dashatk': return strike(p, mv, R.dashF, R.elbow);
         case 'throw': return R.grab;
         case 'ult':
-          if (p.ch === 'frost') return p.t < mv.s ? mix(R.stance, R.slamWind, ease(p.t / mv.s)) : p.t < mv.s + mv.a ? R.slam : mix(R.slam, R.stance, ease((p.t - mv.s - mv.a) / mv.r));
           return p.t < mv.s ? mix(R.stance, R.castWind, ease(p.t / mv.s)) : p.t < mv.s + mv.a ? R.dashF : mix(R.jab, R.stance, ease((p.t - mv.s - mv.a) / mv.r));
         default: {
           const mp = MOVE_POSE[m];
@@ -507,8 +508,7 @@ function makeFighter(scene, B, ch, shadow, spark, skinNo = 0) {
       pivot.position.z = pivot.rotation.x < -0.5 && s.st !== 'thrown' ? -0.25 * Math.min(1, -pivot.rotation.x / (PI / 2)) : 0;
 
       // برق زدن موقع ضربه / رنگ یخ‌زدگی / حالت دفع / حرکت قدرتی
-      const parrying = s.st === 'atk' && s.ch === 'frost' && s.mv && s.mv.indexOf('sig') === 0;
-      const want = s.fl > 0 ? 2 : frozen ? 3 : parrying ? 4 : s.ex ? 5 : 0;
+      const want = s.fl > 0 ? 2 : frozen ? 3 : s.ex ? 5 : 0;
       if (want !== flash) {
         flash = want;
         const c = CENTER[want]();
@@ -519,7 +519,7 @@ function makeFighter(scene, B, ch, shadow, spark, skinNo = 0) {
       glowMat.emissiveColor.copyFrom(glowBase).scaleInPlace(pulse);
       // شدت هاله‌ی مشت‌ها
       const mv = s.mv || '';
-      const hot = s.st === 'atk' && (mv === 'ult' || mv.indexOf('special') === 0 || mv.indexOf('sig') === 0 || mv === 'counter');
+      const hot = s.st === 'atk' && (mv === 'ult' || mv.indexOf('special') === 0 || mv.indexOf('sig') === 0 || mv === 'shot');
       const rate = hidden ? 0 : hot ? (fire ? 220 : 120) : frozen || s.st === 'ko' ? 0 : (fire ? 28 : 16);
       for (const a of auras) a.emitRate = rate;
     },
@@ -633,7 +633,7 @@ export function createView(canvas, opts = {}) {
   let arena = null;
   if (ARENA) {
     // میدان Blender: حیاط معبد آتش با نور پخته
-    arena = buildArena(scene, B, ARENA, { spark, halo, flames: !!AZAR });
+    arena = buildArena(scene, B, ARENA, { spark, halo, flames: !!BODIES });
     arena.ready.catch((e) => console.warn('arena load', e));
   } else {
     // کف و سکو
@@ -761,9 +761,15 @@ export function createView(canvas, opts = {}) {
 
   }
 
-  // آتش و مدل آتشبان
-  const fire = AZAR ? createFire(B, scene, AZAR.fire) : null;
-  const azars = AZAR ? createAzarFactory(B, scene, AZAR, fire, { shadow: ARENA ? null : shadow, ice: (o) => makeIceBlock(scene, B, o) }) : null;
+  // آتش، یخ و مدل مبارزها
+  const fire = BODIES ? createFire(B, scene, BODIES.azar.fire) : null;
+  const ice = BODIES ? createIce(B, scene, { lamp: fire.lamp }) : null;
+  const bodies = {};
+  if (BODIES) {
+    const lib = clipLibrary([BODIES.azar, BODIES.frost]), o = { shadow: ARENA ? null : shadow, encase: ice.encase };
+    bodies.ember = createFighters(B, scene, lib, BODIES.azar, azarKind(fire), o);
+    bodies.frost = createFighters(B, scene, lib, BODIES.frost, frostKind(ice), o);
+  }
   if (fire && arena) arena.reflect(fire.meshes);
 
   // ---- پله‌های کیفیت (برای GPU گوشی). میزبان وقتی استریم عقب می‌افته اول کیفیت رو کم می‌کنه، بعد نرخ فریم ----
@@ -790,7 +796,7 @@ export function createView(canvas, opts = {}) {
       }
     }
     if (arena) arena.setMirror(q >= 3 ? 2 : q >= 2 ? 1 : 0);
-    if (fire) { fire.setLinear(!!pp && q >= 1); fire.setLights(q >= 1); }
+    if (fire) { fire.setLinear(!!pp && q >= 1); fire.setLights(q >= 1); ice.setLinear(!!pp && q >= 1); }
   }
   if (ARENA) {
     const saved = parseInt(localStorage.getItem(QKEY), 10);
@@ -854,6 +860,7 @@ export function createView(canvas, opts = {}) {
     dust: { c1: C4(0.55, 0.5, 0.45, 0.6), c2: C4(0.3, 0.27, 0.25, 0.4), n: 30, size: 0.01, flash: new B.Color3(0, 0, 0), grav: -2 },
   };
   function spawnBurst(kind, x, y) {
+    if (ice && (kind === 'hitIce' || kind === 'heavyIce' || kind === 'shatter')) return;      // یخ خودش خرده‌یخ و بخار داره (ice.js)
     const k = KIND[kind] || KIND.hit;
     const b = bursts[burstIdx++ % bursts.length];
     b.ps.emitter = new B.Vector3(x, y, -0.1);
@@ -867,30 +874,10 @@ export function createView(canvas, opts = {}) {
     b.flash.isVisible = true; b.life = 6; b.size = k.size;
   }
 
-  // حلقه‌ی دفع (ضدحمله‌ی یخ‌زاد)
-  const ringMat = new B.StandardMaterial('ringM', scene);
-  ringMat.emissiveColor = new B.Color3(0.5, 0.9, 1); ringMat.disableLighting = true; ringMat.alphaMode = B.Engine.ALPHA_ADD;
-  const ring = B.MeshBuilder.CreateTorus('ring', { diameter: 0.6, thickness: 0.05, tessellation: 32 }, scene);
-  ring.rotation.x = PI / 2; ring.material = ringMat; ring.setEnabled(false); ring.isPickable = false;
-  let ringLife = 0;
-
   // هاله‌ی بزرگ ضربه‌ی نهایی
   const ultHalo = halo(null, 1, new B.Color3(1, 1, 1), 0.9, null, true);
   ultHalo.setEnabled(false);
   let ultLife = 0;
-
-  // تیغه‌های یخ ضربه‌ی نهایی یخ‌زاد
-  const spikeMat = new B.StandardMaterial('spikeM', scene);
-  spikeMat.diffuseColor = new B.Color3(0.65, 0.9, 1); spikeMat.emissiveColor = new B.Color3(0.25, 0.55, 0.8);
-  spikeMat.specularColor = new B.Color3(1, 1, 1); spikeMat.specularPower = 96;
-  const spikes = [];
-  for (let i = 0; i < 9; i++) {
-    const sp = B.MeshBuilder.CreateCylinder('spike', { height: 1, diameterTop: 0, diameterBottom: 0.38, tessellation: 5 }, scene);
-    sp.material = spikeMat; sp.setEnabled(false); sp.isPickable = false;
-    shadow.addShadowCaster(sp);
-    spikes.push(sp);
-  }
-  let spikeT = -1, spikeX = 0, spikeDir = 1;
 
   // ---------- پرتابه‌ها ----------
   const projs = [];
@@ -918,11 +905,11 @@ export function createView(canvas, opts = {}) {
   }
 
   // صحنه‌ی ثابت: ماتریس‌ها یک بار حساب بشن (برای CPU ضعیف گوشی)
-  for (const m of scene.meshes) if (m.billboardMode === B.Mesh.BILLBOARDMODE_NONE && m.name !== 'spike' && m.name !== 'ring') m.freezeWorldMatrix();
+  for (const m of scene.meshes) if (m.billboardMode === B.Mesh.BILLBOARDMODE_NONE && !/^(ice|floe)/.test(m.name)) m.freezeWorldMatrix();
 
   const fighters = [];
   let chars = '';
-  const makeOne = (ch, sk) => (ch === 'ember' && azars && azars.loaded() ? azars.get() : makeFighter(scene, B, ch, shadow, spark, sk));
+  const makeOne = (ch, sk) => (bodies[ch] && bodies[ch].loaded() ? bodies[ch].get() : makeFighter(scene, B, ch, shadow, spark, sk));
   const reflected = (f) => f.outer.getChildMeshes().concat(f.extra || []);
   function setFighters(list) {
     for (const f of fighters) { if (arena) arena.unreflect(reflected(f)); f.release(); }
@@ -1100,7 +1087,7 @@ export function createView(canvas, opts = {}) {
       chars = charKey;
       setFighters(s.p);
     }
-    if (fire) { fire.begin(dtFrames / 60, cam.position); if (arena) arena.burn(fire); }
+    if (fire) { fire.begin(dtFrames / 60, cam.position); ice.begin(dtFrames / 60, cam.position); if (arena) arena.burn(fire); }
     s.p.forEach((p, i) => fighters[i].update(p, now, dtFrames, s.p[1 - i], s.cin, i));
     blobs.forEach((b, i) => {
       const p = s.p[i];
@@ -1116,19 +1103,30 @@ export function createView(canvas, opts = {}) {
       if (f.n <= lastFx) continue;
       const iceAtk = f.ch === 'frost';
       if (fire && f.fire && (f.k === 'hit' || f.k === 'heavy')) fire.puff(f.x, f.y, f.k === 'heavy' ? 0.85 : 0.6);
+      if (ice) {
+        const dir = f.o === undefined ? Math.sign(f.x - s.p[iceAtk && s.p[0].ch === 'frost' ? 0 : 1].x) : 0;
+        if (iceAtk && (f.k === 'hit' || f.k === 'heavy')) ice.hit(f.x, f.y, dir, f.k === 'heavy' ? 1 : 0.4);
+        else if (f.k === 'chips') ice.hit(f.x, f.y, 0, 1.5);
+        else if (f.k === 'shatter') ice.shatter(f.x);
+        else if (f.k === 'freeze') ice.cloud(f.x, 1, 0.4, 45, 0.25);
+        else if (f.k === 'slam') {
+          // کوبیدن روی زمین: یخ از زیر بدنش بیرون می‌زنه
+          for (let i = 0; i < 13; i++) { const a = i / 13 * PI * 2, big = Math.sin(a) > 0; ice.spike(f.x + f.dir * 0.35 + Math.cos(a) * 0.62, Math.sin(a) * 0.42, (big ? 0.32 : 0.14) + Math.random() * 0.2, 0.17, Math.cos(a) * 0.7, 0.75 + Math.random() * 0.3, Math.random() * 0.05); }
+          ice.floe('slam', f.x, f.x + f.dir * 0.7, 0.7, 0.5, 0.8); ice.shards(f.x + f.dir * 0.3, 0.15, 16, 2.8, 0, 1, 0.3); ice.cloud(f.x + f.dir * 0.3, 0.3, 0.5, 45, 0.2);
+        }
+      }
       switch (f.k) {
         case 'hit': spawnBurst(f.fire ? 'fire' : iceAtk ? 'hitIce' : 'hit', f.x, f.y); break;
         case 'heavy': spawnBurst(f.fire ? 'fire' : iceAtk ? 'heavyIce' : 'heavy', f.x, f.y); break;
         case 'block': spawnBurst('block', f.x, f.y); break;
-        case 'shatter': case 'freeze': spawnBurst('shatter', f.x, f.y); break;
-        case 'parry': ring.position.set(f.x, f.y, -0.2); ring.setEnabled(true); ringLife = 14; spawnBurst('block', f.x, f.y); break;
+        case 'shatter': case 'freeze': case 'slam': spawnBurst('shatter', f.x, f.y); break;
+        case 'chips': spawnBurst('hitIce', f.x, f.y); break;
         case 'text': showPop(f); break;
         case 'ult': {
-          ultHalo.material.emissiveColor = f.ch === 'ember' ? new B.Color3(1, 0.45, 0.1) : new B.Color3(0.4, 0.85, 1);
+          ultHalo.material.emissiveColor = new B.Color3(1, 0.45, 0.1);
           ultHalo.position.set(f.x, 1.2, -0.3); ultHalo.setEnabled(true); ultLife = 40;
           break;
         }
-        case 'spikes': spikeT = 0; spikeX = f.x; spikeDir = f.dir || 1; break;
         case 'vanish': case 'appear': spawnBurst('flame', f.x, f.y); if (fire) fire.puff(f.x, f.y, 1); break;
         case 'dust': spawnBurst('dust', f.x, 0.08); break;
       }
@@ -1141,61 +1139,44 @@ export function createView(canvas, opts = {}) {
       bb.fm.alpha = Math.max(0, bb.life / 6);
       if (bb.life <= 0) bb.flash.isVisible = false;
     }
-    if (ringLife > 0) {
-      ringLife -= dtFrames;
-      ring.scaling.setAll(1 + (14 - ringLife) * 0.22);
-      ringMat.alpha = Math.max(0, ringLife / 14);
-      if (ringLife <= 0) ring.setEnabled(false);
-    }
     if (ultLife > 0) {
       ultLife -= dtFrames * (s.fz ? 0.5 : 1);
       ultHalo.scaling.setAll(1.5 + (40 - ultLife) * 0.12);
       ultHalo.material.alpha = Math.max(0, ultLife / 40) * 0.9;
       if (ultLife <= 0) ultHalo.setEnabled(false);
     }
-    if (spikeT >= 0) {
-      const prev = spikeT;
-      if (!s.fz) spikeT += dtFrames;
-      spikes.forEach((sp, i) => {
-        const t = spikeT - i * 2.2;
-        const h = (1.0 + (i % 3) * 0.22) * (t < 0 ? 0 : t < 5 ? ease(t / 5) : t < 34 ? 1 : 1 - ease((t - 34) / 10));
-        sp.setEnabled(h > 0.01);
-        sp.scaling.set(1, Math.max(0.01, h), 1);
-        sp.position.set(spikeX + spikeDir * (0.55 + i * 0.36), h / 2 - 0.05, (i % 2 ? 0.12 : -0.1));
-        sp.rotation.z = -spikeDir * 0.18;
-        if (prev - i * 2.2 <= 0 && t > 0) spawnBurst('shatter', sp.position.x, 0.2);
-      });
-      if (spikeT > 70) { spikeT = -1; spikes.forEach((sp) => sp.setEnabled(false)); }
-    }
-
     // ---- پرتابه‌ها ----
-    while (projs.length < s.pr.length) projs.push(projVisual());
+    const icy = (pr) => pr.k === 'iceshot';
+    const thrown = ice ? s.pr.filter((pr) => !icy(pr)) : s.pr;
+    if (ice) for (const pr of s.pr) if (icy(pr)) { ice.dart(pr.x, pr.y, 0, pr.f, 1.1, now * 14, 1.1); ice.chill(pr.x - pr.f * 0.2, pr.y, 0, 0.12, 12); }
+    while (projs.length < thrown.length) projs.push(projVisual());
     projs.forEach((o, i) => {
-      const pr = s.pr[i];
+      const pr = thrown[i];
       const on = !!pr;
       if (o.root.isEnabled() !== on) { o.root.setEnabled(on); if (on) o.trail.start(); else o.trail.stop(); }
       if (!pr) return;
-      const ice = pr.k.indexOf('shard') === 0, ex = pr.k.indexOf('EX') > 0;
+      const cold = icy(pr), ex = pr.k.indexOf('EX') > 0;
       if (o.type !== pr.k) {
         o.type = pr.k;
-        o.shard.setEnabled(ice); o.fireball.setEnabled(!ice && !fire);
-        const c = ice ? new B.Color3(0.45, 0.85, 1) : new B.Color3(1, 0.45, 0.08);
+        o.shard.setEnabled(cold); o.fireball.setEnabled(!cold && !fire);
+        const c = cold ? new B.Color3(0.45, 0.85, 1) : new B.Color3(1, 0.45, 0.08);
         o.h.material.emissiveColor = c;
         o.trail.color1 = new B.Color4(c.r, c.g, c.b, 1); o.trail.color2 = new B.Color4(1, 1, 1, 0.7);
         o.trail.colorDead = new B.Color4(c.r * 0.3, c.g * 0.2, c.b * 0.2, 0);
-        o.trail.minSize = ice ? 0.05 : 0.12; o.trail.maxSize = ice ? 0.16 : 0.34;
-        o.trail.gravity = new B.Vector3(0, ice ? -1 : 1.5, 0);
+        o.trail.minSize = cold ? 0.05 : 0.12; o.trail.maxSize = cold ? 0.16 : 0.34;
+        o.trail.gravity = new B.Vector3(0, cold ? -1 : 1.5, 0);
         // گوی آتش خودش شعله‌ی واقعی داره؛ ذره‌های تار لازم نیست
-        o.trail.emitRate = !ice && fire ? 0 : 180;
-        o.h.material.alpha = !ice && fire ? 0.35 : 0.85;
+        o.trail.emitRate = !cold && fire ? 0 : 180;
+        o.h.material.alpha = !cold && fire ? 0.35 : 0.85;
         o.root.scaling.setAll(ex ? 1.45 : 1);
       }
       o.root.position.set(pr.x, pr.y, 0);
       o.shard.rotation.x = now * 12;
       o.shard.scaling.x = 2.6 * pr.f;
-      if (!ice) o.fireball.scaling.setAll(1 + Math.sin(now * 35) * 0.1);
-      if (!ice && fire) fire.fireball(pr.x, pr.y, pr.f, ex, pr.a);
+      if (!cold) o.fireball.scaling.setAll(1 + Math.sin(now * 35) * 0.1);
+      if (!cold && fire) fire.fireball(pr.x, pr.y, pr.f, ex, pr.a);
     });
+    if (ice) ice.end(dtFrames / 60);
     if (fire) fire.end();
 
     // ---- نورها: تاریک شدن صحنه موقع ضربه‌ی نهایی ----
@@ -1220,7 +1201,7 @@ export function createView(canvas, opts = {}) {
       camTgt.set(cx, 1.15, 0);
       camPos.set(cx + Math.sin(ang) * 2.6, 0.9 + s.cin.t * 0.004, -Math.cos(ang) * 2.6);
       kf = 1 - Math.pow(0.9, dtFrames);
-    } else if (a.st === 'throwing' || b.st === 'throwing') {
+    } else if ([a, b].some((g) => g.st === 'throwing' && g.ch === 'ember')) {
       // گرفتن: نزدیک می‌شه و آروم دورشون می‌چرخه
       const g = a.st === 'throwing' ? a : b, v = g === a ? b : a, k = ease(g.t / 40), out = ease((g.t - 150) / 30);
       const ang = g.f * (0.12 + 0.34 * ease((g.t - 50) / 70)) * (1 - out), cx = (g.x + v.x) / 2, r = lerp(4.9, 3.5, k * (1 - out));
@@ -1273,6 +1254,7 @@ export function createView(canvas, opts = {}) {
       const m = Math.round(p.m);
       if (h.shown.m !== m) {
         h.shown.m = m;
+        h.meter.isVisible = m >= 0;                // یخ‌زاد نوار قدرت نداره
         h.segs.forEach((sg, k) => {
           const v = clamp((m - k * 100) / 100, 0, 1);
           sg.sf.width = Math.max(0.001, v);
@@ -1306,17 +1288,24 @@ export function createView(canvas, opts = {}) {
   let stop = false;                                // صحنه بسته شد یا مسابقه‌ی واقعی شروع شد
   async function warmUp() {
     if (arena) await arena.ready.catch(() => {});
-    if (azars) await azars.ready.catch((e) => console.warn('azar model', e));
+    for (const k in bodies) await bodies[k].ready.catch((e) => console.warn('fighter model', k, e));
     if (stop) return;
     const t0 = performance.now();
     const p = (ch, x, f) => ({ ch, x, y: 0, f, st: 'intro', t: 30, mv: null, hp: 100, m: 0, s: 0, cb: 0, fl: 0, n: '', c: '#fff' });
     const snap = { ph: 'fight', pt: 0, p: [p('ember', -1, 1), p('frost', 1, -1)], pr: [], fx: [], tm: 90, sk: 0, zm: 0, msg: '', sub: '' };
     // fl: رنگ پوشش لحظه‌ی ضربه هم شیدر خودش رو داره
     const settle = async (limit) => {
-      // پرتاب زنجیر هم گرم بشه و تیغه‌ی یخ یخ‌زاد (شیدر خودشون رو دارن)
-      const chain = (on) => { Object.assign(snap.p[0], on ? { st: 'atk', mv: 'lash', t: 20 } : { st: 'intro', mv: null, t: 30 }); Object.assign(snap.p[1], on ? { st: 'throwing', t: 110 } : { st: 'intro', t: 30 }); };
-      do { snap.p[0].fl = snap.p[1].fl ^= 1; chain(snap.p[0].fl); render(snap); await wait(60); } while (!stop && performance.now() - t0 < limit && !scene.isReady());
-      if (!stop) { chain(1); render(snap); chain(0); snap.p[0].fl = snap.p[1].fl = 0; render(snap); }
+      // جلوه‌هایی که شیدر خودشون رو دارن هم گرم بشن: زنجیر، تیر یخ، پوسته‌ی یخ و خرده‌یخ
+      const [e, f] = snap.p;
+      const pose = (k) => {
+        Object.assign(e, k === 1 ? { st: 'atk', mv: 'lash', t: 20 } : k === 2 ? { st: 'frozen', mv: null, t: 20, fr: 10 } : { st: 'intro', mv: null, t: 30 });
+        Object.assign(f, k === 1 ? { st: 'atk', mv: 'shot', t: 12 } : k === 2 ? { st: 'frozen', mv: null, t: 20, fr: 10 } : { st: 'intro', mv: null, t: 30 });
+        if (ice) ice.warm();
+        e.fl = f.fl = k & 1; render(snap);
+      };
+      let n = 0;
+      do { pose(n++ % 3); await wait(60); } while (!stop && performance.now() - t0 < limit && (n < 4 || !scene.isReady()));
+      if (!stop) for (const k of [1, 2, 0]) pose(k);
     };
     await settle(12000);
     // شیدرهای کمترین کیفیت هم از قبل ساخته بشن تا اگه وسط مسابقه کیفیت کم شد، کسی غیب نشه

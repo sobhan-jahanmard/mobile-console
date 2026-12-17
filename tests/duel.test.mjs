@@ -84,16 +84,22 @@ test('the blade rush stops after the hit and stays on its own side', () => {
   assert.ok(b.hp < 100 && a.x < b.x, `a=${a.x} b=${b.x} hp=${b.hp}`);
 });
 
-test('every ember move has an Azar clip and the clip files are complete', async () => {
+test('every move has a clip and the clip files are complete', async () => {
   const fs = await import('node:fs');
   const dir = new URL('../games/duel/', import.meta.url);
-  const anim = JSON.parse(fs.readFileSync(new URL('assets/models/azar/azar_anim.json', dir), 'utf8'));
-  const src = fs.readFileSync(new URL('azar.js', dir), 'utf8');
-  const used = new Set([...src.matchAll(/'((?:mv|df|n|ar|ct|cs|sp|th|rx|ul)\d\d[a-z]?_[a-z_]+)'/g)].map((m) => m[1]).filter((n) => n !== 'sp04_hearth_'));
-  assert.ok(used.size > 30);
-  for (const n of used) assert.ok(anim.clips[n], `missing clip ${n}`);
-  const bytes = anim.tracks.s.offset + anim.frames * anim.tracks.s.nodes.length * 3 * 2;
-  assert.equal(fs.statSync(new URL('assets/models/azar/azar_anim.bin', dir)).size, bytes);
+  const anims = ['azar', 'frost'].map((n) => {
+    const anim = JSON.parse(fs.readFileSync(new URL(`assets/models/${n}/${n}_anim.json`, dir), 'utf8'));
+    const bytes = anim.tracks.s.offset + anim.frames * anim.tracks.s.nodes.length * 3 * 2;
+    assert.equal(fs.statSync(new URL(`assets/models/${n}/${n}_anim.bin`, dir)).size, bytes);
+    return anim.clips;
+  });
+  const clips = Object.assign({}, ...anims);
+  const src = ['rig.js', 'azar.js', 'frost.js'].map((f) => fs.readFileSync(new URL(f, dir), 'utf8')).join('\n');
+  const used = new Set([...src.matchAll(/'((?:mv|df|n|ar|ct|cs|sp|th|rx|ul|fr)\d\d[a-z]?_[a-z_]+)'/g)].map((m) => m[1]).filter((n) => n !== 'sp04_hearth_'));
+  assert.ok(used.size > 45);
+  for (const n of used) assert.ok(clips[n], `missing clip ${n}`);
+  for (const n of Object.keys(anims[1])) assert.ok(used.has(n), `clip ${n} is never shown`);
+  for (const f of ['frost.glb', 'frost_light.jpg', 'ice.jpg', 'mist.jpg']) assert.ok(fs.existsSync(new URL('assets/models/frost/' + f, dir)), f);
   for (const f of ['azar.glb', 'fire.json', 'fire_torch.jpg', 'fire_line.jpg', 'fire_jet.jpg']) assert.ok(fs.existsSync(new URL('assets/models/azar/' + f, dir)), f);
 });
 
@@ -187,8 +193,8 @@ test('the fire from the ground reaches 5.5 m, but not the whole arena', () => {
   }
 });
 
-test('a grab takes about three seconds, ends face down, and nobody can be hurt twice by it', () => {
-  for (const [a, b] of [['ember', 'frost'], ['frost', 'ember'], ['ember', 'ember']]) {
+test('the grab of the fire fighter takes about three seconds, ends face down, and nobody can be hurt twice by it', () => {
+  for (const [a, b] of [['ember', 'frost'], ['ember', 'ember']]) {
     const sim = fight(a, b); walkIn(sim);
     run(sim, [[btn(N, BTN.THROW), 2], [N, 8]]);
     assert.equal(sim.snapshot().p[0].st, 'throwing');
@@ -213,4 +219,126 @@ test('every fighter has a full-body picture for both outfits', async () => {
   const root = new URL('..', import.meta.url);
   const game = JSON.parse(await readFile(new URL('../games/duel/manifest.json', import.meta.url), 'utf8'));
   for (const c of game.characters) for (const src of [c.image, c.image2]) assert.ok((await stat(new URL('.' + src, root))).size > 10000, src);
+});
+
+// ---------------- یخ‌زاد ----------------
+const P1 = btn(N, BTN.FP), P2 = btn(N, BTN.BP), K1 = btn(N, BTN.FK), K2 = btn(N, BTN.BK), L1 = BTN.POWER;
+const ICE = btn(N, L1 | BTN.FP), SLIDE = btn(N, L1 | BTN.FK), GUARD = btn(N, BTN.BLOCK), LOW = btn(D, BTN.BLOCK);
+const near = (sim, want) => {
+  for (let i = 0; i < 300; i++) {
+    const [a, b] = sim.snapshot().p, d = b.x - a.x - want;
+    if (Math.abs(d) < 0.05) break;
+    sim.step(1 / 60, d > 0 ? { a: F, b: B } : { a: B, b: F });
+  }
+  run(sim, [[N, 6]]);
+  return sim;
+};
+const iceFight = (gap = 0.9) => near(fight('frost', 'ember'), gap);
+const lost = (sim) => Math.round((100 - sim.snapshot().p[1].hp) * 10) / 10;
+
+test('ice fighter: every button gives its own move, and only those', () => {
+  const cases = [[P1, 'jab'], [P2, 'straight'], [K1, 'lowkick'], [K2, 'round'], [btn(D, BTN.BP), 'upper'], [btn(D, BTN.BK), 'sweep'], [btn(N, BTN.THROW), 'throw'], [ICE, 'shot'], [SLIDE, 'slide'],
+    [btn(D, BTN.FP), null], [btn(D, BTN.FK), null], [btn(N, L1 | BTN.THROW), null]];
+  for (const [inp, want] of cases) assert.deepEqual(run(iceFight(3), [[{ ...inp, b: 0 }, 5], [inp, 2], [N, 60]]), want ? [want] : [], want || 'nothing');
+  // L1 که کمی دیرتر برسه هم ویژه می‌ده، نه هر دو حرکت
+  assert.equal(run(iceFight(3), [[P1, 1], [ICE, 3], [N, 60]]).pop(), 'shot');
+});
+
+test('ice fighter: no dash, no meter, no motion specials', () => {
+  const sim = iceFight(3);
+  run(sim, [[F, 2], [N, 2], [F, 2]]);
+  assert.equal(sim.snapshot().p[0].st, 'walkF');
+  assert.equal(sim.snapshot().p[0].m, -1);
+  assert.deepEqual(run(iceFight(3), [[D, 4], [DF, 2], [F, 2], [btn(F, BTN.BP), 2], [N, 50]]), ['straight']);
+});
+
+test('ice fighter: the six combos and their damage', () => {
+  const jumpIn = [[{ x: 1, y: -1, b: 0 }, 3], [N, 20], [K2, 2], [N, 18]];
+  const combos = [
+    [0.85, [[P1, 2], [N, 7], [P1, 2], [N, 8], [K1, 2], [N, 40]], ['jab', 'lowkick'], 7.8],
+    [0.85, [[P2, 2], [N, 13], [K2, 2], [N, 40]], ['straight', 'round'], 11.1],
+    [0.85, [[K1, 2], [N, 10], [K1, 2], [N, 12], [P1, 2], [N, 40]], ['lowkick', 'jab'], 9],
+    [0.85, [[P1, 2], [N, 7], [P2, 2], [N, 16], [K2, 2], [N, 40]], ['jab', 'straight', 'round'], 11.6],
+    [1.5, [...jumpIn, [P1, 2], [N, 10], [P2, 2], [N, 40]], ['akick', 'jab', 'straight'], 12.2],
+    [1.1, [[ICE, 2], [N, 42], [P2, 2], [N, 18], [K2, 2], [N, 40]], ['shot', 'straight', 'round'], 13.6],
+  ];
+  for (const [gap, steps, moves, dmg] of combos) {
+    const sim = iceFight(gap);
+    assert.deepEqual(run(sim, steps), moves);
+    assert.equal(lost(sim), dmg, moves.join(' '));
+  }
+});
+
+test('ice fighter: a blocked hit never continues into the combo', () => {
+  const sim = iceFight(0.85);
+  assert.deepEqual(run(sim, [[P2, 2], [N, 13], [K2, 2], [N, 10]], GUARD), ['straight']);
+  assert.equal(lost(sim), 0);
+});
+
+test('ice shot: freezes for 1.5 s, only one in the air, block and crouch beat it', () => {
+  let sim = iceFight(3), frozen = 0, most = 0;
+  for (let i = 0; i < 200; i++) {
+    sim.step(1 / 60, { a: i % 4 < 2 ? ICE : N });
+    const s = sim.snapshot();
+    if (s.p[1].st === 'frozen') { frozen++; if (frozen === 1) assert.ok(s.p[1].fr > 80 && s.p[1].fr <= 90); }
+    most = Math.max(most, s.pr.length);
+    if (frozen && s.p[1].st !== 'frozen') break;
+  }
+  assert.equal(most, 1);
+  assert.ok(frozen >= 10 && frozen <= 100, 'frozen ' + frozen);
+  sim = iceFight(3); run(sim, [[ICE, 2], [N, 60]], GUARD);
+  assert.ok(lost(sim) === 0 && sim.snapshot().p[1].st !== 'frozen');
+  sim = iceFight(3); run(sim, [[ICE, 2], [N, 60]], D);
+  assert.equal(lost(sim), 0);
+});
+
+test('ice shot: one freeze per combo', () => {
+  const sim = iceFight(2.5);
+  let times = 0, was = false;
+  for (let i = 0; i < 170; i++) {
+    sim.step(1 / 60, { a: i % 46 < 2 ? ICE : N });
+    const now = sim.snapshot().p[1].st === 'frozen';
+    if (now && !was) times++;
+    was = now;
+  }
+  assert.equal(times, 1);
+});
+
+test('slide: at most 3 m, low, knocks down; a blocked slide stops in front of the guard', () => {
+  let sim = iceFight(4.5); const x0 = sim.snapshot().p[0].x;
+  run(sim, [[SLIDE, 2], [N, 70]]);
+  const went = sim.snapshot().p[0].x - x0;
+  assert.ok(went > 2.3 && went <= 3.2, 'went ' + went);
+  sim = iceFight(2.4); run(sim, [[SLIDE, 2], [N, 28]]);
+  assert.equal(sim.snapshot().p[1].st, 'down'); assert.equal(lost(sim), 8);
+  sim = iceFight(2.4); run(sim, [[SLIDE, 2], [N, 28]], GUARD);
+  assert.equal(lost(sim), 8, 'a standing guard does not stop it');
+  sim = iceFight(2.4); run(sim, [[SLIDE, 2], [N, 24]], LOW);
+  const [a, b] = sim.snapshot().p;
+  assert.equal(a.st, 'recoil'); assert.equal(lost(sim), 0); assert.ok(b.x - a.x > 0.8);
+});
+
+test('ice fighter: his throw is short, beats the guard and leaves the opponent on the back', () => {
+  for (const guard of [N, GUARD, LOW]) {
+    const sim = iceFight(0.8); run(sim, [[btn(N, BTN.THROW), 2], [N, 12]], guard);
+    assert.equal(sim.snapshot().p[0].st, 'throwing');
+    let n = 0;
+    while (sim.snapshot().p[0].st === 'throwing' && n < 200) { sim.step(1 / 60, {}); n++; }
+    const v = sim.snapshot().p[1];
+    assert.ok(n > 50 && n < 90, n + ' frames'); assert.equal(v.st, 'down'); assert.equal(v.pn, 0); assert.equal(v.hp, 90);
+  }
+});
+
+test('ice fighter: jump is 4 frames of take-off, 1.2 m high, one attack per jump', () => {
+  const sim = iceFight(3); let top = 0, air = 0;
+  sim.step(1 / 60, { a: { x: 0, y: -1, b: 0 } });
+  assert.equal(sim.snapshot().p[0].st, 'prejump');
+  const moves = [];
+  for (let i = 0; i < 70; i++) {
+    sim.step(1 / 60, { a: i % 6 < 2 && i < 34 ? K2 : N });
+    const p = sim.snapshot().p[0]; top = Math.max(top, p.y); if (p.y > 0) air++;
+    if (p.st === 'atk' && moves[moves.length - 1] !== p.mv) moves.push(p.mv);
+  }
+  assert.ok(top > 1.1 && top < 1.3, 'top ' + top); assert.ok(air > 32 && air < 40, 'air ' + air);
+  assert.equal(moves[0], 'akick');
 });

@@ -1,0 +1,52 @@
+// Balance check: two bots with the same reflexes play whole matches of Clash of Elements, no graphics.
+// node scripts/duel-balance.mjs [matches per reaction time] [details]      prints how often the ice fighter wins
+// Bots read the opponent 10 to 22 frames late, block about half of what they see and know both move lists.
+import { createSim, moveData } from '../games/duel/sim.js';
+let seed = 7; const R = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return (seed ^ (seed >>> 15)) % 1e6 / 1e6; };
+const P1=1,P2=2,K1=4,K2=8,BL=16,TH=32,PW=64;
+const pick = (o) => { let s = 0; for (const [w] of o) s += w; let k = R() * s; for (const [w, v] of o) if ((k -= w) <= 0) return v; return o[o.length-1][1]; };
+// a script: [frames, buttons, x(+ = towards), y]
+const BF=(b)=>[[2,0,-1],[2,0,0],[2,0,1],[2,b,1]], DF=(b)=>[[3,0,0,1],[2,0,1,1],[2,0,1],[2,b,1]], DB=(b)=>[[3,0,0,1],[2,0,-1,1],[2,0,-1],[2,b,-1]];
+const str=(...p)=>p.flatMap(([b,w])=>[[2,b],[w]]);
+const K={
+ ember:{
+  far:(d)=>[[d>3?3:2,BF(P1)],[2,DB(P1)],[1.5,DF(K2)],[d<3.4?1.5:0,BF(P2)],[.8,DB(K1)],[5,[[14,0,1]]],[1.2,[[2,0,1],[2],[2,0,1],[8]]],[1,[[10,0,-1]]],[1.5,[[14,BL]]]],
+  mid:(d)=>[[2,DF(P1)],[1.5,BF(P2)],[d<1.5?1.5:0,[[2,K2,1],[2,0,1]]],[d<1.4?1.2:0,[[2,P2,-1],[14],[2,P2]]],[1,[[3,0,0,1],[2,K2,0,1]]],[4,[[8,0,1]]],[1,[[8,0,-1]]],[1,[[3,0,1,-1],[16],[2,K2]]],[1,BF(P1)],[2,[[14,BL]]]],
+  close:()=>[[3,str([P1,7],[P1,8],[P2,0])],[2,str([P2,9],[P1,8],[K2,0])],[1.5,str([K1,10],[K2,0])],[1.5,[[3,0,0,1],[2,K1,0,1]]],[1,[[3,0,0,1],[2,K2,0,1]]],[2,[[2,TH]]],[1,[[2,P2,-1],[14],[2,P2]]],[.6,DF(P2)],[1.5,[[8,0,-1]]],[3,[[14,BL]]],[2,[[14,BL,0,1]]]],
+  aa:DF(P2), punish:(d,me)=>me.m>=200&&d<1.6?[[2,TH|PW]]:d<1.05?pick([[2,[[3,0,0,1],[2,P2,0,1],[18],[2,P1],[7],[2,P1],[8],[2,P2]]],[1,str([P2,9],[P1,8],[K2,0])]]):d<1.6?BF(P2):d<2.3?DF(P1):BF(P2),
+ },
+ frost:{
+  far:(d)=>[[d>2?3:1.5,[[2,P1|PW]]],[d<3.2?1.2:0,[[2,K1|PW]]],[6,[[14,0,1]]],[d<2.6?1.3:0,[[3,0,1,-1],[18],[2,K2],[16],[2,P1],[9],[2,P2]]],[1,[[10,0,-1]]],[1.5,[[14,BL]]]],
+  mid:(d)=>[[1.2,[[2,K1|PW]]],[d<1.5?2:0,[[2,K2]]],[d<1.4?1:0,[[3,0,0,1],[2,K2,0,1]]],[4,[[8,0,1]]],[1,[[8,0,-1]]],[1.2,[[3,0,1,-1],[16],[2,K2],[16],[2,P1],[9],[2,P2]]],[1,[[2,P1|PW]]],[2,[[14,BL]]]],
+  close:()=>[[2,str([P1,7],[P1,8],[K1,0])],[2.5,str([P1,7],[P2,15],[K2,0])],[2,str([P2,14],[K2,0])],[2,str([K1,11],[K1,12],[P1,0])],[1,[[3,0,0,1],[2,K2,0,1]]],[2,[[2,TH]]],[.6,[[3,0,0,1],[2,P2,0,1]]],[1.5,[[8,0,-1]]],[3,[[14,BL]]],[2,[[14,BL,0,1]]]],
+  aa:[[3,0,0,1],[2,P2,0,1]], punish:(d,me,op)=>d<1.05?str([P1,7],[P2,15],[K2,0]):op.st==='frozen'?(d<1.4?str([P2,14],[K2,0]):[[Math.min(16,Math.ceil((d-.95)/.04)),0,1]]):d<1.45?[[2,K2]]:d<3?[[2,K1|PW]]:[[2,P1|PW]],
+ }};
+function bot(id, react, guardP){ let q=[],hist=[],seen='',guess=0;
+ return (s)=>{ hist.push(s); if(hist.length>react+1) hist.shift(); const i=s.p[0].i===undefined?id:id; const me=s.p[i], opNow=s.p[1-i], old=hist[0], op=old.p[1-i], d=Math.abs(me.x-opNow.x);
+  const free=['idle','walkF','walkB','crouch','block','cblock'].includes(me.st);
+  if(q.length&&!free&&!['atk','jump','prejump','land'].includes(me.st)) q=[];
+  // reactions interrupt plans while free
+  if(free){ const m=op.st==='atk'?moveData(op.ch,op.mv):null, key=op.st==='atk'?op.mv+Math.floor(old.n===undefined?0:0)+(op.t<5?'a':'b'):op.st;
+   if(key!==seen){ seen=key;
+    if(m&&op.t<(m.s+(m.a||0))&&!m.proj){ const od=Math.abs(me.x-op.x); const rr=(m.reach?m.reach[1]:1)+(m.vx?m.vx*.2:0)+.4; if(m.h==='air'||op.y>.3){ if(R()<.35) q=K[me.ch].aa.map(a=>[...a]); else if(R()<guardP) q=[[20,BL]]; } else if(od<rr&&R()<guardP){ q=[[m.s+(m.a||0)-op.t+4,BL,0,m.h==='low'?(R()<.65?1:0):m.h==='mid'||m.h==='high'?(R()<.3?1:0):0]]; } }
+    else if(op.st==='jump'&&d<2.2&&R()<.4) q=K[me.ch].aa.map(a=>[...a]);
+    else if((m&&op.t>=m.s+(m.a||0)&&(m.r||0)>=18&&R()<.6)||op.st==='recoil'||(op.st==='frozen'&&R()<.9)) q=K[me.ch].punish(d,me,op).map(a=>[...a]); }
+   if(opNow.st==='frozen'&&!q.length&&hist.length>react&&op.st==='frozen') q=K[me.ch].punish(d,me,op).map(a=>[...a]);
+   const pr=old.pr.find(p=>p.o===undefined?true:p.o!==i&&true); if(pr&&Math.abs(pr.x-me.x)<3&&Math.sign(me.x-pr.x)===pr.f&&seen!=='p'+pr.k){ if(R()<.5*guardP*2*.1+.12) q=pick([[3,[[16,BL]]],[1,[[3,0,1,-1],[16]]],[1,[[16,0,0,1]]]]); }
+   if(!q.length){ const k=K[me.ch]; q=pick(opNow.st==='down'||opNow.st==='getup'?[[2,[[8]]],[1,[[6,0,1]]],[1,[[10,BL]]]]:d>1.9?k.far(d):d>1.05?k.mid(d):k.close()).map(a=>[...a]); if(R()<.35) q.unshift([Math.ceil(R()*10)]); } }
+  if(!q.length) return {x:0,y:0,b:0}; const [,b=0,x=0,y=0]=q[0]; if(--q[0][0]<=0) q.shift(); return {x:x*me.f,y,b}; }; }
+export function play(A,B,react=15,guardP=.55,stat){ const s=createSim({players:[{id:'a',name:'a',color:'#fff',ch:A},{id:'b',name:'b',color:'#fff',ch:B}]}); const ba=bot(0,react,guardP),bb=bot(1,react,guardP); let hp=[100,100],pm=['',''],f=0;
+ for(;f<60*600;f++){ const q=s.snapshot(); const r=s.step(1/60,q.ph==='fight'?{a:ba(q),b:bb(q)}:{}); const n=s.snapshot(); n.p.forEach((p,i)=>{ const o=n.p[1-i]; if(p.hp<hp[i]-.01&&stat){ const k=o.ch+':'+(o.st==='atk'?o.mv:o.st); stat[k]??=[0,0]; stat[k][0]++; stat[k][1]+=hp[i]-p.hp; } hp[i]=p.hp; if(stat&&p.st==='atk'&&p.mv+''!==pm[i]){ (stat['use '+p.ch+':'+p.mv]??=[0,0])[0]++; } pm[i]=p.st==='atk'?p.mv:''; }); if(n.ph==='over'||n.ph==='end'||(r&&r.done)||n.ph==='matchEnd') return {w:n.p.map(p=>p.s),f,n}; }
+ return {w:[0,0],f,n:s.snapshot()}; }
+const N = +process.argv[2] || 300, stat = {};
+let all = 0, won = 0;
+for (const react of [10, 12, 15, 18, 22]) {
+  let a = 0;
+  for (let i = 0; i < N; i++) {
+    const swap = i % 2, [x, y] = play(swap ? 'ember' : 'frost', swap ? 'frost' : 'ember', react, 0.55, stat).w;
+    if (swap ? y > x : x > y) a++;
+  }
+  console.log(`reaction ${react} frames: frost wins ${(100 * a / N).toFixed(0)}%`); all += N; won += a;
+}
+console.log(`all: frost ${(100 * won / all).toFixed(1)}%  ember ${(100 - 100 * won / all).toFixed(1)}%`);
+if (process.argv[3]) for (const k of Object.keys(stat).filter((k) => !k.startsWith('use')).sort((x, y) => stat[y][1] - stat[x][1])) console.log(k.padEnd(20), 'hits', stat[k][0], 'damage', stat[k][1].toFixed(0), 'used', (stat['use ' + k] || [0])[0]);

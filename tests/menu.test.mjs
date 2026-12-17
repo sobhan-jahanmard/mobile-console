@@ -7,7 +7,7 @@ import { BUTTONS } from '../controllers/duel/buttons.js';
 import { hitKeys } from '../controllers/duel/keys.js';
 import { hitPattern, PRESS, pressPattern } from '../controllers/duel/haptics.js';
 import { forMotor, onOff } from '../controllers/kit.js';
-import { COMMON_MOVES, FIGHTER_MOVES } from '../controllers/duel/moves.js';
+import { FIGHTER_MOVES } from '../controllers/duel/moves.js';
 
 const game = JSON.parse(readFileSync(new URL('../games/duel/manifest.json', import.meta.url)));
 function room() {
@@ -128,7 +128,6 @@ test('duel buttons match the bits the simulation reads, and every fighter has a 
   const bits = Object.fromEntries(BUTTONS.map((b, i) => [b.at, 1 << i]));
   assert.deepEqual(bits, { left: BTN.FP, top: BTN.BP, bottom: BTN.FK, right: BTN.BK, edge: BTN.BLOCK, l1: BTN.POWER, r1: BTN.THROW });
   for (const c of game.characters) assert.ok(FIGHTER_MOVES[c.id]?.length, c.id);
-  assert.ok(COMMON_MOVES.length);
 });
 
 test('the split square gives one button, and two on a shared edge', () => {

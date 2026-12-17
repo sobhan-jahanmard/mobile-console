@@ -161,6 +161,8 @@ export function createAudio({ monitor = false } = {}) {
       case 'dash': play('whoosh_light', { vol: 0.4, rate: 0.8 }); break;
       case 'fall': play('bodyfall', { vol: 0.9 }); break;
       case 'wall': play('hit_heavy', { vol: 0.9, rate: 0.8 }); play('bodyfall', { vol: 0.8, delay: 0.05 }); break;
+      case 'freeze': play('ice_cast', { vol: 0.8, rate: 1.35 }); break;
+      case 'slide': play('ice_cast', { vol: 0.7, rate: 1.7 }); play('whoosh_heavy', { vol: 0.7, rate: 0.7 }); break;      // کشیده شدن روی یخ
       case 'shatter': play('ice_shatter', { vol: 0.8 }); break;
       case 'ann':
         if (e.k === 'round') announce('ann_round' + Math.min(3, e.n || 1));

@@ -151,7 +151,9 @@ export function createFire(B, scene, meta) {
   const flicker = () => 0.82 + 0.12 * Math.sin(time * 23) + 0.09 * Math.sin(time * 37 + 1) + 0.06 * Math.sin(time * 61);
   const spark = (x, y, z, r) => { hot.push(x, y, z, r); };
   // قوی‌ترین منبع هر چراغ در این فریم برنده است
-  const lamp = (i, x, y, z, k) => { const L = lamps[i]; if (k > L.want) { L.want = k; L.x = x; L.y = y; L.z = z; } };
+  // cold: نور آبی یخ
+  const WARM = new B.Color3(1, 0.42, 0.1), COLD = new B.Color3(0.28, 0.62, 1);
+  const lamp = (i, x, y, z, k, cold) => { const L = lamps[i]; if (k > L.want) { L.want = k; L.x = x; L.y = y; L.z = z; L.l.diffuse = L.l.specular = cold ? COLD : WARM; } };
 
   return {
     flame, flicker, spark, lamp,

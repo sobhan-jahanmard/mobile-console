@@ -1,7 +1,7 @@
 // دسته‌ی «نبرد عناصر»: جوی‌استیک، چهار ضربه، دفاع، گرفتن، قدرت و دکمه‌ی توقف.
 import { esc, haptic, icon, ICONS, listeners, tap } from '../kit.js';
 import { BUTTONS } from './buttons.js';
-import { COMMON_MOVES, FIGHTER_MOVES } from './moves.js';
+import { FIGHTER_MOVES } from './moves.js';
 import { hitPattern, pressPattern } from './haptics.js';
 import { mountPad } from './pad.js';
 
@@ -56,7 +56,7 @@ export function mount(root, { host = false, navigate, input, toggleStats }) {
 export function pauseHelp(s, me) {
   const fighter = s.game.characters[me.character];
   return '<div class="duel-moves"><h2>حرکات ' + esc(fighter.name) + '</h2><dl>' +
-    [...(FIGHTER_MOVES[fighter.id] || []), ...COMMON_MOVES].map(m => m.g
+    (FIGHTER_MOVES[fighter.id] || []).map(m => m.g
       ? '<dt class="g">' + esc(m.g) + '</dt>'
       : '<dt>' + esc(m.n) + '</dt><dd dir="ltr">' + esc(m.i) + '</dd>').join('') + '</dl></div>';
 }
