@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/menu.test.mjs tests/duel.test.mjs tests/native-parity.test.mjs",
+    "test": "node --test tests/menu.test.mjs tests/gamepads.test.mjs tests/duel.test.mjs tests/native-parity.test.mjs",
     "test:console": "node tests/console.mjs",
     "dev": "node scripts/dev-host.mjs",
     "version": "node scripts/version.mjs",

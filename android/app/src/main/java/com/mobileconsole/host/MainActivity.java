@@ -12,6 +12,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
@@ -48,6 +50,7 @@ public class MainActivity extends Activity {
     private ConsoleServer server;
     private ExternalDisplay externalDisplay;
     private SoundOutput soundOutput;
+    private Gamepads gamepads;
     private WifiManager.WifiLock wifiLock;
     private final Handler main = new Handler(Looper.getMainLooper());
     private long backPressedAt = 0;
@@ -98,6 +101,7 @@ public class MainActivity extends Activity {
         addDiag(server.status());
         externalDisplay = new ExternalDisplay(this, server::httpPort);
         soundOutput = new SoundOutput(this, web);
+        gamepads = new Gamepads(this, web);
 
         // --- WebView
         WebSettings s = web.getSettings();
@@ -134,6 +138,7 @@ public class MainActivity extends Activity {
             public void onPageFinished(WebView view, String url) {
                 addDiag("page loaded: " + url);
                 soundOutput.tell();
+                gamepads.tell(true);
             }
         });
         main.postDelayed(this::loadHost, 200);
@@ -213,6 +218,18 @@ public class MainActivity extends Activity {
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) hideSystemUi();
+        else gamepads.release();
+    }
+
+    // Gamepads first: the WebView would scroll or move its focus with them
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        return gamepads.key(e) || super.dispatchKeyEvent(e);
+    }
+
+    @Override
+    public boolean dispatchGenericMotionEvent(MotionEvent e) {
+        return gamepads.motion(e) || super.dispatchGenericMotionEvent(e);
     }
 
     @Override
@@ -254,6 +271,7 @@ public class MainActivity extends Activity {
         if (wifiLock != null && wifiLock.isHeld()) wifiLock.release();
         server.stop();
         soundOutput.stop();
+        gamepads.stop();
         web.destroy();
         super.onDestroy();
     }
@@ -265,6 +283,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void haptic(String pattern) {
             haptics.play(pattern);
+        }
+
+        /** The same pattern on a gamepad; id from window.__gamepads */
+        @JavascriptInterface
+        public void rumble(int id, String pattern) {
+            gamepads.rumble(id, pattern);
         }
 
         @JavascriptInterface

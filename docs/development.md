@@ -43,6 +43,8 @@ For manual testing, open `http://localhost:8080/host` on the server machine and 
 | Power (L1) / grab (R1) | Q / E |
 | Pause or resume | P |
 
+A gamepad connected to the PC also works on `/host`.
+
 ## Build
 
 | Step | Command | What it does |

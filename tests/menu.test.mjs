@@ -44,7 +44,7 @@ test('without a TV the first menu also has the QR code, and a TV that joins clos
   const [s, host, a] = room();
   s.tv = false;
   a('up'); a('up');
-  assert.equal(s.cursor, 2);
+  assert.equal(s.cursor, 3);
   a();
   assert.equal(s.screen, 'invite');
   a('back');

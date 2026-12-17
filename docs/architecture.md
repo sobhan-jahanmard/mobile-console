@@ -28,7 +28,7 @@ The host phone runs the server and the simulation in one app. Its WebView opens 
 ```text
 catalog → sides → characters → ready → loading → game → results
    ↕                                             ↕        │
-guide, invite (no TV)                         paused     └→ sides or catalog
+guide, gamepads, invite (no TV)               paused     └→ sides or catalog
                                                  └→ catalog
 ```
 
@@ -53,6 +53,17 @@ With no TV and no cable (`handheld()` in `host.js`, `tv: false` in the state) th
 - **Joining:** the first menu has an extra item with the QR code and the TV address (screen `invite`), because no TV shows them.
 - **Paused:** nothing is drawn while paused, so a phone that connects then gets the last state drawn again (`repaints`).
 - **Fairness:** the host sees the game directly and guests see it through the video, so guests see it slightly later. The **ms** button shows how much on their own screen.
+
+## Bluetooth gamepads
+
+A gamepad paired with the host phone is a player of its own, like a guest without a phone. The room limit stays four, with the host and the guests.
+
+- **Native:** `Gamepads.java` (key and motion events of the activity) and `Gamepads.swift` (GameController) read them, because a WebView passes gamepads on only in some states. Both set `window.__gamepads = [{id, uid, name, x, y, b}]` on the host page and fire `gamepads` on every change. `b` uses the button numbers of the web's "standard" gamepad. Pairing happens in the phone's own Bluetooth settings.
+- **Page:** `web/host/gamepads.js` turns them into players, menu commands and game input. In a desktop browser it reads `navigator.getGamepads()` instead, so `npm run dev` works with a gamepad on the PC.
+- **Game buttons:** `pad` in `controllers/<game>/buttons.js` names the gamepad button for each button of the pad. In the duel the four strikes keep their places, R2 guards, R1 grabs, L1 is power and Start pauses.
+- A button held while the screen changes does nothing until it is released, so the confirmation of the last menu is not a kick in the game.
+- **Lost gamepad:** the match pauses like when a guest leaves. The same gamepad, or else any other, gets the seat back.
+- **Vibration:** only for being hit, on that gamepad, with the patterns of the game's `haptics.js` (`rumble` on both bridges).
 
 ## Screen on a cable
 

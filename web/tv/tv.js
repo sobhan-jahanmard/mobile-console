@@ -150,7 +150,7 @@ function loadArt(game) {
 setInterval(() => {
   now = video.second(screen === 'game' && !WIRED);
   if (screen === 'game' && !WIRED) {
-    const pings = ((state && state.players) || []).filter((p) => p.number !== 1 && p.connected).map((p) => `${p.name}:${p.rtt != null ? p.rtt : '-'}ms`).join('  ');
+    const pings = ((state && state.players) || []).filter((p) => p.number !== 1 && !p.pad && p.connected).map((p) => `${p.name}:${p.rtt != null ? p.rtt : '-'}ms`).join('  ');
     const lag = now.lag != null ? `${now.lag}ms (max ${now.lagMax})` : '?';
     $('stats').innerHTML = esc(`video lag vs ws ${lag} · shown ${now.fps}fps · ${video.line}`) +
       '<br>' + esc(`phone: ${hostLine}`) + '<br>' + esc(pings);

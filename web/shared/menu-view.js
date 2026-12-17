@@ -51,6 +51,17 @@ export function layout(s) {
           <b>کمبو</b> رشته‌هایی مثل ۱·۱·۲ و ۲·۱·۴؛ ویژه‌ها با جهت، مثل ← → ۱
           <b>قدرت</b> L1 + ویژه نسخه‌ی قوی، L1 + R1 ضربه‌ی نهایی. لیست حرکات روی دسته در توقف
         </div></div>`;
+    case 'gamepads': {
+      const pads = s.players.filter(p => p.pad && p.connected);
+      return `<div class="panel">${heading}
+        <div class="guide">
+          <b>وصل کردن</b> دسته را در تنظیمات بلوتوث گوشی میزبان وصل کن؛ خودش یک بازیکن جدا می‌شود
+          <b>ضربه‌ها</b> چهار دکمه‌ی راست، همان جای روی گوشی: ۱ چپ، ۲ بالا، ۳ پایین، ۴ راست
+          <b>دفاع</b> R2 را نگه دار. R1 گرفتن، L1 قدرت
+          <b>منو</b> دکمه‌ی پایین تأیید، دکمه‌ی راست بازگشت، Start توقف بازی
+          <b>وصل‌ها</b> ${pads.map(p => 'P' + p.number + ' · ' + esc(p.name)).join('، ') || 'هنوز دسته‌ای وصل نیست'}
+        </div></div>`;
+    }
     case 'invite':                 // only without a TV: a TV shows the QR code on every menu
       return `<div class="panel invite"><div class="qr"></div><div>${heading}
         <p>این کد را با دوربین گوشی دوستت اسکن کن</p>

@@ -2,6 +2,7 @@
 import { connect, getInfo } from '/shared/net.js';
 import { createController } from '/controllers/index.js';
 import { changeScreen, dropPlayer, inMatch, navigate, resetPlayer, roster, screensChanged } from './menu.js';
+import { createGamepads, gameButtons, rumble, watchGamepads } from './gamepads.js';
 import { createSender, drawFrameCode, RESOLUTIONS } from '/shared/rtc.js';
 
 const PALETTE = ['#c0f86e', '#7dd9ff', '#ffa574', '#d7a0ff'];
@@ -395,7 +396,7 @@ setInterval(async () => {
   const players = S.players.filter(p => p.connected).map(p => {
     const u = p.up;
     if (u && u.n) { u.avg = Math.round(u.sum / u.n); u.peak = Math.round(u.max); u.sum = 0; u.n = 0; u.max = 0; }
-    return { n: p.number, name: p.name, local: !!p.local, rtt: p.rtt, up: u ? u.avg : null, upMax: u ? u.peak : null };
+    return { n: p.number, name: p.name, local: !!(p.local || p.pad), rtt: p.rtt, up: u ? u.avg : null, upMax: u ? u.peak : null };
   });
   const msg = { t: 'hoststats', line, fps: perf.ticks, sim: perf.steps, cap: CAP_LEVELS[cap.level].fps, res: S.res, players };
   perf.renderMs = 0; perf.renderMax = 0; perf.ticks = 0; perf.steps = 0; perf.enc = enc;
@@ -410,6 +411,14 @@ function handle(m) {
     case 'from': onFrom(m.from, m.msg); break;
     case 'error': console.warn('relay error', m); break;
   }
+}
+
+function addPlayer(key, label) {
+  if (S.players.length >= MAX_PLAYERS) return null;
+  const number = [2, 3, 4].find(n => !S.players.some(x => x.number === n));
+  const p = resetPlayer({ key, number, local: false, name: label + ' ' + number.toLocaleString('fa-IR') });
+  S.players.push(p);
+  return p;
 }
 
 function onJoin({ id, role, name, deviceId }) {
@@ -432,13 +441,11 @@ function onJoin({ id, role, name, deviceId }) {
   const key = 'guest-' + (deviceId || id);
   let p = S.players.find(x => x.key === key);
   if (!p) {
-    if (S.players.length >= MAX_PLAYERS) {
+    p = addPlayer(key, 'بازیکن');
+    if (!p) {
       to(id, { t: 'ui', screen: 'full' });
       return;
     }
-    const number = [2, 3, 4].find(n => !S.players.some(x => x.number === n));
-    p = resetPlayer({ key, number, local: false, name: 'بازیکن ' + number.toLocaleString('fa-IR') });
-    S.players.push(p);
   }
   if (p.connId && p.connId !== id) {
     to(p.connId, { t: 'ui', screen: 'replaced' });
@@ -465,15 +472,39 @@ function onLeave(id) {
   } else {
     const p = S.players.find(x => x.connId === id);
     if (!p) return;
-    p.connected = false;
     p.connId = null;
     stopSender(id);
-    delete inputs[p.key];
-    dropPlayer(S, p);
-    prune();
+    gone(p);
   }
   refresh();
 }
+function gone(p) {
+  p.connected = false;
+  delete inputs[p.key];
+  dropPlayer(S, p);
+  prune();
+}
+
+// ---------- Bluetooth gamepads ----------
+// Players without a phone (gamepads.js). One that comes back gets its seat again: the same gamepad, or any other.
+let padGame = null, padKeys = 0;             // the game's button places and vibration patterns
+const gamepads = createGamepads({
+  join(pad) {
+    const free = S.players.filter(p => p.pad && !p.connected);
+    const p = free.find(p => p.pad === pad.uid) || free[0] || addPlayer('pad-' + ++padKeys, 'دسته');
+    if (p) { Object.assign(p, { pad: pad.uid || 'gamepad', connected: true, connId: null, rtt: null }); queueMicrotask(refresh); }
+    return p;
+  },
+  leave(p) { gone(p); refresh(); },
+  navigate: (p, key) => command(p, key),
+  input(p, value) {
+    if (p.side === null || !padGame) return;
+    const b = gameButtons(padGame.BUTTONS, value.b);
+    inputs[p.key] = { x: value.x, y: value.y, b };
+    notePress(p, b, performance.now());
+  },
+  playing: () => S.screen === 'game',
+});
 
 // Nobody plays without sound: while every connected TV is still waiting for the browser's permission,
 // commands are ignored and a running match is paused. The TV page asks for it (#soundGate in tv.js).
@@ -566,7 +597,7 @@ function state() {
     game: S.game || S.games[index], count: S.games.length,
     players: S.players.map(p => ({
       number: p.number, name: p.name, connected: p.connected, rtt: p.rtt, color: colorOf(p),
-      side: p.side, aim: p.aim, character: p.character, locked: p.locked, ready: p.ready,
+      pad: !!p.pad, side: p.side, aim: p.aim, character: p.character, locked: p.locked, ready: p.ready,
     })),
   };
 }
@@ -583,6 +614,7 @@ function refresh() {
     for (const k of Object.keys(lastButtons)) delete lastButtons[k];
     pressQueue.length = wiredPresses.length = 0;
     prune();
+    gamepads.screenChanged();
   }
   syncPhoneAudio();
   const ui = state();
@@ -613,6 +645,7 @@ async function startGame() {
   const phase = S.phase;
   try {
     const { createSim } = await import('/games/' + g.id + '/sim.js');
+    padGame = { ...await import(`/controllers/${g.id}/buttons.js`), ...await import(`/controllers/${g.id}/haptics.js`) };
     if (hasStreamTv() || !wired.size) await ensureStreamView(g.id);
     await wiredReady(phase);
     if (phase !== S.phase) return;
@@ -696,6 +729,7 @@ function handleEvents(events) {
 function feel(key, e) {
   if (key === HOST_KEY) { controller.feel(e); return; }
   const p = S.players.find((x) => x.key === key);
+  if (p && p.pad) { const id = gamepads.idOf(p); if (id !== null && padGame) rumble(id, padGame.hitPattern(e)); return; }
   if (p && p.connId) to(p.connId, { t: 'buzz', ...e });
 }
 
@@ -729,6 +763,7 @@ const controller = createController({
   },
 });
 refresh();
+watchGamepads(list => gamepads.update(list));
 window.__hostReady = true;
 document.getElementById('boot').style.display = 'none';
 window.AndroidBridge?.ready?.();

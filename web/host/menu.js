@@ -57,7 +57,7 @@ export function navigate(s, p, key) {
       if (delta) s.cursor = wrap(s.cursor + delta, catalogItems(s).length);
       if (ok) {
         const item = catalogItems(s)[s.cursor];
-        if (item === 'guide' || item === 'invite') return go(item);
+        if (['guide', 'gamepads', 'invite'].includes(item)) return go(item);
         if (item === 'quality') return 'resolution';
         s.game = s.games[s.index];
         go('sides');
@@ -65,7 +65,7 @@ export function navigate(s, p, key) {
       }
       if (back) s.cursor = 0;
       break;
-    case 'guide': case 'invite':
+    case 'guide': case 'gamepads': case 'invite':
       if (ok || back) go('catalog');
       break;
     case 'sides': {

@@ -77,3 +77,15 @@ test('both hosts play the same vibration patterns from the page', () => {
   assert.match(swift, /name: "haptic"/);
   assert.match(swift, /as\? \[\[Double\]\]/);
 });
+
+test('both hosts pass gamepads to the page in the same form', () => {
+  for (const src of [java, swift]) {
+    assert.match(src, /window\.__gamepads=/);
+    assert.match(src, /dispatchEvent\(new Event\('gamepads'\)\)/);
+  }
+  const j = matches(java.slice(java.indexOf('class Gamepads')), /\.put\("([a-z]+)",/g);
+  const s = matches(swift.match(/return \["id": pad\.id.*\]/)[0], /"([a-z]+)":/g);
+  for (const key of ['id', 'uid', 'name', 'x', 'y', 'b']) assert.ok(j.has(key) && s.has(key), key);
+  assert.match(java, /@JavascriptInterface\s+public void rumble\(int id, String/);
+  assert.match(swift, /name: "rumble"/);
+});

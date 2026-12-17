@@ -11,9 +11,15 @@ final class Haptics {
     private var engine: CHHapticEngine?
     private var running = false
 
-    init() {
-        guard CHHapticEngine.capabilitiesForHardware().supportsHaptics,
-              let engine = try? CHHapticEngine() else { return }
+    /// This phone's own motor
+    convenience init() {
+        let here = CHHapticEngine.capabilitiesForHardware().supportsHaptics
+        self.init(engine: here ? try? CHHapticEngine() : nil)
+    }
+
+    /// Another motor: a gamepad (Gamepads.swift)
+    init(engine: CHHapticEngine?) {
+        guard let engine = engine else { return }
         engine.playsHapticsOnly = true
         // iOS stops the engine in the background and on audio interruptions: start it again on the next pattern
         engine.stoppedHandler = { [weak self] _ in

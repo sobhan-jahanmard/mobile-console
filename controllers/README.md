@@ -32,7 +32,7 @@ When there is no TV, the game is on the phones, behind the pad: `#console` has t
 
 ## Adding a controller for a game
 
-Create `controllers/<game id>/` with two files:
+Create `controllers/<game id>/` with these files:
 
 **`index.js`**
 
@@ -52,5 +52,7 @@ export function pauseHelp(state, me) { return ''; }
 ```
 
 **`style.css`**: start every rule with `.c-<game id>`, because all loaded styles stay on the page.
+
+**`buttons.js`** and **`haptics.js`**: the host reads them for Bluetooth gamepads. Export `BUTTONS`, in bit order, each with `pad`, the gamepad button that does the same (numbers in `web/host/gamepads.js`), and `hitPattern(event)`, the vibration when this player is hit.
 
 `npm test` checks that every game in `games/index.json` has both files.

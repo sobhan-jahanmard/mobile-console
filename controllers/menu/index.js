@@ -135,7 +135,7 @@ export function mount(root, { host = false, navigate, rename, toggleStats }) {
     if (paused) closeEdit();
     $('name').textContent = me.name;
     $('number').textContent = 'P' + me.number;
-    $('address').textContent = phones && watching ? 'تماشاچی' : '';
+    $('address').textContent = phones && watching && !host ? 'تماشاچی' : '';
     $('action').textContent = s.screen === 'ready' ? 'آماده' : 'تأیید';
     $('title').textContent = s.soundWait ? 'صدای تلویزیون خاموش است' : watching ? 'تماشاچی' : title(s);
     $('note').textContent = s.soundWait ? 'دکمه‌ی OK ریموت تلویزیون را بزن تا بازی ادامه پیدا کند' : watching ? 'این دور را روی تلویزیون ببین' : '';

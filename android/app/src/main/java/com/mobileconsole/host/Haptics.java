@@ -21,7 +21,12 @@ class Haptics {
     private final Vibrator vibrator;
 
     Haptics(Context context) {
-        vibrator = (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
+        this((Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE));
+    }
+
+    /** Another motor than the phone's: a gamepad (Gamepads.java) */
+    Haptics(Vibrator vibrator) {
+        this.vibrator = vibrator;
     }
 
     void play(String json) {

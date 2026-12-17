@@ -4,12 +4,13 @@
 //   left/top/bottom/right   چهار مثلث مربع ضربه‌ها
 //   l1/r1                   دو دکمه‌ی پهن چسبیده به لبه‌ی بالا، زیر انگشت اشاره‌ی چپ و راست
 //   edge                    نوار نازک چسبیده به لبه‌ی راست صفحه
+// pad = همین دکمه روی دسته‌ی بلوتوثی (شماره‌ها: web/host/gamepads.js). چهار ضربه همون جای خودشون، دفاع روی R2
 export const BUTTONS = [
-  { at: 'left', label: '1', sub: 'مشت جلو', color: '#ff8f70' },
-  { at: 'top', label: '2', sub: 'مشت عقب', color: '#f3c969' },
-  { at: 'bottom', label: '3', sub: 'لگد جلو', color: '#86d9a3' },
-  { at: 'right', label: '4', sub: 'لگد عقب', color: '#b3a2ff' },
-  { at: 'edge', label: 'دفاع', color: '#6fcdf0' },
-  { at: 'r1', label: 'R1', sub: 'گرفتن', color: '#f2a7c3' },
-  { at: 'l1', label: 'L1', sub: 'قدرت', color: '#ffffff' },
+  { at: 'left', pad: 2, label: '1', sub: 'مشت جلو', color: '#ff8f70' },
+  { at: 'top', pad: 3, label: '2', sub: 'مشت عقب', color: '#f3c969' },
+  { at: 'bottom', pad: 0, label: '3', sub: 'لگد جلو', color: '#86d9a3' },
+  { at: 'right', pad: 1, label: '4', sub: 'لگد عقب', color: '#b3a2ff' },
+  { at: 'edge', pad: 7, label: 'دفاع', color: '#6fcdf0' },
+  { at: 'r1', pad: 5, label: 'R1', sub: 'گرفتن', color: '#f2a7c3' },
+  { at: 'l1', pad: 4, label: 'L1', sub: 'قدرت', color: '#ffffff' },
 ];

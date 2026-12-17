@@ -142,8 +142,8 @@ async function phonesOnly(host, guest, lastScreen, tap) {
   await host.waitForFunction(() => window.__mc.S.screen === 'paused');
   await onGuest();
   await tap(guest, 'down'); await tap(guest, 'ok');
-  await guest.waitForFunction(() => document.querySelectorAll('#view .choices > div').length === 4);
-  await tap(guest, 'down'); await tap(guest, 'down'); await tap(guest, 'ok');
+  await guest.waitForFunction(() => document.querySelectorAll('#view .choices > div').length === 5);
+  for (let i = 0; i < 3; i++) await tap(guest, 'down'); await tap(guest, 'ok');
   await guest.waitForSelector('#view .qr svg');      // nothing else shows the join address now
   await tap(guest, 'back');
 }

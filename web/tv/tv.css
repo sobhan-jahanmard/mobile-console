@@ -53,13 +53,13 @@ footer { bottom:0; height:13vh; border-top:1px solid var(--line); align-items:ce
 #tips b.back { background:#ff8379; }
 #tips i { border-radius:1vh; color:white; background:#ffffff1f; }
 main { position:absolute; inset:0 0 13vh; overflow:hidden; }
-.catalog { position:absolute; right:6vw; top:55%; transform:translateY(-50%); width:32vw; }
+.catalog { position:absolute; right:6vw; top:59%; transform:translateY(-50%); width:32vw; }
 .catalog small { color:var(--lime); font-size:2.35vh; font-weight:600; }
 h1,h2,p { margin:0; }
 h1 { font-size:6vh; line-height:1.4; font-weight:900; }
 .catalog h1 { font-size:8.7vh; }
 .en { font:600 1.9vh system-ui; text-transform:uppercase; letter-spacing:.4vh; color:#a7afc0; }
-.choices { margin-top:4vh; display:grid; gap:1.3vh; width:100%; }
+.choices { margin-top:3.2vh; display:grid; gap:1.3vh; width:100%; }
 .choices div {
   display:flex; align-items:center; justify-content:space-between; padding:0 2.7vh;
   background:#ffffff0a; border:1px solid #ffffff17; border-radius:1.6vh;

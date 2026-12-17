@@ -5,7 +5,7 @@
 import { RESOLUTIONS } from '/shared/rtc.js';
 
 const WARMUP_SECS = 6;
-const MENU_ONLY = ['catalog', 'guide'];
+const MENU_ONLY = ['catalog', 'guide', 'gamepads'];
 
 /**
  * canvasBox: where the game's canvas goes

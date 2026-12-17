@@ -15,7 +15,11 @@ struct HostWebView: UIViewRepresentable {
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
         // Bridge for vibration: window.webkit.messageHandlers.haptic.postMessage(pattern)
-        if isPad { config.userContentController.add(context.coordinator, name: "haptic") }
+        // and on a gamepad: window.webkit.messageHandlers.rumble.postMessage({id, pattern})
+        if isPad {
+            config.userContentController.add(context.coordinator, name: "haptic")
+            config.userContentController.add(context.coordinator, name: "rumble")
+        }
 
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.isOpaque = false
@@ -28,7 +32,10 @@ struct HostWebView: UIViewRepresentable {
         if #available(iOS 16.4, *) {
             webView.isInspectable = true
         }
-        if isPad { context.coordinator.sound = SoundOutput(webView: webView) }
+        if isPad {
+            context.coordinator.sound = SoundOutput(webView: webView)
+            context.coordinator.gamepads = Gamepads(webView: webView)
+        }
         webView.load(URLRequest(url: url))
         return webView
     }
@@ -44,6 +51,7 @@ struct HostWebView: UIViewRepresentable {
     final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         private let haptics: Haptics?
         var sound: SoundOutput?
+        var gamepads: Gamepads?
 
         init(haptics: Haptics?) {
             self.haptics = haptics
@@ -51,12 +59,18 @@ struct HostWebView: UIViewRepresentable {
         }
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+            if message.name == "rumble", let body = message.body as? [String: Any],
+               let id = body["id"] as? Int, let pattern = body["pattern"] as? [[Double]] {
+                gamepads?.rumble(id, pattern)
+                return
+            }
             guard message.name == "haptic", let pattern = message.body as? [[Double]] else { return }
             haptics?.play(pattern)
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             sound?.tell()
+            gamepads?.tell(again: true)
         }
 
         // If the web page process crashes, reload it
