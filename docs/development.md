@@ -153,6 +153,7 @@ Both are built headless in Blender 5.2 (no GUI). Outputs are committed; the sour
   - `web/games/duel/fire.js` draws all flames of the scene, one draw call per flipbook (torch, blade, ball, bowl, jet, pillar, burst), and drives two point lights and the embers.
   - `createView().ready` resolves after both fighters and every shader are warmed up; the host waits for it on the loading screen (20 s at most).
   - Strikes at point-blank range: both fighters are drawn slightly further back so hands and feet stop on the opponent instead of inside them (`shift` in `azar.js` and `view.js`). The simulation does not change.
+  - After changing only poses in `mv_*.py`: run `audit8.py` on `azar8.blend` (lists legs twisted the wrong way and arms going through the sword on the back), then `rebake8.py` on `azar8_phone.blend` and `pack_game.py`. Run `build_anims8.py` too, so `azar8.blend` stays the same.
   - The grab is timed by `GRAB` in `sim.js`; both fighters follow the same frame counter.
   - Menu pictures (`ember.webp`, `ember2.webp`, `frost.webp`, `frost2.webp`, full body, transparent): `portrait8.py` for Azar, `frost_portrait.js` for the ice fighter, both in `art/azar/`.
   - If the files fail to load, the game falls back to the old Ember model below.
