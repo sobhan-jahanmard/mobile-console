@@ -28,6 +28,7 @@ struct HostWebView: UIViewRepresentable {
         if #available(iOS 16.4, *) {
             webView.isInspectable = true
         }
+        if isPad { context.coordinator.sound = SoundOutput(webView: webView) }
         webView.load(URLRequest(url: url))
         return webView
     }
@@ -42,6 +43,7 @@ struct HostWebView: UIViewRepresentable {
 
     final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         private let haptics: Haptics?
+        var sound: SoundOutput?
 
         init(haptics: Haptics?) {
             self.haptics = haptics
@@ -51,6 +53,10 @@ struct HostWebView: UIViewRepresentable {
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
             guard message.name == "haptic", let pattern = message.body as? [[Double]] else { return }
             haptics?.play(pattern)
+        }
+
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            sound?.tell()
         }
 
         // If the web page process crashes, reload it

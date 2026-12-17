@@ -47,6 +47,7 @@ public class MainActivity extends Activity {
     private volatile boolean pageReady = false;
     private ConsoleServer server;
     private ExternalDisplay externalDisplay;
+    private SoundOutput soundOutput;
     private WifiManager.WifiLock wifiLock;
     private final Handler main = new Handler(Looper.getMainLooper());
     private long backPressedAt = 0;
@@ -96,6 +97,7 @@ public class MainActivity extends Activity {
         acquireWifiLock();
         addDiag(server.status());
         externalDisplay = new ExternalDisplay(this, server::httpPort);
+        soundOutput = new SoundOutput(this, web);
 
         // --- WebView
         WebSettings s = web.getSettings();
@@ -131,6 +133,7 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 addDiag("page loaded: " + url);
+                soundOutput.tell();
             }
         });
         main.postDelayed(this::loadHost, 200);
@@ -250,6 +253,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         if (wifiLock != null && wifiLock.isHeld()) wifiLock.release();
         server.stop();
+        soundOutput.stop();
         web.destroy();
         super.onDestroy();
     }

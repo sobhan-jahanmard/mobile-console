@@ -14,6 +14,10 @@ async function open(path, width, height, init) {
   const page = await browser.newPage({ viewport: { width, height }, hasTouch: true });
   page.on('pageerror', error => errors.push(String(error)));
   page.setDefaultTimeout(15000);
+  await page.addInitScript(() => {
+    window.__audio = [];
+    window.AudioContext = class extends AudioContext { constructor(...a) { super(...a); window.__audio.push(this); } };
+  });
   if (init) await page.addInitScript(init);
   await page.goto(new URL(path, base).href);
   if (!path.startsWith('/tv')) await page.waitForSelector('#number:not(:empty)');
@@ -52,6 +56,18 @@ async function wiredScreen(host, tv, guest, tap) {
     { senders: 0, view: false }, 'the host page must not render or encode for a wired screen');
   assert.equal(await screen.locator('#soundGate').isHidden(), true);
   assert.equal(await screen.locator('#fsBtn').isHidden(), true);
+
+  // Sound: from the wired screen, or from the phone when the app says that the cable has no sound.
+  // Counts the sound engines that are running on a page (see the init script in open()).
+  const playing = (page, n) => page.waitForFunction(n => window.__audio.filter(c => c.state === 'running').length === n, n);
+  const cable = on => host.evaluate(on => { window.__cableSound = on; window.dispatchEvent(new Event('cablesound')); }, on);
+  await playing(screen, 1); await playing(host, 0);
+  await cable(false);
+  await playing(screen, 0); await playing(host, 1);
+  await cable(true);
+  await playing(screen, 1); await playing(host, 0);
+  await cable(false);
+  await playing(host, 1);
 
   await screen.close();                     // cable out: the match pauses
   await host.waitForFunction(() => window.__mc.S.screen === 'paused');

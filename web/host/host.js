@@ -24,7 +24,7 @@ const hasStreamTv = () => S.tvs.size > wired.size;
 const mutedTvs = new Set();       // TVs whose browser does not allow sound yet (connId)
 let sim = null, loopTimer = null;
 // برای دیباگ از کنسول مرورگر
-window.__mc = { S, inputs, get sim() { return sim; }, get senders() { return senders; }, get view() { return streamView; }, wired };
+window.__mc = { S, inputs, get sim() { return sim; }, get senders() { return senders; }, get view() { return streamView; }, wired, get phoneAudio() { return phoneAudio; } };
 
 // ---------- شبکه ----------
 const net = connect({
@@ -156,6 +156,28 @@ function sendWired(snap, events) {
   if (wiredPresses.length) m.p = wiredPresses.splice(0);
   for (const id of wired.keys()) to(id, m);
 }
+// ---------- Sound of a screen on a cable ----------
+// The app says if the cable carries sound (window.__cableSound and the 'cablesound' event; SoundOutput.java and
+// SoundOutput.swift). If it does, the wired page plays it. If not, this phone plays it on its own speaker.
+let phoneAudio = null, phoneAudioFor = '', phoneAudioNew = false;
+const cableSound = () => window.__cableSound !== false;
+const matchAudio = () => [streamAudio, phoneAudio].filter(Boolean);
+function syncPhoneAudio() {
+  const want = wired.size && !hasStreamTv() && !cableSound() && S.game ? S.game.id : '';
+  if (want === phoneAudioFor) return;
+  phoneAudioFor = want;
+  if (phoneAudio) { phoneAudio.destroy(); phoneAudio = null; }
+  // iPhone: play even when the ring/silent switch is on silent
+  try { if (navigator.audioSession) navigator.audioSession.type = want ? 'playback' : 'auto'; } catch (e) { /* older iOS */ }
+  if (!want) return;
+  import(`/games/${want}/view.js`).then((mod) => {
+    if (phoneAudioFor !== want || phoneAudio || !mod.createAudio) return;
+    phoneAudio = mod.createAudio({ monitor: true });
+    phoneAudioNew = true;
+  }).catch((e) => console.warn('phone audio', e));
+}
+window.addEventListener('cablesound', () => refresh());
+
 // Only wired screens left: this page has no picture to build, so free its memory and GPU
 function releaseStreamView() {
   viewQueue = viewQueue.catch(console.error).then(() => {
@@ -445,7 +467,7 @@ const address = () => S.info ? S.info.ip + ':' + S.info.httpPort : '';
 function state() {
   const { screen, cursor, index, phase, results, notice, res, stats } = S;
   return {
-    screen, cursor, phase, results, notice, res, stats, tv: !!S.tvs.size, soundWait: soundWait(),
+    screen, cursor, phase, results, notice, res, stats, tv: !!S.tvs.size, soundWait: soundWait(), cableSound: cableSound(),
     game: S.game || S.games[index], count: S.games.length,
     players: S.players.map(p => ({
       number: p.number, name: p.name, connected: p.connected, rtt: p.rtt, color: colorOf(p),
@@ -467,6 +489,7 @@ function refresh() {
     pressQueue.length = wiredPresses.length = 0;
     prune();
   }
+  syncPhoneAudio();
   const ui = state();
   for (const p of S.players) {
     if (p.local) controller.update({ ...ui, number: p.number, address: address() });
@@ -478,7 +501,7 @@ function refresh() {
 function command(p, key) {
   if (soundWait()) return;
   const effect = navigate(S, p, key);
-  if (effect === 'stop') { stopLoop(); sim = null; streamAudio?.stopMusic(0); }
+  if (effect === 'stop') { stopLoop(); sim = null; for (const a of matchAudio()) a.stopMusic(0); }
   if (effect === 'resolution') {
     const keys = Object.keys(RESOLUTIONS);
     S.res = keys[(keys.indexOf(S.res) + 1) % keys.length];
@@ -519,7 +542,7 @@ async function startGame() {
   stopLoop();
   loopTimer = startLoop(() => {
     const now = performance.now();
-    if (streamAudio) streamAudio.setPaused(S.screen === 'paused');
+    for (const a of matchAudio()) a.setPaused(S.screen === 'paused');
     if (S.screen === 'paused' || screenNotReady()) {
       if (overAt) overAt += now - last;
       last = now;
@@ -540,6 +563,7 @@ async function startGame() {
     if (stepped) {
       const snap = sim.snapshot();
       sendWired(snap, all);
+      if (phoneAudio && phoneAudioNew) { phoneAudioNew = false; phoneAudio.join(snap); }
       renderStreamFrame(snap);
     }
     if (sim.over) {
@@ -562,7 +586,7 @@ function startLoop(tick) {
 function stopLoop() { if (loopTimer) { loopTimer.stop(); loopTimer = null; } }
 
 function handleEvents(events) {
-  if (streamAudio) streamAudio.events(events);
+  for (const a of matchAudio()) a.events(events);
   for (const e of events) {
     // فقط کسی که ضربه خورده لرزش محکم می‌گیره. echo و own مال خود زننده‌ست و با «ضربه خوردم» قاطی می‌شد.
     if (e.type === 'hit' && !e.echo && !e.own) for (const k of e.ids) feel(k, { kind: 'hit', power: e.power, heavy: !!e.heavy });
@@ -579,7 +603,7 @@ function feel(key, e) {
 
 function finishGame() {
   stopLoop();
-  if (streamAudio) streamAudio.stopMusic(1);
+  for (const a of matchAudio()) a.stopMusic(1);
   const snap = sim.snapshot();
   const w = sim.winner;
   S.results = {

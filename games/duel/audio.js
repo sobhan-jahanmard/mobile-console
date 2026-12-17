@@ -192,6 +192,8 @@ export function createAudio({ monitor = false } = {}) {
       (p ? ctx.suspend() : ctx.resume()).catch(() => {});
     },
     stopMusic,
+    /** This audio was made in the middle of a match (the sound moved to another screen): the music is already on */
+    join(snap) { if (snap.ph === 'fight') { wantMusic = true; startMusic(); } },
     destroy() {
       stopMusic(0.2);
       setTimeout(() => ctx.close().catch(() => {}), 400);

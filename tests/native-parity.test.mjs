@@ -64,6 +64,14 @@ test('both hosts open the same TV page on a display connected with a cable', () 
   assert.match(fs.readFileSync(path.join(root, 'web/tv/tv.js'), 'utf8'), /has\('wired'\)/);
 });
 
+test('both hosts tell the page if the cable carries sound', () => {
+  for (const src of [java, swift]) {
+    assert.match(src, /window\.__cableSound=/);
+    assert.match(src, /dispatchEvent\(new Event\('cablesound'\)\)/);
+  }
+  assert.match(fs.readFileSync(path.join(root, 'web/host/host.js'), 'utf8'), /addEventListener\('cablesound'/);
+});
+
 test('both hosts play the same vibration patterns from the page', () => {
   assert.match(java, /@JavascriptInterface\s+public void haptic\(String/);
   assert.match(swift, /name: "haptic"/);

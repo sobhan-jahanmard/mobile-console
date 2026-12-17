@@ -1,6 +1,7 @@
 // A screen on a cable (HDMI / USB-C): the host app itself opens /tv?wired on that display, on the same phone.
 // No video is encoded or sent. The host page sends every game state ({t:'snap'}), and this page draws it and
 // plays the sound here, with the game's own view.js. The host page then builds no picture at all.
+// If the cable carries no sound (state.cableSound), the host page plays it on the phone's speaker instead.
 import { RESOLUTIONS } from '/shared/rtc.js';
 
 const WARMUP_SECS = 6;
@@ -12,6 +13,7 @@ const MENU_ONLY = ['catalog', 'guide'];
  */
 export function createWired({ canvasBox, send, onReady, onShown }) {
   let view = null, audio = null, canvas = null;
+  let game = null, cableSound = true, audioNew = false;    // game: the loaded view.js
   let have = '', want = '', failed = '', busy = false;     // '<game id>.<resolution>'
   let snap = null, meta = null, playing = false, phase = -1;
 
@@ -20,8 +22,15 @@ export function createWired({ canvasBox, send, onReady, onShown }) {
     onReady(false);
     have = '';
     if (view) { try { view.destroy(); } catch (e) { /* ignore */ } view = null; }
-    if (audio) { audio.destroy(); audio = null; }
+    game = null;
+    syncAudio();
     if (canvas) { canvas.remove(); canvas = null; }
+  }
+  function syncAudio() {
+    const on = cableSound && !!(game && game.createAudio);
+    if (on === !!audio) return;
+    if (!on) { audio.destroy(); audio = null; return; }
+    try { audio = game.createAudio({ monitor: true }); audioNew = true; } catch (e) { console.warn('audio', e); }
   }
   async function build(key) {
     const [id, res] = key.split('.');
@@ -33,9 +42,8 @@ export function createWired({ canvasBox, send, onReady, onShown }) {
     canvasBox.append(canvas);
     view = mod.createView(canvas, { width: w, height: h });
     if (view.ready) await Promise.race([view.ready, new Promise((r) => setTimeout(r, 20000))]);
-    if (mod.createAudio) {
-      try { audio = mod.createAudio({ monitor: true }); } catch (e) { console.warn('audio', e); }
-    }
+    game = mod;
+    syncAudio();
   }
   async function load() {
     if (busy) return;
@@ -62,6 +70,8 @@ export function createWired({ canvasBox, send, onReady, onShown }) {
     if (s.phase !== phase) { phase = s.phase; failed = ''; }    // a new screen is a new try
     playing = s.screen === 'game';
     if (s.game && !MENU_ONLY.includes(s.screen)) { want = `${s.game.id}.${s.res}`; load(); }
+    cableSound = s.cableSound !== false;
+    syncAudio();
     if (audio) {
       if (s.screen === 'results') audio.stopMusic(1);
       else if (!['game', 'paused'].includes(s.screen)) audio.stopMusic(0);
@@ -74,7 +84,10 @@ export function createWired({ canvasBox, send, onReady, onShown }) {
     snap = m.s;
     // If two states arrive before the next refresh, the button presses of both belong to the frame that shows them
     meta = { h: m.h, p: [...(meta && meta.p || []), ...(m.p || [])] };
-    if (audio) { audio.setPaused(false); if (m.e) audio.events(m.e); }
+    if (!audio) return;
+    audio.setPaused(false);
+    if (audioNew) { audioNew = false; audio.join(m.s); }
+    if (m.e) audio.events(m.e);
   }
 
   function hostGone() {
