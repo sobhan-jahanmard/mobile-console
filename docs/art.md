@@ -8,6 +8,12 @@ Everything is built headless in Blender 5.2 (no GUI). The outputs are committed 
   - `blender -b --factory-startup -P scripts/blender/build_arena.py -- <assets> <out> preview 32` renders `preview.png` from the game camera.
   - `... -- <assets> <out> bake 128` bakes lightmaps (about 6 min on CPU) and writes `arena.glb`, `arena.json` and `lm_*.jpg`. Copy them to `games/duel/assets/models/arena/`. The tiled textures in `tex/` are the Poly Haven maps resized to 1024 (floor 2048).
   - At runtime `games/duel/arena.js` shows floor and walls as tiled texture × baked lightmap (UV2), and props and background fully baked and unlit. It adds a wet-floor mirror, fire particles, two point lights for the fighters and an env probe for PBR metal.
+  - Night look (since 0.15.0, approved concept `art/Fire-Temple-Cinematic/concept-01.png`): `nightSky()` in `arena.js` hides the baked `far` group and paints a moonlit sky with mountains, mist and the distant temple into a canvas behind the gate, inlays a bronze sun in the floor, and adds mist and moon shafts (Medium and High only). `view.js` lights the fighters warm from the braziers and cold from the gate. No pack change: everything is drawn in code.
+
+## Graphics levels
+
+- Settings → Graphics: Auto (default, follows the phone's speed), Low, Medium, High. Saved as `mc.gfx` on the host and passed to every view (`viewOptions` in `web/shared/labels.js`).
+- `view.js` levels: 1 Low (FXAA, no bloom, no floor mirror), 2 Medium (bloom, blurred mirror, mist), 3 High = cinematic (MSAA, full mirror, colour grade, film grain, sharpen, and a lens kick of colour split and push-in on heavy hits and the finisher). A fixed level never changes during a match; Auto can drop to 0 (no post-processing).
 
 ## Azar (fire fighter)
 

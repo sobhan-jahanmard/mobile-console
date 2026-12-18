@@ -3,7 +3,7 @@ import { connect, getInfo } from '/shared/net.js';
 import { createController } from '/controllers/index.js';
 import { changeScreen, dropPlayer, inMatch, navigate, resetPlayer, roster, screensChanged, returnFromTransfer } from './menu.js';
 import { createSetup } from './setup.js';
-import { viewKey, viewOptions, tr } from '../shared/labels.js';
+import { GRAPHICS, viewKey, viewOptions, tr } from '../shared/labels.js';
 import { inventory, download, discard } from '/games/duel/packs.js';
 import { createMenuAudio } from '../shared/menu-audio.js';
 import { createGamepads, gameButtons, rumble, watchGamepads } from './gamepads.js';
@@ -20,6 +20,7 @@ const S = {
   mode: null, packs: {}, transfer: null, arena: 'rift',
   players: [me], tvs: new Set(), info: null, results: null,
   res: RESOLUTIONS[localStorage.getItem('mc.res')] ? localStorage.getItem('mc.res') : '720p',
+  gfx: GRAPHICS.includes(localStorage.getItem('mc.gfx')) ? localStorage.getItem('mc.gfx') : 'auto',
   stats: localStorage.getItem('mc.stats') === '1',
   get tv() { return this.mode?.[0] !== 2 && (this.mode?.[1] === 2 ? wired.size > 0 : this.tvs.size > 0); },
 };
@@ -615,9 +616,9 @@ setInterval(() => {
 const colorOf = p => p.cpu ? '#ffaf71' : PALETTE[p.number - 1];
 const address = () => S.info ? S.info.ip + ':' + S.info.httpPort : '';
 function state() {
-  const { screen, cursor, index, phase, results, notice, res, stats } = S;
+  const { screen, cursor, index, phase, results, notice, res, gfx, stats } = S;
   return {
-    screen, cursor, phase, results, notice, res, stats, tv: S.tv, phoneAudio: phoneOutput(), cableSound: cableSound(),
+    screen, cursor, phase, results, notice, res, gfx, stats, tv: S.tv, phoneAudio: phoneOutput(), cableSound: cableSound(),
     lang: S.lang, packs: S.packs, transfer: S.transfer, arena: S.arena, category: S.category, recent: S.recent,
     offline: S.mode?.[1] === 2,
     joinUrl: address() && (S.info.platform === 'dev' || S.info.ip !== '127.0.0.1') ? 'http://' + address() + '/' : '',
@@ -711,6 +712,10 @@ function command(p, key) {
     S.res = keys[(keys.indexOf(S.res) + 1) % keys.length];
     localStorage.setItem('mc.res', S.res);
     if (mediaStream && S.game) applyResolution();
+  }
+  if (effect === 'graphics') {
+    S.gfx = GRAPHICS[(GRAPHICS.indexOf(S.gfx) + 1) % GRAPHICS.length];
+    localStorage.setItem('mc.gfx', S.gfx);
   }
   refresh();
   if (effect === 'start') startGame();

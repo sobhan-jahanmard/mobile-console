@@ -8,6 +8,7 @@ import { hitKeys } from '../controllers/duel/keys.js';
 import { hitPattern, PRESS, pressPattern } from '../controllers/duel/haptics.js';
 import { forMotor, onOff } from '../controllers/kit.js';
 import { FIGHTER_MOVES } from '../controllers/duel/moves.js';
+import { menuItems, viewKey, viewOptions } from '../web/shared/labels.js';
 
 const game = JSON.parse(readFileSync(new URL('../games/duel/manifest.json', import.meta.url)));
 function room() {
@@ -57,6 +58,25 @@ test('invite closes on TV connection, settings allow a host to change quality an
   host('up'); host(); host('down');
   assert.equal(host(), 'language');
   assert.equal(s.lang, 'fa');
+});
+
+test('graphics setting is host-only, shows its level and rebuilds the game view', () => {
+  const [s, host, a] = room();
+  s.lang = 'en'; s.res = '720p';
+  host('up'); host();
+  assert.equal(s.screen, 'settings');
+  host('down'); host('down');
+  assert.equal(a(), undefined);
+  assert.equal(s.notice, 'hostOnly');
+  assert.equal(host(), 'graphics');
+  assert.match(menuItems(s)[2], /Graphics · Auto/);
+  s.gfx = 'high';
+  assert.match(menuItems(s)[2], /High/);
+  s.game = game;
+  assert.equal(viewOptions(s).gfx, 'high');
+  const key = viewKey(s);
+  s.gfx = 'low';
+  assert.notEqual(viewKey(s), key);
 });
 
 function seats(a, b) {

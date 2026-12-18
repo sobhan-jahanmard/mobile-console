@@ -143,6 +143,7 @@ export function navigate(s, p, key) {
         const item = settings[s.cursor];
         if (!p.local && !p.pad && item !== 'gamepads') { s.notice = 'hostOnly'; break; }
         if (item === 'quality') return 'resolution';
+        if (item === 'graphics') return 'graphics';
         go(item);
         if (item === 'language') s.cursor = +(s.lang === 'fa');
       }

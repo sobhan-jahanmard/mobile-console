@@ -6,7 +6,8 @@ const labels = {
   home: ['Home', 'خانه'], library: ['Games', 'بازی‌ها'], recent: ['Recently played', 'بازی‌های اخیر'],
   installed: ['Installed', 'نصب‌شده'], downloads: ['Downloads', 'دانلودها'], invite: ['Invite players', 'دعوت بازیکنان'],
   setup: ['Switch mode', 'تغییر حالت'], settings: ['Settings', 'تنظیمات'], guide: ['How to play', 'راهنمای بازی'],
-  language: ['Language', 'زبان'], gamepads: ['Bluetooth controllers', 'دسته‌های بلوتوثی'], quality: ['Picture quality', 'کیفیت تصویر'],
+  language: ['Language', 'زبان'], gamepads: ['Bluetooth controllers', 'دسته‌های بلوتوثی'], quality: ['Picture quality', 'کیفیت تصویر'], graphics: ['Graphics', 'گرافیک'],
+  auto: ['Auto', 'خودکار'], low: ['Low', 'پایین'], medium: ['Medium', 'متوسط'], high: ['High · cinematic', 'بالا · سینمایی'],
   play: ['Play', 'اجرا'], multiplayer: ['Multiplayer', 'چندنفره'], solo: ['Single Player', 'تک‌نفره'],
   yes: ['Yes', 'بله'], no: ['No', 'خیر'],
   sides: ['Choose sides', 'انتخاب سمت'], characters: ['Choose fighters', 'انتخاب مبارز'], arenas: ['Vote for an arena', 'انتخاب میدان'],
@@ -26,7 +27,8 @@ const labels = {
 };
 export const label = (s, key) => labels[key] ? tr(s, ...labels[key]) : '';
 export const title = s => label(s, s.screen) || (s.game ? named(s, s.game) : 'Consolak');
-export const settings = ['language', 'quality', 'gamepads', 'setup'];
+export const settings = ['language', 'quality', 'graphics', 'gamepads', 'setup'];
+export const GRAPHICS = ['auto', 'low', 'medium', 'high'];
 export function menuItems(s) {
   const keys = {
     catalog: catalogItems, settings, hub: ['multiplayer', 'solo', 'guide'],
@@ -35,13 +37,13 @@ export function menuItems(s) {
       [{ progress: 'pause', failed: 'retry', paused: 'resume' }[s.transfer?.status], 'cancel'],
   }[s.screen];
   if (s.screen === 'language') return ['English', 'فارسی'];
-  return keys?.map(key => label(s, key) + (key === 'quality' ? ' · ' + s.res : ''));
+  return keys?.map(key => label(s, key) + (key === 'quality' ? ' · ' + s.res : key === 'graphics' ? ' · ' + label(s, s.gfx || 'auto') : ''));
 }
 
 export function viewOptions(s) {
-  return { arena: s.arena || 'rift', shadow: !!s.packs?.shadow?.installed, lang: s.lang };
+  return { arena: s.arena || 'rift', shadow: !!s.packs?.shadow?.installed, lang: s.lang, gfx: s.gfx || 'auto' };
 }
 export function viewKey(s) {
-  const { arena, shadow, lang } = viewOptions(s);
-  return `${s.game.id}.${s.res}.${arena}.${+shadow}.${lang}`;
+  const { arena, shadow, lang, gfx } = viewOptions(s);
+  return `${s.game.id}.${s.res}.${arena}.${+shadow}.${lang}.${gfx}`;
 }

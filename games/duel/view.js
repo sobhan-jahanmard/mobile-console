@@ -576,14 +576,15 @@ export function createView(canvas, opts = {}) {
   const LIGHTS = { hemi: 0.42, key: 1.2, rim: 0.7 };
   if (ARENA) {
     // میدان آتش: نور گرم مشعل‌ها از جلو، نور مه‌آلود دروازه از پشت (لبه‌ی بدن)
-    scene.clearColor = new B.Color4(0.3, 0.25, 0.21, 1);
-    scene.fogDensity = 0.011;
-    scene.fogColor = new B.Color3(0.3, 0.24, 0.19);
-    hemi.diffuse = new B.Color3(0.85, 0.74, 0.66); hemi.groundColor = new B.Color3(0.22, 0.13, 0.08);
+    // Night: warm braziers in front, cold moonlight from the gate behind the fighters
+    scene.clearColor = new B.Color4(0.04, 0.06, 0.12, 1);
+    scene.fogDensity = 0.014;
+    scene.fogColor = new B.Color3(0.11, 0.13, 0.21);
+    hemi.diffuse = new B.Color3(0.72, 0.74, 0.86); hemi.groundColor = new B.Color3(0.24, 0.13, 0.07);
     key.direction = new B.Vector3(0.25, -0.75, 0.6);
-    key.diffuse = new B.Color3(1, 0.82, 0.62);
-    rim.diffuse = new B.Color3(1, 0.88, 0.7); rim.specular = new B.Color3(1, 0.9, 0.75);
-    LIGHTS.hemi = 0.5; LIGHTS.key = 0.95; LIGHTS.rim = 1.0;
+    key.diffuse = new B.Color3(1, 0.78, 0.55);
+    rim.diffuse = new B.Color3(0.58, 0.72, 1); rim.specular = new B.Color3(0.7, 0.82, 1);
+    LIGHTS.hemi = 0.46; LIGHTS.key = 0.98; LIGHTS.rim = 1.25;
     key.shadowEnabled = false;   // زمین نور پخته داره؛ سایه‌ی زیر پا جداگونه کشیده می‌شه
   }
 
@@ -594,8 +595,11 @@ export function createView(canvas, opts = {}) {
   key.shadowMinZ = 1; key.shadowMaxZ = 25;
 
   // پس‌پردازش: bloom برای آتش و جلوه‌ها، tone mapping سینمایی، vignette، MSAA
-  let pp = null;
-  if (ARENA && !opts.lowQuality) {
+  // Graphics setting: auto follows the phone's speed; low / medium / high stay fixed. High is the cinematic look.
+  const FIXED = { low: 1, medium: 2, high: 3 }[opts.gfx] ?? null;
+  const EXPOSURE = ARENA ? 1.2 : 1.05, CONTRAST = ARENA ? 1.18 : 1.1;
+  let pp = null, curves = null;
+  if (!opts.lowQuality) {
     pp = new B.DefaultRenderingPipeline('pp', true, scene, [cam]);
     pp.samples = engine.webGLVersion >= 2 ? 4 : 1;
     pp.fxaaEnabled = pp.samples < 2;
@@ -603,9 +607,14 @@ export function createView(canvas, opts = {}) {
     pp.imageProcessingEnabled = true;
     const ip = pp.imageProcessing;
     ip.toneMappingEnabled = true; ip.toneMappingType = B.ImageProcessingConfiguration.TONEMAPPING_ACES;
-    ip.exposure = 1.2; ip.contrast = 1.18;
+    ip.exposure = EXPOSURE; ip.contrast = CONTRAST;
     ip.vignetteEnabled = true; ip.vignetteWeight = 2.4; ip.vignetteStretch = 0.25;
-    ip.vignetteColor = new B.Color4(0.05, 0.02, 0, 0); ip.vignetteCameraFov = cam.fov;
+    ip.vignetteColor = ARENA ? new B.Color4(0.05, 0.02, 0, 0) : new B.Color4(0.01, 0.01, 0.04, 0); ip.vignetteCameraFov = cam.fov;
+    // Film grade for the cinematic level: cool shadows, warm highlights
+    curves = new B.ColorCurves();
+    curves.globalSaturation = 2;
+    curves.shadowsHue = 212; curves.shadowsDensity = 38; curves.shadowsSaturation = 28; curves.shadowsExposure = -12;
+    curves.highlightsHue = 32; curves.highlightsDensity = 22; curves.highlightsSaturation = 8; curves.highlightsExposure = 4;
   }
 
   const std = (name, col, spec = 0.1) => {
@@ -786,20 +795,32 @@ export function createView(canvas, opts = {}) {
 
   // ---- پله‌های کیفیت (برای GPU گوشی). میزبان وقتی استریم عقب می‌افته اول کیفیت رو کم می‌کنه، بعد نرخ فریم ----
   // 3: کامل (MSAA×4، bloom، بازتاب زمین) · 2: FXAA، بازتاب با تاری کمتر · 1: بدون بازتاب و bloom · 0: بدون پس‌پردازش
-  const QKEY = 'mc.q3.duel';   // نسخه‌ی ۳: کیفیت‌هایی که منطق قبلی بی‌دلیل کم کرده بود برمی‌گردن
-  let quality = 3, ppOn = true;
+  const QKEY = ARENA ? 'mc.q3.duel' : 'mc.q3.rift';   // نسخه‌ی ۳: کیفیت‌هایی که منطق قبلی بی‌دلیل کم کرده بود برمی‌گردن
+  let quality = 3, ppOn = true, cinematic = false;
   function applyQuality(q) {
     quality = q;
     if (pp) {
       const on = q >= 1;
+      cinematic = q >= 3;
       pp.samples = q >= 3 && engine.webGLVersion >= 2 ? 4 : 1;
       pp.fxaaEnabled = on && q < 3;
       pp.bloomEnabled = q >= 2;
+      pp.bloomWeight = cinematic ? 0.6 : 0.45; pp.bloomThreshold = cinematic ? 0.62 : 0.7;
       pp.imageProcessingEnabled = on;
+      // Cinematic: grade, light film grain, a sharper image and a lens kick on heavy hits (render loop)
+      pp.grainEnabled = cinematic;
+      if (cinematic) { pp.grain.intensity = 6; pp.grain.animated = true; }
+      pp.sharpenEnabled = cinematic;
+      if (cinematic) { pp.sharpen.edgeAmount = 0.18; pp.sharpen.colorAmount = 1; }
+      pp.chromaticAberrationEnabled = cinematic;
+      if (cinematic) { pp.chromaticAberration.aberrationAmount = 0; pp.chromaticAberration.radialIntensity = 1.4; }
       // بدون pipeline، tone mapping داخل خود شیدر مواد انجام می‌شه
       const ipc = scene.imageProcessingConfiguration;
       ipc.toneMappingEnabled = !on; ipc.toneMappingType = B.ImageProcessingConfiguration.TONEMAPPING_ACES;
-      ipc.exposure = 1.2; ipc.contrast = 1.18;
+      ipc.exposure = EXPOSURE; ipc.contrast = CONTRAST;
+      const ip = pp.imageProcessing;
+      ip.colorCurves = curves; ip.colorCurvesEnabled = cinematic;
+      ip.vignetteWeight = cinematic ? 3.2 : 2.4;
       if (on !== ppOn) {
         ppOn = on;
         // روشن کردن دوباره‌ی جلوه‌ها گاهی خودش pipeline رو وصل می‌کنه
@@ -810,12 +831,12 @@ export function createView(canvas, opts = {}) {
     if (arena) arena.setMirror(q >= 3 ? 2 : q >= 2 ? 1 : 0);
     if (fire) { fire.setLinear(!!pp && q >= 1); fire.setLights(q >= 1); ice.setLinear(!!pp && q >= 1); }
   }
-  if (ARENA) {
+  if (pp) {
     const saved = parseInt(localStorage.getItem(QKEY), 10);
-    applyQuality(saved >= 0 && saved <= 3 ? saved : 3);
+    applyQuality(FIXED ?? (saved >= 0 && saved <= 3 ? saved : 3));
   }
   function setQuality(q) {
-    if (!ARENA || q < 0 || q > 3 || q === quality) return false;
+    if (!pp || FIXED !== null || q < 0 || q > 3 || q === quality) return false;
     applyQuality(q);
     try { localStorage.setItem(QKEY, String(q)); } catch (e) { /* ignore */ }
     console.log('duel quality ->', q);
@@ -1088,7 +1109,7 @@ export function createView(canvas, opts = {}) {
   let lastFx = 0;
   const camPos = new B.Vector3(0, 1.6, -6.5), camTgt = new B.Vector3(0, 1.1, 0);
   const curTgt = new B.Vector3(0, 1.1, 0);
-  let lightK = 1;
+  let lightK = 1, kick = 0;
 
   function render(s) {
     if (!s) return;
@@ -1260,7 +1281,13 @@ export function createView(canvas, opts = {}) {
       cam.position.x += (Math.random() - 0.5) * amp; cam.position.y += (Math.random() - 0.5) * amp;
     }
     cam.setTarget(curTgt);
-    if (phones) cam.rotation.x += 0.085;           // look a little lower: the fighters stand above the buttons
+    if (phones) cam.rotation.x += 0.085;
+    if (cinematic) {
+      // Lens kick: a short colour split and a slight push-in that follow the hit shake and finisher zoom
+      kick = Math.max(kick * Math.pow(0.86, dtFrames), s.sk || 0, s.cin ? 0.35 : 0);
+      pp.chromaticAberration.aberrationAmount = 34 * kick;
+      cam.fov = 0.72 - 0.05 * kick - (s.cin ? 0.04 : 0);
+    } else if (cam.fov !== 0.72) cam.fov = 0.72;           // look a little lower: the fighters stand above the buttons
 
     // ---- HUD ----
     s.p.forEach((p, i) => {
@@ -1339,7 +1366,7 @@ export function createView(canvas, opts = {}) {
     if (bodies.shadow) await settle(9000, dark2);
     await settle(14000, ice2);
     // شیدرهای کمترین کیفیت هم از قبل ساخته بشن تا اگه وسط مسابقه کیفیت کم شد، کسی غیب نشه
-    if (!stop && ARENA && quality > 0) { const q = quality; applyQuality(0); if (bodies.shadow) await settle(16000, dark2); await settle(17000, ice2); if (!closed) applyQuality(q); }
+    if (!stop && pp && FIXED === null && quality > 0) { const q = quality; applyQuality(0); if (bodies.shadow) await settle(16000, dark2); await settle(17000, ice2); if (!closed) applyQuality(q); }
     console.log('duel warm-up', Math.round(performance.now() - t0), 'ms');
   }
 
@@ -1363,7 +1390,7 @@ export function createView(canvas, opts = {}) {
       engine.setSize(W, H);
       layoutHud();
     },
-    quality: () => (ARENA ? quality : -1),
+    quality: () => (pp ? quality : -1),
     lowerQuality: () => setQuality(quality - 1),
     raiseQuality: () => setQuality(quality + 1),
     destroy() { stop = closed = true; scene.dispose(); engine.dispose(); },
