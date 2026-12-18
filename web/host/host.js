@@ -1,7 +1,10 @@
 // Authoritative console, simulation and WebRTC sender in the host WebView.
 import { connect, getInfo } from '/shared/net.js';
 import { createController } from '/controllers/index.js';
-import { changeScreen, dropPlayer, inMatch, navigate, resetPlayer, roster, screensChanged } from './menu.js';
+import { changeScreen, dropPlayer, inMatch, navigate, resetPlayer, roster, screensChanged, returnFromTransfer } from './menu.js';
+import { createSetup } from './setup.js';
+import { viewKey, viewOptions, tr } from '../shared/labels.js';
+import { inventory, download, discard } from '/games/duel/packs.js';
 import { createGamepads, gameButtons, rumble, watchGamepads } from './gamepads.js';
 import { createSender, drawFrameCode, RESOLUTIONS } from '/shared/rtc.js';
 
@@ -11,19 +14,21 @@ const HOST_KEY = 'host';
 const me = resetPlayer({ key: HOST_KEY, number: 1, name: localStorage.getItem('mc.hostName') || 'میزبان',
   connId: null, local: true, connected: true, rtt: 0 });
 const S = {
-  screen: 'catalog', games: [], game: null, cursor: 0, index: 0, phase: 0,
+  screen: 'setup', games: [], game: null, cursor: 0, index: 0, phase: 0,
+  lang: localStorage.getItem('mc.lang'), recent: localStorage.getItem('mc.recent'),
+  mode: null, packs: {}, transfer: null, arena: 'rift',
   players: [me], tvs: new Set(), info: null, results: null,
   res: RESOLUTIONS[localStorage.getItem('mc.res')] ? localStorage.getItem('mc.res') : '720p',
   stats: localStorage.getItem('mc.stats') === '1',
-  get tv() { return this.tvs.size > 0; },
+  get tv() { return this.mode?.[0] !== 2 && (this.mode?.[1] === 2 ? wired.size > 0 : this.tvs.size > 0); },
 };
 const inputs = Object.create(null);
 // Screens on a cable (/tv?wired, opened by the app on the connected display): connId -> {key, failed}.
 // They are in S.tvs too, but draw the game themselves (web/tv/wired.js), so they get states instead of video.
 const wired = new Map();
-const hasStreamTv = () => S.tvs.size > wired.size;
+const hasStreamTv = () => S.tv && S.mode?.[1] !== 2 && S.tvs.size > wired.size;
 // No TV at all: the phones show the game themselves. This one draws it, the guests get the same video a TV would.
-const handheld = () => !S.tvs.size;
+const handheld = () => !S.tv;
 const mutedTvs = new Set();       // TVs whose browser does not allow sound yet (connId)
 let sim = null, loopTimer = null;
 // برای دیباگ از کنسول مرورگر
@@ -162,7 +167,7 @@ function stopSender(tvId) {
   if (s0) { s0.close(); senders.delete(tvId); to(tvId, { t: 'rtc-stop' }); }
 }
 // Who gets the video: every TV on Wi-Fi, or every guest when there is no TV
-const watching = (id) => handheld() ? S.players.some(p => p.connId === id) : S.tvs.has(id) && !wired.has(id);
+const watching = (id) => S.mode?.[1] !== 2 && (handheld() ? S.players.some(p => p.connId === id) : S.tvs.has(id) && !wired.has(id));
 function syncSenders() {
   for (const id of [...senders.keys()]) if (!watching(id)) stopSender(id);
   // Guests draw the menus themselves, so they need no connection before there is a game
@@ -173,9 +178,9 @@ function syncSenders() {
 // A screen or a guest came or went: give the picture the right shape, place and sound, and connect who should see it.
 // The scene stays loaded, so a TV can come and go in the middle of a match.
 function syncPicture() {
-  if (handheld() && S.game) ensureStreamView(S.game.id).catch(console.error);
+  if (handheld() && S.game && ['loading', 'game', 'paused', 'results'].includes(S.screen)) ensureStreamView(S.game.id).catch(console.error);
   viewQueue = viewQueue.catch(console.error).then(async () => {
-    if (wired.size && !hasStreamTv()) { syncSenders(); return; }
+    if (S.tv && wired.size && !hasStreamTv()) { syncSenders(); return; }
     if (streamView) {
       const { w, h } = pictureSize();
       let changed = streamPhones !== handheld() || streamCv.width !== w || streamCv.height !== h;
@@ -212,17 +217,17 @@ setInterval(() => {
 }, 300);
 
 // ---------- Screens on a cable ----------
-const viewKey = () => `${S.game.id}.${S.res}`;
 // Nothing can show the game right now (the wired page is still loading it): the match waits
-const screenNotReady = () => handheld() ? !streamView || streamViewId !== S.game?.id : wired.size > 0 && !hasStreamTv() && ![...wired.values()].some(w => w.key === viewKey());
+const screenNotReady = () => handheld() ? !streamView || streamViewId !== S.game?.id : wired.size > 0 && !hasStreamTv() && ![...wired.values()].some(w => w.key === viewKey(S));
 async function wiredReady(phase) {
   for (const t0 = performance.now(); screenNotReady() && phase === S.phase && performance.now() - t0 < 40000;) {
-    if ([...wired.values()].every(w => w.failed === viewKey())) throw new Error('the wired screen could not load the game');
+    if (wired.size && [...wired.values()].every(w => w.failed === viewKey(S))) throw new Error('the wired screen could not load the game');
     await new Promise(r => setTimeout(r, 50));
   }
+  if (phase === S.phase && screenNotReady()) throw new Error('Display timed out');
 }
 function sendWired(snap, events) {
-  if (!wired.size) return;
+  if (!S.tv || !wired.size) return;
   const m = { t: 'snap', h: Math.round(performance.now() * 10) / 10, s: snap };
   if (events.length) m.e = events;
   if (wiredPresses.length) m.p = wiredPresses.splice(0);
@@ -236,7 +241,7 @@ let phoneAudio = null, phoneAudioFor = '', phoneAudioNew = false;
 const cableSound = () => window.__cableSound !== false;
 const matchAudio = () => [streamAudio, phoneAudio].filter(Boolean);
 function syncPhoneAudio() {
-  const want = S.game && (handheld() || !hasStreamTv() && !cableSound()) ? S.game.id : '';
+  const want = S.game && phoneOutput() ? S.game.id : '';
   if (want === phoneAudioFor) return;
   phoneAudioFor = want;
   if (phoneAudio) { phoneAudio.destroy(); phoneAudio = null; }
@@ -254,7 +259,7 @@ window.addEventListener('cablesound', () => refresh());
 // Only wired screens left: this page has no picture to build, so free its memory and GPU
 function releaseStreamView() {
   viewQueue = viewQueue.catch(console.error).then(() => {
-    if (!wired.size || hasStreamTv()) return;
+    if (!S.tv || !wired.size || hasStreamTv()) return;
     if (streamView) { try { streamView.destroy(); } catch (e) { /* ignore */ } }
     if (streamAudio) streamAudio.destroy();
     if (streamTrack) streamTrack.stop();
@@ -264,22 +269,25 @@ function releaseStreamView() {
 }
 
 // نمای بازی رو (یک بار) می‌سازه؛ درخواست‌های هم‌زمان پشت سر هم اجرا می‌شن
+let streamKey = '';
 function ensureStreamView(id) {
   viewQueue = viewQueue.catch(console.error).then(async () => {
-    if (streamViewId !== id || !streamView) await buildStreamView(id);
+    if (S.game && (streamViewId !== id || !streamView || streamKey !== viewKey(S))) await buildStreamView(id);
   });
   return viewQueue;
 }
 async function buildStreamView(id) {
+  const options = viewOptions(S), key = viewKey(S);
   const mod = await import(`/games/${id}/view.js`);
-  if (mod.preload) await mod.preload();
+  if (mod.preload) await mod.preload(options);
   if (streamView) { try { streamView.destroy(); } catch (e) { /* ignore */ } streamView = null; }
   const c = newCanvas();
   streamPhones = handheld();
-  streamView = mod.createView(c, { width: c.width, height: c.height, phones: streamPhones });
+  streamView = mod.createView(c, { width: c.width, height: c.height, phones: streamPhones, ...options });
   // صبر تا مدل‌ها و شیدرها آماده بشن (صفحه‌ی «در حال بارگذاری»)، ولی نه بیشتر از ۲۰ ثانیه
   if (streamView.ready) await Promise.race([streamView.ready, new Promise((r) => setTimeout(r, 20000))]);
   streamViewId = id;
+  streamKey = key;
   if (streamAudio) { streamAudio.destroy(); streamAudio = null; }
   syncStreamAudio(mod);
   loadCapLevel();
@@ -416,7 +424,7 @@ function handle(m) {
 function addPlayer(key, label) {
   if (S.players.length >= MAX_PLAYERS) return null;
   const number = [2, 3, 4].find(n => !S.players.some(x => x.number === n));
-  const p = resetPlayer({ key, number, local: false, name: label + ' ' + number.toLocaleString('fa-IR') });
+  const p = resetPlayer({ key, number, local: false, name: label + ' ' + number.toLocaleString(S.lang || 'en') });
   S.players.push(p);
   return p;
 }
@@ -425,30 +433,37 @@ function onJoin({ id, role, name, deviceId }) {
   if (role === 'tv') {
     const first = handheld();
     S.tvs.add(id);
-    if (first) screensChanged(S);
     if (String(deviceId).startsWith('wired-')) {
       wired.set(id, { key: '', failed: '' });
+      if (!S.tv) { refresh(); return; }
+      if (first) screensChanged(S);
       syncPicture();
       releaseStreamView();
       refresh();
       return;
     }
+    if (first && S.tv) screensChanged(S);
     refresh();
-    if (S.game) ensureStreamView(S.game.id).catch(console.error);    // not built while only a wired screen was here
+    if (!hasStreamTv()) return;
+    if (S.game && ['loading','game','paused','results'].includes(S.screen)) ensureStreamView(S.game.id).catch(console.error);
     syncPicture();
+    return;
+  }
+  if (S.mode?.[1] === 2) {
+    to(id, { t: 'ui', screen: 'offline', lang: S.lang });
     return;
   }
   const key = 'guest-' + (deviceId || id);
   let p = S.players.find(x => x.key === key);
   if (!p) {
-    p = addPlayer(key, 'بازیکن');
+    p = addPlayer(key, tr(S, 'Player', 'بازیکن'));
     if (!p) {
-      to(id, { t: 'ui', screen: 'full' });
+      to(id, { t: 'ui', screen: 'full', lang: S.lang });
       return;
     }
   }
   if (p.connId && p.connId !== id) {
-    to(p.connId, { t: 'ui', screen: 'replaced' });
+    to(p.connId, { t: 'ui', screen: 'replaced', lang: S.lang });
     delete inputs[p.key];
   }
   Object.assign(p, { connected: true, connId: id, rtt: null });
@@ -460,15 +475,14 @@ function onJoin({ id, role, name, deviceId }) {
 function onLeave(id) {
   if (S.tvs.delete(id)) {
     mutedTvs.delete(id);
-    wired.delete(id);
+    const wasWired = wired.delete(id);
     stopSender(id);
     releaseStreamView();
-    if (handheld()) {
+    if (handheld() && S.mode?.[0] !== 2 && (S.mode?.[1] !== 2 || wasWired)) {
       if (S.screen === 'game') changeScreen(S, 'paused');
       screensChanged(S);
     }
     syncPicture();
-    holdForSound();
   } else {
     const p = S.players.find(x => x.connId === id);
     if (!p) return;
@@ -491,7 +505,7 @@ let padGame = null, padKeys = 0;             // the game's button places and vib
 const gamepads = createGamepads({
   join(pad) {
     const free = S.players.filter(p => p.pad && !p.connected);
-    const p = free.find(p => p.pad === pad.uid) || free[0] || addPlayer('pad-' + ++padKeys, 'دسته');
+    const p = free.find(p => p.pad === pad.uid) || free[0] || addPlayer('pad-' + ++padKeys, tr(S, 'Gamepad', 'دسته'));
     if (p) { Object.assign(p, { pad: pad.uid || 'gamepad', connected: true, connId: null, rtt: null }); queueMicrotask(refresh); }
     return p;
   },
@@ -506,12 +520,8 @@ const gamepads = createGamepads({
   playing: () => S.screen === 'game',
 });
 
-// Nobody plays without sound: while every connected TV is still waiting for the browser's permission,
-// commands are ignored and a running match is paused. The TV page asks for it (#soundGate in tv.js).
-const soundWait = () => S.tvs.size > 0 && [...S.tvs].every(id => mutedTvs.has(id));
-function holdForSound() {
-  if (S.screen === 'game' && soundWait()) changeScreen(S, 'paused');
-}
+// A blocked browser must never leave the match silent or lock every controller.
+const phoneOutput = () => handheld() || [...S.tvs].every(id => wired.has(id) ? !cableSound() : !hasStreamTv() || mutedTvs.has(id));
 
 function prune() {
   S.players = S.players.filter(p => p.connected || (inMatch(S) && p.side !== null));
@@ -556,7 +566,6 @@ function onFrom(connId, msg) {
     if (msg.t === 'sound') {
       if (mutedTvs.has(connId) === !msg.ok) return;
       if (msg.ok) mutedTvs.delete(connId); else mutedTvs.add(connId);
-      holdForSound();
       refresh();
       return;
     }
@@ -564,7 +573,7 @@ function onFrom(connId, msg) {
     return;
   }
   const p = S.players.find(x => x.connId === connId);
-  if (!p || p.local) return;
+  if (!p || p.local || S.mode?.[1] === 2) return;
   if (handheld() && onVideo(connId, msg)) return;
   if (msg.t === 'in' && msg.phase === S.phase && S.screen === 'game' && p.side !== null) {
     const b = (+msg.b || 0) & 0xff;
@@ -592,12 +601,15 @@ const address = () => S.info ? S.info.ip + ':' + S.info.httpPort : '';
 function state() {
   const { screen, cursor, index, phase, results, notice, res, stats } = S;
   return {
-    screen, cursor, phase, results, notice, res, stats, tv: S.tv, soundWait: soundWait(), cableSound: cableSound(),
+    screen, cursor, phase, results, notice, res, stats, tv: S.tv, phoneAudio: phoneOutput(), cableSound: cableSound(),
+    lang: S.lang, packs: S.packs, transfer: S.transfer, arena: S.arena, category: S.category, recent: S.recent,
+    offline: S.mode?.[1] === 2,
     joinUrl: address() ? 'http://' + address() + '/' : '',
     game: S.game || S.games[index], count: S.games.length,
-    players: S.players.map(p => ({
+    players: S.players.filter(p => S.mode?.[1] !== 2 || p.local || p.pad).map(p => ({
       number: p.number, name: p.name, connected: p.connected, rtt: p.rtt, color: colorOf(p),
-      pad: !!p.pad, side: p.side, aim: p.aim, character: p.character, locked: p.locked, ready: p.ready,
+      pad: !!p.pad, local: !!p.local, side: p.side, aim: p.aim, character: p.character, locked: p.locked, ready: p.ready,
+      skin: p.skin, vote: p.vote,
     })),
   };
 }
@@ -608,6 +620,7 @@ function broadcastState() {
 
 let lastPhase = -1;
 function refresh() {
+  setup.update();
   if (S.phase !== lastPhase) {
     lastPhase = S.phase;
     for (const k of Object.keys(inputs)) delete inputs[k];
@@ -620,23 +633,62 @@ function refresh() {
   const ui = state();
   for (const p of S.players) {
     if (p.local) controller.update({ ...ui, number: p.number });
-    else if (p.connId) to(p.connId, { t: 'ui', ...ui, number: p.number });
+    else if (p.connId) to(p.connId, ui.offline ? { t: 'ui', screen: 'offline', lang: S.lang } : { t: 'ui', ...ui, number: p.number });
   }
   broadcastState();
 }
 
+function saveLanguage() {
+  localStorage.setItem('mc.lang', S.lang);
+  if (!localStorage.getItem('mc.hostName')) me.name = tr(S, 'Host', 'میزبان');
+}
+
+let task;
+async function transfer(effect) {
+  task?.abort();
+  const current = task = new AbortController();
+  const job = S.transfer;
+  if (!job) return;
+  const pack = S.packs[job.id];
+  if (effect === 'pause') { job.status = 'paused'; return; }
+  if (effect === 'close') { returnFromTransfer(S); return; }
+  job.status = 'progress';
+  try {
+    if (effect === 'cancel') await discard(job.id);
+    else await download(job.id, S.info.platform === 'dev', current.signal, done => {
+      if (task === current) { pack.done = done; refresh(); }
+    });
+    if (task !== current) return;
+    const fresh = await inventory();
+    if (task !== current) return;
+    S.packs = fresh;
+    returnFromTransfer(S);
+    if (effect !== 'cancel' && S.screen === 'library') changeScreen(S, 'hub');
+  } catch (error) {
+    if (task !== current) return;
+    console.error(error);
+    job.status = 'failed';
+    if (error.name === 'QuotaExceededError') S.notice = 'storage';
+  }
+  refresh();
+}
+
 function command(p, key) {
-  if (soundWait()) return;
+  if (S.screen === 'setup') {
+    if ((p.local || p.pad) && S.games.length) setup.navigate(key);
+    return;
+  }
   const effect = navigate(S, p, key);
+  if (effect === 'language') saveLanguage();
+  if (['download', 'pause', 'close', 'cancel'].includes(effect)) transfer(effect);
   if (effect === 'stop') { stopLoop(); sim = null; for (const a of matchAudio()) a.stopMusic(0); }
   if (effect === 'resolution') {
     const keys = Object.keys(RESOLUTIONS);
     S.res = keys[(keys.indexOf(S.res) + 1) % keys.length];
     localStorage.setItem('mc.res', S.res);
-    if (mediaStream) applyResolution();
+    if (mediaStream && S.game) applyResolution();
   }
   refresh();
-  if (effect === 'preload' && (hasStreamTv() || !wired.size)) ensureStreamView(S.game.id).catch(console.error);
   if (effect === 'start') startGame();
 }
 
@@ -646,25 +698,26 @@ async function startGame() {
   try {
     const { createSim } = await import('/games/' + g.id + '/sim.js');
     padGame = { ...await import(`/controllers/${g.id}/buttons.js`), ...await import(`/controllers/${g.id}/haptics.js`) };
-    if (hasStreamTv() || !wired.size) await ensureStreamView(g.id);
+    if (handheld() || hasStreamTv()) await ensureStreamView(g.id);
     await wiredReady(phase);
     if (phase !== S.phase) return;
-    sim = createSim({ players: roster(S).map(p => ({
-      id: p.key, name: p.name, color: colorOf(p), ch: g.characters[p.character].id,
+    sim = createSim({ lang: S.lang, players: roster(S).map(p => ({
+      id: p.key, name: p.name, color: colorOf(p), ch: g.characters[p.character].id, skin: p.skin,
     })) });
     syncSenders();
   } catch (error) {
     console.error(error);
     if (phase !== S.phase) return;
     changeScreen(S, 'characters');
-    S.notice = 'بارگذاری بازی ناموفق بود. دوباره انتخاب کن.';
+    S.notice = 'error';
     refresh();
     return;
   }
   S.results = null;
   lastSnap = null;
   changeScreen(S, 'game');
-  holdForSound();
+  S.recent = g.id;
+  localStorage.setItem('mc.recent', g.id);
   refresh();
   const STEP = 1 / 60;
   let acc = 0, last = performance.now(), overAt = 0;
@@ -739,7 +792,7 @@ function finishGame() {
   const snap = sim.snapshot();
   const w = sim.winner;
   S.results = {
-    winner: w ? { name: w.name, color: w.color } : null,
+    winner: w ? { name: w.name, color: w.color, number: S.players.find(p => p.key === w.id)?.number } : null,
     scores: snap.p.map((p) => ({ name: p.n, color: p.c, score: p.s })).sort((a, b) => b.score - a.score),
   };
   sim = null;
@@ -747,6 +800,22 @@ function finishGame() {
   refresh();
 }
 
+const setup = createSetup(document.getElementById('console'), S, () => wired.size > 0, mode => {
+  if (mode) S.mode = [...mode];
+  if (S.mode?.[1] === 2) {
+    for (const p of S.players) {
+      if (p.connId) {
+        to(p.connId, { t: 'ui', screen: 'offline', lang: S.lang });
+        p.connected = false;
+      }
+    }
+  }
+  changeScreen(S, 'catalog');
+  syncPicture();
+  releaseStreamView();
+  refresh();
+}, saveLanguage);
+if (S.lang) saveLanguage();
 const controller = createController({
   host: true,
   navigate: key => command(me, key),
@@ -770,9 +839,17 @@ window.AndroidBridge?.ready?.();
 
 async function load() {
   S.info = await getInfo();
+  S.packs = await inventory();
   const index = await (await fetch('/games/index.json', { cache: 'no-store' })).json();
   S.games = await Promise.all(index.games.map(async id =>
     (await fetch('/games/' + id + '/manifest.json', { cache: 'no-store' })).json()));
   refresh();
 }
 load().catch(error => window.__report(String(error)));
+setInterval(async () => {
+  if (S.screen !== 'setup') return;
+  try {
+    const next = await getInfo();
+    if (next.ip !== S.info?.ip) { S.info = next; refresh(); }
+  } catch { /* Network is changing. */ }
+}, 2000);

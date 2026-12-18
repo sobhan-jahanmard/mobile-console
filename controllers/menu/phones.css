@@ -1,94 +1,27 @@
-/* بدون تلویزیون: منو روی خود گوشی‌هاست (HTML ـش: web/shared/menu-view.js) و دکمه‌ها شفاف روش می‌شینن، فقط خط.
-   چپ چهارجهته، راست A و B، ستون وسط (--mid) خود منو. مبارزها دو طرف، پشت دکمه‌ها. */
-#console.phones .c-menu {
-  --line:#ffffffb8; --mid:calc(var(--u)*336);
-  background:radial-gradient(ellipse at 16% 62%,#1d3a55,transparent 46%),radial-gradient(ellipse at 86% 62%,#4b2c17,transparent 46%),#0b0e15;
-}
-/* توقف و نتیجه روی آخرین تصویر بازی؛ نتیجه تیره‌تر، چون متن بزرگ «برنده شد» هم توی همون تصویره */
+/* Glass controls above the non-interactive shared menu. */
+#console.phones .c-menu { --line:#90dfffa6; background:radial-gradient(ellipse at 50% 62%,#07345b,transparent 82%),#020e22; }
 #console.phones .c-menu[data-screen=paused] { background:#05070ca6; }
 #console.phones .c-menu[data-screen=results] { background:#05070ce6; }
-
-/* ---------- دکمه‌ها ---------- */
 .phones .c-menu .cross { width:calc(var(--u)*156); height:calc(var(--u)*156); left:calc(var(--edge) + var(--u)*8); top:calc(50% + var(--u)*92); perspective:none; }
 .phones .c-menu .cross .cap, .phones .c-menu .cross[data-down] .cap { transform:none; }
 .phones .c-menu .cross .well, .phones .c-menu .cross .cap > path:not(.arrow), .phones .c-menu .cross .cap > circle { display:none; }
-.phones .c-menu .cross .ring { display:inline; fill:none; stroke:var(--line); stroke-width:3; }
+.phones .c-menu .cross .ring { display:inline; fill:#03244155; stroke:var(--line); stroke-width:3; }
 .phones .c-menu .round, .phones .c-menu.with-help .round { background:none; box-shadow:none; }
-.phones .c-menu .round .cap, .phones .c-menu .round.pressed .cap { inset:0; transform:none; background:none; border:1.5px solid var(--line); box-shadow:none; text-shadow:0 0 4px #000,0 0 2px #000; }
+.phones .c-menu .round .cap, .phones .c-menu .round.pressed .cap { inset:0; transform:none; background:#03244155; border:1.5px solid var(--line); box-shadow:none; text-shadow:0 0 4px #000,0 0 2px #000; }
 .phones .c-menu .round.pressed .cap { border-color:#fff; background:#ffffff38; }
 .phones .c-menu .a, .phones .c-menu.with-help .a { --d:96; right:calc(var(--edge) + var(--u)*14); top:calc(50% + var(--u)*52); }
 .phones .c-menu .a .cap { color:#eaf0dd; font-size:calc(var(--u)*14); }
 .phones .c-menu .a b, .phones .c-menu.with-help .a b { font-size:calc(var(--u)*36); line-height:1.1; color:var(--lime); }
 .phones .c-menu .b, .phones .c-menu.with-help .b { --d:68; right:calc(var(--edge) + var(--u)*100); top:calc(50% + var(--u)*134); }
-.phones .c-menu .b .cap { font-size:calc(var(--u)*11); }
+.phones .c-menu .b .cap { font-size:calc(var(--u)*11); border-color:#ff9aaf; }
 .phones .c-menu .b b { font-size:calc(var(--u)*24); }
 .phones .c-menu header { z-index:1; }
-.phones .c-menu #address { top:auto; bottom:calc(var(--u)*40); color:#ffcf95; font:700 14px/1.4 inherit; z-index:1; }
-
-/* ---------- خود منو ---------- */
+.phones .c-menu #address { top:auto; bottom:calc(var(--u)*40); color:#ffcf95; z-index:1; }
 .c-menu #view { position:absolute; inset:0; overflow:hidden; pointer-events:none; font-size:calc(var(--u)*15); }
-.c-menu #view h1, .c-menu #view h2, .c-menu #view p { margin:0; }
-.c-menu #view h1 { font-size:calc(var(--u)*30); line-height:1.35; font-weight:900; }
-.c-menu #view p { color:#c3ccda; font-size:calc(var(--u)*13.5); }
-.c-menu #view .catalog, .c-menu #view .panel {
-  position:absolute; left:50%; top:calc(50% - var(--u)*8); transform:translate(-50%,-50%); width:var(--mid); text-align:center;
-}
-.c-menu #view .catalog small { display:none; }
-.c-menu #view .en { color:var(--lime); font-size:calc(var(--u)*13); }
-.c-menu #view .choices { display:grid; gap:calc(var(--u)*7); margin-top:calc(var(--u)*10); }
-.c-menu #view .choices div {
-  height:calc(var(--u)*46); padding:0 calc(var(--u)*18); display:flex; align-items:center; justify-content:space-between;
-  border:1.5px solid #ffffff5c; border-radius:calc(var(--u)*13); font-size:calc(var(--u)*16); font-weight:700;
-}
-.c-menu #view .choices .selected { background:var(--lime); border-color:var(--lime); color:#141a0d; }
-.c-menu #view .choices span { font:calc(var(--u)*24)/1 system-ui; opacity:.65; }
 .c-menu #view .players { position:absolute; left:0; right:0; bottom:max(calc(var(--u)*9),var(--safe-bottom)); display:flex; justify-content:center; gap:calc(var(--u)*14); direction:ltr; }
 .c-menu #view .player { display:flex; align-items:center; gap:5px; font-size:calc(var(--u)*12.5); font-weight:600; }
 .c-menu #view .player b { font:800 calc(var(--u)*11)/1 system-ui; padding:4px 6px; border-radius:6px; background:var(--c); color:#10161b; }
 .c-menu #view .player.off { opacity:.45; }
-
-/* مبارزها */
-.c-menu #view .cover { position:absolute; inset:0; opacity:.55; }
-.c-menu #view .slash { display:none; }
-.c-menu #view .art { position:absolute; left:calc(var(--edge)*.5); bottom:calc(var(--u)*4); width:calc(var(--u)*250); height:calc(var(--u)*350); }
-.c-menu #view .art.mirror { left:auto; right:calc(var(--edge)*.5); transform:scaleX(-1); }
-.c-menu #view .art img { width:100%; height:100%; object-fit:contain; object-position:bottom; -webkit-mask-image:linear-gradient(#000 60%,transparent 98%); mask-image:linear-gradient(#000 60%,transparent 98%); }
-.c-menu #view .match .art { opacity:.75; }
-
-/* سمت، مبارز، آماده */
-.c-menu #view .stage { position:absolute; left:50%; transform:translateX(-50%); top:calc(var(--u)*44); width:calc(var(--mid) + var(--u)*60); text-align:center; }
-.c-menu #view .stage h1 { font-size:calc(var(--u)*26); }
-.c-menu #view .match {
-  position:absolute; left:50%; transform:translateX(-50%); top:calc(var(--u)*128); bottom:calc(var(--u)*46);
-  width:var(--mid); display:flex; direction:ltr; align-items:stretch; justify-content:center; gap:calc(var(--u)*8);
-}
-.c-menu #view .match > i { align-self:center; font:italic 900 calc(var(--u)*20) system-ui; color:#ffffff8c; }
-.c-menu #view .side { flex:1 1 0; min-width:0; border:1.5px solid var(--c); border-radius:calc(var(--u)*16); display:flex; flex-direction:column; align-items:center; justify-content:center; padding:calc(var(--u)*8); }
-.c-menu #view .side .art { left:calc(var(--mid)*.5 - var(--w1)*50 + var(--edge)*.5); bottom:calc(var(--u)*-42); }
-.c-menu #view .side .art.mirror { left:auto; right:calc(var(--mid)*.5 - var(--w1)*50 + var(--edge)*.5); }
-.c-menu #view .direction { font:700 calc(var(--u)*44)/1 system-ui; color:var(--c); }
-.c-menu #view .caption { text-align:center; max-width:100%; }
-.c-menu #view .caption .who { color:var(--c); font-size:calc(var(--u)*13); font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.c-menu #view .caption h2 { font-size:calc(var(--u)*21); margin:calc(var(--u)*3) 0; }
-.c-menu #view .caption small { display:block; font-size:calc(var(--u)*11.5); line-height:1.5; color:#c3ccda; }
-.c-menu #view .caption strong { display:inline-block; margin-top:calc(var(--u)*9); padding:calc(var(--u)*4) calc(var(--u)*11); border:1px solid #ffffff5c; border-radius:20px; font-size:calc(var(--u)*12); }
-.c-menu #view .fixed .caption strong { background:var(--c); border-color:var(--c); color:#111820; }
-
-/* راهنما و دعوت */
-.c-menu[data-screen=guide] #view .panel { width:calc(var(--mid) + var(--u)*70); top:calc(50% - var(--u)*4); }
-.c-menu #view .guide { display:grid; grid-template-columns:auto 1fr; gap:calc(var(--u)*9) calc(var(--u)*12); margin-top:calc(var(--u)*8); text-align:right; font-size:calc(var(--u)*13.5); line-height:1.6; }
-.c-menu #view .guide b { color:var(--lime); }
-.c-menu #view .invite { display:flex; align-items:center; gap:calc(var(--u)*18); width:calc(var(--mid) + var(--u)*60); text-align:right; top:calc(50% - var(--u)*46); }
-.c-menu #view .invite h1 { font-size:calc(var(--u)*23); }
-.c-menu #view .qr { flex:none; width:calc(var(--u)*176); height:calc(var(--u)*176); padding:calc(var(--u)*4); border-radius:calc(var(--u)*12); background:#fff; }
-.c-menu #view .qr svg { width:100%; height:100%; }
-.c-menu #view code { display:block; font:700 calc(var(--u)*13.5)/1.5 ui-monospace,monospace; color:var(--lime); margin-bottom:calc(var(--u)*8); text-align:left; }
-
-/* توقف با لیست حرکات: لیست وسط می‌مونه و دو گزینه می‌رن سمت چپ، بالای چهارجهته */
-.phones .c-menu.with-help #view .panel { left:calc(var(--edge) + var(--u)*8); top:calc(var(--top) + 48px); transform:none; width:calc(var(--u)*186); }
-.phones .c-menu.with-help #view h1 { display:none; }
-.phones .c-menu.with-help #view .choices { margin-top:0; }
-.phones .c-menu.with-help #view .choices div { height:calc(var(--u)*40); font-size:calc(var(--u)*14.5); }
 .phones .c-menu.with-help #view .players { display:none; }
 .phones .c-menu.with-help .cross { transform:translateY(-50%); }
 .phones .c-menu #help { left:calc(50% + var(--u)*18); width:min(calc(var(--w1)*34),330px); }

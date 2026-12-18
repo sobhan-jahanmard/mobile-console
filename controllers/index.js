@@ -39,7 +39,7 @@ export function createController(actions) {
   }
   function unmount() {
     face?.destroy();
-    root.replaceChildren();
+    root.querySelector('.face')?.remove();
     face = faceId = null;
   }
   function reset() {

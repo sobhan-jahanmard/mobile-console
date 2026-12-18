@@ -4,6 +4,7 @@ import { BUTTONS } from './buttons.js';
 import { FIGHTER_MOVES } from './moves.js';
 import { hitPattern, pressPattern } from './haptics.js';
 import { mountPad } from './pad.js';
+import { label, named, tr } from '/shared/labels.js';
 
 export function mount(root, { host = false, navigate, input, toggleStats }) {
   root.innerHTML = `
@@ -39,8 +40,8 @@ export function mount(root, { host = false, navigate, input, toggleStats }) {
     $('pause').hidden = !(host || seated);
     $('statsBtn').classList.toggle('on', !!s.stats);
     $('player').textContent = 'P' + me.number;
-    $('role').textContent = seated ? s.game.characters[me.character].name : 'تماشاچی';
-    $('note').textContent = !seated && !host && s.tv ? 'این دور را روی تلویزیون ببین' : s.notice || '';
+    $('role').textContent = seated ? named(s, s.game.characters[me.character]) : label(s, 'spectator');
+    $('note').textContent = !seated && !host && s.tv ? tr(s, 'Watch on TV', 'این دور را روی تلویزیون ببین') : '';
     if (seated) pad ||= mountPad($('pad'), { buttons: BUTTONS, onInput: input, onPress: list => haptic(pressPattern(list)) });
     else { pad?.destroy(); pad = null; }
   }
@@ -55,8 +56,21 @@ export function mount(root, { host = false, navigate, input, toggleStats }) {
 // لیست حرکات مبارز خود بازیکن؛ دسته‌ی منو در توقف نشونش می‌ده
 export function pauseHelp(s, me) {
   const fighter = s.game.characters[me.character];
-  return '<div class="duel-moves"><h2>حرکات ' + esc(fighter.name) + '</h2><dl>' +
+  const name = text => esc(s.lang === 'en' ? englishMoves[text] : text);
+  return '<div class="duel-moves"><h2>' + tr(s, 'Moves · ', 'حرکات ') + esc(named(s, fighter)) + '</h2><dl>' +
     (FIGHTER_MOVES[fighter.id] || []).map(m => m.g
-      ? '<dt class="g">' + esc(m.g) + '</dt>'
-      : '<dt>' + esc(m.n) + '</dt><dd dir="ltr">' + esc(m.i) + '</dd>').join('') + '</dl></div>';
+      ? '<dt class="g">' + name(m.g) + '</dt>'
+      : '<dt>' + name(m.n) + '</dt><dd dir="ltr">' + esc(m.i) + '</dd>').join('') + '</dl></div>';
 }
+
+const englishMoves = {
+  'ویژه':'Specials', 'تیر یخ':'Ice bolt', 'سُر خوردن':'Slide', 'رشته‌ها (اگر ضربه بخورد)':'Combos on hit',
+  'مشت و لگد پایین':'Punch & low kick', 'مشت و چرخشی':'Punch & spin', 'پایین، پایین، بالا':'Low, low, high',
+  'سه‌ضرب سنگین':'Heavy triple', 'از هوا':'Air combo', 'یخ و ضربه':'Ice strike', 'ضربه‌ها':'Attacks',
+  'آپرکات':'Uppercut', 'جارو':'Sweep', 'در هوا':'Air attack', 'گرفتن':'Grab', 'گوی آتش':'Fireball',
+  'زنجیر گداخته':'Molten chain', 'آتش کف دست':'Flame palm', 'تیغ صعودی':'Rising blade', 'هجوم شمشیر':'Sword rush',
+  'ستون آتش':'Fire pillar', 'تله‌پورت آتش':'Fire warp', 'ویژه‌ی قوی':'Enhanced special', 'ضربه‌ی نهایی':'Finisher',
+  'رشته‌ها':'Combos', 'سه‌ضرب':'Triple hit', 'پاشنه‌ی چرخان':'Spinning heel', 'لگد دوگانه':'Double kick',
+  'کوبش و آپرکات':'Slam & uppercut', 'لگد پیش‌رونده':'Forward kick', 'دَش / جاخالی':'Dash / evade',
+  'تیر سایه':'Shadow bolt', 'ضربه از پشت':'Back strike', 'سایه و ضربه':'Shadow strike',
+};

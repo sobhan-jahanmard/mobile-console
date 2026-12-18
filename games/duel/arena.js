@@ -4,6 +4,7 @@
 //  - زمین سنگی خیس: بازتاب آینه‌ای (MirrorTexture) با تاری و fresnel.
 //  - آتش منقل‌ها و مشعل‌ها با ذره ساخته می‌شه؛ دو نور نقطه‌ای فقط برای روشن کردن مبارزها.
 
+import { texture } from './packs.js';
 export const ARENA_DIR = '/games/duel/assets/models/arena/';
 
 // مقادیر lightmap با (خطی / lmScale) و sRGB ذخیره شدن؛ StandardMaterial در فضای گاما کار می‌کنه،
@@ -22,12 +23,12 @@ export function buildArena(scene, B, data, fx) {
   const texCache = {};
   const tex = (file, srgb = true) => {
     if (texCache[file]) return texCache[file];
-    const t = new B.Texture(ARENA_DIR + file, scene, false, false, B.Texture.TRILINEAR_SAMPLINGMODE);
+    const t = new B.Texture(texture(ARENA_DIR + file), scene, false, false, B.Texture.TRILINEAR_SAMPLINGMODE);
     t.gammaSpace = srgb; t.anisotropicFilteringLevel = 8;
     return (texCache[file] = t);
   };
   const lightmap = (group) => {
-    const t = new B.Texture(ARENA_DIR + `lm_${group}.jpg`, scene, false, false, B.Texture.BILINEAR_SAMPLINGMODE);
+    const t = new B.Texture(texture(ARENA_DIR + `lm_${group}.jpg`), scene, false, false, B.Texture.BILINEAR_SAMPLINGMODE);
     t.coordinatesIndex = 1; t.gain = 1; t.level = level;
     leveled.push(t);
     return t;
@@ -85,7 +86,7 @@ export function buildArena(scene, B, data, fx) {
     const m = new B.StandardMaterial('arena_' + key, scene);
     m.disableLighting = true;
     m.diffuseColor = B.Color3.Black(); m.specularColor = B.Color3.Black();
-    const t = new B.Texture(ARENA_DIR + `lm_${group}.jpg`, scene, false, false, B.Texture.TRILINEAR_SAMPLINGMODE);
+    const t = new B.Texture(texture(ARENA_DIR + `lm_${group}.jpg`), scene, false, false, B.Texture.TRILINEAR_SAMPLINGMODE);
     t.coordinatesIndex = 1; t.anisotropicFilteringLevel = 4;
     t.gain = GROUP_GAIN[group] || 1; t.level = level * t.gain;
     leveled.push(t);

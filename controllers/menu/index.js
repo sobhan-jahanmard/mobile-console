@@ -1,7 +1,7 @@
 // دسته‌ی منو: چهارجهته + تأیید/بازگشت و اسم بازیکن. زمینه مشکیه و وسط خالی می‌مونه؛
-// نوشته‌ی وسط فقط وقتی میاد که دکمه‌ای نیست (تماشاچی، در حال بارگذاری، منتظر صدای تلویزیون) و راهنما فقط در توقف.
+// نوشته‌ی وسط فقط وقتی میاد که دکمه‌ای نیست (تماشاچی یا بارگذاری) و راهنما فقط در توقف.
 import { haptic, icon, ICONS, listeners, tap } from '../kit.js';
-import { title } from '/shared/labels.js';
+import { title, label, tr } from '/shared/labels.js';
 import { layout, players } from '/shared/menu-view.js';
 import { qrSvg } from '/shared/qr.js';
 import { drawCross } from './cross.js';
@@ -30,7 +30,6 @@ export function mount(root, { host = false, navigate, rename, toggleStats }) {
     </header>
     <div class="center" hidden><strong id="title"></strong><span id="note"></span></div>
     <div id="address"></div>
-    <div id="tvAddress" hidden>تلویزیون <bdi dir="ltr"></bdi></div>
     <div id="help" hidden></div>
     <div id="edit" hidden>
       <form><label for="newName">نام بازیکن</label>
@@ -107,7 +106,7 @@ export function mount(root, { host = false, navigate, rename, toggleStats }) {
 
   // بدون تلویزیون، خود منو (همون HTML تلویزیون) هم روی گوشیه و دسته‌ی شفاف روش می‌شینه. ظاهرش: phones.css
   function showView(s) {
-    const on = s.tv === false && !!s.game;
+    const on = !s.tv && !!s.game && s.screen !== 'setup';
     $('view').hidden = !on;
     if (!on) return;
     const html = layout(s) + '<div class="players">' + players(s) + '</div>';
@@ -121,13 +120,15 @@ export function mount(root, { host = false, navigate, rename, toggleStats }) {
   function update(s, me, help) {
     screenName = s.screen;
     const seated = me.side !== null, paused = s.screen === 'paused';
-    const watching = !seated && (['characters', 'ready', 'loading'].includes(s.screen) || paused && !host);
-    const busy = watching || s.screen === 'loading' || s.soundWait;
-    if (s.soundWait) help = '';
+    const watching = !seated && (['characters', 'arenas', 'loading'].includes(s.screen) || paused && !host);
+    const busy = watching || s.screen === 'loading';
+    const t = (en, fa) => tr(s, en, fa);
+    root.dir = s.lang === 'en' ? 'ltr' : 'rtl';
+    root.dataset.screen = s.screen;
     const phones = s.tv === false;
     showView(s);
     $('nav').hidden = busy;
-    root.querySelector('.center').hidden = !busy || phones;
+    root.querySelector('.center').hidden = !busy || phones || s.screen === 'sides';
     root.classList.toggle('with-help', !!help);
     $('help').hidden = !help;
     if (help !== shownHelp) $('help').innerHTML = shownHelp = help;
@@ -136,13 +137,15 @@ export function mount(root, { host = false, navigate, rename, toggleStats }) {
     if (paused) closeEdit();
     $('name').textContent = me.name;
     $('number').textContent = 'P' + me.number;
-    $('address').textContent = phones && watching && !host ? 'تماشاچی' : '';
-    // نشانی‌ای که مرورگر تلویزیون باید باز کنه؛ در توقف جاش مال لیست حرکاته
-    $('tvAddress').hidden = !host || !s.joinUrl || !!help;
-    $('tvAddress').lastElementChild.textContent = s.joinUrl.replace('http://', '') + 'tv';
-    $('action').textContent = s.screen === 'ready' ? 'آماده' : 'تأیید';
-    $('title').textContent = s.soundWait ? 'صدای تلویزیون خاموش است' : watching ? 'تماشاچی' : title(s);
-    $('note').textContent = s.soundWait ? 'دکمه‌ی OK ریموت تلویزیون را بزن تا بازی ادامه پیدا کند' : watching ? 'این دور را روی تلویزیون ببین' : '';
+    $('address').textContent = phones && watching && !host ? label(s, 'spectator') : '';
+    $('action').textContent = label(s, s.screen === 'sides' ? 'ready' : 'ok');
+    root.querySelector('.b .cap span').textContent = label(s, 'back');
+    $('title').textContent = watching ? label(s, 'spectator') : title(s);
+    $('note').textContent = watching ? t('Watch this round on TV', 'این دور را روی تلویزیون ببین') : '';
+    $('identity').ariaLabel = t('Rename', 'تغییر نام');
+    $('save').textContent = t('Save', 'ذخیره');
+    $('cancel').textContent = t('Cancel', 'انصراف');
+    root.querySelector('label').textContent = t('Player name', 'نام بازیکن');
   }
   return { update, destroy: off };
 }

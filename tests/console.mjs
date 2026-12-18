@@ -10,8 +10,9 @@ const base = remote || 'http://127.0.0.1:' + port;
 const errors = [];
 let server, browser;
 
-async function open(path, width, height, init) {
-  const page = await browser.newPage({ viewport: { width, height }, hasTouch: true });
+async function open(path, width, height, init, context) {
+  const page = await (context || await browser.newContext({ viewport: { width, height }, hasTouch: true })).newPage();
+  if (context) await page.setViewportSize({ width, height });
   page.on('pageerror', error => errors.push(String(error)));
   page.setDefaultTimeout(15000);
   await page.addInitScript(() => {
@@ -27,7 +28,8 @@ async function open(path, width, height, init) {
 // The app opens /tv?wired on a display connected with a cable: that page draws the game itself.
 async function wiredScreen(host, tv, guest, tap) {
   const slow = { timeout: 90000 };       // the software GPU builds the scene slowly
-  const plug = () => open('/tv?wired', 1920, 1080);
+  // Both native WebViews share the host origin and its installed game data.
+  const plug = () => open('/tv?wired', 1920, 1080, null, host.context());
   const menu = (page, screen) => page.waitForSelector('#menu.on[data-screen="' + screen + '"]');
   const drawn = page => page.waitForFunction(() => {
     const c = document.querySelector('#wiredBox canvas');
@@ -43,13 +45,13 @@ async function wiredScreen(host, tv, guest, tap) {
   await screen.waitForSelector('#qr svg');
   await tv.close();
   await host.waitForFunction(() => window.__mc.S.tvs.size === 1 && !window.__mc.view);
-  await tap(host, 'ok');
+  for (let i = 0; i < 4; i++) await tap(host, 'ok');
   await menu(screen, 'sides');
   await tap(host, 'left'); await tap(host, 'ok');
   await tap(guest, 'right'); await tap(guest, 'ok');
   await menu(screen, 'characters');
   await tap(host, 'ok'); await tap(guest, 'ok');
-  await menu(screen, 'ready');
+  await menu(screen, 'arenas');
   await tap(host, 'ok'); await tap(guest, 'ok');
   await drawn(screen);
   assert.deepEqual(await host.evaluate(() => ({ senders: window.__mc.senders.size, view: !!window.__mc.view })),
@@ -142,8 +144,8 @@ async function phonesOnly(host, guest, lastScreen, tap) {
   await host.waitForFunction(() => window.__mc.S.screen === 'paused');
   await onGuest();
   await tap(guest, 'down'); await tap(guest, 'ok');
-  await guest.waitForFunction(() => document.querySelectorAll('#view .choices > div').length === 5);
-  for (let i = 0; i < 3; i++) await tap(guest, 'down'); await tap(guest, 'ok');
+  await guest.waitForFunction(() => document.querySelectorAll('#view .choices > div').length === 8);
+  for (let i = 0; i < 3; i++) await tap(guest, 'up'); await tap(guest, 'ok');
   await guest.waitForSelector('#view .qr svg');      // nothing else shows the join address now
   await tap(guest, 'back');
 }
@@ -176,15 +178,31 @@ try {
   const menu = screen => tv.waitForSelector('#menu.on[data-screen="' + screen + '"]');
   const tap = (page, key) => page.tap('[data-key="' + key + '"]');
   const selected = index => tv.waitForSelector('.choices div.selected:nth-child(' + index + ')');
+  if (host) {
+    await host.tap('[data-option="0"]');
+    // No network: the setup falls back to HDMI and a local phone + physical pad.
+    await host.tap('[data-option="5"]');
+    await host.waitForSelector('[data-option="1"].chosen');
+    await host.waitForSelector('[data-option="8"].chosen');
+    await host.tap('[data-option="2"]');
+    await host.tap('[data-option="9"]');
+    await host.tap('[data-option="9"]');
+    await host.waitForSelector('#console.phones .dashboard');
+    await host.reload();
+    await host.waitForSelector('#setup .optionRow');
+    await host.tap('[data-option="9"]');
+    await host.tap('[data-option="9"]');
+    assert.equal(await host.evaluate(() => localStorage.getItem('mc.lang')), 'en');
+  }
   await menu('catalog');
   await tv.waitForSelector('#qr svg');
-  // No sound, no play: the TV asks, and the phones have no buttons until it is allowed.
-  const soundOn = async () => {
+  // Browser restrictions route audio to the host instead of blocking controllers.
+  const soundOn = async (key = 'ok') => {
     await tv.waitForSelector('#soundGate:not([hidden])');
-    for (const page of [a, b]) await page.waitForSelector('[data-key=ok]', { state: 'hidden' });
+    for (const page of [a, b]) await page.waitForSelector(`[data-key=${key}]`);
     await tv.keyboard.press('Enter');
     await tv.waitForSelector('#soundGate', { state: 'hidden' });
-    for (const page of [a, b]) await page.waitForSelector('[data-key=ok]');
+    for (const page of [a, b]) await page.waitForSelector(`[data-key=${key}]`);
   };
   await soundOn();
   await b.tap('#identity');
@@ -194,14 +212,26 @@ try {
   await tap(b, 'down');
   await selected(2);
   await tap(a, 'ok');
-  await menu('guide');
-  await tap(b, 'back');
-  await menu('catalog');
+  await menu('library');
+  if (host) {
+    // Interrupt one file and retry with the files already stored.
+    await host.route('**/assets/models/azar/azar.glb', route => route.abort(), { times: 1 });
+  }
+  await tap(a, 'ok');
+  if (host) {
+    await host.waitForFunction(() => __mc.S.transfer?.status === 'failed');
+    assert.ok(await host.evaluate(() => __mc.S.packs.duel.done > 0));
+    await tap(a, 'ok');
+  }
+  await menu('hub');
+  await tap(b, 'ok');
+  await menu('mode');
   await tap(b, 'ok');
   await menu('sides');
   await tap(a, 'right');
   await tap(a, 'ok');
-  await tv.waitForSelector('.side:last-child.fixed');
+  await tv.waitForSelector('.slot:last-child.fixed');
+  assert.equal(await a.locator('.center').isVisible(), false);
   await tap(b, 'left');
   await tap(b, 'ok');
   await menu('characters');
@@ -209,10 +239,9 @@ try {
   await tap(b, 'right');
   await tap(a, 'ok');
   await tap(b, 'ok');
-  await menu('ready');
+  await menu('arenas');
   await tap(b, 'ok');
-  await tv.waitForSelector('.side:first-child.fixed');
-  assert.equal(await tv.locator('.side.fixed').count(), 1);
+  await tv.waitForSelector('.arenas .p0:text("✓")');
   await tap(a, 'ok');
   await tv.waitForSelector('#game.on');
   await tv.waitForFunction(() => document.querySelector('video').videoWidth > 0 && document.querySelector('video').currentTime > 0.3);
@@ -270,9 +299,9 @@ try {
   }
   await tv.waitForFunction(() => { const el = document.querySelector('audio'); return el.srcObject && !el.paused && el.currentTime > 0; });
   await tv.evaluate(() => window.__forbid());      // sound lost in the middle of a match
-  await menu('paused');
-  await soundOn();
-  await tap(a, 'ok');
+  if (host) await host.waitForFunction(() => !!window.__mc.phoneAudio);
+  await soundOn('pause');
+  if (host) await host.waitForFunction(() => !window.__mc.phoneAudio);
   await tv.waitForSelector('#game.on');
   await tap(b, 'pause');
   await menu('paused');

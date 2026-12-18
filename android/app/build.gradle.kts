@@ -37,7 +37,10 @@ android {
 // iOS does the same in scripts/sync-ios.mjs.
 val syncWeb = tasks.register<Sync>("syncWeb") {
     from(rootProject.file("../web"))
-    from(rootProject.file("../games")) { into("games") }
+    from(rootProject.file("../games")) {
+        into("games")
+        exclude("duel/assets/models/**", "duel/assets/audio/**")
+    }
     from(rootProject.file("../controllers")) { into("controllers") }
     into(layout.projectDirectory.dir("src/main/assets/web"))
 }

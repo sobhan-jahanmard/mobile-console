@@ -1,18 +1,45 @@
-export const sides = ['چپ', 'راست'];
-// The first menu. Without a TV (tv === false) nothing shows the QR code all the time, so it gets its own item.
-export const catalogItems = s => s.tv === false ? ['play', 'guide', 'gamepads', 'invite', 'quality'] : ['play', 'guide', 'gamepads', 'quality'];
-export const menuItems = s => ({
-  catalog: catalogItems(s).map(id => ({
-    play: 'انتخاب بازی', guide: 'راهنمای بازی', gamepads: 'دسته‌ی بلوتوثی', invite: 'دعوت دوستان (QR)', quality: 'کیفیت تصویر · ' + s.res,
-  })[id]),
-  paused: ['ادامه‌ی بازی', 'خروج به منوی اصلی'],
-  results: ['بازی دوباره', 'منوی اصلی'],
-})[s.screen];
+export const tr = (s, en, fa) => s.lang === 'en' ? en : fa;
+export const named = (s, item) => tr(s, item.nameEn, item.name);
+export const installed = (s, item) => !item.pack || s.packs[item.pack]?.installed;
+export const catalogItems = ['home', 'library', 'recent', 'installed', 'downloads', 'invite', 'setup', 'settings'];
+const labels = {
+  home: ['Home', 'خانه'], library: ['Games', 'بازی‌ها'], recent: ['Recently played', 'بازی‌های اخیر'],
+  installed: ['Installed', 'نصب‌شده'], downloads: ['Downloads', 'دانلودها'], invite: ['Invite players', 'دعوت بازیکنان'],
+  setup: ['Switch mode', 'تغییر حالت'], settings: ['Settings', 'تنظیمات'], guide: ['How to play', 'راهنمای بازی'],
+  language: ['Language', 'زبان'], gamepads: ['Bluetooth controllers', 'دسته‌های بلوتوثی'], quality: ['Picture quality', 'کیفیت تصویر'],
+  play: ['Play', 'اجرا'], multiplayer: ['Multiplayer', 'چندنفره'], fighters: ['Fighters', 'مبارزان'], stages: ['Arenas', 'میدان‌ها'],
+  sides: ['Choose sides', 'انتخاب سمت'], characters: ['Choose fighters', 'انتخاب مبارز'], arenas: ['Vote for an arena', 'انتخاب میدان'],
+  loading: ['Loading…', 'در حال بارگذاری…'], paused: ['Paused', 'توقف بازی'], results: ['Match over', 'پایان بازی'],
+  resume: ['Resume', 'ادامه'], rematch: ['Rematch', 'بازی دوباره'], repick: ['Rematch with new fighters', 'بازی دوباره با مبارزان جدید'],
+  pause: ['Pause', 'توقف'], cancel: ['Cancel download', 'لغو دانلود'], retry: ['Retry', 'تلاش دوباره'],
+  download: ['Download', 'دانلود'], progress: ['Downloading', 'در حال دانلود'], failed: ['Download failed', 'دانلود ناموفق بود'],
+  transfer: ['Downloads', 'دانلودها'], full: ['Two players only. Both sides are taken.', 'فقط دو بازیکن؛ هر دو سمت پر است.'],
+  taken: ['That side is taken. Choose the other side.', 'این سمت پر است. سمت دیگر را انتخاب کنید.'],
+  choose: ['Choose a side first.', 'اول یک سمت انتخاب کنید.'], error: ['Could not load. Try again.', 'بارگذاری ناموفق بود. دوباره امتحان کنید.'],
+  storage: ['Storage unavailable. Free up space and retry.', 'فضای ذخیره‌سازی را بررسی کنید.'],
+  soon: ['Coming soon', 'به‌زودی'], empty: ['No games here yet', 'هنوز بازی‌ای اینجا نیست'],
+  ready: ['Ready', 'آماده'], back: ['Back', 'بازگشت'], ok: ['OK', 'تأیید'],
+  spectator: ['Spectator', 'تماشاچی'], setupWait: ['Finish setup on the host phone', 'تنظیمات را روی گوشی میزبان کامل کنید'],
+  phoneAudio: ['Audio on host phone', 'پخش صدا از گوشی میزبان'],
+  hostOnly: ['Confirm on the host phone', 'روی گوشی میزبان تأیید کنید'],
+};
+export const label = (s, key) => labels[key] ? tr(s, ...labels[key]) : '';
+export const title = s => label(s, s.screen) || (s.game ? named(s, s.game) : 'Consolak');
+export const settings = ['language', 'quality', 'gamepads', 'setup'];
+export function menuItems(s) {
+  const keys = {
+    catalog: catalogItems, settings, hub: ['play', 'fighters', 'stages', 'guide'],
+    mode: ['multiplayer'], paused: ['resume', 'home'], results: ['rematch', 'repick', 'home'],
+    transfer: [{ progress: 'pause', failed: 'retry', paused: 'resume' }[s.transfer?.status], 'cancel'],
+  }[s.screen];
+  if (s.screen === 'language') return ['English', 'فارسی'];
+  return keys?.map(key => label(s, key) + (key === 'quality' ? ' · ' + s.res : ''));
+}
 
-export function title(s) {
-  return {
-    catalog: s.game?.name, guide: 'راهنمای بازی', gamepads: 'دسته‌ی بلوتوثی', invite: 'دعوت دوستان', sides: 'انتخاب سمت',
-    characters: 'انتخاب مبارز', ready: 'آماده‌ای؟', loading: 'در حال بارگذاری…',
-    game: s.game?.name, paused: 'توقف بازی', results: s.results?.winner ? s.results.winner.name + ' برنده شد' : 'پایان بازی',
-  }[s.screen] || 'کنسول موبایل';
+export function viewOptions(s) {
+  return { arena: s.arena || 'rift', shadow: !!s.packs?.shadow?.installed, lang: s.lang };
+}
+export function viewKey(s) {
+  const { arena, shadow, lang } = viewOptions(s);
+  return `${s.game.id}.${s.res}.${arena}.${+shadow}.${lang}`;
 }

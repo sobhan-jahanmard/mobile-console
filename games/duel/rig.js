@@ -5,6 +5,7 @@
 // جابه‌جایی مبارز فقط دست sim ـه؛ حرکت ریشه‌ی کلیپ‌ها کنار گذاشته می‌شه.
 
 import { moveData, GRAB } from './sim.js';
+import { asset } from './packs.js';
 
 const PI = Math.PI;
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -14,7 +15,7 @@ export const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
 /** فایل‌های یک پوشه با هم: { نام: 'فایل' } → arrayBuffer یا json */
 export async function loadFiles(dir, files) {
   const list = await Promise.all(Object.entries(files).map(async ([k, f]) => {
-    const r = await fetch(dir + f);
+    const r = await asset(dir + f);
     if (!r.ok) throw new Error(f + ' ' + r.status);
     return [k, await (f.endsWith('.json') ? r.json() : r.arrayBuffer())];
   }));

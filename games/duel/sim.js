@@ -176,7 +176,9 @@ const PROJ = {
 
 const BANDS = { high: [1.25, 1.7], mid: [0.6, 1.3], low: [0.0, 0.5] };
 
-export function createSim({ players }) {
+export function createSim({ players, lang = 'fa' }) {
+  const en = lang === 'en';
+  const fighterName = f => en ? f.ch[0].toUpperCase() + f.ch.slice(1) : charOf(f).name;
   const roster = players.slice(0, 2);
   const F = roster.map((p, i) => ({
     id: p.id, name: p.name, color: p.color, ch: ROSTER.includes(p.ch) ? p.ch : ROSTER[i % ROSTER.length],
@@ -267,7 +269,7 @@ export function createSim({ players }) {
     if (mv.cost) {
       if (f.meter < mv.cost) return false;
       f.meter -= mv.cost;
-      popText(f, mv.ult ? 'ضربه‌ی نهایی!' : 'قدرتی!', mv.ult ? '#ff5d73' : '#b388ff');
+      popText(f, mv.ult ? (en ? 'Finisher!' : 'ضربه‌ی نهایی!') : (en ? 'Power!' : 'قدرتی!'), mv.ult ? '#ff5d73' : '#b388ff');
     }
     f.st = 'atk'; f.t = 0; f.mv = name; f.hitDone = false; f.ex = !!mv.ex || name.endsWith('EX');
     f.contact = -1;                        // فریمی که ضربه واقعاً نشست
@@ -296,7 +298,7 @@ export function createSim({ players }) {
     const dir = Math.sign(def.x - att.x) || att.face;
     let dmg = mv.dmg || 0;
     const counter = def.st === 'atk' && def.t < (moveOf(def, def.mv) || {}).s;
-    if (counter && !opts.noCounter) { dmg *= 1.25; popText(att, 'ضدحمله!', '#ffd166'); }
+    if (counter && !opts.noCounter) { dmg *= 1.25; popText(att, en ? 'Counter!' : 'ضدحمله!', '#ffd166'); }
     att.combo++;
     att.comboShow = att.combo;
     const S = charOf(att).scale;
@@ -319,7 +321,7 @@ export function createSim({ players }) {
       def.stun = opts.freeze; def.freezeImm = 240; def.vx = 0;
       addFx('freeze', def.x, 1.0, { o: F.indexOf(def) });
       events.push({ type: 'freeze', id: def.id });
-      popText(def, 'یخ زد!', '#9be7ff');
+      popText(def, en ? 'Frozen!' : 'یخ زد!', '#9be7ff');
       return;
     }
     const airborne = !grounded(def) || def.st === 'fly';
@@ -373,14 +375,14 @@ export function createSim({ players }) {
         // هر دو هم‌زمان گرفتن: خنثی
         addFx('block', (f.x + d.x) / 2, 1.2);
         for (const g of [f, d]) { setState(g, 'bstun'); g.stun = 14; g.vx = -g.face * 3; }
-        popText(f, 'خنثی!', '#ffffff');
+        popText(f, en ? 'Escape!' : 'خنثی!', '#ffffff');
         return;
       }
       setState(f, 'throwing'); setState(d, 'thrown');
       f.vx = f.vy = d.vx = d.vy = 0; f.y = d.y = 0;
       d.face = -f.face; d.hidden = false;
       f.grabGap = Math.abs(d.x - f.x);
-      popText(f, 'گرفتن!', '#ffd166');
+      popText(f, en ? 'Grab!' : 'گرفتن!', '#ffd166');
       events.push({ type: 'grab', id: f.id, ch: f.ch });
       events.push({ type: 'hit', ids: [d.id], power: 0.4 });
       return;
@@ -407,7 +409,7 @@ export function createSim({ players }) {
       // کشیدن با زنجیر: سرعتی که با اصطکاک حالت «hit» دقیقاً جلوی مشت تموم بشه
       if (mv.pull && d.st === 'hit') {
         d.vx = -f.face * Math.max(0, Math.abs(d.x - f.x) - mv.pull) * FPS * (1 - DRAG) / DRAG;
-        popText(f, 'گرفتمت!', '#ffae54');
+        popText(f, en ? 'Got you!' : 'گرفتمت!', '#ffae54');
       }
       if (d.st === 'ko') onKO(d);
     }
@@ -451,7 +453,7 @@ export function createSim({ players }) {
       cin = null;
       att.combo = 0;
       applyHit(att, d, { dmg: 30, kd: 'launch', push: 1 }, { power: 1, noCounter: true });
-      popText(att, `${(30).toLocaleString('fa-IR')} آسیب!`, '#ff5d73');
+      popText(att, en ? '30 damage!' : '۳۰ آسیب!', '#ff5d73');
       events.push({ type: 'ann', k: 'finisher' });
       events.push({ type: 'hit', ids: [d.id], power: 1, heavy: true, ult: true });
       if (att.st === 'atk') setState(att, 'idle');
@@ -464,8 +466,8 @@ export function createSim({ players }) {
     w.wins++;
     phase = 'ko'; pt = 0;
     slow = 80; zoom = 1;
-    msg = 'ناک‌اوت!';
-    sub = w.hp >= 100 ? 'بی‌نقص!' : '';
+    msg = en ? 'K.O.!' : 'ناک‌اوت!';
+    sub = w.hp >= 100 ? (en ? 'Flawless!' : 'بی‌نقص!') : '';
     events.push({ type: 'out', id: loser.id });
     events.push({ type: 'ann', k: 'ko' });
     flawlessAt = w.hp >= 100 ? 70 : 0;
@@ -722,7 +724,7 @@ export function createSim({ players }) {
     if (f.st !== 'atk') f.hidden = false;
     // پایان کمبو وقتی حریف آزاد شد
     if (['hit', 'fly', 'down', 'frozen', 'cin', 'thrown'].indexOf(d.st) < 0 && f.combo) {
-      if (f.comboShow >= 2) popText(f, `${f.comboShow.toLocaleString('fa-IR')} ضربه · ${f.comboDmg.toLocaleString('fa-IR')}٪`, '#ffd166');
+      if (f.comboShow >= 2) popText(f, en ? `${f.comboShow} hits · ${f.comboDmg}%` : `${f.comboShow.toLocaleString('fa-IR')} ضربه · ${f.comboDmg.toLocaleString('fa-IR')}٪`, '#ffd166');
       f.combo = 0; f.comboDmg = 0;
     }
   }
@@ -912,17 +914,18 @@ export function createSim({ players }) {
 
     if (phase === 'intro') {
       if (pt === 1) {
-        msg = `راند ${round.toLocaleString('fa-IR')}`; sub = `${charOf(F[0]).name}  در برابر  ${charOf(F[1]).name}`;
+        msg = en ? `Round ${round}` : `راند ${round.toLocaleString('fa-IR')}`;
+        sub = F.map(fighterName).join(en ? '  VS  ' : '  در برابر  ');
         const final = F[0].wins === WINS_NEEDED - 1 && F[1].wins === WINS_NEEDED - 1;
         events.push({ type: 'ann', k: final ? 'final' : 'round', n: round });
       }
-      if (pt === 75) { msg = 'مبارزه!'; sub = ''; events.push({ type: 'ann', k: 'fight' }); }
+      if (pt === 75) { msg = en ? 'Fight!' : 'مبارزه!'; sub = ''; events.push({ type: 'ann', k: 'fight' }); }
       if (pt >= 105) { phase = 'fight'; pt = 0; msg = ''; for (const f of F) setState(f, 'idle'); }
     } else if (phase === 'fight') {
       if (!grabbing() && --timeLeft <= 0) {       // وسط صحنه‌ی گرفتن وقت تموم نمی‌شه
         const [a, b] = F;
         if (a.hp !== b.hp) { const w = a.hp > b.hp ? a : b; w.wins++; }
-        phase = 'ko'; pt = 0; msg = 'وقت تمام!'; sub = '';
+        phase = 'ko'; pt = 0; msg = en ? 'Time up!' : 'وقت تمام!'; sub = '';
         events.push({ type: 'ann', k: 'time' });
       }
     }
@@ -944,9 +947,9 @@ export function createSim({ players }) {
           const best = champ || (F[0].wins === F[1].wins ? null : F[0].wins > F[1].wins ? F[0] : F[1]);
           winner = best ? { id: best.id, name: best.name, color: best.color } : null;
           phase = 'over'; pt = 0; over = true;
-          msg = best ? `${best.name} برنده شد!` : 'مساوی!';
+          msg = best ? best.name + (en ? ' wins!' : ' برنده شد!') : (en ? 'Draw!' : 'مساوی!');
           if (best) events.push({ type: 'ann', k: 'wins', id: best.id });
-          sub = best ? charOf(best).name : '';
+          sub = best ? fighterName(best) : '';
         } else {
           round++;
           resetRound();

@@ -12,56 +12,73 @@ import { FIGHTER_MOVES } from '../controllers/duel/moves.js';
 const game = JSON.parse(readFileSync(new URL('../games/duel/manifest.json', import.meta.url)));
 function room() {
   const players = [1, 2, 3].map(number => resetPlayer({ number, connected: true, local: number === 1 }));
-  const s = { phase: 0, index: 0, games: [game], players };
+  const packs = Object.fromEntries(['duel','shadow','temple'].map(id => [id, { installed: true }]));
+  const s = { phase: 0, index: 0, games: [game], players, packs };
   changeScreen(s, 'catalog');
   return [s, ...players.map(p => (key = 'ok') => navigate(s, p, key))];
 }
 
 test('guests share catalog navigation, then own only their side and fighter', () => {
   const [s, host, a, b] = room();
-  a('down'); host();
-  assert.equal(s.screen, 'guide');
-  b('back'); b();
-  a('right'); a(); b('right'); b();
+  a('down'); host(); b(); host(); a();
   assert.equal(s.screen, 'sides');
-  b('left'); b();
+  a('right'); b('right');
+  assert.equal(s.notice, 'taken');
+  a(); b('left'); host('left');
+  assert.equal(s.notice, 'full');
+  assert.equal(s.screen, 'sides');
+  b();
   assert.deepEqual(roster(s).map(p => p.number), [3, 2]);
   host(); host('back');
   assert.equal(s.screen, 'characters');
   a('left'); a(); a('right'); a();
   assert.equal(s.screen, 'characters');
   assert.equal(s.players[1].character, 0);
-  b(); a(); host(); a();
-  assert.equal(s.screen, 'ready');
-  a('back'); b();
-  assert.equal(s.screen, 'ready');
+  b(); host();
+  assert.equal(s.screen, 'arenas');
+  b('right'); b();
+  assert.equal(s.players[2].vote, 1);
   assert.equal(a(), 'start');
+  assert.ok(['rift','temple'].includes(s.arena));
   assert.equal(b(), undefined);
   assert.equal(s.screen, 'loading');
 });
 
-test('without a TV the first menu also has the QR code, and a TV that joins closes it', () => {
+test('invite closes on TV connection, settings allow a host to change quality and language', () => {
   const [s, host, a] = room();
   s.tv = false;
-  a('up'); a('up');
-  assert.equal(s.cursor, 3);
+  a('up'); a('up'); a('up');
+  assert.equal(s.cursor, 5);
   a();
-  assert.equal(s.screen, 'invite');
-  a('back');
-  a('up');
-  assert.equal(host(), 'resolution');
-  a('up'); a();
   assert.equal(s.screen, 'invite');
   s.tv = true;
   screensChanged(s);
   assert.deepEqual([s.screen, s.cursor], ['catalog', 0]);
-  a('up');
+  a('up'); a(); a('down');
   assert.equal(host(), 'resolution');
+  host('up'); host(); host('down');
+  assert.equal(host(), 'language');
+  assert.equal(s.lang, 'fa');
+});
+
+function seats(a, b) {
+  a(); a(); a(); a();
+  a('left'); a(); b('right'); b();
+}
+
+test('outfit two goes to whoever locks second, including the left player', () => {
+  const [s, a, b] = room();
+  seats(a, b);
+  b('left'); b(); a();
+  assert.equal(s.screen, 'arenas');
+  assert.deepEqual(roster(s).map(p => p.skin), [1, 0]);
+  a('back'); a(); b();
+  assert.deepEqual(roster(s).map(p => p.skin), [0, 1]);
 });
 
 test('disconnect during setup cancels pending starts and removes ready flags', () => {
   const [s, a, b] = room();
-  a(); a(); b(); a(); b(); a(); b();
+  seats(a, b); a(); b(); a(); b();
   assert.equal(s.screen, 'loading');
   const phase = s.phase;
   dropPlayer(s, s.players[1]);
@@ -72,7 +89,7 @@ test('disconnect during setup cancels pending starts and removes ready flags', (
 
 test('pause, reconnect, resume and exit preserve control of the match', () => {
   const [s, a, b, watcher] = room();
-  a(); a(); b();
+  seats(a, b);
   changeScreen(s, 'game');
   watcher('pause');
   assert.equal(s.screen, 'game');
@@ -102,12 +119,19 @@ test('selected characters persist across rounds, including mirror matches', () =
   }
 });
 
-test('rematch returns to side selection with clean slots', () => {
+test('rematch preserves slots, repick unlocks fighters, Home clears slots', () => {
   const [s, a, b] = room();
-  a(); a(); b();
+  seats(a, b); a(); b(); a(); b();
   changeScreen(s, 'results');
-  b();
-  assert.equal(s.screen, 'sides');
+  assert.equal(b(), 'start');
+  assert.equal(s.screen, 'loading');
+  changeScreen(s, 'results');
+  b('down'); b();
+  assert.equal(s.screen, 'characters');
+  assert.ok(roster(s).every(p => !p.locked));
+  changeScreen(s, 'results');
+  b('up'); b();
+  assert.equal(s.screen, 'catalog');
   assert.deepEqual(roster(s), [undefined, undefined]);
 });
 

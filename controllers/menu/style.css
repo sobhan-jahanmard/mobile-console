@@ -1,7 +1,8 @@
 @import url('phones.css');
+@import url('/shared/menu.css');
 /* دسته‌ی منو. همه‌چیز زیر .c-menu تا با دسته‌ی بازی‌ها قاطی نشه.
    زمینه مشکی کامله تا صفحه‌ی OLED کم مصرف کنه. --u یک واحد از طرح ۸۴۴×۳۹۰ ـه. */
-.c-menu { --u:min(calc(var(--h1)*.2564),calc(var(--w1)*.1185),1.9px); --top:max(calc(var(--u)*12),var(--safe-top)); background:#000; }
+.c-menu { --u:min(calc(var(--h1)*.2564),calc(var(--w1)*.1185),1.9px); --top:max(calc(var(--u)*12),var(--safe-top)); background:#021124; --lime:#56eaff; }
 
 /* ---------- نوار بالا ---------- */
 .c-menu header {
@@ -23,11 +24,6 @@
   position:absolute; left:50%; transform:translateX(-50%); top:var(--top); line-height:44px; white-space:nowrap;
   direction:ltr; font:600 14px/44px ui-monospace,monospace; color:#dfe4ec; pointer-events:none;
 }
-.c-menu #tvAddress {
-  position:absolute; left:50%; transform:translateX(-50%); top:max(calc(var(--u)*4),var(--safe-top)); white-space:nowrap; z-index:1;
-  font-size:12px; line-height:1.5; color:#98a3b3; pointer-events:none;
-}
-.c-menu #tvAddress bdi { font:600 12px ui-monospace,monospace; color:#dfe4ec; }
 
 /* ---------- چهارجهته ---------- */
 .c-menu .cross {
@@ -68,8 +64,8 @@
 .c-menu .a { --d:216; right:var(--edge); top:calc(50% - var(--u)*1); }
 .c-menu .a .cap {
   color:#0d1207; font-size:calc(var(--u)*23);
-  background:radial-gradient(circle at 50% 40%,#b4ee5a 60%,#cdfc84 62%,#9bd445 72%);
-  box-shadow:inset 0 2px 1px #f2ffd9,0 calc(var(--u)*10) 0 #55761f;
+  background:radial-gradient(circle at 50% 40%,#58dbfa 60%,#b1f7ff 62%,#1684c6 72%);
+  box-shadow:inset 0 2px 1px #dcffff,0 calc(var(--u)*10) 0 #104876;
 }
 .c-menu .a b { font:900 calc(var(--u)*84)/1.08 system-ui; }
 .c-menu .b { --d:88; right:calc(var(--edge) + var(--u)*217); top:calc(50% + var(--u)*127); }

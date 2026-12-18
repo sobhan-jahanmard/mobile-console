@@ -9,5 +9,8 @@ const dst = path.join(root, 'ios', 'web');
 
 fs.rmSync(dst, { recursive: true, force: true });
 fs.cpSync(path.join(root, 'web'), dst, { recursive: true });
-for (const dir of ['games', 'controllers']) fs.cpSync(path.join(root, dir), path.join(dst, dir), { recursive: true });
+for (const dir of ['games', 'controllers']) fs.cpSync(path.join(root, dir), path.join(dst, dir), {
+  recursive: true,
+  filter: src => !/^games\/duel\/assets\/(models|audio)$/.test(path.relative(root, src).split(path.sep).join('/')),
+});
 console.log(`synced web/, games/ and controllers/ -> ${dst}`);

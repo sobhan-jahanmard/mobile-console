@@ -3,6 +3,7 @@
 // (scripts/blender/build_fighters.py → models/fighters.json) روی یه اسکلت ساده با انیمیشن کدی. منطق بازی در sim.js ـه.
 
 import { frameCodeRects } from '/shared/rtc.js';
+import { asset, prepareTextures } from './packs.js';
 import { CHARS, moveData, GRAB } from './sim.js';
 // صدای بازی هم از همین ماژول در دسترس میزبانه (host.js فقط view.js رو import می‌کنه)
 export { createAudio } from './audio.js';
@@ -17,7 +18,7 @@ import { loadShadow, shadowKind } from './shadow.js';
 let loading = null;
 let MODELS = null;
 let BODIES = null;  // { azar, frost, shadow } مدل‌ها و حرکت‌ها؛ اگه بار نشدن، مدل قطعه‌ای ساده (fighters.json) جاشون میاد
-let ARENA = null;   // { meta, glb } میدان ساخته‌شده در Blender
+let temple = null;
 function loadScript(src) {
   return new Promise((res, rej) => {
     const s = document.createElement('script');
@@ -25,15 +26,11 @@ function loadScript(src) {
     document.head.appendChild(s);
   });
 }
-// موتور Babylon و مدل‌ها فقط وقتی این بازی انتخاب بشه بارگذاری می‌شن (از داخل خود APK)
-export function preload() {
+export async function preload({ arena, shadow } = {}) {
+  await prepareTextures(['duel', ...(arena === 'temple' ? ['temple'] : [])]);
   if (!loading) loading = (async () => {
-    const models = fetch('/games/duel/assets/models/fighters.json').then((r) => r.json());
-    const bodies = Promise.all([loadAzar(), loadFrost(), loadShadow()]).then(([azar, frost, shadow]) => { BODIES = { azar, frost, shadow }; }, (e) => { console.warn('fighters', e); });
-    const arena = Promise.all([
-      fetch(ARENA_DIR + 'arena.json').then((r) => r.json()),
-      fetch(ARENA_DIR + 'arena.glb').then((r) => { if (!r.ok) throw new Error('arena.glb ' + r.status); return r.arrayBuffer(); }),
-    ]).then(([meta, glb]) => { ARENA = { meta, glb }; }, (e) => console.warn('arena', e));
+    const models = asset('/games/duel/assets/models/fighters.json').then(r => r.json());
+    const bodies = Promise.all([loadAzar(), loadFrost()]).then(([azar, frost]) => { BODIES = { azar, frost }; });
     if (!window.BABYLON) await loadScript('/vendor/babylon.js');
     if (!window.BABYLON.GUI) await loadScript('/vendor/babylon.gui.js');
     if (!window.BABYLON.SceneLoader.IsPluginForExtensionAvailable('.glb')) {
@@ -41,13 +38,17 @@ export function preload() {
     }
     MODELS = await models;
     await bodies;
-    await arena;
     if (!window.BABYLON.SceneLoader.IsPluginForExtensionAvailable('.glb')) {
-      ARENA = null;
-      BODIES = null;
+      throw new Error('GLB loader missing');
     }
   })();
-  return loading.catch(error => { loading = null; throw error; });
+  await loading.catch(error => { loading = null; throw error; });
+  if (shadow && !BODIES.shadow) BODIES.shadow = await loadShadow();
+  if (arena === 'temple' && !temple) {
+    const meta = await (await asset(ARENA_DIR + 'arena.json')).json();
+    const glb = await (await asset(ARENA_DIR + 'arena.glb')).arrayBuffer();
+    temple = { meta, glb };
+  }
 }
 
 const PI = Math.PI;
@@ -543,6 +544,7 @@ function makeFighter(scene, B, ch, shadow, spark, skinNo = 0) {
 
 // ---------------- صحنه ----------------
 export function createView(canvas, opts = {}) {
+  const ARENA = opts.arena === 'temple' ? temple : null;
   const B = window.BABYLON;
   let W = opts.width || 1280, H = opts.height || 720;
   let phones = !!opts.phones;                      // the picture is shown on phones, under the buttons of the pad
@@ -773,10 +775,10 @@ export function createView(canvas, opts = {}) {
   const ice = BODIES ? createIce(B, scene, fire) : null;
   const bodies = {};
   if (BODIES) {
-    const lib = clipLibrary([BODIES.azar, BODIES.frost, BODIES.shadow]), o = { shadow: ARENA ? null : shadow, encase: ice.encase };
+    const lib = clipLibrary(Object.values(BODIES)), o = { shadow: ARENA ? null : shadow, encase: ice.encase };
     bodies.ember = createFighters(B, scene, lib, BODIES.azar, azarKind(fire), o);
     bodies.frost = createFighters(B, scene, lib, BODIES.frost, frostKind(ice), o);
-    bodies.shadow = createFighters(B, scene, lib, BODIES.shadow, shadowKind(fire), o);
+    if (BODIES.shadow) bodies.shadow = createFighters(B, scene, lib, BODIES.shadow, shadowKind(fire), o);
   }
   if (fire && arena) arena.reflect(fire.meshes);
 
@@ -1064,7 +1066,8 @@ export function createView(canvas, opts = {}) {
   }
   layoutHud();
   const setText = (tb, v) => { if (tb.text !== v) tb.text = v; };
-  const fa = (n) => Number(n).toLocaleString('fa-IR');
+  const en = opts.lang === 'en';
+  const fa = (n) => Number(n).toLocaleString(en ? 'en' : 'fa-IR');
   const project = (x, y) => {
     const v = B.Vector3.Project(new B.Vector3(x, y, 0), B.Matrix.Identity(), scene.getTransformMatrix(), cam.viewport.toGlobal(W, H));
     return { x: (v.x / W - 0.5) * 1080 * W / H, y: (v.y / H - 0.5) * 1080 };
@@ -1264,7 +1267,7 @@ export function createView(canvas, opts = {}) {
       }
       if (h.trailW > w) { if (!s.fz) h.trailW = Math.max(w, h.trailW - 0.005 * dtFrames); h.trail.width = Math.max(0.001, h.trailW); }
       else if (h.trailW < w) { h.trailW = w; h.trail.width = Math.max(0.001, w); }
-      const label = phones ? p.n : `${p.n}  ·  ${CHARS[p.ch].name}`;
+      const label = phones ? p.n : `${p.n}  ·  ${en ? p.ch.toUpperCase() : CHARS[p.ch].name}`;
       if (h.shown.n !== label) { h.shown.n = label; h.name.text = label; h.name.color = p.c; }
       if (h.shown.s !== p.s) { h.shown.s = p.s; h.wins.forEach((e, k) => { e.background = k < p.s ? '#ffd166' : '#333344'; }); }
       const m = Math.round(p.m);
@@ -1277,9 +1280,9 @@ export function createView(canvas, opts = {}) {
           sg.sf.background = v >= 1 ? '#c4a8ff' : '#6a4fd8';
           sg.seg.color = v >= 1 ? '#e8dcff' : '#000000';
         });
-        setText(h.meterLbl, m >= 200 ? 'ضربه‌ی نهایی آماده!' : m >= 100 ? 'حرکت قدرتی آماده' : '');
+        setText(h.meterLbl, m >= 200 ? (en ? 'Finisher ready!' : 'ضربه‌ی نهایی آماده!') : m >= 100 ? (en ? 'Power ready' : 'حرکت قدرتی آماده') : '');
       }
-      setText(h.combo, p.cb >= 2 ? `${fa(p.cb)} ضربه!` : '');
+      setText(h.combo, p.cb >= 2 ? fa(p.cb) + (en ? ' hits!' : ' ضربه!') : '');
     });
     setText(timer, fa(s.tm));
     setText(banner, s.msg || '');
@@ -1327,9 +1330,10 @@ export function createView(canvas, opts = {}) {
       do { pose(n++ % 3); await wait(60); } while (!stop && performance.now() - t0 < limit && (n < 4 || !scene.isReady()));
       if (!stop) for (const k of [1, 2, 0]) pose(k);
     };
-    await settle(9000, dark2); await settle(14000, ice2);
+    if (bodies.shadow) await settle(9000, dark2);
+    await settle(14000, ice2);
     // شیدرهای کمترین کیفیت هم از قبل ساخته بشن تا اگه وسط مسابقه کیفیت کم شد، کسی غیب نشه
-    if (!stop && ARENA && quality > 0) { const q = quality; applyQuality(0); await settle(16000, dark2); await settle(17000, ice2); if (!closed) applyQuality(q); }
+    if (!stop && ARENA && quality > 0) { const q = quality; applyQuality(0); if (bodies.shadow) await settle(16000, dark2); await settle(17000, ice2); if (!closed) applyQuality(q); }
     console.log('duel warm-up', Math.round(performance.now() - t0), 'ms');
   }
 

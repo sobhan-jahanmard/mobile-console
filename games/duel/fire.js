@@ -4,6 +4,7 @@
 //
 // هر تصویر فقط مقدار نور شعله رو داره (ریشه‌ی دوم)؛ رنگ داخل شیدر ساخته می‌شه: نازک = سرخ، ضخیم = نارنجی، مغز = زرد.
 
+import { texture } from './packs.js';
 export const AZAR_DIR = '/games/duel/assets/models/azar/', FROST_DIR = '/games/duel/assets/models/frost/', SHADOW_DIR = '/games/duel/assets/models/shadow/';
 
 const VS = `precision highp float;
@@ -93,7 +94,7 @@ export function createFire(B, scene, meta) {
     const K = BOOKS[name], m = meta[K.of || name], ink = K.ink || 'azfire', cap = K.cap, across = K.side !== undefined, nv = cap * (SEG + 1) * 2;
     const mat = new B.ShaderMaterial('azfire_' + name, scene, { vertex: ink, fragment: ink },
       { attributes: ['position', 'uv', 'fire'], uniforms: ['viewProjection', 'grid', 'lin', 'gain', 'glow'], samplers: ['book'], needAlphaBlending: true });
-    mat.setTexture('book', new B.Texture(K.img || AZAR_DIR + `fire_${K.of || name}.jpg`, scene, false, true, B.Texture.TRILINEAR_SAMPLINGMODE));
+    mat.setTexture('book', new B.Texture(texture(K.img || AZAR_DIR + `fire_${K.of || name}.jpg`), scene, false, true, B.Texture.TRILINEAR_SAMPLINGMODE));
     mat.setVector4('grid', new B.Vector4(m.cols, m.rows, m.frames, m.top));
     mat.setFloat('lin', 0); mat.setFloat('gain', K.gain); mat.setFloat('glow', K.glow || 0);
     mat.backFaceCulling = false; mat.disableDepthWrite = true; mat.alphaMode = B.Constants.ALPHA_PREMULTIPLIED;

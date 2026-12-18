@@ -5,6 +5,7 @@
 // همه‌ی خرده‌یخ‌ها و بلورهای زمین با هم یک draw call‌اند. هر فریم: begin → ... → end.
 
 import { FROST_DIR, radialTexture } from './fire.js';
+import { texture } from './packs.js';
 
 const VS = `precision highp float;
 attribute vec3 position; attribute vec3 normal;
@@ -123,7 +124,7 @@ const BITS = 150;                                  // بیشترین تعداد 
 export function createIce(B, scene, opts = {}) {
   B.Effect.ShadersStore.duelIceVertexShader = VS; B.Effect.ShadersStore.duelIceFragmentShader = FS;
   B.Effect.ShadersStore.duelFloeVertexShader = GVS; B.Effect.ShadersStore.duelFloeFragmentShader = GFS;
-  const tex = new B.Texture(FROST_DIR + 'ice.jpg', scene, false, true, B.Texture.TRILINEAR_SAMPLINGMODE);
+  const tex = new B.Texture(texture(FROST_DIR + 'ice.jpg'), scene, false, true, B.Texture.TRILINEAR_SAMPLINGMODE);
   tex.anisotropicFilteringLevel = 4;
   const none = new B.RawCubeTexture(scene, Array.from({ length: 6 }, () => new Uint8Array([40, 44, 60, 255])), 1);      // تا وقتی نقشه‌ی محیط آماده بشه
   let time = 0, linear = 0, flash = null;                      // flash: نور کوتاه لحظه‌ی برخورد
@@ -222,7 +223,7 @@ export function createIce(B, scene, opts = {}) {
   // ---------- بخار سرد ----------
   const cold = [];                                 // جاهای سرد این فریم: x, y, z, شعاع, سهم
   const mist = new B.ParticleSystem('coldMist', 130, scene);
-  mist.particleTexture = new B.Texture(FROST_DIR + 'mist.jpg', scene); mist.emitter = B.Vector3.Zero(); mist.blendMode = B.ParticleSystem.BLENDMODE_ADD;
+  mist.particleTexture = new B.Texture(texture(FROST_DIR + 'mist.jpg'), scene); mist.emitter = B.Vector3.Zero(); mist.blendMode = B.ParticleSystem.BLENDMODE_ADD;
   mist.minLifeTime = 0.5; mist.maxLifeTime = 1.3; mist.minSize = 0.22; mist.maxSize = 0.5; mist.emitRate = 0;
   mist.minInitialRotation = 0; mist.maxInitialRotation = 6.28; mist.minAngularSpeed = -0.7; mist.maxAngularSpeed = 0.7;
   mist.addSizeGradient(0, 0.5); mist.addSizeGradient(1, 1.35);

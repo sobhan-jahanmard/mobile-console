@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/shared/base.css">
   <script src="/vendor/qrcode.js"></script>
   <link rel="stylesheet" href="/tv/tv.css">
+  <link rel="stylesheet" href="/shared/menu.css">
 </head>
 <body>
   <button class="fs-btn" id="fsBtn" type="button" hidden>
@@ -17,7 +18,7 @@
     <span id="fsLabel">تمام‌صفحه</span>
   </button>
   <section class="screen on" id="nohost">
-    <img src="/shared/brand.svg" alt=""><div id="nohostMsg">در حال اتصال به گوشی میزبان…</div>
+    <img src="/shared/orbit.webp" alt="Consolak"><div id="nohostMsg">Connecting… · در حال اتصال به گوشی میزبان…</div>
   </section>
   <section class="screen" id="game">
     <div id="vidMsg">در حال دریافت تصویر…</div>
@@ -27,9 +28,9 @@
   </section>
   <section class="screen" id="menu">
     <header>
-      <div id="brand"><img src="/shared/brand.svg" alt="">کنسول موبایل</div>
+      <div id="brand"><img src="/shared/wordmark.webp" alt="Consolak"></div>
       <aside>
-        <div><b>اسکن کن و بازی کن</b><code dir="ltr" id="url"></code></div>
+        <div><b id="joinText"></b><code dir="ltr" id="url"></code></div>
         <div id="qr"></div>
       </aside>
     </header>
@@ -38,13 +39,7 @@
   </section>
   <div id="live" hidden></div>
   <section id="soundGate" hidden>
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/>
-    </svg>
-    <h1>صدای بازی را روشن کن</h1>
-    <p>مرورگر تلویزیون هنوز اجازه‌ی پخش صدا نداده است. بازی بعد از روشن شدن صدا ادامه پیدا می‌کند.</p>
-    <button id="soundBtn" type="button">روشن کردن صدا</button>
-    <small>دکمه‌ی OK ریموت را بزن، یا کلیک کن</small>
+    <button id="soundBtn" type="button"></button>
   </section>
   <script type="module" src="/tv/tv.js"></script>
 </body>

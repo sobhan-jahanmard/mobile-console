@@ -3,9 +3,9 @@
 // plays the sound here, with the game's own view.js. The host page then builds no picture at all.
 // If the cable carries no sound (state.cableSound), the host page plays it on the phone's speaker instead.
 import { RESOLUTIONS } from '/shared/rtc.js';
+import { viewKey } from '../shared/labels.js';
 
 const WARMUP_SECS = 6;
-const MENU_ONLY = ['catalog', 'guide', 'gamepads'];
 
 /**
  * canvasBox: where the game's canvas goes
@@ -33,14 +33,15 @@ export function createWired({ canvasBox, send, onReady, onShown }) {
     try { audio = game.createAudio({ monitor: true }); audioNew = true; } catch (e) { console.warn('audio', e); }
   }
   async function build(key) {
-    const [id, res] = key.split('.');
+    const [id, res, arena, shadow, lang] = key.split('.');
+    const options = { arena, shadow: shadow === '1', lang };
     const { w, h } = RESOLUTIONS[res];
     const mod = await import(`/games/${id}/view.js`);
-    if (mod.preload) await mod.preload();
+    if (mod.preload) await mod.preload(options);
     drop();
     canvas = document.createElement('canvas');
     canvasBox.append(canvas);
-    view = mod.createView(canvas, { width: w, height: h });
+    view = mod.createView(canvas, { width: w, height: h, ...options });
     if (view.ready) await Promise.race([view.ready, new Promise((r) => setTimeout(r, 20000))]);
     game = mod;
     syncAudio();
@@ -68,9 +69,9 @@ export function createWired({ canvasBox, send, onReady, onShown }) {
 
   function onState(s) {
     if (s.phase !== phase) { phase = s.phase; failed = ''; }    // a new screen is a new try
-    playing = s.screen === 'game';
-    if (s.game && !MENU_ONLY.includes(s.screen)) { want = `${s.game.id}.${s.res}`; load(); }
-    cableSound = s.cableSound !== false;
+    playing = s.tv && s.screen === 'game';
+    if (s.tv && s.game && ['loading', 'game', 'paused'].includes(s.screen)) { want = viewKey(s); load(); }
+    cableSound = s.tv && s.cableSound !== false;
     syncAudio();
     if (audio) {
       if (s.screen === 'results') audio.stopMusic(1);

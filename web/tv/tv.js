@@ -1,7 +1,8 @@
 // صفحه‌ی TV: فقط نمایش. وضعیت رو از میزبان می‌گیره و می‌کشه.
 import { connect } from '/shared/net.js';
 import { createVideo } from '/shared/video.js';
-import { esc, layout, menuItems, players } from '/shared/menu-view.js';
+import { esc, layout, players } from '/shared/menu-view.js';
+import { label, tr } from '/shared/labels.js';
 import { qrSvg } from '/shared/qr.js';
 import { createClock } from '/shared/clock.js';
 import { createWired } from './wired.js';
@@ -20,8 +21,7 @@ let hostStats = null;
 
 // ---------- اجازه‌ی صدا ----------
 // مرورگر ممکنه تا قبل از اولین دکمه/کلیک روی همین صفحه، صدا رو پخش نکنه (بعد از هر بار باز یا تازه شدن).
-// برای همین از لحظه‌ی باز شدن با یه صدای خالی امتحان می‌کنیم. اگه بسته بود، #soundGate روی همه‌چیز میاد و
-// میزبان هم تا باز شدن صدا بازی رو نگه می‌داره ({t:'sound'}). همون عنصر audio بعداً صدای بازی رو پخش می‌کنه،
+// تا وقتی مرورگر اجازه نده، میزبان صدا رو روی گوشی پخش می‌کنه.
 // چون Safari اجازه رو به خود عنصر می‌ده، نه به صفحه.
 let soundBlocked = false;
 const aud = document.createElement('audio');
@@ -37,13 +37,12 @@ function trySound() {
   const p = aud.play();
   if (!p || !p.then) { setSoundBlocked(aud.paused); return; }
   // فقط «اجازه نیست» یعنی بسته؛ خطاهای دیگه (مثلاً عوض شدن استریم وسط کار) نباید بازی رو قفل کنن
-  p.then(() => setSoundBlocked(false), (e) => { if (e.name === 'NotAllowedError') setSoundBlocked(true); });
+  p.then(() => setSoundBlocked(false), (e) => { if (e.name !== 'AbortError') setSoundBlocked(true); });
 }
 function setSoundBlocked(on) {
   if (on === soundBlocked) return;
   soundBlocked = on;
-  $('soundGate').hidden = !on;
-  if (on) $('soundBtn').focus();
+  $('soundGate').hidden = !on || !state?.tv;
   reportSound();
 }
 function reportSound() { net.send({ t: 'sound', ok: !soundBlocked }); }
@@ -111,6 +110,16 @@ function show(id, msg) {
 let lastMenu = '';
 function onState(m) {
   state = m;
+  document.documentElement.lang = m.lang || 'fa';
+  document.documentElement.dir = m.lang === 'en' ? 'ltr' : 'rtl';
+  $('soundGate').hidden = !soundBlocked || !m.tv || !m.phoneAudio;
+  $('soundBtn').textContent = tr(m, 'Phone audio · Press OK for TV audio', 'صدا از گوشی پخش می‌شود · تأیید برای صدای تلویزیون');
+  $('vidMsg').textContent = tr(m, 'Preparing game…', 'در حال آماده کردن بازی…');
+  if (!m.tv || m.screen === 'setup' || m.offline && !WIRED) {
+    lastMenu = '';
+    show('nohost', m.screen === 'setup' ? label(m, 'setupWait') : m.offline ? tr(m, 'Host offline', 'میزبان آفلاین است') : tr(m, 'Playing on phones', 'بازی روی گوشی‌ها'));
+    return;
+  }
   if (!WIRED) video.ask();
   if (m.joinUrl && m.joinUrl !== qrFor) {
     qrFor = m.joinUrl;
@@ -124,16 +133,18 @@ function onState(m) {
     return;
   }
   show('menu');
-  const key = JSON.stringify(m, (k, v) => k === 'rtt' ? undefined : v);
+  const key = JSON.stringify(m, (k, v) => k === 'rtt' ? undefined : v) + (m.screen === 'catalog' ? new Date().getMinutes() : '');
   if (key === lastMenu) return;
   lastMenu = key;
   $('menu').dataset.screen = m.screen;
   $('content').innerHTML = layout(m);
   $('players').innerHTML = players(m);
-  const setup = ['sides','characters'].includes(m.screen);
-  $('tips').innerHTML = `<span><b>A</b>${m.screen === 'ready' ? 'آماده' : 'تأیید'}</span>` +
-    (m.screen !== 'catalog' ? '<span><b class="back">B</b>بازگشت</span>' : '') +
-    (setup || menuItems(m) ? '<span><i>' + (setup ? '↔' : '↕') + '</i>انتخاب</span>' : '');
+  $('menu').classList.toggle('offline', m.offline);
+  $('joinText').textContent = tr(m, 'Scan to join as a controller', 'اسکن برای اتصال دسته');
+  $('tips').innerHTML = `<span><b>A</b>${label(m, m.screen === 'sides' ? 'ready' : 'ok')}</span>
+    <span><b class="back">B</b>${label(m, 'back')}</span>`;
+  const invite = $('content').querySelector('.qr');
+  if (invite && m.joinUrl) qrSvg(m.joinUrl).then(svg => { invite.innerHTML = svg; });
 }
 
 // عکس‌ها از همون اول بار می‌شن که با عوض کردن مبارز، جای خالی دیده نشه

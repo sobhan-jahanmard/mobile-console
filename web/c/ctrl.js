@@ -79,6 +79,7 @@ const $ = (id) => document.getElementById(id);
 })();
 
 let phase, active = false, lastSent = 0, sendTimer;
+const text = (en, fa) => localStorage.getItem('mc.lang') === 'en' ? en : fa;
 let latest = { x: 0, y: 0, b: 0 };
 let pressedAt = null;   // زمان آخرین تغییر ورودی (ساعت این گوشی)
 const pad = createController({
@@ -95,17 +96,19 @@ const net = connect({
   role: 'ctrl',
   name: localStorage.getItem('mc.name') || '',
   onStatus: s => {
-    if (s === 'closed') { video.close(); clock.stop(); offline('در حال اتصال دوباره…'); }
+    if (s === 'closed') { video.close(); clock.stop(); offline(text('Reconnecting…', 'در حال اتصال دوباره…')); }
     else clock.start();
   },
   onMessage(m) {
     switch (m.t) {
       // میزبان جدید ساعت (performance.now) تازه‌ای داره: هم‌گام‌سازی از اول
-      case 'hostgone': video.close(); video.presses.clear(); clock.start(); offline('اتصال میزبان قطع شد'); break;
-      case 'welcome': if (!m.hasHost) offline('میزبان وصل نیست'); else clock.start(); break;
+      case 'hostgone': video.close(); video.presses.clear(); clock.start(); offline(text('Host disconnected', 'اتصال میزبان قطع شد')); break;
+      case 'welcome': if (!m.hasHost) offline(text('Waiting for the host', 'میزبان وصل نیست')); else clock.start(); break;
       case 'ui':
-        if (m.screen === 'full') return offline('اتاق پر است. بعد از خالی شدن جا، صفحه را تازه کن.');
-        if (m.screen === 'replaced') return offline('این دسته در صفحه‌ی دیگری فعال است');
+        if (m.lang) localStorage.setItem('mc.lang', m.lang);
+        if (m.screen === 'offline') { video.close(); return offline(text('Host offline. Scan the QR again when online.', 'میزبان آفلاین است. پس از اتصال دوباره کد را اسکن کنید.')); }
+        if (m.screen === 'full') return offline(text('Room full. Refresh when a slot opens.', 'اتاق پر است. بعد از خالی شدن جا، صفحه را تازه کن.'));
+        if (m.screen === 'replaced') return offline(text('Controller active in another tab', 'این دسته در صفحه‌ی دیگری فعال است'));
         $('overlay').hidden = true;
         if (phase !== m.phase) latest = { x: 0, y: 0, b: 0 };
         phase = m.phase;

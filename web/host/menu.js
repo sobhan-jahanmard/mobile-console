@@ -1,130 +1,209 @@
-import { catalogItems } from '../shared/labels.js';
+import { catalogItems, installed, menuItems, settings } from '../shared/labels.js';
 
-// The host owns the shared cursor. Only side and fighter choices are per controller.
 export const roster = s => [0, 1].map(side => s.players.find(p => p.side === side));
 export const inMatch = s => ['game', 'paused'].includes(s.screen);
 const wrap = (n, size) => (n + size) % size;
-
+export function resetPlayer(p) {
+  return Object.assign(p, { side: null, aim: null, character: 0, skin: 0, vote: 0, locked: false, ready: false });
+}
 export function changeScreen(s, screen) {
   s.screen = screen;
   s.phase++;
   s.cursor = 0;
   s.notice = '';
-  if (screen === 'catalog') s.game = null;
+  s.category = -1;
   if (screen !== 'results') s.results = null;
-  if (screen === 'catalog' || screen === 'sides') {
+  if (['catalog', 'sides', 'setup'].includes(screen)) {
+    if (screen !== 'sides') s.game = null;
+    s.arena = 'rift';
     s.players.forEach(resetPlayer);
   }
   if (screen === 'characters') {
-    for (const p of s.players) p.locked = p.ready = false;
+    for (const p of s.players) { p.locked = false; p.skin = 0; }
+  }
+  if (screen === 'arenas') {
+    for (const p of s.players) { p.ready = false; p.vote = 0; }
   }
 }
-
-// A TV came or the last one left: the first menu has different items then
 export function screensChanged(s) {
   if (s.screen === 'invite' && s.tv) changeScreen(s, 'catalog');
-  if (s.screen === 'catalog') s.cursor = 0;
+  if (s.screen === 'catalog') { s.cursor = 0; s.category = -1; }
 }
-
-export function resetPlayer(p) {
-  p.side = null;
-  p.aim = null;
-  p.character = 0;
-  p.locked = p.ready = false;
-  return p;
-}
-
 export function dropPlayer(s, p) {
   if (p.side === null) return;
   if (inMatch(s)) changeScreen(s, 'paused');
-  else if (['characters', 'ready', 'loading'].includes(s.screen)) changeScreen(s, 'sides');
+  else if (s.screen === 'transfer') {
+    // Finish the download but don't return to a picker with a missing player.
+    s.players.forEach(resetPlayer);
+    s.transfer.from = 'sides';
+    s.transfer.cursor = 0;
+  } else if (['characters', 'arenas', 'loading'].includes(s.screen)) changeScreen(s, 'sides');
   else if (s.screen === 'sides') resetPlayer(p);
 }
 
-// Return an effect only for operations that need the web runtime.
+// Resume a picker after an add-on download without clearing either player's selection.
+export function returnFromTransfer(s) {
+  const { from, cursor } = s.transfer;
+  s.transfer = null;
+  if (s.screen !== 'transfer') return;
+  s.screen = from;
+  s.cursor = cursor;
+  s.phase++;
+}
+
 export function navigate(s, p, key) {
-  if (!p.connected || !s.games.length) return;
+  if (!p.connected || !s.games.length || s.screen === 'setup') return;
   const delta = key === 'left' || key === 'up' ? -1 : key === 'right' || key === 'down' ? 1 : 0;
   const ok = key === 'ok', back = key === 'back';
   const go = screen => changeScreen(s, screen);
   const seated = p.side !== null;
+  const game = s.games[s.index];
+  const move = size => { if (delta) s.cursor = wrap(s.cursor + delta, size); };
+  function get(id) {
+    if (!p.local && !p.pad && !seated) { s.notice = 'hostOnly'; return; }
+    s.transfer = { id, from: s.screen, cursor: s.cursor, status: 'progress' };
+    go('transfer');
+    return 'download';
+  }
+  s.notice = '';
   switch (s.screen) {
-    case 'catalog':
-      if (key === 'left' || key === 'right') {
-        s.index = wrap(s.index + delta, s.games.length);
-        if (s.games.length > 1) break;
+    case 'catalog': {
+      if (s.category >= 0) {
+        if (back || key === 'left' && !s.category) s.category = -1;
+        else if (delta) s.category = wrap(s.category + delta, 4);
+        else if (ok && s.category === 0) go('library');
+        else if (ok) s.notice = 'soon';
+        break;
       }
-      if (delta) s.cursor = wrap(s.cursor + delta, catalogItems(s).length);
-      if (ok) {
-        const item = catalogItems(s)[s.cursor];
-        if (['guide', 'gamepads', 'invite'].includes(item)) return go(item);
-        if (item === 'quality') return 'resolution';
-        s.game = s.games[s.index];
-        go('sides');
-        return 'preload';
-      }
+      if (key === 'right') { s.category = 0; break; }
+      move(catalogItems.length);
       if (back) s.cursor = 0;
+      if (ok) {
+        const item = catalogItems[s.cursor];
+        if (item === 'setup' && !p.local && !p.pad) { s.notice = 'hostOnly'; break; }
+        go(item === 'home' ? 'library' : item);
+      }
+      break;
+    }
+    case 'library': case 'installed': case 'recent':
+      if (back) return go('catalog');
+      if (delta) s.index = wrap(s.index + delta, s.games.length);
+      if (ok && (s.screen !== 'recent' || s.recent === game.id) && (s.screen !== 'installed' || s.packs[game.id].installed)) {
+        if (!s.packs[game.id].installed) return get(game.id);
+        go('hub');
+      }
+      break;
+    case 'downloads': case 'fighters': case 'stages': {
+      if (back) return go(s.screen === 'downloads' ? 'catalog' : 'hub');
+      const items = s.screen === 'downloads' ? Object.keys(s.packs) :
+        (s.screen === 'fighters' ? game.characters : game.arenas).map(x => x.pack);
+      move(items.length);
+      const id = items[s.cursor];
+      if (ok && id && !s.packs[id].installed) return get(id);
+      if (ok && id === game.id) go('hub');
+      break;
+    }
+    case 'transfer':
+      if (!p.local && !p.pad) return;
+      move(2);
+      if (back) return 'close';
+      if (ok) return s.cursor ? 'cancel' : s.transfer.status === 'progress' ? 'pause' : 'download';
+      break;
+    case 'hub':
+      move(4);
+      if (back) go('library');
+      if (ok) go(['mode', 'fighters', 'stages', 'guide'][s.cursor]);
+      break;
+    case 'mode':
+      if (back) go('hub');
+      if (ok) { s.game = game; go('sides'); }
+      break;
+    case 'settings':
+      move(settings.length);
+      if (back) return go('catalog');
+      if (ok) {
+        const item = settings[s.cursor];
+        if (!p.local && !p.pad && item !== 'gamepads') { s.notice = 'hostOnly'; break; }
+        if (item === 'quality') return 'resolution';
+        go(item);
+        if (item === 'language') s.cursor = +(s.lang === 'fa');
+      }
+      break;
+    case 'language':
+      move(2);
+      if (back) return go('settings');
+      if (ok && (p.local || p.pad)) { s.lang = s.cursor ? 'fa' : 'en'; go('settings'); return 'language'; }
       break;
     case 'guide': case 'gamepads': case 'invite':
-      if (ok || back) go('catalog');
+      if (ok || back) go({ guide: 'hub', gamepads: 'settings', invite: 'catalog' }[s.screen]);
       break;
     case 'sides': {
       if (back) {
         if (seated || p.aim !== null) resetPlayer(p);
-        else if (!s.players.some(x => x.side !== null) || p.local) go('catalog');
+        else if (!s.players.some(x => x.side !== null) || p.local) {
+          s.game = null;
+          go('mode');
+        }
         break;
       }
       if (seated) break;
-      if (delta) p.aim = delta < 0 ? 0 : 1;
-      if (!ok) break;
-      const slots = roster(s);
-      const side = p.aim ?? slots.findIndex(x => !x);
-      if (side < 0 || slots[side]) break;
-      p.side = p.aim = side;
-      p.character = side % s.game.characters.length;
-      if (roster(s).every(x => x?.connected)) go('characters');
-      break;
-    }
-    case 'characters':
-      if (!seated) break;
-      if (back) {
-        if (p.locked) p.locked = false;
-        else go('sides');
-      } else if (!p.locked) {
-        if (delta) p.character = wrap(p.character + delta, s.game.characters.length);
-        if (ok) p.locked = true;
-        if (roster(s).every(x => x.locked)) go('ready');
+      if (key !== 'left' && key !== 'right' && !ok) break;
+      const side = ok ? p.aim : +(key === 'right');
+      const taken = s.players.filter(x => x !== p && x.aim !== null);
+      if (taken.length === 2) { s.notice = 'full'; break; }
+      if (side === null) { s.notice = 'choose'; break; }
+      if (taken.some(x => x.aim === side)) { s.notice = 'taken'; break; }
+      p.aim = side;
+      if (ok) {
+        p.ready = true;
+        p.side = p.character = side;
+        if (roster(s).every(x => x?.connected)) go('characters');
       }
       break;
-    case 'ready':
+    }
+    case 'characters': case 'arenas': {
       if (!seated) break;
+      const fighter = s.screen === 'characters';
+      const list = fighter ? game.characters : game.arenas;
+      const field = fighter ? 'character' : 'vote', lock = fighter ? 'locked' : 'ready';
       if (back) {
-        if (p.ready) p.ready = false;
-        else go('characters');
-      } else if (ok) {
-        p.ready = true;
-        if (roster(s).every(x => x.connected && x.ready)) {
+        if (p[lock]) { p[lock] = false; if (fighter) p.skin = 0; }
+        else go(fighter ? 'sides' : 'characters');
+      } else if (!p[lock]) {
+        const step = fighter && list.length > 3 && ['up', 'down'].includes(key) ? 3 : 1;
+        if (delta) p[field] = wrap(p[field] + delta * step, list.length);
+        if (!ok) break;
+        const item = list[p[field]];
+        if (!installed(s, item)) return get(item.pack);
+        const other = roster(s)[1 - p.side];
+        if (fighter) p.skin = +(other.locked && other.character === p.character);
+        p[lock] = true;
+        if (!other[lock]) break;
+        if (fighter) go('arenas');
+        else {
+          s.arena = list[Math.random() < .5 ? p.vote : other.vote].id;
           go('loading');
           return 'start';
         }
       }
       break;
+    }
     case 'game':
       if (key === 'pause' && (seated || p.local)) go('paused');
       break;
     case 'paused':
       if (!seated && !p.local) break;
-      if (delta) s.cursor = wrap(s.cursor + delta, 2);
-      if (ok && s.cursor === 1) {
-        go('catalog');
-        return 'stop';
-      }
+      move(2);
+      if (ok && s.cursor === 1) { go('catalog'); return 'stop'; }
       if ((ok || back || key === 'pause') && roster(s).every(x => x?.connected)) go('game');
       break;
     case 'results':
-      if (delta) s.cursor = wrap(s.cursor + delta, 2);
-      if (back || ok && s.cursor === 1) go('catalog');
-      else if (ok) go('sides');
+      if (!seated && !p.local) break;
+      move(menuItems(s).length);
+      if (back || ok && s.cursor === 2) go('catalog');
+      else if (ok && !roster(s).every(x => x?.connected)) go('sides');
+      else if (ok && s.cursor === 1) go('characters');
+      else if (ok) { go('loading'); return 'start'; }
       break;
   }
 }
