@@ -625,7 +625,8 @@ export function createSim({ players, lang = 'fa' }) {
       const bb = f.buf;
       const C = charOf(f);
       if (f.bufPower && !chain) return f.meter >= METER_MAX ? 'ult' : null;
-      const cur = chain ? moveOf(f, f.mv) : null;
+      // بعد از فرود (land) حرکت فعلی پاک شده: آخرین ضربه‌ی رشته جاش حساب می‌شه
+      const cur = chain ? moveOf(f, f.mv || f.route[f.route.length - 1]) || {} : null;
       if (!bb && !f.bufThrow) return null;
       // حرکت ویژه (اول از همه، تا رشته‌ها جلوش رو نگیرن)
       if (!chain || cur.sc || (C.routes && !cur.cast && !cur.proj && !cur.tele && !cur.rise && !cur.vxFrom)) {

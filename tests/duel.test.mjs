@@ -436,3 +436,18 @@ test('shadow strike: the guard still works, a far opponent is out of reach, and 
   const [a, b] = sim.snapshot().p;
   assert.ok(Number.isFinite(a.x) && Math.abs(a.x - b.x) > 0.3);
 });
+
+test('random play never throws (landing after an air hit, all fighter pairs)', () => {
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const dirs = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.8, 0.8], [-0.8, 0.8], [0.8, -0.8], [-0.8, -0.8]];
+  const pick = () => { const d = dirs[(rnd() * 9) | 0]; return { x: d[0], y: d[1], b: rnd() < 0.5 ? 1 << ((rnd() * 7) | 0) : 0 }; };
+  for (const a of Object.keys(CHARS)) for (const b of Object.keys(CHARS)) for (let r = 0; r < 8; r++) {
+    const sim = createSim({ players: [{ id: 'a', ch: a }, { id: 'b', ch: b }] });
+    let ia = pick(), ib = pick();
+    for (let i = 0; i < 3000; i++) {
+      if (rnd() < 0.15) ia = pick();
+      if (rnd() < 0.15) ib = pick();
+      sim.step(1 / 60, { a: ia, b: ib });
+    }
+  }
+});
