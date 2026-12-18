@@ -16,7 +16,7 @@ export function changeScreen(s, screen) {
   if (['catalog', 'sides', 'setup', 'hub'].includes(screen)) {
     s.cpu = null;
     if (screen !== 'sides') s.game = null;
-    s.arena = 'rift';
+    s.arena = 'temple';
     s.players.forEach(resetPlayer);
   }
   if (screen === 'characters') {

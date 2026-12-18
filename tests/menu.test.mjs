@@ -38,9 +38,9 @@ test('guests share catalog navigation, then own only their side and fighter', ()
   b(); host();
   assert.equal(s.screen, 'arenas');
   b('right'); b();
-  assert.equal(s.players[2].vote, 1);
+  assert.equal(s.players[2].vote, 0);         // one arena: Fire Temple
   assert.equal(a(), 'start');
-  assert.ok(['rift','temple'].includes(s.arena));
+  assert.equal(s.arena, 'temple');
   assert.equal(b(), undefined);
   assert.equal(s.screen, 'loading');
 });

@@ -9,6 +9,8 @@ Everything is built headless in Blender 5.2 (no GUI). The outputs are committed 
   - `... -- <assets> <out> bake 128` bakes lightmaps (about 6 min on CPU) and writes `arena.glb`, `arena.json` and `lm_*.jpg`. Copy them to `games/duel/assets/models/arena/`. The tiled textures in `tex/` are the Poly Haven maps resized to 1024 (floor 2048).
   - At runtime `games/duel/arena.js` shows floor and walls as tiled texture × baked lightmap (UV2), and props and background fully baked and unlit. It adds a wet-floor mirror, fire particles, two point lights for the fighters and an env probe for PBR metal.
   - Night look (since 0.15.0, approved concept `art/Fire-Temple-Cinematic/concept-01.png`): `nightSky()` in `arena.js` hides the baked `far` group and paints a moonlit sky with mountains, mist and the distant temple into a canvas behind the gate, inlays a bronze sun in the floor, and adds mist and moon shafts (Medium and High only). `view.js` lights the fighters warm from the braziers and cold from the gate. No pack change: everything is drawn in code.
+  - Gold: `coinPiles()` covers each baked heap with a slightly larger dome painted with overlapping coins and thousands of tilted 3D coins (one draw call, half of them on Low), plus stray coins on the floor. The baked heaps are part of the `props` group, so they stay underneath.
+  - The Fire Temple is the only arena in `manifest.json` for now. The old procedural arena in `view.js` is only a fallback when the temple cannot load.
 
 ## Graphics levels
 
@@ -35,6 +37,7 @@ Everything is built headless in Blender 5.2 (no GUI). The outputs are committed 
 - He has clips only for his own moves (`fr..`). Walking, guarding, reactions and falls come from Azar's clips: `clipLibrary` in `rig.js` joins both files.
 - `games/duel/ice.js` draws all ice with one shader: the arena's env probe refracted through and reflected on flat facets, cracks read at three depths, and no tone mapping on the lowest quality level (`lin`). It covers the projectile, the shell and crystals of a frozen opponent (`encase`), splinters and ground spikes (one draw call), ice on the floor, mist and snow dust.
 - `fr31_throw_pair` and `fr32_thrown` are timed by `SLAM` in `sim.js`.
+- Getting up (`getup` in `rig.js`, 22 frames for everyone as in `sim.js`): the fire fighter rolls back to his feet in a puff of fire, the ice fighter kips up off a burst of ice spikes, the shadow fighter floats up on black smoke and turns upright in the air (effects in `elements.js`).
 - Balance: `node scripts/duel-balance.mjs` lets two equal bots play both fighters; keep the ice fighter near 50%.
 
 ## Shadow fighter

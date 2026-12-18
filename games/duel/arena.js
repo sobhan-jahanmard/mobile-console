@@ -105,6 +105,8 @@ export function buildArena(scene, B, data, fx) {
       if (!group) continue;
       // The painted night sky (nightSky) replaces everything baked behind the gate (far floor, glow wall, far temple)
       if (group === 'far') { mesh.setEnabled(false); continue; }
+      // Real metal coins (coinPiles) replace the baked coin heaps
+      if (group === 'coins') { mesh.setEnabled(false); continue; }
       const kind = meta.kind[group];
       const old = mesh.material;
       if (kind === 'full') mesh.material = bakedMaterial(group);
@@ -172,6 +174,7 @@ export function buildArena(scene, B, data, fx) {
   });
 
   const night = nightSky(scene, B, mirrorMeshes);
+  const coins = coinPiles(scene, B, mirrorMeshes);
 
   return {
     ready,
@@ -186,6 +189,7 @@ export function buildArena(scene, B, data, fx) {
       // Cinematic: a wetter floor; mist and moon shafts from medium up
       mirror.level = level > 1 ? 0.36 : 0.24;
       night.detail(level > 0);
+      coins.detail(level);
     },
     unreflect(meshes) { for (const m of meshes) { const i = mirrorMeshes.indexOf(m); if (i >= 0) mirrorMeshes.splice(i, 1); } },
     // شعله‌ی منقل‌ها با همون شبیه‌سازی آتش مبارز
@@ -408,6 +412,106 @@ function nightSky(scene, B, mirrorMeshes) {
       if (!shown) return;
       shaftMat.alpha = (0.07 + 0.02 * Math.sin(now * 0.7)) * lightK;
       for (const m of mists) { m.t.uOffset = (now * m.speed) % 1; m.m.alpha = m.a * (0.6 + 0.4 * lightK); }
+    },
+  };
+}
+
+// ---------------------------------------------------------------- Gold coins
+// Heaps of real coins: a gold mound under thousands of tilted metal coins (one draw call each), lit by the
+// braziers and the arena's env probe. Same places and sizes as the heaps in scripts/blender/build_arena.py.
+const PILES = [[-5.6, 3.2, 1.3, 0.55, 220], [-6.6, 5.6, 1.0, 0.4, 150], [5.8, 3.6, 1.4, 0.6, 240], [6.4, 6.6, 0.9, 0.35, 120],
+  [-4.2, 9.5, 0.9, 0.3, 90], [4.6, 10.5, 1.0, 0.35, 100], [-2.6, 18.6, 1.1, 0.4, 120], [2.8, 18.8, 1.2, 0.45, 140]];
+function coinPiles(scene, B, mirrorMeshes) {
+  const rnd = seeded(91);
+  // Coins painted overlapping each other cover the heap; the 3D coins on top give relief and glints
+  const coinTex = paint(B, scene, 'coinHeap', 512, 512, (g, n) => {
+    const r = seeded(5);
+    g.fillStyle = '#3a2108'; g.fillRect(0, 0, n, n);
+    for (let i = 0; i < 900; i++) {
+      const x = r() * n, y = r() * n, rad = 11 + r() * 6, squash = 0.45 + r() * 0.55, turn = r() * Math.PI;
+      const tone = 0.75 + r() * 0.35;
+      for (const [dx, dy] of [[0, 0], [n, 0], [-n, 0], [0, n], [0, -n]]) {
+        if (x + dx < -rad || x + dx > n + rad || y + dy < -rad || y + dy > n + rad) continue;
+        g.save(); g.translate(x + dx, y + dy); g.rotate(turn); g.scale(1, squash);
+        g.fillStyle = 'rgba(25,12,2,0.55)'; g.beginPath(); g.arc(1.5, 2.5, rad, 0, Math.PI * 2); g.fill();
+        const gr = g.createLinearGradient(-rad, -rad, rad, rad);
+        gr.addColorStop(0, `rgb(${255 * tone | 0},${222 * tone | 0},${120 * tone | 0})`);
+        gr.addColorStop(0.5, `rgb(${214 * tone | 0},${150 * tone | 0},${52 * tone | 0})`);
+        gr.addColorStop(1, `rgb(${130 * tone | 0},${78 * tone | 0},${22 * tone | 0})`);
+        g.fillStyle = gr; g.beginPath(); g.arc(0, 0, rad, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = `rgba(255,236,170,${0.5 * tone})`; g.lineWidth = 1.6; g.beginPath(); g.arc(0, 0, rad - 2.5, 0, Math.PI * 2); g.stroke();
+        g.strokeStyle = 'rgba(90,50,10,0.45)'; g.lineWidth = 1; g.beginPath(); g.arc(0, 0, rad * 0.45, 0, Math.PI * 2); g.stroke();
+        g.restore();
+      }
+    }
+  });
+  coinTex.hasAlpha = false;
+  coinTex.wrapU = coinTex.wrapV = B.Texture.WRAP_ADDRESSMODE;
+  const bed = new B.StandardMaterial('coinBed', scene);
+  bed.diffuseTexture = coinTex; bed.emissiveTexture = coinTex; coinTex.level = 1;
+  bed.emissiveColor = B.Color3.Black(); bed.diffuseColor = new B.Color3(0.9, 0.82, 0.7);
+  bed.specularColor = new B.Color3(1, 0.82, 0.45); bed.specularPower = 38; bed.maxSimultaneousLights = 6;
+  const glowTex = coinTex.clone(); glowTex.level = 0.32; bed.emissiveTexture = glowTex;
+  const gold = new B.StandardMaterial('coinGold', scene);
+  gold.diffuseColor = new B.Color3(0.86, 0.56, 0.17); gold.emissiveColor = new B.Color3(0.24, 0.13, 0.03);
+  gold.specularColor = new B.Color3(1, 0.86, 0.52); gold.specularPower = 70; gold.maxSimultaneousLights = 6;
+  // heap profile: steep top, wide skirt
+  // same dome as the baked heap (scripts/blender/build_arena.py coin_pile), a little larger so it covers it
+  const height = (r, R, h) => h * Math.pow(Math.max(0, 1 - (r / R) ** 2), 0.625);
+  const coin = B.MeshBuilder.CreateCylinder('coin', { diameter: 0.085, height: 0.011, tessellation: 12 }, scene);
+  coin.material = gold; coin.isPickable = false;
+  const all = [], few = [];
+  const m = new B.Matrix(), q = new B.Quaternion(), scale = new B.Vector3(1, 1, 1), at = new B.Vector3();
+  const put = (x, y, z, tiltX, tiltZ, spin, list) => {
+    B.Quaternion.FromEulerAnglesToRef(tiltX, spin, tiltZ, q);
+    at.set(x, y, z);
+    B.Matrix.ComposeToRef(scale, q, at, m);
+    for (let i = 0; i < 16; i++) list.push(m.m[i]);
+  };
+  const mounds = [];
+  for (const [px, pz, R0, h0, n] of PILES) {
+    const R = R0 * 1.1, h = h0 * 1.1 + 0.03;
+    const shape = [];
+    for (let i = 0; i <= 16; i++) { const r = R * i / 16; shape.push(new B.Vector3(r, height(r, R, h) * 0.97, 0)); }
+    const mound = B.MeshBuilder.CreateLathe('coinBed', { shape, tessellation: 40, closed: false }, scene);
+    mound.position.set(px, 0, pz); mound.material = bed; mound.isPickable = false;
+    // one painted coin is about as big as a real one: tile the texture by the heap's size
+    const uv = mound.getVerticesData(B.VertexBuffer.UVKind);
+    for (let i = 0; i < uv.length; i += 2) { uv[i] *= 2 * Math.PI * R / 0.55; uv[i + 1] *= (R + h) / 0.55; }
+    mound.setVerticesData(B.VertexBuffer.UVKind, uv);
+    mound.scaling.z = 1 + rnd() * 0.08;
+    mounds.push(mound);
+    const count = n * 4;
+    for (let i = 0; i < count; i++) {
+      const r = R * Math.sqrt(rnd()) * 1.02, a = rnd() * Math.PI * 2;
+      const slope = Math.atan((height(Math.max(0, r - 0.05), R, h) - height(r + 0.05, R, h)) / 0.1);
+      const x = px + Math.cos(a) * r, z = pz + Math.sin(a) * r * mound.scaling.z;
+      // lean down the slope, plus a little disorder
+      const lean = slope * (0.75 + rnd() * 0.5) + (rnd() - 0.5) * 0.6;
+      const list = i % 2 ? few : all;
+      put(x, height(r, R, h) + 0.004, z, Math.sin(a) * lean, -Math.cos(a) * lean, rnd() * 6.3, list);
+    }
+    // stray coins on the floor around the heap, some on their edge
+    for (let i = 0; i < 26; i++) {
+      const r = R * (1 + rnd() * 0.9), a = rnd() * Math.PI * 2, edge = rnd() < 0.15;
+      put(px + Math.cos(a) * r, edge ? 0.043 : 0.006, pz + Math.sin(a) * r, edge ? Math.PI / 2 : (rnd() - 0.5) * 0.2, 0, rnd() * 6.3, rnd() < 0.5 ? all : few);
+    }
+  }
+  const half = new Float32Array(all), rest = new Float32Array(few);
+  const full = new Float32Array(all.length + few.length); full.set(half); full.set(rest, half.length);
+  coin.thinInstanceSetBuffer('matrix', full, 16, true);
+  coin.alwaysSelectAsActiveMesh = true;
+  for (const mesh of mounds) { mesh.freezeWorldMatrix(); mirrorMeshes.push(mesh); }
+  let level = -1;
+  return {
+    // Low: half the coins, none in the floor reflection
+    detail(q) {
+      if (q === level) return;
+      level = q;
+      coin.thinInstanceSetBuffer('matrix', q > 0 ? full : half, 16, true);
+      const i = mirrorMeshes.indexOf(coin);
+      if (q > 1 && i < 0) mirrorMeshes.push(coin);
+      if (q <= 1 && i >= 0) mirrorMeshes.splice(i, 1);
     },
   };
 }

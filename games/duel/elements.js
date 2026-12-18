@@ -39,6 +39,20 @@ export function createElements(B, scene, fire, ice) {
         rift(0,x,.055,Math.min(1,(34-t)/7),age);
         if (t > 6 && t < 23) rift(1,x,3.2,Math.sin(Math.PI*(t-6)/17),age);
       }
+      if (p.st === 'getup') {
+        if (p.ch === 'frost') {
+          if (fresh && t === 3) for (let j = 0; j < 5; j++) ice.spike(x + (j - 2) * .22, Math.sin(j * 2.1) * .25, .35 + (j % 2) * .2, .12, (j - 2) * .15, .35);
+          if (t < 12) ice.chill(x, .2, 0, .5, 8);
+        } else if (p.ch === 'shadow') {
+          const k = Math.sin(Math.PI * Math.min(1, t / 22));
+          for (let j = 0; j < 6; j++) {
+            const a = j * 1.05 + age * .12;
+            fire.flame('shade', x + Math.cos(a) * .45, .05 + k * .2, Math.sin(a) * .3, 0, j % 2 ? -1 : 1, 0, .7 + k * .6, 0, .25, 0, age + j * 9, 1.1, j % 2);
+          }
+          fire.lamp(1, x, .6, -.3, 1.6 * k, 'violet');
+        } else if (fresh && t === 2) fire.puff(x, .2, .8);
+        return;
+      }
       if (p.st !== 'atk' || p.ch === 'ember') return;
       const frost = p.ch === 'frost';
       const target = x + d * Math.min(6.2, Math.abs(x - other.x));

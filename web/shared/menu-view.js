@@ -75,7 +75,7 @@ function arenas(s) {
   const pair = seats(s);
   const solo = pair[1].cpu;
   return `<h1>${solo ? tr(s, 'Choose an arena', 'انتخاب میدان') : title(s)}</h1>
-    ${solo ? '' : `<p>${tr(s, 'One vote each. One pick wins at random.', 'هر نفر یک رأی؛ یکی از دو رأی به قید قرعه انتخاب می‌شود.')}</p>`}
+    ${solo || s.game.arenas.length < 2 ? '' : `<p>${tr(s, 'One vote each. One pick wins at random.', 'هر نفر یک رأی؛ یکی از دو رأی به قید قرعه انتخاب می‌شود.')}</p>`}
     <div class="arenaList">${s.game.arenas.map((a, i) => `<div>${art(a.id)}<strong>${named(s, a)}</strong>
       ${installed(s, a) ? '' : badge(s, a.pack)}
       ${tags(pair.map(p => !p.cpu && p.vote === i ? p : null), p => p.ready)}</div>`).join('')}</div>`;

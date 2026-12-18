@@ -17,7 +17,7 @@ const me = resetPlayer({ key: HOST_KEY, number: 1, name: localStorage.getItem('m
 const S = {
   screen: 'setup', games: [], game: null, cursor: 0, index: 0, phase: 0,
   lang: localStorage.getItem('mc.lang'), recent: localStorage.getItem('mc.recent'),
-  mode: null, packs: {}, transfer: null, arena: 'rift',
+  mode: null, packs: {}, transfer: null, arena: 'temple',
   players: [me], tvs: new Set(), info: null, results: null,
   res: RESOLUTIONS[localStorage.getItem('mc.res')] ? localStorage.getItem('mc.res') : '720p',
   gfx: GRAPHICS.includes(localStorage.getItem('mc.gfx')) ? localStorage.getItem('mc.gfx') : 'auto',

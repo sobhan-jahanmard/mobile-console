@@ -175,7 +175,18 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
         case 'thrown': return { id: (KINDS[opp && opp.ch] || kind).thrown, f: t, b: 4 };
         case 'ko': return s.y > 0.02 ? inAir() : lying();
         case 'down': return lying();
-        case 'getup': return once(s.pn ? 'df10_wake_prone' : 'df08_wake', s.pn ? 0 : 4, 40 / 22);
+        // Each fighter rises his own way; all take the same 22 frames as the simulation's getup (no weak spot)
+        case 'getup':
+          if (s.ch === 'frost') {
+            // kip-up: legs tucked, springs off the floor and lands on guard
+            return { id: 'mv05_jump', f: warp([[0, 38], [22, 64]], t), b: 6, rise: t < 15 ? 0.85 * Math.sin(PI * t / 15) : 0 };
+          }
+          if (s.ch === 'shadow') {
+            // lifted by his dark energy: floats up, turns upright in the air, settles
+            return { id: kind.idle, f: t, b: 15, rise: 0.62 * Math.sin(PI * clamp(t / 22, 0, 1)) };
+          }
+          // fire fighter: a quick roll back to his feet
+          return once(s.pn ? 'df04_roll_fwd' : 'df05_roll_back', 3, 42 / 22);
         case 'throwing': return { id: kind.throwing, f: Math.max(kind.holdFrom, t), b: 3 };
         case 'recoil': return once('fr42_slide_recoil', 2);
         case 'win': return loop(kind.win, 12);
@@ -291,7 +302,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
         const hold = s.st === 'throwing' || s.st === 'thrown';
         const duration = (s.st === 'throwing' ? s : opp)?.ch === 'ember' ? GRAB.len : 66;
         const depth = hold ? Math.sin(PI * clamp(s.t/duration,0,1)) * (s.st === 'throwing' ? -.105 : .105) : 0;
-        outer.position.set(s.x + shift * s.f, s.y, depth);
+        outer.position.set(s.x + shift * s.f, s.y + (s.st === 'getup' && clip?.rise || 0), depth);
         outer.scaling.x = s.f;
 
         const tint = frozen ? 'ice' : s.ex ? 'ex' : '';

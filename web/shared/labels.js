@@ -41,7 +41,7 @@ export function menuItems(s) {
 }
 
 export function viewOptions(s) {
-  return { arena: s.arena || 'rift', shadow: !!s.packs?.shadow?.installed, lang: s.lang, gfx: s.gfx || 'auto' };
+  return { arena: s.arena || 'temple', shadow: !!s.packs?.shadow?.installed, lang: s.lang, gfx: s.gfx || 'auto' };
 }
 export function viewKey(s) {
   const { arena, shadow, lang, gfx } = viewOptions(s);
