@@ -1,5 +1,5 @@
 {
-  "revision": "75331805d4776b605cddfcba469a5f5021a546e8",
+  "revision": "8a040c1da20087d0719af9b5d6306313a704a6f6",
   "packs": {
     "duel": [
       [
@@ -313,83 +313,93 @@
     "temple": [
       [
         "models/arena/arena.glb",
-        6925228,
-        "5e2291a82669bff37139f8f830dbe7987c66766b88a27820e78426430ca65e54"
+        11474244,
+        "f091a0e512323c3791cf6fa1ac9d3a545747c9ef735d0426fb07f4548a16f282"
       ],
       [
         "models/arena/arena.json",
-        2612,
-        "7f90900e0bdea116122701633d8163b2da2d05d55083405ef78a1a72bf267e72"
+        3929,
+        "35147bd08b72c5a637c728c7d5b5ec3f546f13cf6b8414ffc4cd0f25521f49be"
       ],
       [
         "models/arena/lm_arch.jpg",
-        3347080,
-        "4009e15db4a96e247d125b8050c04509eb20449c2efd1396746a4e1c0c304eb8"
+        1276785,
+        "416477d6e3dbfc970bcbed4bb5b58925859ef4dd6caf8fa84d54a7f784b26339"
       ],
       [
         "models/arena/lm_coins.jpg",
-        213623,
-        "42c9d7c37a695a2f69a4903cef591e488943de596cca56b6d18f3748888f33fd"
-      ],
-      [
-        "models/arena/lm_far.jpg",
-        68812,
-        "30478cdae9983198726902714b284baf0a3f248e10ddd0fe171aee7c591c25a9"
+        126051,
+        "a706278dab6a8eae70f346edf828beaeb028e7d4c35db444c3ec099dd788c744"
       ],
       [
         "models/arena/lm_floor.jpg",
-        1218097,
-        "7cf0a1370442a52ea541c132a6cb27daa285773ed479d0e3808a3713bc86e769"
+        561878,
+        "46fced98a374f8001b682a0605840d0e752d2821f9289a6ea68e9b57f68df864"
       ],
       [
         "models/arena/lm_props.jpg",
-        2120238,
-        "c89fc486c7b464f0970ddd21bb1dd658f43e04e63bb84a2e3bdae81141f79f31"
+        1393232,
+        "6c82b36ba70abbbe4bf1c68838b992eb18759d0eb289ae75b0a397b0bff19944"
       ],
       [
         "models/arena/tex/cobblestone_floor_08_Diffuse.jpg",
-        267683,
-        "4e0289958aed90295f119cd80535528f46572253a43508ad783a3349d5820ff7"
+        307817,
+        "51279173d14989bf2501ba328ff884ee259856e817e7992d72f2398c3b21bfe4"
       ],
       [
         "models/arena/tex/cobblestone_floor_08_nor_gl.jpg",
-        564001,
-        "45ae8759b89f9492a664d6eed7566cf2cd2b2bdbfe8e9f0e2d3dea149aa51e5a"
+        351650,
+        "15e3ea1eb952271366725ecbae4921887d9da988ae419a0943a1a66482608976"
       ],
       [
         "models/arena/tex/dark_wooden_planks_Diffuse.jpg",
-        139971,
-        "1963cffbb1a07fe711371fe6cd1aba130e38a5eda53694c47ac9987a0f84aac9"
+        212393,
+        "be9cd42e263ec4e6a78c07a4dc209e37212c1dbe1b3214b535ff085552d3c557"
       ],
       [
         "models/arena/tex/japanese_stone_wall_Diffuse.jpg",
-        345664,
-        "33434262cc5b213eae05b6974368bdc1147be434552882b157985189ca17cd93"
+        424319,
+        "b364622e75c4a28f88a7780baf0c1d741ef494b85b7e4c37e75b7d2481be632c"
+      ],
+      [
+        "models/arena/tex/japanese_stone_wall_nor_gl.jpg",
+        373888,
+        "43456e6348128aec8a3d94d188c25c8d7babadc39b42dffa977ec5a126cdd607"
       ],
       [
         "models/arena/tex/medieval_wood_Diffuse.jpg",
-        395196,
-        "36a2489c754891ec4897ad27bc65172bcade9d8c2a46bf11c2163a7f4afcbd8e"
+        430675,
+        "e682da61eac39693a1eb7b951e0b2db13f366de29249d621d857de0cb3cbb1af"
       ],
       [
         "models/arena/tex/monastery_stone_floor_Diffuse.jpg",
-        675436,
-        "22cb13b2859a9b5f0ad951ae03dd87f31254c8cf2ca5f02eb994dc03bb5a8532"
+        918396,
+        "0265426ee18aa3f18bdfede32daed576a5553c03c755644c28ef47383db8e8eb"
       ],
       [
         "models/arena/tex/monastery_stone_floor_nor_gl.jpg",
-        1318325,
-        "db10b2494d2a9784c430e65bc266810cdea4d0e7da55b5406bb68bba1163cc04"
+        1373446,
+        "a21a84f0269d01f0db2aec175c3fd95ae19ee413fa8b58ede545a53dd6195fc2"
       ],
       [
         "models/arena/tex/rock_wall_08_Diffuse.jpg",
-        186315,
-        "b8a03199074872354144034571d553c1fe50798e3e93e6a2276f3ead86cd9eb1"
+        253245,
+        "0a35493b0b30090c8581b38bcb686d9078d76bbf5cda34088368f1d70b278e68"
+      ],
+      [
+        "models/arena/tex/roof_tiles_14_Diffuse.jpg",
+        193522,
+        "7a1e59e17f7c516415857f973badce89daab9e6d33401736dffe0a9d524d521b"
       ],
       [
         "models/arena/tex/stone_wall_04_Diffuse.jpg",
-        276460,
-        "0e9b271e52f13690bdd287f197ace94972f29ac03594ce8bf00ccf75d44c7a1a"
+        350320,
+        "940a01aad978ac9312362a9fe115116b9433989153ce60f64f00772356c064cb"
+      ],
+      [
+        "models/arena/vista.jpg",
+        25099,
+        "9fe335640d64492fbbfa83f99db519bed1d4aee518b7e718c781ed5248c809d0"
       ]
     ]
   }
