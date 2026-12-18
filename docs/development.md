@@ -83,6 +83,15 @@ $env:MC_URL = Read-Host "Phone URL including http and port"
 try { npm run test:console } finally { Remove-Item Env:MC_URL }
 ```
 
+## Check every change for crashes
+
+A crash on the phone shows as "JS error: …" over the host page. One came from a state reset (landing clears `f.mv`) that later code still read. When you change anything:
+
+- Look at every place that reads what you changed. A value can be `null` after `setState`, after a hit, or in another state (`land`, `hit`, `down` …). Guard it or pick a fallback.
+- Game logic (`games/duel/sim.js`, a fighter's moves or states): run `npm test`. The test "random play never throws" in `tests/duel.test.mjs` plays every fighter pair with random input; it must pass.
+- Graphics, rig or effects: start a match in the browser and watch the console for page errors.
+- Fix what you find in the same change.
+
 ## Before handing off
 
 1. Test a host playing against a guest as well as two guests. Check that the QR stays at the upper right and the pad appears without a join form.
