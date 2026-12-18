@@ -42,10 +42,10 @@ async function wiredScreen(host, tv, guest, tap) {
 
   let screen = await plug();
   await menu(screen, 'catalog');
-  await screen.waitForSelector('#qr svg');
+  await screen.waitForSelector('.dashboard .qr svg');
   await tv.close();
   await host.waitForFunction(() => window.__mc.S.tvs.size === 1 && !window.__mc.view);
-  for (let i = 0; i < 4; i++) await tap(host, 'ok');
+  for (let i = 0; i < 3; i++) await tap(host, 'ok');
   await menu(screen, 'sides');
   await tap(host, 'left'); await tap(host, 'ok');
   await tap(guest, 'right'); await tap(guest, 'ok');
@@ -144,9 +144,9 @@ async function phonesOnly(host, guest, lastScreen, tap) {
   await host.waitForFunction(() => window.__mc.S.screen === 'paused');
   await onGuest();
   await tap(guest, 'down'); await tap(guest, 'ok');
-  await guest.waitForFunction(() => document.querySelectorAll('#view .choices > div').length === 8);
-  for (let i = 0; i < 3; i++) await tap(guest, 'up'); await tap(guest, 'ok');
-  await guest.waitForSelector('#view .qr svg');      // nothing else shows the join address now
+  await guest.waitForSelector('#view .dashboard .qr svg');
+  await tap(guest, 'left');
+  await guest.waitForSelector('#view .invite .qr svg');
   await tap(guest, 'back');
 }
 
@@ -180,14 +180,15 @@ try {
   const selected = index => tv.waitForSelector('.choices div.selected:nth-child(' + index + ')');
   if (host) {
     await host.tap('[data-option="0"]');
-    // No network: the setup falls back to HDMI and a local phone + physical pad.
+    // Offline allows a phone-only solo match, no Bluetooth controller required.
     await host.tap('[data-option="5"]');
     await host.waitForSelector('[data-option="1"].chosen');
-    await host.waitForSelector('[data-option="8"].chosen');
+    await host.waitForSelector('[data-option="6"].chosen');
     await host.tap('[data-option="2"]');
     await host.tap('[data-option="9"]');
     await host.tap('[data-option="9"]');
     await host.waitForSelector('#console.phones .dashboard');
+    assert.equal(await host.locator('.dashboard .qr').count(), 0);
     await host.reload();
     await host.waitForSelector('#setup .optionRow');
     await host.tap('[data-option="9"]');
@@ -195,7 +196,7 @@ try {
     assert.equal(await host.evaluate(() => localStorage.getItem('mc.lang')), 'en');
   }
   await menu('catalog');
-  await tv.waitForSelector('#qr svg');
+  await tv.waitForSelector('.dashboard .qr svg');
   // Browser restrictions route audio to the host instead of blocking controllers.
   const soundOn = async (key = 'ok') => {
     await tv.waitForSelector('#soundGate:not([hidden])');
@@ -224,10 +225,10 @@ try {
     await tap(a, 'ok');
   }
   await menu('hub');
-  await tap(b, 'ok');
-  await menu('mode');
+  assert.deepEqual(await tv.locator('.hub .choices > div').allTextContents(), ['Multiplayer','Single Player','How to play']);
   await tap(b, 'ok');
   await menu('sides');
+  assert.equal(await tv.locator('.queue .device').count(), 2);
   await tap(a, 'right');
   await tap(a, 'ok');
   await tv.waitForSelector('.slot:last-child.fixed');
@@ -235,6 +236,15 @@ try {
   await tap(b, 'left');
   await tap(b, 'ok');
   await menu('characters');
+  if (host) {
+    await tap(b, 'left');
+    await tap(b, 'ok');
+    await menu('transfer');
+    await tv.getByText('Download Shadow?').waitFor();
+    await tap(b, 'back');
+    await menu('characters');
+    await tap(b, 'right');
+  }
   await tap(a, 'left');
   await tap(b, 'right');
   await tap(a, 'ok');

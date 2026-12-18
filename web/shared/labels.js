@@ -1,13 +1,14 @@
 export const tr = (s, en, fa) => s.lang === 'en' ? en : fa;
 export const named = (s, item) => tr(s, item.nameEn, item.name);
 export const installed = (s, item) => !item.pack || s.packs[item.pack]?.installed;
-export const catalogItems = ['home', 'library', 'recent', 'installed', 'downloads', 'invite', 'setup', 'settings'];
+export const catalogItems = ['home', 'library', 'recent', 'installed', 'downloads', 'settings'];
 const labels = {
   home: ['Home', 'خانه'], library: ['Games', 'بازی‌ها'], recent: ['Recently played', 'بازی‌های اخیر'],
   installed: ['Installed', 'نصب‌شده'], downloads: ['Downloads', 'دانلودها'], invite: ['Invite players', 'دعوت بازیکنان'],
   setup: ['Switch mode', 'تغییر حالت'], settings: ['Settings', 'تنظیمات'], guide: ['How to play', 'راهنمای بازی'],
   language: ['Language', 'زبان'], gamepads: ['Bluetooth controllers', 'دسته‌های بلوتوثی'], quality: ['Picture quality', 'کیفیت تصویر'],
-  play: ['Play', 'اجرا'], multiplayer: ['Multiplayer', 'چندنفره'], fighters: ['Fighters', 'مبارزان'], stages: ['Arenas', 'میدان‌ها'],
+  play: ['Play', 'اجرا'], multiplayer: ['Multiplayer', 'چندنفره'], solo: ['Single Player', 'تک‌نفره'],
+  yes: ['Yes', 'بله'], no: ['No', 'خیر'],
   sides: ['Choose sides', 'انتخاب سمت'], characters: ['Choose fighters', 'انتخاب مبارز'], arenas: ['Vote for an arena', 'انتخاب میدان'],
   loading: ['Loading…', 'در حال بارگذاری…'], paused: ['Paused', 'توقف بازی'], results: ['Match over', 'پایان بازی'],
   resume: ['Resume', 'ادامه'], rematch: ['Rematch', 'بازی دوباره'], repick: ['Rematch with new fighters', 'بازی دوباره با مبارزان جدید'],
@@ -28,9 +29,10 @@ export const title = s => label(s, s.screen) || (s.game ? named(s, s.game) : 'Co
 export const settings = ['language', 'quality', 'gamepads', 'setup'];
 export function menuItems(s) {
   const keys = {
-    catalog: catalogItems, settings, hub: ['play', 'fighters', 'stages', 'guide'],
-    mode: ['multiplayer'], paused: ['resume', 'home'], results: ['rematch', 'repick', 'home'],
-    transfer: [{ progress: 'pause', failed: 'retry', paused: 'resume' }[s.transfer?.status], 'cancel'],
+    catalog: catalogItems, settings, hub: ['multiplayer', 'solo', 'guide'],
+    paused: ['resume', 'home'], results: ['rematch', 'repick', 'home'],
+    transfer: s.transfer?.status === 'confirm' ? ['yes', 'no'] :
+      [{ progress: 'pause', failed: 'retry', paused: 'resume' }[s.transfer?.status], 'cancel'],
   }[s.screen];
   if (s.screen === 'language') return ['English', 'فارسی'];
   return keys?.map(key => label(s, key) + (key === 'quality' ? ' · ' + s.res : ''));

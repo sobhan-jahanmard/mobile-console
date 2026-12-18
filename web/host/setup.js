@@ -33,14 +33,14 @@ export function createSetup(root, s, wired, finish, language) {
     const networkText = [
       t('Connect all devices to the same Wi-Fi.', 'همه دستگاه‌ها را به یک وای‌فای وصل کنید.'),
       t('Turn on the host hotspot and join it from the other devices.', 'هات‌اسپات میزبان را روشن کنید و دستگاه‌های دیگر را به آن وصل کنید.'),
-      t('No network needed. Use a Bluetooth pad and installed games.', 'بدون شبکه با دسته بلوتوثی و بازی‌های نصب‌شده بازی کنید.'),
+      t('Play installed games solo or connect Bluetooth pads.', 'بازی‌های نصب‌شده را تک‌نفره یا با دسته بلوتوثی بازی کنید.'),
     ][network];
     const back = button(10, t('Back', 'بازگشت'));
     const next = button(9, page === 'options' ? t('Show instructions', 'نمایش راهنما') : t('Continue', 'ادامه'), true);
     if (page === 'options') {
       el.innerHTML = `<h1>${t('Choose your setup', 'انتخاب روش بازی')}</h1>` + rows.map(([title, ...items], row) =>
         `<div class="optionRow"><strong>${t(...title)}</strong>${items.map((item, i) =>
-          button(row * 3 + i, `<span dir="ltr">${symbols[row][i]}</span>${t(...item)}`, choice[row] === i)).join('')}</div>`).join('') +
+          button(row * 3 + i, `<span dir="ltr">${symbols[row][i]}</span>${offline && row === 2 && i === 0 ? t('Phone · Solo', 'گوشی · تک‌نفره') : t(...item)}`, choice[row] === i)).join('')}</div>`).join('') +
         `<p>${networkText}</p><div>${back}${next}</div>`;
       return;
     }
@@ -52,7 +52,7 @@ export function createSetup(root, s, wired, finish, language) {
       t('Navigate with the glass controls on the phones.', 'با دکمه‌های شیشه‌ای گوشی‌ها حرکت کنید.'),
     ][screen];
     const controlText = [
-      screen === 2 ? t('Open Invite players and scan the QR with another phone.', 'دعوت بازیکنان را باز کنید و کد را با گوشی دوم اسکن کنید.') :
+      offline ? t('Choose Single Player to fight the CPU.', 'برای مبارزه با کامپیوتر، تک‌نفره را انتخاب کنید.') :
         t('Scan the Home QR code with another phone.', 'با گوشی دوم کد صفحه اصلی را اسکن کنید.'),
       t('Pair both gamepads in the host’s Bluetooth settings.', 'هر دو دسته را در تنظیمات بلوتوث میزبان وصل کنید.'),
       t('Pair a Bluetooth pad. The host phone is also a controller.', 'یک دسته بلوتوثی وصل کنید. خود گوشی میزبان هم دسته است.'),
@@ -83,8 +83,7 @@ export function createSetup(root, s, wired, finish, language) {
       if (choice[1] === 2) {
         if (row === 1) {
           if (choice[0] === 0) choice[0] = 1;
-          if (choice[2] === 0) choice[2] = 2;
-        } else if (!choice[0] || !choice[2]) choice[1] = 0;
+        } else if (!choice[0]) choice[1] = 0;
       }
       cursor = id;
     }
@@ -107,6 +106,7 @@ export function createSetup(root, s, wired, finish, language) {
       render();
     },
     navigate(key) {
+      if (key === 'options' || key === 'info') return;
       if (key === 'ok') return select(cursor);
       if (key === 'back') return page !== 'language' && select(10);
       const ids = [...el.querySelectorAll('button')].map(b => +b.dataset.option);

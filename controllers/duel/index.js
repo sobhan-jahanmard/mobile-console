@@ -42,7 +42,10 @@ export function mount(root, { host = false, navigate, input, toggleStats }) {
     $('player').textContent = 'P' + me.number;
     $('role').textContent = seated ? named(s, s.game.characters[me.character]) : label(s, 'spectator');
     $('note').textContent = !seated && !host && s.tv ? tr(s, 'Watch on TV', 'این دور را روی تلویزیون ببین') : '';
-    if (seated) pad ||= mountPad($('pad'), { buttons: BUTTONS, onInput: input, onPress: list => haptic(pressPattern(list)) });
+    if (seated) pad ||= mountPad($('pad'), {
+      buttons: BUTTONS.map(b => b.at === 'edge' && s.lang === 'en' ? { ...b, label: 'Block' } : b),
+      onInput: input, onPress: list => haptic(pressPattern(list)),
+    });
     else { pad?.destroy(); pad = null; }
   }
   return {

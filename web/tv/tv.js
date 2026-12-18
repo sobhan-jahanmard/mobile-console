@@ -121,9 +121,10 @@ function onState(m) {
     return;
   }
   if (!WIRED) video.ask();
-  if (m.joinUrl && m.joinUrl !== qrFor) {
+  if (m.joinUrl !== qrFor) {
     qrFor = m.joinUrl;
-    qrSvg(qrFor).then((svg) => { $('qr').innerHTML = svg; });
+    $('qr').innerHTML = '';
+    if (qrFor) qrSvg(qrFor).then((svg) => { if (m.joinUrl === qrFor) $('qr').innerHTML = svg; });
     $('url').textContent = qrFor.replace(/^http:\/\//, '').replace(/\/$/, '');
   }
   if (!m.game) return;
@@ -139,7 +140,7 @@ function onState(m) {
   $('menu').dataset.screen = m.screen;
   $('content').innerHTML = layout(m);
   $('players').innerHTML = players(m);
-  $('menu').classList.toggle('offline', m.offline);
+  $('menu').classList.toggle('offline', m.offline || !m.joinUrl);
   $('joinText').textContent = tr(m, 'Scan to join as a controller', 'اسکن برای اتصال دسته');
   $('tips').innerHTML = `<span><b>A</b>${label(m, m.screen === 'sides' ? 'ready' : 'ok')}</span>
     <span><b class="back">B</b>${label(m, 'back')}</span>`;

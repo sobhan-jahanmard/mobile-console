@@ -10,23 +10,37 @@ const mark = (s, i) => s.cursor === i && !(s.category >= 0) ? 'selected' : '';
 const choices = (s, items = menuItems(s)) => `<div class="choices">${items.map((t, i) =>
   `<div class="${mark(s, i)}">${t}</div>`).join('')}</div>`;
 const seats = s => [0, 1].map(side => s.players.find(p => p.side === side));
-const tags = (which, ready) => which.map((p, i) => p ? `<b class="tag p${i}">P${i + 1}${ready(p) ? ' ✓' : ''}</b>` : '').join('');
-const qr = s => `<div class="qr"></div><code dir="ltr">${esc(s.joinUrl)}</code>`;
+const tags = (which, ready) => which.map((p, i) => p ? `<b class="tag p${i}">${p.cpu ? 'CPU' : 'P' + (i + 1)}${ready(p) ? ' ✓' : ''}</b>` : '').join('');
+const networkHint = s => tr(s, 'Connect to Wi-Fi or start a hotspot', 'وای‌فای یا هات‌اسپات را روشن کنید');
+const qr = s => s.joinUrl ? `<div class="qr"></div><code dir="ltr">${esc(s.joinUrl)}</code>` : `<p>${networkHint(s)}</p>`;
+const badge = (s, id) => `<em dir="ltr">⇩ ${mb(s.packs[id].total)}</em>`;
+const cover = s => `<div class="coverTile">${art('temple')}${art('frost')}${art('ember')}<strong>${named(s, s.game)}</strong></div>`;
 
 function home(s) {
   const genres = tr(s, ['Fighting', 'Racing', 'Football', 'Adventure'], ['مبارزه‌ای', 'مسابقه‌ای', 'فوتبال', 'ماجراجویی']);
-  const icons = ['⌂', '▤', '◷', '⇩', '☁', '＋', '⇄', '⚙'];
+  const names = tr(s, ['Home','Library','Recent','Installed','Downloads','Settings'],
+    ['خانه','بازی‌ها','اخیر','نصب‌شده','دانلودها','تنظیمات']);
   const recent = s.recent === s.game.id;
   const clock = new Date().toLocaleTimeString(s.lang, { hour: '2-digit', minute: '2-digit' });
+  const connect = !s.joinUrl || s.offline ? `<div class="networkHint">${networkHint(s)}</div>` :
+    `<div class="tvLink"><b>${tr(s, 'Connect to TV at:', 'اتصال تلویزیون:')}</b><code dir="ltr">${esc(s.joinUrl)}tv</code></div>
+     <div class="joinTile"><div class="qr"></div><span>${tr(s, 'Scan to join <br>as a controller', 'اسکن برای اتصال دسته')}</span></div>`;
+  const focus = s.category >= 0 ? s.category : s.cursor === 0 ? 0 : -1;
   return `<div class="dashboard">
-    <div class="profile"><span>⚙</span>${img('orbit')}<bdi>${esc(s.players[0].name)}</bdi><time>${clock}</time></div>
-    <div class="rail">${choices(s, menuItems(s).map((text, i) => `<i>${icons[i]}</i>${text}`))}</div>
+    ${img('wordmark','wordmark')}
+    <div class="profile">${img('tools')}${img('avatar')}<bdi>${esc(s.players[0].name)}</bdi>⌄<time>${clock}</time>${img('wifi')}</div>
+    <div class="rail">${connect}${choices(s, names.map((text, i) => `<i style="--icon:${i}"></i>${text}`))}</div>
     <div class="shelves">
-      <div class="genres">${genres.map((text, i) => `<div class="${s.category === i ? 'selected' : ''}">
-        ${img('genre' + i)}<strong>${text}</strong>${i ? `<small>${label(s, 'soon')}</small>` : ''}</div>`).join('')}</div>
-      <h2>${label(s, recent ? 'recent' : 'library')}</h2>
-      <div class="coverTile">${art('temple')}${art('frost')}${art('ember')}<strong>${named(s, s.game)}</strong></div>
-    </div></div>`;
+      <div class="genres">${genres.map((text, i) => `<div class="${focus === i ? 'selected' : ''}">
+        ${img('genre' + i)}${s.lang === 'fa' ? `<strong>${text}</strong>` : ''}</div>`).join('')}</div>
+      <div class="collection">
+        <h2>${label(s, recent ? 'recent' : 'library')}<small>${tr(s,'View All','همه بازی‌ها')} ›</small></h2>
+        <div class="cards"><div class="${s.category === 4 ? 'selected' : ''}">${cover(s)}</div>
+        ${recent ? '' : [1,2,3].map(i => `<div>${img('preview' + i)}<small>${label(s,'soon')}</small></div>`).join('')}</div>
+      </div>
+    </div>
+    <div class="hints"><b>A</b>${label(s, 'play')}<b>B</b>${label(s,'back')}<b>X</b>${tr(s,'Game Info','اطلاعات بازی')}<b>Y</b>${tr(s,'Options','تنظیمات')}</div>
+    </div>`;
 }
 
 function lobby(s) {
@@ -51,17 +65,19 @@ function fighters(s) {
   const grid = list.map((c, i) => {
     const picks = pair.map(p => p.character === i ? p : null);
     return `<div class="portrait ${picks[0] ? 'blue' : ''} ${picks[1] ? 'gold' : ''}">
-      ${art(c.id + '-face')}${tags(picks, p => p.locked)}${installed(s, c) ? '' : '<em>⇩</em>'}</div>`;
+      ${art(c.id + '-face')}${tags(picks, p => p.locked)}${installed(s, c) ? '' : badge(s, c.pack)}</div>`;
   }).join('');
   return `<h1>${title(s)}</h1><div class="selectGrid">${model(0)}<div class="tiles">${grid}</div>${model(1)}</div>`;
 }
 
 function arenas(s) {
   const pair = seats(s);
-  return `<h1>${title(s)}</h1><p>${tr(s, 'One vote each. One pick wins at random.', 'هر نفر یک رأی؛ یکی از دو رأی به قید قرعه انتخاب می‌شود.')}</p>
-    <div class="arenas">${s.game.arenas.map((a, i) => `<div>${art(a.id)}<strong>${named(s, a)}</strong>
-    ${installed(s, a) ? tags(pair.map(p => p.vote === i ? p : null), p => p.ready) :
-      `<small>⇩ ${mb(s.packs[a.pack].total)}</small>${tags(pair.map(p => p.vote === i ? p : null), () => false)}`}</div>`).join('')}</div>`;
+  const solo = pair[1].cpu;
+  return `<h1>${solo ? tr(s, 'Choose an arena', 'انتخاب میدان') : title(s)}</h1>
+    ${solo ? '' : `<p>${tr(s, 'One vote each. One pick wins at random.', 'هر نفر یک رأی؛ یکی از دو رأی به قید قرعه انتخاب می‌شود.')}</p>`}
+    <div class="arenaList">${s.game.arenas.map((a, i) => `<div>${art(a.id)}<strong>${named(s, a)}</strong>
+      ${installed(s, a) ? '' : badge(s, a.pack)}
+      ${tags(pair.map(p => !p.cpu && p.vote === i ? p : null), p => p.ready)}</div>`).join('')}</div>`;
 }
 
 function content(s) {
@@ -79,18 +95,20 @@ function content(s) {
     case 'library': case 'installed': case 'recent': {
       const pack = s.packs[g.id];
       if (s.screen === 'installed' && !pack.installed || s.screen === 'recent' && !s.recent) return heading + `<p>${label(s, 'empty')}</p>`;
-      return `${heading}<div class="coverTile">${art('temple')}${art('frost')}${art('ember')}<strong>${named(s, g)}</strong></div>
+      return `${heading}${cover(s)}
         ${choices(s, [pack.installed ? label(s, 'play') : `${label(s, pack.done ? 'resume' : 'download')} · ${mb(pack.total)}`])}`;
     }
-    case 'downloads': return heading + choices(s, Object.keys(s.packs).map(id => `${packName(id)}　${status(id)}`));
+    case 'downloads': return heading + choices(s, [`${named(s, g)}　${status(g.id)}`]);
     case 'transfer': {
       const { id, status } = s.transfer, { done, total } = s.packs[id];
+      if (status === 'confirm') {
+        const action = label(s, done ? 'resume' : 'download');
+        return `<h1>${t(`${action} ${packName(id)}?`, `${action} ${packName(id)}؟`)}</h1>
+          <p dir="ltr">${done ? `${mb(done)} / ` : ''}${mb(total)}</p>${choices(s)}`;
+      }
       return `${heading}<h2>${packName(id)} · ${label(s, status)}</h2><progress dir="ltr" value="${done}" max="${total}"></progress>
         <p dir="ltr">${Math.floor(done * 100 / total)}%　${mb(done)} / ${mb(total)}</p>${choices(s)}`;
     }
-    case 'fighters': case 'stages':
-      return heading + choices(s, (s.screen === 'fighters' ? g.characters : g.arenas).map(item =>
-        `${art(item.id + (s.screen === 'fighters' ? '-face' : ''), 'thumb')} ${named(s, item)}　${status(item.pack)}`));
     case 'guide': return heading + `<p>${t('Win two rounds. Move, jump or crouch with the stick. Double tap to dash.', 'دو راند ببرید. با جوی‌استیک حرکت کنید، بپرید یا بنشینید. دو ضربه برای دَش.')}</p>
       <p>${t('1 / 2 Punch · 3 / 4 Kick · R1 Grab · L1 Power', '۱ و ۲ مشت، ۳ و ۴ لگد، R1 گرفتن، L1 قدرت')}</p>
       <p>${t('Hold the right edge or R2 to block. Pause for your move list.', 'برای دفاع لبه راست یا R2 را نگه دارید. فهرست حرکات در توقف بازی است.')}</p>`;
@@ -118,5 +136,5 @@ export function layout(s) {
   return `<section class="scene ${s.screen}" dir="${s.lang === 'en' ? 'ltr' : 'rtl'}">${content(s)}
     ${s.notice ? `<div class="notice">${label(s, s.notice)}</div>` : ''}</section>`;
 }
-export const players = s => s.screen === 'sides' ? '' : s.players.map(p =>
+export const players = s => s.screen === 'sides' ? '' : s.players.filter(p => !p.cpu).map(p =>
   `<div class="player ${p.connected ? '' : 'off'}" style="--c:${p.color}"><b>P${p.number}</b><span dir="auto">${esc(p.name)}</span></div>`).join('');

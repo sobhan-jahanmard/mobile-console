@@ -9,10 +9,14 @@ function load() {
     document.head.append(s);
   });
 }
+let cachedUrl, cachedSvg;
 export async function qrSvg(url) {
+  if (url === cachedUrl && cachedSvg) return cachedSvg;
   await load();
   const qr = window.qrcode(0, 'M');
   qr.addData(url);
   qr.make();
-  return qr.createSvgTag({ cellSize: 4, margin: 12, scalable: true });
+  const svg = qr.createSvgTag({ cellSize: 4, margin: 16, scalable: true });
+  cachedUrl = url;
+  return cachedSvg = svg;
 }

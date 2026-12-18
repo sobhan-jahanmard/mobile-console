@@ -176,7 +176,47 @@ const PROJ = {
 
 const BANDS = { high: [1.25, 1.7], mid: [0.6, 1.3], low: [0.0, 0.5] };
 
+// CPU uses the same stick, button edges, recovery and move costs as a human.
+// Decide in short bursts, never from the opponent's pending inputs.
+function computer() {
+  const plan = [];
+  function hold(frames, x = 0, y = 0, b = 0) {
+    const input = { x, y, b };
+    for (let i = 0; i < frames; i++) plan.push(input);
+  }
+  return (self, rival, shots) => {
+    if (!plan.length) {
+      const distance = Math.abs(self.x - rival.x), forward = Math.sign(rival.x - self.x);
+      const danger = rival.st === 'atk' && distance < 1.65 ||
+        shots.some(p => p.owner === rival && Math.abs(p.x - self.x) < 2);
+      const roll = Math.random();
+      if (danger && roll < .55) {
+        hold(15, 0, Math.random() < .25 ? 1 : 0, BLOCK);
+      } else if (distance > 1.22) {
+        if (roll < .19 && distance > 1.8) {
+          if (self.ch === 'ember') {
+            hold(3, -forward);
+            hold(2, forward, 0, FP);
+          } else hold(2, 0, 0, POWER | (Math.random() < .65 ? FP : FK));
+          hold(25);
+        } else hold(12, forward);
+      } else if (roll < .16) hold(12, -forward);
+      else if (roll < .28) hold(15, 0, 0, BLOCK);
+      else {
+        const grab = distance < .95 && (rival.st === 'block' || roll < .38);
+        const attack = grab ? THROW : [FP, BP, FK, BK][Math.floor(Math.random() * 4)];
+        hold(2, 0, !grab && roll > .79 ? 1 : 0, attack);
+        hold(10);
+        if (attack === FP || attack === FK) hold(2, 0, 0, attack === FP ? BP : BK);
+        hold(9);
+      }
+    }
+    return plan.shift();
+  };
+}
+
 export function createSim({ players, lang = 'fa' }) {
+  const cpu = players[1].cpu ? computer() : null;
   const en = lang === 'en';
   const fighterName = f => en ? f.ch[0].toUpperCase() + f.ch.slice(1) : charOf(f).name;
   const roster = players.slice(0, 2);
@@ -960,7 +1000,12 @@ export function createSim({ players, lang = 'fa' }) {
   }
 
   return {
-    step(dt, inputs) { return frame(inputs); },
+    step(dt, inputs) {
+      if (cpu && phase === 'fight' && !freeze && !cin) {
+        inputs = { ...inputs, [F[1].id]: cpu(F[1], F[0], projs) };
+      }
+      return frame(inputs);
+    },
     snapshot() {
       return {
         ph: phase, pt, rd: round, msg, sub,

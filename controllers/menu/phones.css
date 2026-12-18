@@ -26,3 +26,12 @@
 .phones .c-menu.with-help .cross { transform:translateY(-50%); }
 .phones .c-menu #help { left:calc(50% + var(--u)*18); width:min(calc(var(--w1)*34),330px); }
 .phones .duel-moves { background:none; border-color:#ffffff5c; }
+.phones .c-menu[data-screen=catalog] header { left:25%; top:var(--safe-top); justify-content:flex-end; gap:1em; }
+.phones .c-menu[data-screen=catalog] .cross {
+  --size:min(calc(var(--u)*100),calc(var(--h1)*28 - var(--safe-bottom)));
+  width:var(--size); height:var(--size); left:var(--edge);
+  top:auto; bottom:max(calc(var(--u)*3),var(--safe-bottom)); transform:none;
+}
+.phones .c-menu[data-screen=catalog] .a { --d:81; top:73%; }
+.phones .c-menu[data-screen=catalog] .b { --d:58; top:88%; }
+.phones .c-menu[data-screen=catalog] #view .player:only-child { display:none; }

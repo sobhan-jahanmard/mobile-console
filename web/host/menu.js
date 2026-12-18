@@ -1,6 +1,6 @@
 import { catalogItems, installed, menuItems, settings } from '../shared/labels.js';
 
-export const roster = s => [0, 1].map(side => s.players.find(p => p.side === side));
+export const roster = s => [0, 1].map(side => side === 1 && s.cpu ? s.cpu : s.players.find(p => p.side === side));
 export const inMatch = s => ['game', 'paused'].includes(s.screen);
 const wrap = (n, size) => (n + size) % size;
 export function resetPlayer(p) {
@@ -13,13 +13,19 @@ export function changeScreen(s, screen) {
   s.notice = '';
   s.category = -1;
   if (screen !== 'results') s.results = null;
-  if (['catalog', 'sides', 'setup'].includes(screen)) {
+  if (['catalog', 'sides', 'setup', 'hub'].includes(screen)) {
+    s.cpu = null;
     if (screen !== 'sides') s.game = null;
     s.arena = 'rift';
     s.players.forEach(resetPlayer);
   }
   if (screen === 'characters') {
     for (const p of s.players) { p.locked = false; p.skin = 0; }
+    if (s.cpu) {
+      const available = s.game.characters.map((_, i) => i).filter(i => installed(s, s.game.characters[i]));
+      s.cpu.character = available[Math.floor(Math.random() * available.length)];
+      s.cpu.locked = true;
+    }
   }
   if (screen === 'arenas') {
     for (const p of s.players) { p.ready = false; p.vote = 0; }
@@ -31,13 +37,18 @@ export function screensChanged(s) {
 }
 export function dropPlayer(s, p) {
   if (p.side === null) return;
+  const fallback = s.cpu ? 'hub' : 'sides';
   if (inMatch(s)) changeScreen(s, 'paused');
   else if (s.screen === 'transfer') {
     // Finish the download but don't return to a picker with a missing player.
+    if (s.transfer.status === 'confirm') {
+      s.transfer = null;
+      return changeScreen(s, fallback);
+    }
     s.players.forEach(resetPlayer);
-    s.transfer.from = 'sides';
+    s.transfer.from = fallback;
     s.transfer.cursor = 0;
-  } else if (['characters', 'arenas', 'loading'].includes(s.screen)) changeScreen(s, 'sides');
+  } else if (['characters', 'arenas', 'loading'].includes(s.screen)) changeScreen(s, fallback);
   else if (s.screen === 'sides') resetPlayer(p);
 }
 
@@ -45,7 +56,9 @@ export function dropPlayer(s, p) {
 export function returnFromTransfer(s) {
   const { from, cursor } = s.transfer;
   s.transfer = null;
+  s.notice = '';
   if (s.screen !== 'transfer') return;
+  if (from === 'hub' || from === 'sides') return changeScreen(s, from);
   s.screen = from;
   s.cursor = cursor;
   s.phase++;
@@ -61,26 +74,31 @@ export function navigate(s, p, key) {
   const move = size => { if (delta) s.cursor = wrap(s.cursor + delta, size); };
   function get(id) {
     if (!p.local && !p.pad && !seated) { s.notice = 'hostOnly'; return; }
-    s.transfer = { id, from: s.screen, cursor: s.cursor, status: 'progress' };
+    const confirm = s.screen === 'characters' || s.screen === 'arenas';
+    s.transfer = { id, from: s.screen, cursor: s.cursor, requester: p.number, status: confirm ? 'confirm' : 'progress' };
     go('transfer');
-    return 'download';
+    if (!confirm) return 'download';
   }
   s.notice = '';
   switch (s.screen) {
     case 'catalog': {
+      if (key === 'info') return go('library');
+      if (key === 'options') return go('settings');
       if (s.category >= 0) {
         if (back || key === 'left' && !s.category) s.category = -1;
-        else if (delta) s.category = wrap(s.category + delta, 4);
-        else if (ok && s.category === 0) go('library');
+        else if (key === 'down') s.category = 4;
+        else if (key === 'up') s.category = s.category === 4 ? 0 : -1;
+        else if (delta) s.category = s.category === 4 ? -1 : wrap(s.category + delta, 4);
+        else if (ok && (s.category === 0 || s.category === 4)) go('library');
         else if (ok) s.notice = 'soon';
         break;
       }
+      if (key === 'left') return go('invite');
       if (key === 'right') { s.category = 0; break; }
       move(catalogItems.length);
       if (back) s.cursor = 0;
       if (ok) {
         const item = catalogItems[s.cursor];
-        if (item === 'setup' && !p.local && !p.pad) { s.notice = 'hostOnly'; break; }
         go(item === 'home' ? 'library' : item);
       }
       break;
@@ -93,29 +111,29 @@ export function navigate(s, p, key) {
         go('hub');
       }
       break;
-    case 'downloads': case 'fighters': case 'stages': {
-      if (back) return go(s.screen === 'downloads' ? 'catalog' : 'hub');
-      const items = s.screen === 'downloads' ? Object.keys(s.packs) :
-        (s.screen === 'fighters' ? game.characters : game.arenas).map(x => x.pack);
-      move(items.length);
-      const id = items[s.cursor];
-      if (ok && id && !s.packs[id].installed) return get(id);
-      if (ok && id === game.id) go('hub');
+    case 'downloads': {
+      if (back) return go('catalog');
+      if (ok && !s.packs[game.id].installed) return get(game.id);
+      if (ok) go('hub');
       break;
     }
     case 'transfer':
-      if (!p.local && !p.pad) return;
+      if (!p.local && !p.pad && s.transfer.requester !== p.number) return;
       move(2);
       if (back) return 'close';
+      if (ok && s.transfer.status === 'confirm') return s.cursor ? 'close' : 'download';
       if (ok) return s.cursor ? 'cancel' : s.transfer.status === 'progress' ? 'pause' : 'download';
       break;
     case 'hub':
-      move(4);
-      if (back) go('library');
-      if (ok) go(['mode', 'fighters', 'stages', 'guide'][s.cursor]);
-      break;
-    case 'mode':
-      if (back) go('hub');
+      move(menuItems(s).length);
+      if (back) return go('library');
+      if (ok && s.cursor === 2) return go('guide');
+      if (ok && s.cursor === 1) {
+        s.game = game;
+        p.side = p.aim = 0;
+        s.cpu = { ...resetPlayer({ key: 'cpu', name: 'CPU', number: 0, connected: true }), side: 1, cpu: true };
+        return go('characters');
+      }
       if (ok) { s.game = game; go('sides'); }
       break;
     case 'settings':
@@ -142,7 +160,7 @@ export function navigate(s, p, key) {
         if (seated || p.aim !== null) resetPlayer(p);
         else if (!s.players.some(x => x.side !== null) || p.local) {
           s.game = null;
-          go('mode');
+          go('hub');
         }
         break;
       }
@@ -168,7 +186,7 @@ export function navigate(s, p, key) {
       const field = fighter ? 'character' : 'vote', lock = fighter ? 'locked' : 'ready';
       if (back) {
         if (p[lock]) { p[lock] = false; if (fighter) p.skin = 0; }
-        else go(fighter ? 'sides' : 'characters');
+        else go(fighter ? (s.cpu ? 'hub' : 'sides') : 'characters');
       } else if (!p[lock]) {
         const step = fighter && list.length > 3 && ['up', 'down'].includes(key) ? 3 : 1;
         if (delta) p[field] = wrap(p[field] + delta * step, list.length);
@@ -178,10 +196,10 @@ export function navigate(s, p, key) {
         const other = roster(s)[1 - p.side];
         if (fighter) p.skin = +(other.locked && other.character === p.character);
         p[lock] = true;
-        if (!other[lock]) break;
+        if (!s.cpu && !other[lock]) break;
         if (fighter) go('arenas');
         else {
-          s.arena = list[Math.random() < .5 ? p.vote : other.vote].id;
+          s.arena = list[s.cpu || Math.random() < .5 ? p.vote : other.vote].id;
           go('loading');
           return 'start';
         }
@@ -201,7 +219,7 @@ export function navigate(s, p, key) {
       if (!seated && !p.local) break;
       move(menuItems(s).length);
       if (back || ok && s.cursor === 2) go('catalog');
-      else if (ok && !roster(s).every(x => x?.connected)) go('sides');
+      else if (ok && !roster(s).every(x => x?.connected)) go(s.cpu ? 'hub' : 'sides');
       else if (ok && s.cursor === 1) go('characters');
       else if (ok) { go('loading'); return 'start'; }
       break;

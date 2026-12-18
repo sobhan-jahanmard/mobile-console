@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { changeScreen, dropPlayer, navigate, resetPlayer, roster, screensChanged } from '../web/host/menu.js';
+import { changeScreen, dropPlayer, navigate, resetPlayer, roster, screensChanged, returnFromTransfer } from '../web/host/menu.js';
 import { BTN, createSim, ROSTER } from '../games/duel/sim.js';
 import { BUTTONS } from '../controllers/duel/buttons.js';
 import { hitKeys } from '../controllers/duel/keys.js';
@@ -20,7 +20,7 @@ function room() {
 
 test('guests share catalog navigation, then own only their side and fighter', () => {
   const [s, host, a, b] = room();
-  a('down'); host(); b(); host(); a();
+  a('down'); host(); b(); host();
   assert.equal(s.screen, 'sides');
   a('right'); b('right');
   assert.equal(s.notice, 'taken');
@@ -47,9 +47,7 @@ test('guests share catalog navigation, then own only their side and fighter', ()
 test('invite closes on TV connection, settings allow a host to change quality and language', () => {
   const [s, host, a] = room();
   s.tv = false;
-  a('up'); a('up'); a('up');
-  assert.equal(s.cursor, 5);
-  a();
+  a('left');
   assert.equal(s.screen, 'invite');
   s.tv = true;
   screensChanged(s);
@@ -62,9 +60,59 @@ test('invite closes on TV connection, settings allow a host to change quality an
 });
 
 function seats(a, b) {
-  a(); a(); a(); a();
+  a(); a(); a();
   a('left'); a(); b('right'); b();
 }
+
+test('guest add-on prompt preserves the other lock and allows pause and retry by the requester', () => {
+  const [s, a, b, watcher] = room();
+  s.packs.shadow.installed = false;
+  seats(a, b); a(); b('right');
+  assert.equal(b(), undefined);
+  assert.equal(s.transfer.status, 'confirm');
+  assert.equal(watcher(), undefined);
+  b('down'); assert.equal(b(), 'close');
+  returnFromTransfer(s);
+  assert.equal(s.screen, 'characters');
+  assert.equal(roster(s)[0].locked, true);
+  b(); assert.equal(b(), 'download');
+  s.transfer.status = 'progress';
+  assert.equal(b(), 'pause');
+  s.transfer.status = 'paused';
+  assert.equal(b(), 'download');
+  s.packs.shadow.installed = true;
+  returnFromTransfer(s);
+  b();
+  assert.equal(s.screen, 'arenas');
+});
+
+test('single player uses one controller and an installed opponent, with direct arena choice', () => {
+  const [s, host, guest] = room();
+  s.packs.shadow.installed = false;
+  host(); host(); host('down'); host();
+  assert.equal(s.screen, 'characters');
+  assert.ok(s.cpu.character < 2);
+  guest('right'); guest();
+  assert.equal(s.screen, 'characters');
+  host();
+  assert.equal(s.screen, 'arenas');
+  host('right'); assert.equal(host(), 'start');
+  assert.equal(s.arena, 'temple');
+  changeScreen(s, 'results');
+  host('down'); host(); host('back');
+  assert.equal(s.screen, 'hub');
+  assert.equal(s.cpu, null);
+  assert.deepEqual(roster(s), [undefined, undefined]);
+});
+
+test('CPU approaches and damages an idle human using standard fight inputs', () => {
+  for (const ch of ROSTER) {
+    const sim = createSim({ players: [{ id: 'host', ch: 'frost' }, { id: 'cpu', ch, cpu: true }] });
+    for (let i = 0; i < 1800; i++) sim.step(1/60, {});
+    const { p } = sim.snapshot();
+    assert.ok(p[0].hp < 100 || p[1].s > 0, ch);
+  }
+});
 
 test('outfit two goes to whoever locks second, including the left player', () => {
   const [s, a, b] = room();

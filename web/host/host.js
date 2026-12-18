@@ -596,7 +596,7 @@ setInterval(() => {
   broadcastState();
 }, 2000);
 
-const colorOf = p => PALETTE[p.number - 1];
+const colorOf = p => p.cpu ? '#ffaf71' : PALETTE[p.number - 1];
 const address = () => S.info ? S.info.ip + ':' + S.info.httpPort : '';
 function state() {
   const { screen, cursor, index, phase, results, notice, res, stats } = S;
@@ -604,12 +604,12 @@ function state() {
     screen, cursor, phase, results, notice, res, stats, tv: S.tv, phoneAudio: phoneOutput(), cableSound: cableSound(),
     lang: S.lang, packs: S.packs, transfer: S.transfer, arena: S.arena, category: S.category, recent: S.recent,
     offline: S.mode?.[1] === 2,
-    joinUrl: address() ? 'http://' + address() + '/' : '',
+    joinUrl: address() && (S.info.platform === 'dev' || S.info.ip !== '127.0.0.1') ? 'http://' + address() + '/' : '',
     game: S.game || S.games[index], count: S.games.length,
-    players: S.players.filter(p => S.mode?.[1] !== 2 || p.local || p.pad).map(p => ({
+    players: S.players.filter(p => S.mode?.[1] !== 2 || p.local || p.pad).concat(S.cpu || []).map(p => ({
       number: p.number, name: p.name, connected: p.connected, rtt: p.rtt, color: colorOf(p),
       pad: !!p.pad, local: !!p.local, side: p.side, aim: p.aim, character: p.character, locked: p.locked, ready: p.ready,
-      skin: p.skin, vote: p.vote,
+      skin: p.skin, vote: p.vote, cpu: !!p.cpu,
     })),
   };
 }
@@ -702,7 +702,7 @@ async function startGame() {
     await wiredReady(phase);
     if (phase !== S.phase) return;
     sim = createSim({ lang: S.lang, players: roster(S).map(p => ({
-      id: p.key, name: p.name, color: colorOf(p), ch: g.characters[p.character].id, skin: p.skin,
+      id: p.key, name: p.name, color: colorOf(p), ch: g.characters[p.character].id, skin: p.skin, cpu: !!p.cpu,
     })) });
     syncSenders();
   } catch (error) {
@@ -792,7 +792,7 @@ function finishGame() {
   const snap = sim.snapshot();
   const w = sim.winner;
   S.results = {
-    winner: w ? { name: w.name, color: w.color, number: S.players.find(p => p.key === w.id)?.number } : null,
+    winner: w ? { name: w.name, color: w.color, number: roster(S).find(p => p.key === w.id)?.number } : null,
     scores: snap.p.map((p) => ({ name: p.n, color: p.c, score: p.s })).sort((a, b) => b.score - a.score),
   };
   sim = null;
@@ -847,7 +847,7 @@ async function load() {
 }
 load().catch(error => window.__report(String(error)));
 setInterval(async () => {
-  if (S.screen !== 'setup') return;
+  if (!['setup', 'catalog', 'invite'].includes(S.screen)) return;
   try {
     const next = await getInfo();
     if (next.ip !== S.info?.ip) { S.info = next; refresh(); }
