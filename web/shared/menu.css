@@ -182,6 +182,10 @@ body #soundGate button { background:#133650; border:1px solid #49e1ff; color:whi
 .guide td,.guide th { border-bottom:1px solid #86d7ff33; padding:.35em .12em; }
 .guide th { color:var(--cyan); }
 .guide tr:nth-child(even) { background:#1676b320; }
+.guide .moveCols { display:flex; align-items:flex-start; gap:1.4em; width:92%; text-align:start; font-size:.62em; background:#03172dc9; padding:.5em 1em; }
+.guide .moveCols dl { flex:1; margin:0; display:grid; grid-template-columns:1fr auto; gap:0 .8em; align-items:baseline; }
+.guide .moveCols dt.g { grid-column:1/-1; color:var(--cyan); border-bottom:1px solid #86d7ff33; margin-top:.3em; }
+.guide .moveCols dd { margin:0; font-weight:800; white-space:nowrap; unicode-bidi:isolate; }
 .phones .guide table { width:100%; font-size:.78em; }
 .phones .guide th,.phones .guide td { padding:.2em .08em; }
 .phones .c-menu.with-help #view .scene { inset:17% auto auto 3%; width:21%; }

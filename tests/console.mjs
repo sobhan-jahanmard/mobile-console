@@ -225,7 +225,7 @@ try {
     await tap(a, 'ok');
   }
   await menu('hub');
-  assert.deepEqual(await tv.locator('.hub .choices > div').allTextContents(), ['Multiplayer','Single Player','How to play']);
+  assert.deepEqual(await tv.locator('.hub .choices > div').allTextContents(), ['Multiplayer','Single Player','Practice','How to play']);
   await tap(b, 'ok');
   await menu('sides');
   assert.equal(await tv.locator('.queue .device').count(), 2);

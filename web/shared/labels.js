@@ -8,7 +8,7 @@ const labels = {
   setup: ['Switch mode', 'تغییر حالت'], settings: ['Settings', 'تنظیمات'], guide: ['How to play', 'راهنمای بازی'],
   language: ['Language', 'زبان'], gamepads: ['Bluetooth controllers', 'دسته‌های بلوتوثی'], quality: ['Picture quality', 'کیفیت تصویر'], graphics: ['Graphics', 'گرافیک'],
   auto: ['Auto', 'خودکار'], low: ['Low', 'پایین'], medium: ['Medium', 'متوسط'], high: ['High · cinematic', 'بالا · سینمایی'],
-  play: ['Play', 'اجرا'], multiplayer: ['Multiplayer', 'چندنفره'], solo: ['Single Player', 'تک‌نفره'],
+  play: ['Play', 'اجرا'], multiplayer: ['Multiplayer', 'چندنفره'], solo: ['Single Player', 'تک‌نفره'], practice: ['Practice', 'تمرین'],
   yes: ['Yes', 'بله'], no: ['No', 'خیر'],
   sides: ['Choose sides', 'انتخاب سمت'], characters: ['Choose fighters', 'انتخاب مبارز'], arenas: ['Vote for an arena', 'انتخاب میدان'],
   loading: ['Loading…', 'در حال بارگذاری…'], paused: ['Paused', 'توقف بازی'], results: ['Match over', 'پایان بازی'],
@@ -31,7 +31,7 @@ export const settings = ['language', 'quality', 'graphics', 'gamepads', 'setup']
 export const GRAPHICS = ['auto', 'low', 'medium', 'high'];
 export function menuItems(s) {
   const keys = {
-    catalog: catalogItems, settings, hub: ['multiplayer', 'solo', 'guide'],
+    catalog: catalogItems, settings, hub: ['multiplayer', 'solo', 'practice', 'guide'],
     paused: ['resume', 'home'], results: ['rematch', 'repick', 'home'],
     transfer: s.transfer?.status === 'confirm' ? ['yes', 'no'] :
       [{ progress: 'pause', failed: 'retry', paused: 'resume' }[s.transfer?.status], 'cancel'],

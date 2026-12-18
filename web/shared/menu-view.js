@@ -1,5 +1,6 @@
 import { installed, label, menuItems, named, title, tr } from './labels.js';
-import { FIGHTER_MOVES } from '../../controllers/duel/moves.js';
+import { FIGHTER_MOVES, splitMoves } from '../../controllers/duel/moves.js';
+const GUIDE = ['ember', 'frost', 'shadow'];
 
 export function esc(s) {
   return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -111,13 +112,11 @@ function content(s) {
         <p dir="ltr">${Math.floor(done * 100 / total)}%　${mb(done)} / ${mb(total)}</p>${choices(s)}`;
     }
     case 'guide': {
-      const cols = ['ember','frost','shadow'];
-      const start = s.cursor * 7;
-      const rows = FIGHTER_MOVES.ember.slice(start, start + 7).map(({ i }, j) =>
-        `<tr><th>${i}</th>${cols.map(id => `<td>${FIGHTER_MOVES[id][start+j][s.lang]}</td>`).join('')}</tr>`).join('');
-      return `${heading}<p>${t('Win two rounds. Reverse arrows when facing left. L1 requires a full meter.', 'دو راند ببرید. رو به چپ، جهت‌ها برعکس می‌شوند. برای L1 نوار باید پر باشد.')}</p>
-        <table dir="ltr"><thead><tr><th>${t('Input','ورودی')}</th>${cols.map(id => `<th>${named(s,g.characters.find(c => c.id === id))}</th>`).join('')}</tr></thead>
-        <tbody>${rows}</tbody></table><b dir="ltr">‹　${s.cursor + 1} / 3　›</b>`;
+      // هر صفحه حرکات یک مبارز، در دو ستون (هر گروه کامل در یک ستون)
+      const id = GUIDE[s.cursor], list = FIGHTER_MOVES[id];
+      const col = (part) => `<dl>${part.map(m => m.g ? `<dt class="g">${m[s.lang]}</dt>` : `<dt>${m[s.lang]}</dt><dd dir="ltr">${m.i}</dd>`).join('')}</dl>`;
+      return `<h1>${named(s, g.characters.find(c => c.id === id))}</h1><p>${t('Win two rounds. Arrows flip when facing left. L1 needs a full meter. Strings go on only when they hit.', 'دو راند ببرید. رو به چپ، جهت‌ها برعکس می‌شوند. برای L1 نوار باید پر باشد. رشته‌ها فقط با برخورد ادامه پیدا می‌کنند.')}</p>
+        <div class="moveCols">${splitMoves(list).map(col).join('')}</div><b dir="ltr">‹　${s.cursor + 1} / ${GUIDE.length}　›</b>`;
     }
     case 'gamepads': return heading + img('pad', 'smallPad') + `<p>${t('Pair in the host’s Bluetooth settings. Press a button to join.', 'دسته را در تنظیمات بلوتوث میزبان وصل کنید و یک دکمه بزنید.')}</p>
       <p>${t('Bottom: OK · Right: Back · Start: Pause', 'پایین: تأیید · راست: بازگشت · شروع: توقف')}</p>

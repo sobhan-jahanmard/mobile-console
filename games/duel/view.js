@@ -915,7 +915,7 @@ export function createView(canvas, opts = {}) {
   let ultLife = 0;
 
   // ---------- پرتابه‌ها ----------
-  const projs = [];
+  const projs = [], creepAge = [-1, -1];
   function projVisual() {
     const root = new B.TransformNode('proj', scene);
     const shard = B.MeshBuilder.CreatePolyhedron('shard', { type: 1, size: 0.16 }, scene);
@@ -946,11 +946,27 @@ export function createView(canvas, opts = {}) {
   let chars = '';
   const makeOne = (ch, sk) => (bodies[ch] && bodies[ch].loaded() ? bodies[ch].get() : makeFighter(scene, B, ch, shadow, spark, sk));
   const reflected = (f) => f.outer.getChildMeshes().concat(f.extra || []);
+  // سایه‌ی شبگرد: یک نسخه‌ی دیگه از همون مدل، سیاه و نیمه‌شفاف (فقط وقتی شبگرد تو مسابقه‌ست)
+  let clone = null;
   function setFighters(list) {
     for (const f of fighters) { if (arena) arena.unreflect(reflected(f)); f.release(); }
+    if (clone) { clone.release(); clone = null; }
     fighters.length = 0;
     for (const p of list) fighters.push(makeOne(p.ch, p.sk | 0));
     if (arena) for (const f of fighters) arena.reflect(reflected(f));
+    if (list.some((p) => p.ch === 'shadow') && bodies.shadow?.loaded()) { clone = bodies.shadow.get(); clone.outer.setEnabled(false); }
+  }
+  // سایه کجاست: پرتابه‌ی سایه (هجوم یا سُر خوردن) یا کنار خودش در «دو سایه»
+  function cloneState(s) {
+    const pr = s.pr.find((p) => p.k === 'clone' || p.k === 'cloneLow');
+    if (pr) {
+      const low = pr.k === 'cloneLow', owner = s.p[pr.o];
+      return { o: pr.o, s: { ...owner, x: pr.x - pr.f * (low ? 0.35 : 0.5), y: 0, f: pr.f, st: 'atk', mv: low ? 'bootslide' : 'sneakkick', t: Math.min(pr.a + 6, 22), hd: 0, ghost: 1, ex: false }, z: 0 };
+    }
+    const i = s.p.findIndex((p) => p.ch === 'shadow' && p.st === 'atk' && p.mv === 'twin');
+    if (i < 0) return null;
+    const p = s.p[i];
+    return { o: i, s: { ...p, x: p.x + p.f * 0.28, ghost: 1 }, z: 0.32 };
   }
   // سایه‌ی نرم زیر پای هر مبارز (زمین میدان نورش پخته شده و سایه‌ی زنده نمی‌گیره)
   const blobs = [];
@@ -1125,6 +1141,14 @@ export function createView(canvas, opts = {}) {
     }
     if (fire) { fire.begin(dtFrames / 60, cam.position); ice.begin(dtFrames / 60, cam.position); if (arena) arena.burn(fire); }
     s.p.forEach((p, i) => fighters[i].update(p, now, dtFrames, s.p[1 - i], s.cin, i));
+    const cs = clone && cloneState(s);
+    if (clone) clone.outer.setEnabled(!!cs);
+    if (cs) {
+      clone.update(cs.s, now, dtFrames, s.p[1 - cs.o], null, 2);
+      clone.outer.position.z += cs.z;
+      // دنباله‌ی دود سیاه پشت سایه
+      if (fire) for (let j = 0; j < 4; j++) fire.flame('shade', cs.s.x - cs.s.f * (0.2 + j * 0.22), 0.25 + j * 0.3, -0.1 + cs.z, -cs.s.f, 0.15, 0, 1.2 - j * 0.12, 0, 0.1, 0, fire.frame() + j * 11, 1.1, j & 1);
+    }
     elements?.(s);
     blobs.forEach((b, i) => {
       const p = s.p[i];
@@ -1191,10 +1215,21 @@ export function createView(canvas, opts = {}) {
       if (ultLife <= 0) ultHalo.setEnabled(false);
     }
     // ---- پرتابه‌ها ----
-    const icy = (pr) => pr.k === 'iceshot', inky = (pr) => pr.k === 'bolt';
-    const thrown = ice ? s.pr.filter((pr) => !icy(pr) && !inky(pr)) : s.pr;
-    if (fire) for (const pr of s.pr) if (inky(pr)) fire.darkbolt(pr.x, pr.y, 0, pr.f, pr.a, 0.95, 1);
-    if (ice) for (const pr of s.pr) if (icy(pr)) { ice.dart(pr.x, pr.y, 0, pr.f, 1.1, now * 14, 1.1); ice.chill(pr.x - pr.f * 0.2, pr.y, 0, 0.12, 12); }
+    // یخ: تیر، قندیل، تبر · سایه: گوی روح، داس · یخ خزنده: بلورهایی که پشت سر هم از زمین درمیان · سایه‌ی شبگرد: مدل خودش
+    const ICY = { iceshot: 1.1, icicle: 0.62, airaxe: 1.35 }, DARK = { orb: 1.7, sickle: 0.7 }, OWN = { creep: 1, clone: 1, cloneLow: 1 };
+    const thrown = ice ? s.pr.filter((pr) => !ICY[pr.k] && !DARK[pr.k] && !OWN[pr.k]) : s.pr;
+    if (fire) for (const pr of s.pr) if (DARK[pr.k]) {
+      fire.darkbolt(pr.x, pr.y, 0, pr.f, pr.a, DARK[pr.k], 1);
+      if (pr.k === 'orb') fire.lamp(1, pr.x, pr.y + 0.1, -0.4, 2.4, 'violet');
+    }
+    if (ice) for (const pr of s.pr) {
+      if (ICY[pr.k]) { ice.dart(pr.x, pr.y, 0, pr.f, ICY[pr.k], pr.k === 'airaxe' ? now * 26 : now * 14, ICY[pr.k]); ice.chill(pr.x - pr.f * 0.2, pr.y, 0, 0.12, 12); }
+      if (pr.k === 'creep' && pr.a !== creepAge[pr.o]) {
+        creepAge[pr.o] = pr.a;
+        if (pr.a % 2 === 0) ice.spike(pr.x + (Math.random() - 0.5) * 0.15, (Math.random() - 0.5) * 0.4, 0.22 + Math.random() * 0.28, 0.13, pr.f * (0.2 + Math.random() * 0.3), 0.45);
+        ice.chill(pr.x, 0.15, 0, 0.3, 5);
+      }
+    }
     while (projs.length < thrown.length) projs.push(projVisual());
     projs.forEach((o, i) => {
       const pr = thrown[i];
@@ -1317,7 +1352,7 @@ export function createView(canvas, opts = {}) {
       }
       setText(h.combo, p.cb >= 2 ? fa(p.cb) + (en ? ' hits!' : ' ضربه!') : '');
     });
-    setText(timer, fa(s.tm));
+    setText(timer, s.tm == null ? '∞' : fa(s.tm));      // تمرین: بی‌وقت
     setText(banner, s.msg || '');
     setText(subBanner, s.sub || '');
     for (const p of pops) if (p.life > 0) {

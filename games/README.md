@@ -31,3 +31,12 @@ games/
 The host (`web/host/host.js`) loads `sim.js` and `view.js` by the game's id. On a screen connected with a cable, `web/tv/wired.js` loads `view.js` instead and gets each `snapshot()` and the events as JSON, so keep them plain data. `createView(canvas, {width, height, phones})` gets `phones: true` when the game is shown on the phones under the pad instead of on a TV. An optional `setLayout({width, height, phones})` on the view switches between the two; without it the host loads the view again. The menu, the TV guide and the two seats are still made for a two-player game ([architecture](../docs/architecture.md)).
 
 How the duel models are made: [docs/art.md](../docs/art.md).
+
+## Duel moves
+
+- Each fighter in `CHARS` (`sim.js`) has its own table: `normals` (rows 5, 2, 4, 6 = no direction, down, back, forward; button bits 1 2 3 4), `air`, `wake` (↑ + button while getting up), `routes` (strings) and `specials` (`sp(motion, button, move, air)`). Motions are `BF` (← →), `DF` (↓ →), `DB` (↓ ←) and `DU` (↓ ↑, no button). When two motions match, the one that started last wins.
+- A string goes on only when the hit before it landed. A blocked or landed hit can be cancelled into a special. A step pressed with two buttons (`k: BP|BK`) is a chord; the sim waits up to 3 frames for the second button.
+- Every move needs a clip in the fighter's `ATK` table (`azar.js`, `frost.js`, `shadow.js`); `tests/duel.test.mjs` checks this. Any fighter can play any fighter's clip.
+- The move list players see is `controllers/duel/moves.js`: the TV guide shows one fighter per page and the pad shows the player's own fighter while paused. Change it with the tables.
+- Getting up takes `GETUP` frames (30) for everyone, so no fighter is weaker on the ground; only the look differs (`getUp()` in `rig.js`, effects in `elements.js`).
+- Practice (`createSim({ practice: true })`, the third hub item): the computer stands still, there is no timer, health never goes below 1 and fills up again 45 frames after a combo, and the meter is always full. The match ends only from the pause menu.

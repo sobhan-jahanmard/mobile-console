@@ -125,6 +125,22 @@ test('single player uses one controller and an installed opponent, with direct a
   assert.deepEqual(roster(s), [undefined, undefined]);
 });
 
+test('practice: the third hub item seats the computer as a dummy; leaving the hub clears it', () => {
+  const [s, host] = room();
+  host(); host(); host('down'); host('down'); host();
+  assert.equal(s.screen, 'characters');
+  assert.equal(s.practice, true);
+  assert.ok(s.cpu);
+  host('back');
+  assert.equal(s.practice, false);
+  const [t, h2] = room();
+  h2(); h2(); h2('down'); h2();
+  assert.equal(t.practice, false, 'single player is not practice');
+  const [u, h3] = room();
+  h3(); h3(); h3('down'); h3('down'); h3('down'); h3();
+  assert.equal(u.screen, 'guide');
+});
+
 test('CPU approaches and damages an idle human using standard fight inputs', () => {
   for (const ch of ROSTER) {
     const sim = createSim({ players: [{ id: 'host', ch: 'frost' }, { id: 'cpu', ch, cpu: true }] });

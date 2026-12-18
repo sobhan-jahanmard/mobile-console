@@ -730,7 +730,7 @@ async function startGame() {
     if (handheld() || hasStreamTv()) await ensureStreamView(g.id);
     await wiredReady(phase);
     if (phase !== S.phase) return;
-    sim = createSim({ lang: S.lang, players: roster(S).map(p => ({
+    sim = createSim({ lang: S.lang, practice: !!S.practice, players: roster(S).map(p => ({
       id: p.key, name: p.name, color: colorOf(p), ch: g.characters[p.character].id, skin: p.skin, cpu: !!p.cpu,
     })) });
     syncSenders();

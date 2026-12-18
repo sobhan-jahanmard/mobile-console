@@ -18,29 +18,43 @@ const ATK = {
   hook: { clip: 'cs02_double_finish' },
   cross: { clip: 'n04_rear_strike' },
   crossJab: { clip: 'cs06_rear_front' },
-  spin: { clip: 'cs10_low_hand_kick' },
+  emberFist: { clip: 'cs07_rear_finish' },
+  // خشم شمشیر: ضربه‌ی سنگین دو دستی
+  wrath: { clip: 'sp09b_heavy_cut' },
   kick: { clip: 'n07_hinge_kick' },
-  kickRound: { clip: 'cs08_advance_finish' },
   round: { clip: 'n11_step_kick' },
   cjab: { clip: 'n03_crouch_jab' },
   upper: { clip: 'n06_uppercut', reach: 0.75 },
   lowkick: { clip: 'n10_crouch_side_kick' },
+  qlow: { clip: 'n14_quick_low' },
   sweep: { clip: 'n12_low_sweep' },
-  hammer: { clip: 'sp09b_heavy_cut' },
-  bupper: { clip: 'n05_rising_cut' },
-  lunge: { clip: 'n09_advancing_kick' },
+  gutcut: { clip: 'n02_body_slice' },
+  cutkick: { clip: 'cs03_slice_kick' },
+  cutjab: { clip: 'cs04_slice_hand' },
+  cutkick2: { clip: 'cs05_slice_leg' },
+  risesword: { clip: 'n05_rising_cut' },
+  flipkick: { clip: 'n08_flip_kick' },
+  stepkick: { clip: 'n09_advancing_kick' },
+  cinder: { clip: 'cs08_advance_finish' },
+  slash: { clip: 'cs11_lash_finish' },
+  shin: { clip: 'n13_shin_strike' },
+  shinFist: { clip: 'cs09_low_hand' },
+  shinKick: { clip: 'cs10_low_hand_kick' },
   dashatk: { clip: 'cs12_advance_blade' },
-  apunch: { clip: 'ar02_air_stab' },
+  apunch: { clip: 'ar01_air_hook' },
+  astab: { clip: 'ar02_air_stab' },
   akick: { clip: 'ar03_air_kick' },
+  wakeBlade: { clip: 'ct01_rising_blade' },
+  wakeLow: { clip: 'ct02_recovery_sweep' },
   throw: { clip: 'th04_blade_grab', map: (m) => [[0, 0], [m.s, 6], [m.s + m.a, 9], [m.s + m.a + m.r, 0]] },
-  // گوی آتش: فقط هل دادن کف دست؛ شعله‌ی پیوسته‌ی کلیپ خاموشه
-  special: { clip: 'sp05_palm_fire', mute: true, map: (m) => [[0, 2], [m.s, 20], [m.s + 8, 30], [m.s + m.a + m.r, 70]] },
-  sig: { clip: 'ct01_rising_blade', map: (m) => [[0, 3], [m.s, 11], [m.s + m.a, 21], [m.s + m.a + 22, 40]] },
   tele: { clip: 'sp02_ash_step', reach: 0.9, turn: 17, map: (m) => [[0, 4], [4, 12], [m.tele, 21], [m.s, 27], [m.s + m.a, 32], [m.s + m.a + m.r, 62]] },
+  airtele: { clip: 'sp03_air_ash_step', reach: 0.9, map: (m) => [[0, 0], [m.hide, 8], [m.tele, 16], [m.s, 22], [m.s + m.a, 34], [m.s + m.a + 30, 58]] },
   lash: { clip: 'sp01_fire_lash', chain: true, map: (m) => [[0, 2], [m.s, 17], [m.s + m.a, 26], [m.s + m.a + 20, 46], [m.s + m.a + m.r, 86]] },
   palm: { clip: 'sp05_palm_fire', map: (m) => [[0, 0], [m.s, 22], [m.s + m.a, 46], [m.s + m.a + m.r, 70]] },
   pillar: { clip: 'sp04_hearth_mid', map: (m) => [[0, 0], [m.s, 20], [m.s + m.a, 36], [m.s + m.a + m.r, 58]] },
   comet: { clip: 'sp06_comet_rush', map: (m) => [[0, 0], [m.vxFrom, 12], [m.s, 25], [m.s + m.a, 31], [m.s + m.a + m.r, 71]] },
+  // چرخش زنجیر: کلیپ دو ضربه‌ی اولش روی دو ضربه‌ی حرکت میفته
+  whirl: { clip: 'sp07_ring_of_fire', map: (m) => [[0, 0], [m.s, 18], [m.hits[0], 34], [m.s + m.a, 44], [m.s + m.a + m.r, 92]] },
   ult: { clip: 'sp06_comet_rush', map: (m) => [[0, 0], [m.s, 12], [m.s + m.a, 24], [m.s + m.a + m.r, 71]] },
 };
 
@@ -220,6 +234,16 @@ function fireLook({ B, scene, N, outer, lib }, fire) {
         if (s.t <= pm.s) groundX = s.x + s.f * clamp(dist > 0 ? dist : 1.2, 0.7, pm.reach[1]);
         groundT = (s.t - pm.s * 0.45) / (pm.s * 0.55);
       } else groundT = -1;
+      // چرخش زنجیر: حلقه‌ی آتش که دور بدن می‌چرخه (دو ضربه، دو طرف)
+      const wm = !hidden && !frozen && s.st === 'atk' && s.mv === 'whirl' ? moveData(s.ch, s.mv) : null;
+      if (wm && s.t >= wm.s - 6 && s.t < wm.s + wm.a + 6) {
+        const k = clamp((s.t - wm.s + 6) / 6, 0, 1) * clamp((wm.s + wm.a + 6 - s.t) / 6, 0, 1), T = fire.frame();
+        for (let i = 0; i < 12; i++) {
+          const a = i / 12 * 6.283 + s.t * 0.42, x = s.x + Math.cos(a) * 1.25, z = Math.sin(a) * 0.55;
+          fire.flame('torch', x, 1.0 + Math.sin(a * 2) * 0.06, z, 0, 1, 0, 0.5 * k, -Math.sin(a) * 0.3, 0.1, 0, T + i * 7, 0.95 * k, i & 1);
+        }
+        fire.lamp(1, s.x, 1.1, -0.5, 7 * k);
+      }
       if (!hidden) burn(Math.max(0.004, dtFrames / 60), heat);
     },
     release() { heat = 1; jetT = -1; link.isVisible = false; },

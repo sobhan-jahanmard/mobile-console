@@ -15,6 +15,7 @@ export function changeScreen(s, screen) {
   if (screen !== 'results') s.results = null;
   if (['catalog', 'sides', 'setup', 'hub'].includes(screen)) {
     s.cpu = null;
+    s.practice = false;
     if (screen !== 'sides') s.game = null;
     s.arena = 'temple';
     s.players.forEach(resetPlayer);
@@ -127,12 +128,16 @@ export function navigate(s, p, key) {
     case 'hub':
       move(menuItems(s).length);
       if (back) return go('library');
-      if (ok && s.cursor === 2) return go('guide');
-      if (ok && s.cursor === 1) {
+      if (ok && s.cursor === 3) return go('guide');
+      // تک‌نفره و تمرین: نفر دوم کامپیوتره؛ در تمرین هیچ کاری نمی‌کنه و جان‌ها تموم نمی‌شن
+      if (ok && (s.cursor === 1 || s.cursor === 2)) {
+        const practice = s.cursor === 2;
         s.game = game;
         p.side = p.aim = 0;
         s.cpu = { ...resetPlayer({ key: 'cpu', name: 'CPU', number: 0, connected: true }), side: 1, cpu: true };
-        return go('characters');
+        go('characters');
+        s.practice = practice;
+        return;
       }
       if (ok) { s.game = game; go('sides'); }
       break;

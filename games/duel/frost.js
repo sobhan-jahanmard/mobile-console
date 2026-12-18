@@ -12,24 +12,36 @@ const same = (n) => () => [[0, 0], [n, n]];
 const ATK = {
   jab: { clip: 'fr10_jab', limb: 'hand_l' },
   straight: { clip: 'fr11_straight', limb: 'hand_r' },
-  lowkick: { clip: 'fr12_low_kick', limb: 'ball_l' },
+  fkick: { clip: 'n07_hinge_kick', limb: 'ball_r' },
   round: { clip: 'fr13_roundhouse', limb: 'ball_r' },
+  cjab: { clip: 'n03_crouch_jab', limb:'hand_l' },
   upper: { clip: 'fr14_uppercut', limb: 'hand_r', reach: 0.75 },
+  lowkick: { clip: 'fr12_low_kick', limb: 'ball_l' },
+  swingkick: { clip: 'n10_crouch_side_kick', limb: 'ball_r' },
+  axebash: { clip: 'n02_body_slice', limb: 'hand_r' },
+  riseaxe: { clip: 'n05_rising_cut', limb: 'hand_r' },
+  shinshatter: { clip: 'n13_shin_strike', limb: 'ball_r' },
   sweep: { clip: 'fr15_sweep', limb: 'ball_r' },
+  // دو تبر از بالا (ایستاده دفاع می‌شه)
+  hammer: { clip: 'sp09b_heavy_cut', limb: 'hand_r' },
+  pushkick: { clip: 'n09_advancing_kick', limb: 'ball_r' },
+  dashatk: { clip:'fr11_straight', limb:'hand_r' },
   apunch: { clip: 'fr20_jump_punch', limb: 'hand_l', map: same(40) },
+  astraight: { clip: 'ar02_air_stab', limb: 'hand_r' },
   akick: { clip: 'fr21_jump_kick', limb: 'ball_r', map: same(40) },
+  wakeAxe: { clip: 'ct01_rising_blade', limb: 'hand_r' },
+  wakeHeel: { clip: 'ct02_recovery_sweep', limb: 'ball_r' },
   throw: { clip: 'fr30_throw', map: same(43) },
   shot: { clip: 'fr40_ice_shot', map: same(42) },
   slide: { clip: 'fr41_slide', limb: 'ball_l', map: same(54) },
-  cjab: { clip: 'n03_crouch_jab', limb:'hand_l' },
-  hammer: { clip:'fr20_jump_punch', limb:'hand_l', map:m => [[0,0],[m.s,17],[m.s+m.a+m.r,40]] },
-  lunge: { clip:'fr12_low_kick', limb:'ball_l' },
-  dashatk: { clip:'fr11_straight', limb:'hand_r' },
-  harpoon: { clip:'fr40_ice_shot', map:m => [[0,0],[m.s,18],[m.s+m.a,26],[m.s+m.a+m.r,42]] },
   gust: { clip:'fr11_straight', limb:'hand_r', map:m => [[0,0],[m.s,11],[m.s+m.a,14],[m.s+m.a+m.r,31]] },
   spire: { clip:'fr14_uppercut', limb:'hand_r' },
   glacier: { clip:'fr02_victory', map:m => [[0,6],[m.s,37],[m.s+m.a+m.r,69]] },
-  blink: { clip:'fr21_jump_kick', limb:'ball_r', map:m => [[0,1],[m.s,12],[m.s+m.a+m.r,40]] },
+  // یخ خزنده: دست رو به زمین می‌کوبه
+  creep: { clip: 'sp04_hearth_mid', mute: true, map: (m) => [[0, 0], [m.s, 20], [m.s + m.a + 8, 36], [m.s + m.a + m.r, 58]] },
+  // رگبار: سه بار پرتاب پشت هم
+  barrage: { clip: 'fr40_ice_shot', map: (m) => [[0, 0], [m.s, 18], [m.s + m.volley[2], 24], [m.s + m.a + m.r, 42]] },
+  airaxe: { clip: 'ar06_descending_blade', limb: 'hand_r', map: (m) => [[0, 0], [m.s, 12], [m.s + 8, 21], [m.s + 40, 56]] },
   ult: { clip:'fr41_slide', map:m => [[0,0],[m.s,14],[m.s+m.a,26],[m.s+m.a+m.r,54]] },
 };
 
@@ -63,7 +75,7 @@ function iceLook({ B, N, outer }, ice) {
       if (hidden) return;
       // بخار سرد: از کف دست چپ بالا می‌ره (مثل شعله‌ی آتشبان)، از مشت راست کمی. شروع راند و پیروزی: ستون بلند
       const show = s.st === 'intro' ? smooth((s.t - 12) / 16) * smooth((66 - s.t) / 12) : s.st === 'win' ? smooth((s.t - 10) / 20) : 0;
-      const gather = s.mv === 'shot' && a ? smooth(s.t / 10) * smooth((m.s + 8 - s.t) / 8) : 0;
+      const gather = (s.mv === 'shot' || s.mv === 'barrage') && a ? smooth(s.t / 10) * smooth((m.s + 8 - s.t) / 8) : 0;
       const want = frozen || s.st === 'ko' ? 0 : 1; grow += (want - grow) * (1 - Math.pow(0.88, dtFrames));
       if (grow > 0.03) {
         const p = N.plume_01.getAbsolutePosition(), T = ice.frame() * 1.5 + index * 23, f = ice.flame, px = p.x, py = p.y - 0.03, pz = p.z;
@@ -79,7 +91,7 @@ function iceLook({ B, N, outer }, ice) {
       }
       if (active && a.limb) { const p = palm(a.limb, 0.05, v.clone()); ice.chill(p.x, p.y, p.z, 0.09, 4); }
       // تیر یخ: بین دو دست جمع می‌شه و همراه دست‌ها جلو می‌ره تا sim پرتابش کنه
-      if (a && s.mv === 'shot' && s.t > 3 && s.t < m.s) {
+      if (a && (s.mv === 'shot' || s.mv === 'barrage' || s.mv === 'airaxe') && s.t > 3 && s.t < m.s) {
         const k = smooth((s.t - 3) / 12), x = (pl.x + pr.x) / 2, y = (pl.y + pr.y) / 2, z = (pl.z + pr.z) / 2;
         ice.dart(x + s.f * 0.08, y, z, s.f, k * 0.95, now * 14, 0.5 + 0.5 * k); ice.chill(x, y, z, 0.2 * (1.2 - k), 7);
       }

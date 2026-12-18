@@ -13,24 +13,37 @@ const same = (n) => () => [[0, 0], [n, n]];
 const ATK = {
   jab: { clip: 'sh10_jab', limb: 'hand_l' },
   straight: { clip: 'sh11_straight', limb: 'hand_r' },
-  lowkick: { clip: 'sh12_low_kick', limb: 'ball_r' },
+  fkick: { clip: 'n07_hinge_kick', limb: 'ball_r' },
   round: { clip: 'sh13_roundhouse', limb: 'ball_r' },
-  upper: { clip: 'sh14_uppercut', limb: 'hand_r', reach: 0.75 },
-  sweep: { clip: 'sh15_sweep', limb: 'ball_r' },
-  apunch: { clip: 'sh20_jump_punch', limb: 'hand_r', map: same(40) },
-  akick: { clip: 'sh21_jump_kick', limb: 'ball_l', map: same(40) },
-  throw: { clip: 'sh30_throw', map: same(43) },
-  bolt: { clip: 'sh40_shadow_bolt', limb: 'hand_r', map: same(43) },
-  strike: { clip: 'sh41_shadow_strike', limb: 'hand_r', map: same(54), reach: 0.8 },
   cjab: { clip:'sh10_jab', limb:'hand_l' },
-  hammer: { clip:'sh20_jump_punch', limb:'hand_r', map:m => [[0,0],[m.s,16],[m.s+m.a+m.r,40]] },
-  lunge: { clip:'sh13_roundhouse', limb:'ball_r' },
+  upper: { clip: 'sh14_uppercut', limb: 'hand_r', reach: 0.75 },
+  bootslide: { clip: 'fr41_slide', limb: 'ball_l', map: (m) => [[0, 0], [m.s, 14], [m.s + m.a, 30], [m.s + m.a + m.r, 54]] },
+  lowsickle: { clip: 'cs09_low_hand', limb: 'hand_r' },
+  longpoke: { clip: 'sp09c_hilt_poke', limb: 'hand_r' },
+  darkpush: { clip: 'sp05_palm_fire', limb: 'hand_r', mute: true, map: (m) => [[0, 0], [m.s, 22], [m.s + m.a, 30], [m.s + m.a + m.r, 46]] },
+  lowslice: { clip: 'sh12_low_kick', limb: 'ball_r' },
+  lowkick: { clip: 'sh12_low_kick', limb: 'ball_r' },
+  sweep: { clip: 'sh15_sweep', limb: 'ball_r' },
+  // چرخش و ضربه از بالا (ایستاده دفاع می‌شه)
+  turnchop: { clip: 'ar04_hop_stab', limb: 'hand_r' },
+  sneakkick: { clip: 'n09_advancing_kick', limb: 'ball_r' },
+  twin: { clip: 'cs07_rear_finish', limb: 'hand_r' },
   dashatk: { clip:'sh12_low_kick', limb:'ball_r' },
+  apunch: { clip: 'sh20_jump_punch', limb: 'hand_r', map: same(40) },
+  asickle: { clip: 'ar06_descending_blade', limb: 'hand_r' },
+  akick: { clip: 'sh21_jump_kick', limb: 'ball_l', map: same(40) },
+  dive: { clip: 'ar03_air_kick', limb: 'ball_r', map: (m) => [[0, 0], [m.s, 9], [m.s + m.a, 20], [m.s + m.a + 20, 48]] },
+  wakeSickle: { clip: 'ct01_rising_blade', limb: 'hand_r' },
+  wakeHeel: { clip: 'ct02_recovery_sweep', limb: 'ball_r' },
+  throw: { clip: 'sh30_throw', map: same(43) },
+  orb: { clip: 'sh40_shadow_bolt', limb: 'hand_r', map: same(43) },
+  // سایه‌ها: خودش فقط با دست می‌فرستدشون
+  tackle: { clip: 'sh40_shadow_bolt', limb: 'hand_r', map: (m) => [[0, 0], [m.s, 18], [m.s + m.a + m.r, 43]] },
+  shslide: { clip: 'sh40_shadow_bolt', limb: 'hand_r', map: (m) => [[0, 0], [m.s, 18], [m.s + m.a + m.r, 43]] },
+  toss: { clip: 'n05_rising_cut', limb: 'hand_r', map: (m) => [[0, 0], [m.s, 15], [m.s + m.a + m.r, 50]] },
   tether: { clip:'sh40_shadow_bolt', limb:'hand_r', map:m => [[0,0],[m.s,18],[m.s+m.a,24],[m.s+m.a+m.r,43]] },
-  veil: { clip:'sh10_jab', limb:'hand_l', map:m => [[0,0],[m.s,6],[m.s+m.a,10],[m.s+m.a+m.r,21]] },
-  eclipse: { clip:'sh14_uppercut', limb:'hand_r' },
+  eclipse: { clip: 'ar05_hop_spin_kick', limb: 'ball_r' },
   portal: { clip:'sh02_victory', map:m => [[0,6],[m.s,38],[m.s+m.a+m.r,80]] },
-  rush: { clip:'sh21_jump_kick', limb:'ball_l', map:m => [[0,0],[m.s,11],[m.s+m.a+m.r,40]] },
   ult: { clip:'sh41_shadow_strike', map:m => [[0,0],[m.s,12],[m.s+m.a,18],[m.s+m.a+m.r,54]] },
 };
 
@@ -76,7 +89,7 @@ function darkLook({ B, scene, N }, fire) {
         f('shade', q.x, q.y - 0.03, q.z - 0.08, 0, 1, 0, 0.75, w[0] * 1.6, w[1], 0, T + 11, 0.8 * grow, false);
       } else delete lag.x;
       // تیر سایه در کف دست راست جمع می‌شه تا sim پرتابش کنه
-      if (a && s.mv === 'bolt' && s.t > 3 && s.t < m.s) {
+      if (a && (s.mv === 'orb' || s.mv === 'toss') && s.t > 3 && s.t < m.s) {
         const k = smooth((s.t - 3) / 12);
         fire.darkbolt(r.x + s.f * 0.06, r.y, r.z - 0.02, s.f, s.t, 0.3 + 0.35 * k, k);
         f('shade', r.x, r.y - 0.05, r.z - 0.07, 0, 1, 0, 0.8, e[0], e[1], 0, T + 5, 0.9 * k, false);

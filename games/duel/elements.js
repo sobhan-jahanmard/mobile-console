@@ -39,18 +39,31 @@ export function createElements(B, scene, fire, ice) {
         rift(0,x,.055,Math.min(1,(34-t)/7),age);
         if (t > 6 && t < 23) rift(1,x,3.2,Math.sin(Math.PI*(t-6)/17),age);
       }
+      // بلند شدن (شکلش در rig.js): یخ‌زاد با جهش از زمین یخ می‌پرونه، شبگرد روی انرژی سیاه بلند می‌شه، آتشبان با پشتک تو حلقه‌ی آتش
       if (p.st === 'getup') {
+        const sm = (a, b) => { const u = Math.min(1, Math.max(0, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
         if (p.ch === 'frost') {
-          if (fresh && t === 3) for (let j = 0; j < 5; j++) ice.spike(x + (j - 2) * .22, Math.sin(j * 2.1) * .25, .35 + (j % 2) * .2, .12, (j - 2) * .15, .35);
-          if (t < 12) ice.chill(x, .2, 0, .5, 8);
+          if (fresh && t === 8) for (let j = 0; j < 9; j++) { const a = j / 9 * 6.283; ice.spike(x + Math.cos(a) * .5, Math.sin(a) * .35, .3 + (j % 3) * .16, .14, Math.cos(a) * .5, .55); }
+          if (fresh && t === 17) for (let j = 0; j < 4; j++) ice.spike(x + (j - 1.5) * .3, (j % 2 - .5) * .3, .16, .1, (j - 1.5) * .3, .35);
+          if (t > 6 && t < 20) ice.chill(x, .25, 0, .7, 10);
         } else if (p.ch === 'shadow') {
-          const k = Math.sin(Math.PI * Math.min(1, t / 22));
-          for (let j = 0; j < 6; j++) {
-            const a = j * 1.05 + age * .12;
-            fire.flame('shade', x + Math.cos(a) * .45, .05 + k * .2, Math.sin(a) * .3, 0, j % 2 ? -1 : 1, 0, .7 + k * .6, 0, .25, 0, age + j * 9, 1.1, j % 2);
+          const k = t < 15 ? sm(2, 8) : 1 - sm(20, 30), up = t < 15 ? .95 * sm(3, 15) : .95 * (1 - sm(15, 30)), flat = 1 - sm(13, 25);
+          for (let j = 0; j < 7; j++) {
+            // زیر بدن خوابیده دود بالا میاد؛ وقتی راست شد، زیر پاها جمع می‌شه
+            const px = x + (j - 3) * .26 * flat - d * .15 * flat, a = j * 1.7 + age * .09;
+            fire.flame('shade', px, .02, Math.sin(a) * .22, 0, 1, 0, (.55 + up * .9) * k, 0, .1, 0, age * 1.3 + j * 13, 1.2 * k, j & 1);
           }
-          fire.lamp(1, x, .6, -.3, 1.6 * k, 'violet');
-        } else if (fresh && t === 2) fire.puff(x, .2, .8);
+          fire.lamp(1, x, .4 + up * .5, -.3, 2.2 * k, 'violet');
+        } else {
+          // حلقه‌ی آتش دور کمر، هم‌پای چرخش
+          const k = p.pn ? 0 : sm(3, 7) * (1 - sm(18, 23)), rise = .55 * Math.sin(Math.PI * Math.min(1, Math.max(0, (t - 5) / 16)));
+          for (let j = 0; j < 10 && k > .02; j++) {
+            const a = j / 10 * 6.283 + t * .35 * d, cx = x + Math.cos(a) * .7, cy = .78 + rise + Math.sin(a) * .7;
+            fire.flame('torch', cx, Math.max(.05, cy), -.05, -Math.sin(a) * d, Math.cos(a), 0, .55 * k, 0, .15, 0, age * 1.2 + j * 9, 1.1 * k, j & 1);
+          }
+          if (k > .02) fire.lamp(1, x, .9 + rise, -.4, 6 * k);
+          if (fresh && (t === 3 || t === 21)) fire.puff(x, .2, t === 3 ? .9 : .7);
+        }
         return;
       }
       if (p.st !== 'atk' || p.ch === 'ember') return;
@@ -72,7 +85,7 @@ export function createElements(B, scene, fire, ice) {
         ice.spike(target + Math.sin(t)*.42, Math.cos(t)*.33, .9 + .8*Math.sin((t-17)*.24), .22, .38*Math.sin(t), .6);
         ice.chill(target,.25,0,.6,10);
       }
-      if ((p.mv === 'tether' || p.mv === 'harpoon') && t >= 9 && t < 37) {
+      if (p.mv === 'tether' && t >= 9 && t < 37) {
         const length = Math.min(Math.abs(other.x-x), Math.max(.4,(t-13)*.66)) * Math.min(1,(37-t)/9);
         for (let j=0; j<5; j++) {
           const px = x + d * (.28 + length*j/5), y = 1.24 + Math.sin(age*.27+j)*.075;
@@ -80,7 +93,7 @@ export function createElements(B, scene, fire, ice) {
           else fire.flame('shade',px,y,-.14,d,.05,0,.8+length*.1,0,.1,0,age+j*6,1.2,j%2);
         }
       }
-      if ((p.mv === 'gust' || p.mv === 'veil') && t >= 8 && t < 31) {
+      if (p.mv === 'gust' && t >= 8 && t < 31) {
         const k = Math.min(1,(t-8)/7,(31-t)/5);
         for (let j=0;j<5;j++) {
           const px=x+d*(.45+j*.42)*k;
@@ -89,10 +102,14 @@ export function createElements(B, scene, fire, ice) {
         }
       }
       if (p.mv === 'spire' && fresh && t < 15) ice.spike(x+d*.52, -.1, .45+t*.095, .17, d*.22, .3);
-      if ((p.mv === 'eclipse' || p.mv === 'rush') && t < 25) {
+      if ((p.mv === 'eclipse' || p.mv === 'dive') && t < 38) {
         fire.flame('shade',x,p.y+.5,-.08,-d,.35,0,2,0,.3,0,age,1.25,false);
         fire.lamp(1,x,p.y+.85,-.25,1.85,'violet');
       }
+      // یخ خزنده: دست روی زمین، سرما دورش
+      if (p.mv === 'creep' && t >= 12 && t < 26) ice.chill(x + d * .5, .15, 0, .4, 8);
+      // شیرجه‌ی تبر یخی: تبر تو دست شکل می‌گیره
+      if (p.mv === 'airaxe' && t < 10) ice.chill(x + d * .3, p.y + 1.4, 0, .2, 6);
     });
   };
 }

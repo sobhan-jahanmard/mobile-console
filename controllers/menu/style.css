@@ -86,7 +86,7 @@
 /* ---------- توقف: جای راهنمای دسته‌ی بازی (محتوا و ظاهرش مال پوشه‌ی بازیه) ---------- */
 .c-menu #help {
   position:absolute; left:50%; transform:translateX(-50%); top:var(--top);
-  bottom:max(calc(var(--h1)*3),var(--safe-bottom)); width:min(calc(var(--w1)*30),330px); overflow:hidden; pointer-events:none;
+  bottom:max(calc(var(--h1)*3),var(--safe-bottom)); width:min(calc(var(--w1)*39),440px); overflow:hidden; pointer-events:none;
 }
 /* دکمه‌ها کوچیک می‌شن تا لیست وسط جا بشه */
 .c-menu.with-help .cross { transform:translateY(-50%) scale(.76); transform-origin:0 50%; }

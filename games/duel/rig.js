@@ -4,7 +4,7 @@
 // می‌شه و زمانش طوری کش میاد که لحظه‌ی برخورد کلیپ دقیقاً روی فریم‌های فعال sim بیفته.
 // جابه‌جایی مبارز فقط دست sim ـه؛ حرکت ریشه‌ی کلیپ‌ها کنار گذاشته می‌شه.
 
-import { moveData, GRAB } from './sim.js';
+import { moveData, GRAB, GETUP } from './sim.js';
 import { asset } from './packs.js';
 
 const PI = Math.PI;
@@ -47,7 +47,7 @@ export function clipLibrary(list) {
 }
 
 // هر مبارز یک «نوع» داره: atk جدول حرکت → کلیپ، نام کلیپ‌های مخصوص خودش، و look که جلوه‌هاش (آتش یا یخ) رو می‌سازه
-const KINDS = {};
+export const KINDS = {};
 export const defineKind = (ch, kind) => { KINDS[ch] = kind; return kind; };
 
 // گره‌ها همراه والدهاشون، والد اول: برای حساب کردن دوباره‌ی جاشون وسط فریم
@@ -116,7 +116,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
     const pose = () => ({ r: new Float32Array(size.r), t: new Float32Array(size.t), s: new Float32Array(size.s) });
     const cur = pose(), from = pose(), tgt = pose();
     let key = '', clip = null, blend = 0, blendLen = 1;
-    let lastX = 0, lastFace = 0, turned = false, shift = 0, jumpDir = 0, aim = 'mid', tinted = '', skin = 0;
+    let lastX = 0, lastFace = 0, turned = false, shift = 0, jumpDir = 0, aim = 'mid', tinted = '', skin = 0, pitch = 0;
 
     function sample(k3, out, c, f, n) {
       const tr = c.bank[k3];
@@ -150,6 +150,24 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
       // کلیپ‌های پرتاب دور کمر می‌چرخن (۹۰ سانت بالاتر از پا)؛ نزدیک زمین کمر پایین میاد تا روی هوا نخوابه
       const inAir = () => ({ ...(t < 20 ? once('rx05_launch', 3, 1.1) : loop('rx06_tumble', 5, 1, -20)), drop: 0.72 * clamp(1 - s.y, 0, 1) * clamp((t - 8) / 12, 0, 1) });
       const lying = () => (s.pn ? loop('rx21_prone_hold', 0) : loop('rx08_knockdown_hold', 7));
+      // بلند شدن. pitch: چرخش کل بدن دور کمر به درجه (۹۰ = طاق‌باز، سر عقب؛ منفی = دمر) · rise: بالا رفتن
+      // ۴ فریم اول، چرخش هم‌پای آمیختن از ژست خوابیده بالا میاد تا بدن نپره
+      const getUp = () => {
+        const sg = s.pn ? -1 : 1, u = (a, b) => clamp((t - a) / (b - a), 0, 1), e = (a, b) => smooth(u(a, b)), lie = 90 * e(0, 4);
+        if (s.ch === 'frost') {
+          // کیپ‌آپ: روی شونه‌ها عقب می‌ره، پاها رو جمع می‌کنه و با یه جهش رو به جلو روی پا میاد
+          const p = t < 8 ? lie + 25 * e(3, 8) : 115 * (1 - e(8, 17));
+          return { id: 'mv05_jump', f: t < 8 ? 30 : t < 17 ? 30 + 16 * u(8, 17) : 46 + 18 * u(17, GETUP), b: 4, pitch: sg * p, rise: 0.5 * Math.sin(PI * u(8, 19)) };
+        }
+        if (s.ch === 'shadow') {
+          // انرژی سیاه صاف و خوابیده بلندش می‌کنه، تو هوا راست می‌شه و آروم فرود میاد
+          const rise = t < 15 ? 0.95 * e(3, 15) : 0.95 * (1 - e(15, GETUP));
+          return { id: kind.idle, f: t, b: 4, pitch: sg * (t < 13 ? lie : 90 * (1 - e(13, 25))), rise };
+        }
+        // آتشبان: پشتک از روی زمین؛ به عقب می‌غلته، یه دور کامل می‌چرخه و روی پا میاد (دمر: با یه جهش از روی دست‌ها)
+        if (s.pn) return { id: 'mv05_jump', f: 30 + 34 * u(6, GETUP), b: 4, pitch: -(t < 6 ? lie : 90 * (1 - e(6, 18))), rise: 0.4 * Math.sin(PI * u(6, 20)) };
+        return { id: 'mv05_jump', f: t < 19 ? 30 : 46 + 18 * u(19, GETUP), b: 4, pitch: lie + 270 * e(4, 20), rise: 0.55 * Math.sin(PI * u(5, 21)) };
+      };
       switch (s.st) {
         case 'intro': return t < 60 ? { id: kind.intro, f: t, b: 0, fx: true } : loop(kind.idle, 10, 1, -60);
         case 'walkF': return loop('mv02_walk_fwd', 7, 1.25);
@@ -175,18 +193,8 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
         case 'thrown': return { id: (KINDS[opp && opp.ch] || kind).thrown, f: t, b: 4 };
         case 'ko': return s.y > 0.02 ? inAir() : lying();
         case 'down': return lying();
-        // Each fighter rises his own way; all take the same 22 frames as the simulation's getup (no weak spot)
-        case 'getup':
-          if (s.ch === 'frost') {
-            // kip-up: legs tucked, springs off the floor and lands on guard
-            return { id: 'mv05_jump', f: warp([[0, 38], [22, 64]], t), b: 6, rise: t < 15 ? 0.85 * Math.sin(PI * t / 15) : 0 };
-          }
-          if (s.ch === 'shadow') {
-            // lifted by his dark energy: floats up, turns upright in the air, settles
-            return { id: kind.idle, f: t, b: 15, rise: 0.62 * Math.sin(PI * clamp(t / 22, 0, 1)) };
-          }
-          // fire fighter: a quick roll back to his feet
-          return once(s.pn ? 'df04_roll_fwd' : 'df05_roll_back', 3, 42 / 22);
+        // Each fighter rises his own way; all take GETUP frames, the same as the simulation (no weak spot)
+        case 'getup': return getUp();
         case 'throwing': return { id: kind.throwing, f: Math.max(kind.holdFrom, t), b: 3 };
         case 'recoil': return once('fr42_slide_recoil', 2);
         case 'win': return loop(kind.win, 12);
@@ -216,7 +224,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
 
     // رنگ پوشش: یخ‌زده ، حرکت قدرتی. موقع ضربه خوردن رنگی روی بدن نمیاد: لباس سیاهش هم‌رنگ کف میدان می‌شد و انگار
     // تکه‌هایی از بدنش غیب می‌شدن
-    const OVERLAY = { ice: new B.Color3(0.15, 0.35, 0.55), ex: new B.Color3(0.28, 0.02, 0.01) };
+    const OVERLAY = { ice: new B.Color3(0.15, 0.35, 0.55), ex: new B.Color3(0.28, 0.02, 0.01), ghost: new B.Color3(0, 0, 0) };
     const off = (i) => { for (let j = 0; j < 3; j++) tgt.s[i + j] = 0.001; };
 
     const self = {
@@ -303,12 +311,21 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
         const duration = (s.st === 'throwing' ? s : opp)?.ch === 'ember' ? GRAB.len : 66;
         const depth = hold ? Math.sin(PI * clamp(s.t/duration,0,1)) * (s.st === 'throwing' ? -.105 : .105) : 0;
         outer.position.set(s.x + shift * s.f, s.y + (s.st === 'getup' && clip?.rise || 0), depth);
+        // چرخش بدن دور کمر (بلند شدن)؛ بعدش نرم به صفر برمی‌گرده
+        pitch = clip?.pitch !== undefined && s.st === 'getup' ? clip.pitch * PI / 180 : lerp(pitch, 0, 1 - Math.pow(0.6, dtFrames));
+        if (pitch || turn.rotation.z) {
+          turn.rotation.z = pitch;
+          const sn = Math.sin(pitch), H = 0.95;
+          turn.position.set(H * sn, H * (1 - Math.cos(pitch)) - (H - 0.17) * Math.abs(sn), 0);
+          if (Math.abs(pitch) < 0.002) { pitch = 0; turn.rotation.z = 0; turn.position.set(0, 0, 0); }
+        }
         outer.scaling.x = s.f;
 
-        const tint = frozen ? 'ice' : s.ex ? 'ex' : '';
+        const tint = frozen ? 'ice' : s.ghost ? 'ghost' : s.ex ? 'ex' : '';
         if (tint !== tinted) {
           tinted = tint;
-          for (const m of meshes) { m.renderOverlay = !!tint; if (tint) m.overlayColor = OVERLAY[tint]; }
+          for (const m of meshes) { m.renderOverlay = !!tint; if (tint) m.overlayColor = OVERLAY[tint]; m.overlayAlpha = tint === 'ghost' ? 0.9 : 0.14; }
+          for (const m of [...meshes, ...self.extra]) m.visibility = tint === 'ghost' ? 0.55 : 1;
         }
         if (shell) shell.set(frozen && !hidden, s.t / 60, (s.fr || 0) / 60);
         look.update({ s, opp, dist, hidden, frozen, dtFrames, now, clip, index });
@@ -316,8 +333,10 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
       // برگشت به انبار برای مسابقه‌ی بعد (ساختن دوباره کنده)
       release() {
         outer.setEnabled(false);
-        key = ''; blend = 0; tinted = ''; shift = 0;
-        for (const m of meshes) m.renderOverlay = false;
+        key = ''; blend = 0; tinted = ''; shift = 0; pitch = 0;
+        turn.rotation.z = 0; turn.position.set(0, 0, 0);
+        for (const m of meshes) { m.renderOverlay = false; m.overlayAlpha = 0.14; }
+        for (const m of [...meshes, ...self.extra]) m.visibility = 1;
         if (shell) shell.set(false);
         look.release();
         free.push(self);

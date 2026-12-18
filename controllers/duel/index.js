@@ -1,7 +1,7 @@
 // دسته‌ی «نبرد عناصر»: جوی‌استیک، چهار ضربه، دفاع، گرفتن، قدرت و دکمه‌ی توقف.
 import { esc, haptic, icon, ICONS, listeners, tap } from '../kit.js';
 import { BUTTONS } from './buttons.js';
-import { FIGHTER_MOVES } from './moves.js';
+import { FIGHTER_MOVES, splitMoves } from './moves.js';
 import { hitPattern, pressPattern } from './haptics.js';
 import { mountPad } from './pad.js';
 import { label, named, tr } from '/shared/labels.js';
@@ -63,7 +63,8 @@ export function mount(root, { host = false, navigate, input, toggleStats }) {
 export function pauseHelp(s, me) {
   const fighter = s.game.characters[me.character];
   const name = m => esc(tr(s, m.en, m.fa));
-  return '<div class="duel-moves"><h2>' + tr(s, 'Moves · ', 'حرکات ') + esc(named(s, fighter)) + '</h2><dl>' +
-    FIGHTER_MOVES[fighter.id].map(m =>
-      '<dt>' + name(m) + '</dt><dd dir="ltr">' + esc(m.i) + '</dd>').join('') + '</dl></div>';
+  const col = list => '<dl>' + list.map(m => m.g ? '<dt class="g">' + name(m) + '</dt>' :
+    '<dt>' + name(m) + '</dt><dd dir="ltr">' + esc(m.i) + '</dd>').join('') + '</dl>';
+  return '<div class="duel-moves"><h2>' + tr(s, 'Moves · ', 'حرکات ') + esc(named(s, fighter)) + '</h2><div class="cols">' +
+    splitMoves(FIGHTER_MOVES[fighter.id]).map(col).join('') + '</div></div>';
 }
