@@ -94,6 +94,14 @@ export function buildArena(scene, B, data, fx) {
     return (mats[key] = m);
   }
 
+  function coinGold() {
+    if (mats.coins) return mats.coins;
+    const m = new B.StandardMaterial('arena_coins', scene);
+    m.diffuseColor = new B.Color3(0.86, 0.56, 0.17); m.emissiveColor = new B.Color3(0.24, 0.13, 0.03);
+    m.specularColor = new B.Color3(1, 0.86, 0.52); m.specularPower = 70; m.maxSimultaneousLights = 6;
+    return (mats.coins = m);
+  }
+
   const ready = B.SceneLoader.ImportMeshAsync('', '', new Uint8Array(glb), scene, undefined, '.glb').then((res) => {
     // ریشه‌ی glTF: فقط تبدیل دست‌راستی به دست‌چپی. Blender X → x ، Blender Z (بالا) → y ، Blender Y (عمق) → z
     const root = res.meshes.find((m) => m.name === '__root__');
@@ -103,13 +111,13 @@ export function buildArena(scene, B, data, fx) {
       let node = mesh, group = null;
       while (node && !group) { const mm = /^LM_([a-z]+)/.exec(node.name); if (mm) group = mm[1]; node = node.parent; }
       if (!group) continue;
-      // The painted night sky (nightSky) replaces everything baked behind the gate (far floor, glow wall, far temple)
+      // Behind the gate the vista card (nightSky) is shown instead of anything baked there
       if (group === 'far') { mesh.setEnabled(false); continue; }
-      // Real metal coins (coinPiles) replace the baked coin heaps
-      if (group === 'coins') { mesh.setEnabled(false); continue; }
       const kind = meta.kind[group];
       const old = mesh.material;
-      if (kind === 'full') mesh.material = bakedMaterial(group);
+      // Real coins: shiny metal lit by the braziers instead of baked colour
+      if (group === 'coins') mesh.material = coinGold();
+      else if (kind === 'full') mesh.material = bakedMaterial(group);
       else mesh.material = lmMaterial(old ? old.name : '', group);
       if (old && old !== mesh.material) old.dispose();
       mesh.isPickable = false;
@@ -163,18 +171,18 @@ export function buildArena(scene, B, data, fx) {
     fires.push({ pos, k, h, seed: Math.random() * 10 });
   }
   // نور مه‌آلود دروازه
-  fx.halo(null, 8, new B.Color3(0.5, 0.62, 1), 0.12, new B.Vector3(0, 3.6, 24));
+  const gate = meta.gate || { z: 23.6, depth: 1.6, floor: 1.5, half: 3.7, top: 6.4 };
+  fx.halo(null, gate.half * 3, new B.Color3(0.5, 0.62, 1), 0.1, new B.Vector3(0, (gate.floor + gate.top) / 2, gate.z + gate.depth + 1));
 
   // دو منقل جلویی مبارزها رو روشن می‌کنن (فقط مبارزها؛ میدان نورش پخته شده)
-  const lights = fires.filter((f) => f.pos.z < 3 && f.k >= 1).map((f) => {
-    const l = new B.PointLight('fireL', f.pos.add(new B.Vector3(0, 0.5, -0.4)), scene);
+  const lights = fires.filter((f) => f.k >= 1).slice(0, 2).map((f) => {
+    const l = new B.PointLight('fireL', f.pos.add(new B.Vector3(-Math.sign(f.pos.x) * 0.6, 0.5, -1.2)), scene);
     l.diffuse = new B.Color3(1, 0.55, 0.22); l.specular = new B.Color3(1, 0.6, 0.3).scale(0.5);
     l.intensity = 1; l.range = 10; l.falloffType = B.Light.FALLOFF_STANDARD;
     return { l, f };
   });
 
-  const night = nightSky(scene, B, mirrorMeshes);
-  const coins = coinPiles(scene, B, mirrorMeshes);
+  const night = nightSky(scene, B, mirrorMeshes, meta, gate);
 
   return {
     ready,
@@ -189,13 +197,15 @@ export function buildArena(scene, B, data, fx) {
       // Cinematic: a wetter floor; mist and moon shafts from medium up
       mirror.level = level > 1 ? 0.36 : 0.24;
       night.detail(level > 0);
-      coins.detail(level);
     },
     unreflect(meshes) { for (const m of meshes) { const i = mirrorMeshes.indexOf(m); if (i >= 0) mirrorMeshes.splice(i, 1); } },
     // شعله‌ی منقل‌ها با همون شبیه‌سازی آتش مبارز
     burn(fire) {
       const T = fire.frame();
-      for (const f of fires) fire.flame('bowl', f.pos.x, f.pos.y - 0.02, f.pos.z, 0, 1, 0, 1.25 * f.k, 0, 0, 0, T * 0.9 + f.seed * 31, 0.9, f.seed > 5);
+      for (const f of fires) {
+        if (f.k >= 1) fire.flame('bowl', f.pos.x, f.pos.y - 0.02, f.pos.z, 0, 1, 0, 1.25 * f.k, 0, 0, 0, T * 0.9 + f.seed * 31, 0.9, f.seed > 5);
+        else fire.flame('torch', f.pos.x, f.pos.y - 0.03, f.pos.z, 0, 1, 0, 1.5 * f.k, 0, 0, 0, T + f.seed * 31, 0.9, f.seed > 5);
+      }
     },
     update(now, lightK) {
       for (const f of fires) {
@@ -236,128 +246,20 @@ const unlit = (B, scene, name, tex, color, alpha, add) => {
   return m;
 };
 
-function nightSky(scene, B, mirrorMeshes) {
-  const rnd = seeded(23);
-  // Sky: 50 × 34 m at z 56, in front of the baked gate glow. Moon right of the far temple's middle tier.
-  const SW = 40, SH = 22, SY = 6;
-  const skyTex = paint(B, scene, 'nightSky', 1024, 704, (g, w, h) => {
-    const v = (y) => (SY + SH / 2 - y) / SH * h, u = (x) => (x + SW / 2) / SW * w;
-    const sky = g.createLinearGradient(0, 0, 0, h);
-    sky.addColorStop(0, '#040814'); sky.addColorStop(0.45, '#0d1a35'); sky.addColorStop(0.72, '#2a3f66'); sky.addColorStop(1, '#41557a');
-    g.fillStyle = sky; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 380; i++) {
-      g.fillStyle = `rgba(220,232,255,${0.25 + rnd() * 0.6})`;
-      const r = rnd() < 0.08 ? 1.6 : 0.9;
-      g.fillRect(rnd() * w, rnd() * h * 0.55, r, r);
-    }
-    // moon
-    const mx = u(3.9), my = v(9.3), mr = 24;
-    let gl = g.createRadialGradient(mx, my, mr * 0.6, mx, my, mr * 7);
-    gl.addColorStop(0, 'rgba(190,212,255,0.55)'); gl.addColorStop(0.25, 'rgba(120,150,220,0.22)'); gl.addColorStop(1, 'rgba(60,80,140,0)');
-    g.fillStyle = gl; g.fillRect(0, 0, w, h);
-    gl = g.createRadialGradient(mx - 6, my - 6, 2, mx, my, mr);
-    gl.addColorStop(0, '#fbfcff'); gl.addColorStop(0.7, '#e3e9f6'); gl.addColorStop(1, '#bcc8e2');
-    g.fillStyle = gl; g.beginPath(); g.arc(mx, my, mr, 0, Math.PI * 2); g.fill();
-    g.fillStyle = 'rgba(150,165,200,0.35)';
-    for (const [dx, dy, r] of [[-8, 4, 7], [9, -7, 5], [4, 11, 4], [-12, -9, 3]]) { g.beginPath(); g.arc(mx + dx, my + dy, r, 0, Math.PI * 2); g.fill(); }
-    // clouds lit by the moon
-    for (let i = 0; i < 70; i++) {
-      const cx = rnd() * w, cy = h * (0.08 + rnd() * 0.42), r = 30 + rnd() * 90;
-      gl = g.createRadialGradient(cx, cy, 0, cx, cy, r);
-      const near = Math.max(0, 1 - Math.hypot(cx - mx, cy - my) / 360);
-      const c = Math.round(70 + near * 110);
-      gl.addColorStop(0, `rgba(${c},${c + 12},${c + 40},${0.16 + near * 0.18})`); gl.addColorStop(1, 'rgba(40,55,90,0)');
-      g.fillStyle = gl; g.fillRect(cx - r, cy - r, r * 2, r * 2);
-    }
-    // mountains in three misty layers
-    const ridge = (base, amp, color, seed, step) => {
-      g.fillStyle = color; g.beginPath(); g.moveTo(0, h);
-      for (let x = 0; x <= w; x += step) {
-        const k = Math.sin(x * 0.009 + seed) * 0.6 + Math.sin(x * 0.023 + seed * 3) * 0.3 + Math.sin(x * 0.061 + seed * 7) * 0.1;
-        g.lineTo(x, v(base + amp * (0.5 + 0.5 * k)));
-      }
-      g.lineTo(w, h); g.fill();
-    };
-    ridge(5.5, 5.5, '#263553', 1.3, 6);
-    const mist = (y, a) => { const m = g.createLinearGradient(0, v(y + 2.5), 0, v(y - 1.5)); m.addColorStop(0, 'rgba(120,140,180,0)'); m.addColorStop(0.6, `rgba(150,170,205,${a})`); m.addColorStop(1, `rgba(150,170,205,${a * 0.6})`); g.fillStyle = m; g.fillRect(0, v(y + 2.5), w, v(y - 1.5) - v(y + 2.5)); };
-    mist(4.5, 0.45);
-    ridge(3, 4, '#1a2640', 4.1, 5);
-    mist(2.2, 0.55);
-    ridge(0.5, 2.6, '#121b2f', 8.7, 4);
-    // pines on the near ridge
-    g.fillStyle = '#0b1222';
-    for (let i = 0; i < 140; i++) {
-      const x = rnd() * w, y = v(0.8 + rnd() * 2.2), s = 5 + rnd() * 9;
-      g.beginPath(); g.moveTo(x, y - s * 2.2); g.lineTo(x - s * 0.7, y); g.lineTo(x + s * 0.7, y); g.fill();
-    }
-    // the distant temple on its cliff, lamps in the windows
-    const px = u(-0.6), base = v(3.2), m2px = w / SW;
-    g.fillStyle = '#0d1424';
-    g.beginPath(); g.moveTo(px - 4.2 * m2px, v(0)); g.lineTo(px - 2.6 * m2px, base + 4); g.lineTo(px - 1.6 * m2px, base);
-    g.lineTo(px + 1.8 * m2px, base); g.lineTo(px + 2.4 * m2px, base + 6); g.lineTo(px + 3.9 * m2px, v(0)); g.fill();
-    let y = 3.2;
-    for (const [bw, bh] of [[3.4, 1.3], [2.8, 1.1], [2.2, 1.0], [1.6, 0.9]]) {
-      const top = y + bh;
-      g.fillStyle = '#141d33'; g.fillRect(px - bw / 2 * m2px, v(top), bw * m2px, (bh - 0.05) * m2px);
-      g.fillStyle = 'rgba(255,170,80,0.9)';
-      for (let k = 0; k < Math.round(bw * 2.4); k++) if (k % 3 !== 1) g.fillRect(px - bw / 2 * m2px + (0.25 + k * 0.4) * m2px, v(y + bh * 0.62), 0.18 * m2px, 0.3 * m2px);
-      // upturned roof with a moonlit edge
-      const rw = bw * 0.8 + 0.6;
-      g.fillStyle = '#0a1020'; g.beginPath();
-      g.moveTo(px - rw * m2px, v(top + 0.05)); g.quadraticCurveTo(px - rw * 0.6 * m2px, v(top + 0.1), px - 0.25 * m2px, v(top + 0.55));
-      g.lineTo(px + 0.25 * m2px, v(top + 0.55)); g.quadraticCurveTo(px + rw * 0.6 * m2px, v(top + 0.1), px + rw * m2px, v(top + 0.05)); g.closePath(); g.fill();
-      g.strokeStyle = 'rgba(160,185,230,0.55)'; g.lineWidth = 1.2; g.stroke();
-      y = top + 0.5;
-    }
-    g.fillStyle = '#0a1020'; g.fillRect(px - 0.04 * m2px, v(y + 0.9), 0.08 * m2px, 0.9 * m2px);
-    const glow = g.createRadialGradient(px, v(4.5), 4, px, v(4.5), 3 * m2px);
-    glow.addColorStop(0, 'rgba(255,150,70,0.22)'); glow.addColorStop(1, 'rgba(255,150,70,0)');
-    g.fillStyle = glow; g.fillRect(px - 3 * m2px, v(7.5), 6 * m2px, 6 * m2px);
-    mist(1.6, 0.6);
-    mist(0.2, 0.5);
-  });
-  skyTex.hasAlpha = false; skyTex.level = 0.66;
+function nightSky(scene, B, mirrorMeshes, meta, gate) {
+  // The approved concept's own view through the gate (moon, temple on the cliff, mist), cut out in
+  // scripts/blender/build_arena.py and placed so it fills the opening from the fight camera.
+  const v = meta.vista;
+  const skyTex = new B.Texture(texture(ARENA_DIR + 'vista.jpg'), scene, false, true, B.Texture.TRILINEAR_SAMPLINGMODE);
+  skyTex.wrapU = skyTex.wrapV = B.Texture.CLAMP_ADDRESSMODE;
   const skyMat = new B.StandardMaterial('nightSkyMat', scene);
   skyMat.disableLighting = true; skyMat.fogEnabled = false; skyMat.backFaceCulling = false;
   skyMat.emissiveTexture = skyTex; skyMat.diffuseColor = B.Color3.Black(); skyMat.specularColor = B.Color3.Black();
-  const sky = B.MeshBuilder.CreatePlane('nightSky', { width: SW, height: SH }, scene);
-  sky.position.set(0, SY, 56); sky.material = skyMat; sky.isPickable = false;
+  // a little larger than the cut so the camera never sees its edge; edges were filled by the bake
+  const sky = B.MeshBuilder.CreatePlane('nightSky', { width: (v.x1 - v.x0), height: (v.top - v.bottom) }, scene);
+  sky.position.set((v.x0 + v.x1) / 2, (v.top + v.bottom) / 2, v.z);
+  sky.material = skyMat; sky.isPickable = false;
   mirrorMeshes.push(sky);
-
-  // Bronze sun inlaid where the fighters stand
-  const sunTex = paint(B, scene, 'sunSigil', 1024, 1024, (g, n) => {
-    const c = n / 2;
-    g.clearRect(0, 0, n, n);
-    const ring = (r, width, color) => { g.strokeStyle = color; g.lineWidth = width; g.beginPath(); g.arc(c, c, r, 0, Math.PI * 2); g.stroke(); };
-    const bronze = 'rgba(214,150,74,0.95)', dark = 'rgba(30,18,10,0.55)';
-    ring(486, 30, dark); ring(486, 9, bronze); ring(458, 4, bronze);
-    ring(300, 26, dark); ring(300, 6, bronze);
-    ring(150, 18, dark); ring(150, 6, bronze); ring(112, 3, bronze);
-    // flame rays
-    for (let i = 0; i < 16; i++) {
-      const a = i / 16 * Math.PI * 2, long = i % 2 === 0;
-      const r0 = 160, r1 = long ? 440 : 360, wv = long ? 0.13 : 0.09;
-      g.save(); g.translate(c, c); g.rotate(a);
-      g.beginPath();
-      g.moveTo(r0, -r0 * wv * 1.6);
-      g.bezierCurveTo((r0 + r1) / 2, -r0 * wv * 2.6, r1 * 0.85, r1 * wv * 0.4, r1, 0);
-      g.bezierCurveTo(r1 * 0.8, r1 * wv * 0.5, (r0 + r1) / 2, r0 * wv * 2.2, r0, r0 * wv * 1.6);
-      g.closePath();
-      g.fillStyle = dark; g.fill();
-      g.lineWidth = 5; g.strokeStyle = bronze; g.stroke();
-      g.restore();
-    }
-    for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2; g.fillStyle = bronze; g.beginPath(); g.arc(c + Math.cos(a) * 472, c + Math.sin(a) * 472, 5, 0, Math.PI * 2); g.fill(); }
-    const core = g.createRadialGradient(c, c, 0, c, c, 100);
-    core.addColorStop(0, 'rgba(240,180,90,0.8)'); core.addColorStop(1, 'rgba(120,70,30,0.6)');
-    g.fillStyle = core; g.beginPath(); g.arc(c, c, 100, 0, Math.PI * 2); g.fill();
-  });
-  const sunMat = new B.StandardMaterial('sunSigilMat', scene);
-  sunMat.disableLighting = true; sunMat.diffuseTexture = sunTex; sunMat.useAlphaFromDiffuseTexture = true;
-  sunMat.emissiveTexture = sunTex; sunMat.diffuseColor = B.Color3.Black(); sunMat.specularColor = B.Color3.Black();
-  sunMat.emissiveColor = new B.Color3(0.34, 0.28, 0.23); sunMat.alpha = 0.8;
-  const sun = B.MeshBuilder.CreateGround('sunSigil', { width: 5.4, height: 5.4 }, scene);
-  sun.position.set(0, 0.012, 0.7); sun.material = sunMat; sun.isPickable = false;
 
   // Moon shafts through the gate and mist rolling down the stairs (medium and high)
   const shaftTex = paint(B, scene, 'moonShaft', 64, 256, (g, w, h) => {
@@ -371,11 +273,11 @@ function nightSky(scene, B, mirrorMeshes) {
   });
   const shaftMat = unlit(B, scene, 'moonShaftMat', shaftTex, new B.Color3(0.55, 0.7, 1), 0.085, true);
   const extras = [];
-  for (const [x, w, tilt] of [[-1.8, 2.4, 0.08], [0.6, 3.2, -0.02], [2.6, 1.8, -0.1]]) {
-    const p = B.MeshBuilder.CreatePlane('moonShaft', { width: w, height: 18 }, scene);
+  for (const [x, w, tilt] of [[-0.8, 1.2, 0.08], [0.3, 1.6, -0.02], [1.1, 0.9, -0.1]]) {
+    const p = B.MeshBuilder.CreatePlane('moonShaft', { width: w, height: 12 }, scene);
     p.material = shaftMat; p.isPickable = false;
-    // top at the gate opening, falling forward onto the courtyard
-    p.position.set(x, 3.2, 15.5); p.rotation.set(1.18, 0, tilt);
+    // top at the gate opening, falling forward down the stairs onto the courtyard
+    p.position.set(x, gate.floor + 0.6, gate.z - 4.2); p.rotation.set(1.22, 0, tilt);
     extras.push(p);
   }
   const mistTex = paint(B, scene, 'mist', 512, 128, (g, w, h) => {
@@ -392,7 +294,9 @@ function nightSky(scene, B, mirrorMeshes) {
   });
   mistTex.wrapU = B.Texture.WRAP_ADDRESSMODE;
   const mists = [];
-  for (const [z, y, w, a, speed] of [[24.5, 1.2, 22, 0.5, 0.006], [21.5, 0.55, 16, 0.42, -0.004], [17, 0.35, 20, 0.3, 0.003], [10, 0.25, 26, 0.18, -0.002]]) {
+  const gz = gate.z, gf = gate.floor;
+  for (const [z, y, w, a, speed] of [[gz + gate.depth + 2, gf + 0.7, 10, 0.45, 0.006], [gz - 0.3, gf + 0.3, 8, 0.32, -0.004],
+    [gz - 2.2, gf * 0.55, 9, 0.28, 0.003], [gz - 4.6, 0.4, 18, 0.2, -0.002], [3, 0.25, 26, 0.14, 0.0025]]) {
     const t = mistTex.clone(); t.wrapU = B.Texture.WRAP_ADDRESSMODE; t.uScale = w / 12;
     const m = unlit(B, scene, 'mistMat', t, new B.Color3(0.62, 0.72, 0.95), a, true);
     const p = B.MeshBuilder.CreatePlane('mist', { width: w, height: 2.6 }, scene);
@@ -408,110 +312,10 @@ function nightSky(scene, B, mirrorMeshes) {
       for (const p of extras) p.setEnabled(on);
     },
     update(now, lightK) {
-      sunMat.emissiveColor.set(0.34 * lightK, 0.28 * lightK, 0.23 * lightK);
+      skyTex.level = 0.35 + 0.65 * lightK;
       if (!shown) return;
       shaftMat.alpha = (0.07 + 0.02 * Math.sin(now * 0.7)) * lightK;
       for (const m of mists) { m.t.uOffset = (now * m.speed) % 1; m.m.alpha = m.a * (0.6 + 0.4 * lightK); }
-    },
-  };
-}
-
-// ---------------------------------------------------------------- Gold coins
-// Heaps of real coins: a gold mound under thousands of tilted metal coins (one draw call each), lit by the
-// braziers and the arena's env probe. Same places and sizes as the heaps in scripts/blender/build_arena.py.
-const PILES = [[-5.6, 3.2, 1.3, 0.55, 220], [-6.6, 5.6, 1.0, 0.4, 150], [5.8, 3.6, 1.4, 0.6, 240], [6.4, 6.6, 0.9, 0.35, 120],
-  [-4.2, 9.5, 0.9, 0.3, 90], [4.6, 10.5, 1.0, 0.35, 100], [-2.6, 18.6, 1.1, 0.4, 120], [2.8, 18.8, 1.2, 0.45, 140]];
-function coinPiles(scene, B, mirrorMeshes) {
-  const rnd = seeded(91);
-  // Coins painted overlapping each other cover the heap; the 3D coins on top give relief and glints
-  const coinTex = paint(B, scene, 'coinHeap', 512, 512, (g, n) => {
-    const r = seeded(5);
-    g.fillStyle = '#3a2108'; g.fillRect(0, 0, n, n);
-    for (let i = 0; i < 900; i++) {
-      const x = r() * n, y = r() * n, rad = 11 + r() * 6, squash = 0.45 + r() * 0.55, turn = r() * Math.PI;
-      const tone = 0.75 + r() * 0.35;
-      for (const [dx, dy] of [[0, 0], [n, 0], [-n, 0], [0, n], [0, -n]]) {
-        if (x + dx < -rad || x + dx > n + rad || y + dy < -rad || y + dy > n + rad) continue;
-        g.save(); g.translate(x + dx, y + dy); g.rotate(turn); g.scale(1, squash);
-        g.fillStyle = 'rgba(25,12,2,0.55)'; g.beginPath(); g.arc(1.5, 2.5, rad, 0, Math.PI * 2); g.fill();
-        const gr = g.createLinearGradient(-rad, -rad, rad, rad);
-        gr.addColorStop(0, `rgb(${255 * tone | 0},${222 * tone | 0},${120 * tone | 0})`);
-        gr.addColorStop(0.5, `rgb(${214 * tone | 0},${150 * tone | 0},${52 * tone | 0})`);
-        gr.addColorStop(1, `rgb(${130 * tone | 0},${78 * tone | 0},${22 * tone | 0})`);
-        g.fillStyle = gr; g.beginPath(); g.arc(0, 0, rad, 0, Math.PI * 2); g.fill();
-        g.strokeStyle = `rgba(255,236,170,${0.5 * tone})`; g.lineWidth = 1.6; g.beginPath(); g.arc(0, 0, rad - 2.5, 0, Math.PI * 2); g.stroke();
-        g.strokeStyle = 'rgba(90,50,10,0.45)'; g.lineWidth = 1; g.beginPath(); g.arc(0, 0, rad * 0.45, 0, Math.PI * 2); g.stroke();
-        g.restore();
-      }
-    }
-  });
-  coinTex.hasAlpha = false;
-  coinTex.wrapU = coinTex.wrapV = B.Texture.WRAP_ADDRESSMODE;
-  const bed = new B.StandardMaterial('coinBed', scene);
-  bed.diffuseTexture = coinTex; bed.emissiveTexture = coinTex; coinTex.level = 1;
-  bed.emissiveColor = B.Color3.Black(); bed.diffuseColor = new B.Color3(0.9, 0.82, 0.7);
-  bed.specularColor = new B.Color3(1, 0.82, 0.45); bed.specularPower = 38; bed.maxSimultaneousLights = 6;
-  const glowTex = coinTex.clone(); glowTex.level = 0.32; bed.emissiveTexture = glowTex;
-  const gold = new B.StandardMaterial('coinGold', scene);
-  gold.diffuseColor = new B.Color3(0.86, 0.56, 0.17); gold.emissiveColor = new B.Color3(0.24, 0.13, 0.03);
-  gold.specularColor = new B.Color3(1, 0.86, 0.52); gold.specularPower = 70; gold.maxSimultaneousLights = 6;
-  // heap profile: steep top, wide skirt
-  // same dome as the baked heap (scripts/blender/build_arena.py coin_pile), a little larger so it covers it
-  const height = (r, R, h) => h * Math.pow(Math.max(0, 1 - (r / R) ** 2), 0.625);
-  const coin = B.MeshBuilder.CreateCylinder('coin', { diameter: 0.085, height: 0.011, tessellation: 12 }, scene);
-  coin.material = gold; coin.isPickable = false;
-  const all = [], few = [];
-  const m = new B.Matrix(), q = new B.Quaternion(), scale = new B.Vector3(1, 1, 1), at = new B.Vector3();
-  const put = (x, y, z, tiltX, tiltZ, spin, list) => {
-    B.Quaternion.FromEulerAnglesToRef(tiltX, spin, tiltZ, q);
-    at.set(x, y, z);
-    B.Matrix.ComposeToRef(scale, q, at, m);
-    for (let i = 0; i < 16; i++) list.push(m.m[i]);
-  };
-  const mounds = [];
-  for (const [px, pz, R0, h0, n] of PILES) {
-    const R = R0 * 1.1, h = h0 * 1.1 + 0.03;
-    const shape = [];
-    for (let i = 0; i <= 16; i++) { const r = R * i / 16; shape.push(new B.Vector3(r, height(r, R, h) * 0.97, 0)); }
-    const mound = B.MeshBuilder.CreateLathe('coinBed', { shape, tessellation: 40, closed: false }, scene);
-    mound.position.set(px, 0, pz); mound.material = bed; mound.isPickable = false;
-    // one painted coin is about as big as a real one: tile the texture by the heap's size
-    const uv = mound.getVerticesData(B.VertexBuffer.UVKind);
-    for (let i = 0; i < uv.length; i += 2) { uv[i] *= 2 * Math.PI * R / 0.55; uv[i + 1] *= (R + h) / 0.55; }
-    mound.setVerticesData(B.VertexBuffer.UVKind, uv);
-    mound.scaling.z = 1 + rnd() * 0.08;
-    mounds.push(mound);
-    const count = n * 4;
-    for (let i = 0; i < count; i++) {
-      const r = R * Math.sqrt(rnd()) * 1.02, a = rnd() * Math.PI * 2;
-      const slope = Math.atan((height(Math.max(0, r - 0.05), R, h) - height(r + 0.05, R, h)) / 0.1);
-      const x = px + Math.cos(a) * r, z = pz + Math.sin(a) * r * mound.scaling.z;
-      // lean down the slope, plus a little disorder
-      const lean = slope * (0.75 + rnd() * 0.5) + (rnd() - 0.5) * 0.6;
-      const list = i % 2 ? few : all;
-      put(x, height(r, R, h) + 0.004, z, Math.sin(a) * lean, -Math.cos(a) * lean, rnd() * 6.3, list);
-    }
-    // stray coins on the floor around the heap, some on their edge
-    for (let i = 0; i < 26; i++) {
-      const r = R * (1 + rnd() * 0.9), a = rnd() * Math.PI * 2, edge = rnd() < 0.15;
-      put(px + Math.cos(a) * r, edge ? 0.043 : 0.006, pz + Math.sin(a) * r, edge ? Math.PI / 2 : (rnd() - 0.5) * 0.2, 0, rnd() * 6.3, rnd() < 0.5 ? all : few);
-    }
-  }
-  const half = new Float32Array(all), rest = new Float32Array(few);
-  const full = new Float32Array(all.length + few.length); full.set(half); full.set(rest, half.length);
-  coin.thinInstanceSetBuffer('matrix', full, 16, true);
-  coin.alwaysSelectAsActiveMesh = true;
-  for (const mesh of mounds) { mesh.freezeWorldMatrix(); mirrorMeshes.push(mesh); }
-  let level = -1;
-  return {
-    // Low: half the coins, none in the floor reflection
-    detail(q) {
-      if (q === level) return;
-      level = q;
-      coin.thinInstanceSetBuffer('matrix', q > 0 ? full : half, 16, true);
-      const i = mirrorMeshes.indexOf(coin);
-      if (q > 1 && i < 0) mirrorMeshes.push(coin);
-      if (q <= 1 && i >= 0) mirrorMeshes.splice(i, 1);
     },
   };
 }

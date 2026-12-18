@@ -1,18 +1,19 @@
-# میدان «حیاط معبد آتش» — منابع
+# Fire Temple arena: sources
 
-همه‌ی بافت‌ها و مدل‌ها از [Poly Haven](https://polyhaven.com) با مجوز **CC0** (مالکیت عمومی) هستن.
-ساختمان، چیدمان، تپه‌های سکه، منقل‌ها، پرچم‌ها و نورپردازی با `tools/blender/build_arena.py` ساخته و در Blender (Cycles) پخته شدن.
+All textures and models are from [Poly Haven](https://polyhaven.com), licence **CC0** (public domain).
+Buildings, layout, banners, braziers, coins, the bronze sun and the lighting are made by `scripts/blender/build_arena.py`
+and baked in Blender (Cycles). The view through the gate (`vista.jpg`) is cut from the approved concept
+`art/Fire-Temple-Cinematic/concept-01.png`.
 
-## بافت‌ها (tex/)
-- monastery_stone_floor — زمین حیاط
-- cobblestone_floor_08 — راه سنگ‌فرش وسط
-- japanese_stone_wall — ستون‌ها و قوس‌ها
-- rock_wall_08 — دیوارها
-- stone_wall_04 — سرستون، پله‌ها، لبه‌ها
-- dark_wooden_planks — تیرهای سقف
-- medieval_wood — درها
-- patterned_cobblestone — زمین دوردست (پخته‌شده)
+## Textures (tex/)
+- monastery_stone_floor: courtyard floor
+- cobblestone_floor_08: terrace in front of the stairs
+- japanese_stone_wall: pillars, pedestals, stairs
+- rock_wall_08: gate and walls, carved panels
+- stone_wall_04: bases, cornices, curbs
+- dark_wooden_planks: beams and eaves
+- medieval_wood: panels above the doors
+- roof_tiles_14: roofs (made grey-blue)
 
-## مدل‌ها (پخته‌شده داخل arena.glb / lm_props.jpg)
-treasure_chest, brass_vase_01..04, brass_pot_01, antique_ceramic_vase_01, ceramic_vase_02,
-kite_shield, antique_katana_01, wooden_barrels_01, wooden_crate_01, horse_statue_01
+## Models (baked into arena.glb / lm_props.jpg)
+horse_statue_01 (as bronze), treasure_chest, brass_vase_01, brass_vase_02, brass_pot_01
