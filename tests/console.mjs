@@ -250,10 +250,16 @@ try {
   await tap(a, 'ok');
   await tap(b, 'ok');
   await menu('arenas');
+  // The Fire Temple is a download pack: the first pick asks for it, then the vote goes on.
+  await tap(b, 'ok');
+  await menu('transfer');
+  await tv.getByText('Download Fire Temple?').waitFor();
+  await tap(b, 'ok');
+  await tv.waitForSelector('#menu.on[data-screen="arenas"]', { timeout: 120000 });
   await tap(b, 'ok');
   await tv.waitForSelector('.arenas .p0:text("✓")');
   await tap(a, 'ok');
-  await tv.waitForSelector('#game.on');
+  await tv.waitForSelector('#game.on', { timeout: 120000 });     // the software GPU builds the temple slowly
   await tv.waitForFunction(() => document.querySelector('video').videoWidth > 0 && document.querySelector('video').currentTime > 0.3);
   if (host) {
     const players = await host.evaluate(() => window.__mc.sim.snapshot().p);
