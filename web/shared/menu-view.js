@@ -1,4 +1,5 @@
 import { installed, label, menuItems, named, title, tr } from './labels.js';
+import { FIGHTER_MOVES } from '../../controllers/duel/moves.js';
 
 export function esc(s) {
   return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -109,9 +110,15 @@ function content(s) {
       return `${heading}<h2>${packName(id)} · ${label(s, status)}</h2><progress dir="ltr" value="${done}" max="${total}"></progress>
         <p dir="ltr">${Math.floor(done * 100 / total)}%　${mb(done)} / ${mb(total)}</p>${choices(s)}`;
     }
-    case 'guide': return heading + `<p>${t('Win two rounds. Move, jump or crouch with the stick. Double tap to dash.', 'دو راند ببرید. با جوی‌استیک حرکت کنید، بپرید یا بنشینید. دو ضربه برای دَش.')}</p>
-      <p>${t('1 / 2 Punch · 3 / 4 Kick · R1 Grab · L1 Power', '۱ و ۲ مشت، ۳ و ۴ لگد، R1 گرفتن، L1 قدرت')}</p>
-      <p>${t('Hold the right edge or R2 to block. Pause for your move list.', 'برای دفاع لبه راست یا R2 را نگه دارید. فهرست حرکات در توقف بازی است.')}</p>`;
+    case 'guide': {
+      const cols = ['ember','frost','shadow'];
+      const start = s.cursor * 7;
+      const rows = FIGHTER_MOVES.ember.slice(start, start + 7).map(({ i }, j) =>
+        `<tr><th>${i}</th>${cols.map(id => `<td>${FIGHTER_MOVES[id][start+j][s.lang]}</td>`).join('')}</tr>`).join('');
+      return `${heading}<p>${t('Win two rounds. Reverse arrows when facing left. L1 requires a full meter.', 'دو راند ببرید. رو به چپ، جهت‌ها برعکس می‌شوند. برای L1 نوار باید پر باشد.')}</p>
+        <table dir="ltr"><thead><tr><th>${t('Input','ورودی')}</th>${cols.map(id => `<th>${named(s,g.characters.find(c => c.id === id))}</th>`).join('')}</tr></thead>
+        <tbody>${rows}</tbody></table><b dir="ltr">‹　${s.cursor + 1} / 3　›</b>`;
+    }
     case 'gamepads': return heading + img('pad', 'smallPad') + `<p>${t('Pair in the host’s Bluetooth settings. Press a button to join.', 'دسته را در تنظیمات بلوتوث میزبان وصل کنید و یک دکمه بزنید.')}</p>
       <p>${t('Bottom: OK · Right: Back · Start: Pause', 'پایین: تأیید · راست: بازگشت · شروع: توقف')}</p>
       <b>${s.players.filter(p => p.pad && p.connected).map(p => esc(p.name)).join(' · ') || t('No controllers found', 'دسته‌ای پیدا نشد')}</b>`;

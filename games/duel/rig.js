@@ -137,6 +137,12 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
       const loop = (id, b, speed = 1, off = 0) => ({ id, f: Math.max(0, t * speed + off) % CLIPS[id].len, b });
       const once = (id, b, speed = 1) => ({ id, f: Math.min(CLIPS[id].len, t * speed), b });
       if (cin) {
+        if (cin.mine && s.ch === 'frost') return cin.t < 52
+          ? { id:'fr40_ice_shot', f:cin.t * .56, b:4 }
+          : { id:'fr14_uppercut', f:(cin.t - 52) * .94, b:4 };
+        if (cin.mine && s.ch === 'shadow') return cin.t < 46
+          ? { id:'sh41_shadow_strike', f:cin.t, b:3 }
+          : { id:'sh13_roundhouse', f:(cin.t - 46) * .81, b:4 };
         // ضربه‌ی نهایی: رقص شعله‌ها؛ کوبش آخرش روی پایان صحنه میفته
         if (cin.mine) return { id: 'ul01_dance_of_embers', f: warp([[0, 22], [96, 84]], cin.t), b: 6, lift: true, fx: true };
         return { id: 'rx15_stagger', f: (cin.t * 1.1) % 40, b: 4 };
@@ -164,6 +170,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
           return once(m && m.h === 'low' ? 'rx03_hit_low' : m && m.h === 'over' ? 'rx04_hit_overhead' : s.hh && !heavy ? 'rx01_hit_light' : 'rx02_hit_heavy', 2);
         }
         case 'cin': return loop('rx15_stagger', 4);
+        case 'portal': return t < 12 ? once('rx05_launch', 2) : loop('rx06_tumble', 2, 1.5, -18);
         case 'fly': return inAir();
         case 'thrown': return { id: (KINDS[opp && opp.ch] || kind).thrown, f: t, b: 4 };
         case 'ko': return s.y > 0.02 ? inAir() : lying();
@@ -246,6 +253,20 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
           for (let i = 0; i < size.t; i++) cur.t[i] = e < 1 ? lerp(from.t[i], tgt.t[i], e) : tgt.t[i];
           for (let i = 0; i < size.s; i++) cur.s[i] = e < 1 ? lerp(from.s[i], tgt.s[i], e) : tgt.s[i];
           applyPose();
+          // Secondary motion layered over the fighter-specific captured strikes.
+          if (c.atk && s.ch !== 'ember') {
+            const envelope = smooth(s.t / c.m.s) * smooth((c.m.s + c.m.a + (c.m.r || 8) - s.t) / 12);
+            const dark = s.ch === 'shadow';
+            if (['round','lowkick','lunge','akick','sweep','rush'].includes(s.mv)) {
+              const leg = c.atk.limb === 'ball_l' ? 'l' : 'r';
+              N['thigh_' + leg].rotate(B.Axis.Z, envelope * (dark ? -.19 : .12), B.Space.LOCAL);
+              N['calf_' + leg].rotate(B.Axis.X, envelope * (dark ? .21 : -.11), B.Space.LOCAL);
+            }
+            if (s.mv === 'cjab' && dark) N.pelvis.position.y -= .34 * envelope;
+            if (['veil','tether','eclipse','spire','gust','harpoon'].includes(s.mv)) {
+              N.spine_03.rotate(B.Axis.Y, envelope * (dark ? -.28 : .22), B.Space.LOCAL);
+            }
+          }
           // گرفته شده: مهاجم می‌چرخوندش. sim جهتش رو وسط چرخش عوض می‌کنه، این‌جا نرم می‌شه
           const [g0, g1] = GRAB.turn;
           turn.rotation.y = c.turn ? PI : s.st === 'thrown' && c.id === 'rx20_grabbed' && s.t > g0 && s.t < g1 ? PI * Math.abs(smooth((s.t - g0) / (g1 - g0)) - (s.t < (g0 + g1) / 2 ? 0 : 1)) : 0;
@@ -256,7 +277,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
             const reach = c.atk.reach || C.reach || 1, over = clamp(reach * (C.sword ? 0.72 : 1) - (dist - 0.16), -0.22, 0.55);
             want = -over * clamp(s.t / c.m.s, 0, 1) * clamp((c.m.s + c.m.a + (c.m.r || 12) - s.t) / 8, 0, 1);
           }
-          shift = lerp(shift, want, 1 - Math.pow(0.55, dtFrames));
+          shift = s.st === 'thrown' || s.st === 'throwing' || cin ? 0 : lerp(shift, want, 1 - Math.pow(0.55, dtFrames));
           // و در هر فریم، دست و پای واقعی اندازه گرفته می‌شه: هیچ‌کدوم نباید وارد بدن حریف بشه
           if (strike && !c.turn && opp.st !== 'down' && opp.st !== 'ko' && Math.abs(opp.y - s.y) < 1.2) {
             outer.position.set(s.x, s.y, 0); outer.scaling.x = s.f;
@@ -266,7 +287,11 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
             shift = Math.min(shift, Math.max(-0.75, dist - 0.13 - tip));
           }
         }
-        outer.position.set(s.x + shift * s.f, s.y, 0);
+        // Offset the shoulders in depth through the close turn, not the feet in X.
+        const hold = s.st === 'throwing' || s.st === 'thrown';
+        const duration = (s.st === 'throwing' ? s : opp)?.ch === 'ember' ? GRAB.len : 66;
+        const depth = hold ? Math.sin(PI * clamp(s.t/duration,0,1)) * (s.st === 'throwing' ? -.105 : .105) : 0;
+        outer.position.set(s.x + shift * s.f, s.y, depth);
         outer.scaling.x = s.f;
 
         const tint = frozen ? 'ice' : s.ex ? 'ex' : '';

@@ -10,6 +10,7 @@ export { createAudio } from './audio.js';
 import { buildArena, ARENA_DIR } from './arena.js';
 import { createFire, radialTexture } from './fire.js';
 import { createIce } from './ice.js';
+import { createElements } from './elements.js';
 import { clipLibrary, createFighters } from './rig.js';
 import { azarKind, loadAzar } from './azar.js';
 import { frostKind, loadFrost } from './frost.js';
@@ -773,6 +774,7 @@ export function createView(canvas, opts = {}) {
   // آتش، یخ و مدل مبارزها
   const fire = BODIES ? createFire(B, scene, { ...BODIES.azar.fire, cold: BODIES.frost.cold }) : null;
   const ice = BODIES ? createIce(B, scene, fire) : null;
+  const elements = ice && createElements(B, scene, fire, ice);
   const bodies = {};
   if (BODIES) {
     const lib = clipLibrary(Object.values(BODIES)), o = { shadow: ARENA ? null : shadow, encase: ice.encase };
@@ -917,7 +919,7 @@ export function createView(canvas, opts = {}) {
   }
 
   // صحنه‌ی ثابت: ماتریس‌ها یک بار حساب بشن (برای CPU ضعیف گوشی)
-  for (const m of scene.meshes) if (m.billboardMode === B.Mesh.BILLBOARDMODE_NONE && !/^(ice|floe)/.test(m.name)) m.freezeWorldMatrix();
+  for (const m of scene.meshes) if (m.billboardMode === B.Mesh.BILLBOARDMODE_NONE && !/^(ice|floe|rim|void)/.test(m.name)) m.freezeWorldMatrix();
 
   const fighters = [];
   let chars = '';
@@ -1102,6 +1104,7 @@ export function createView(canvas, opts = {}) {
     }
     if (fire) { fire.begin(dtFrames / 60, cam.position); ice.begin(dtFrames / 60, cam.position); if (arena) arena.burn(fire); }
     s.p.forEach((p, i) => fighters[i].update(p, now, dtFrames, s.p[1 - i], s.cin, i));
+    elements?.(s);
     blobs.forEach((b, i) => {
       const p = s.p[i];
       const k = clamp(1 - p.y * 0.35, 0.35, 1);
@@ -1141,11 +1144,14 @@ export function createView(canvas, opts = {}) {
         case 'chips': spawnBurst('hitIce', f.x, f.y); break;
         case 'text': showPop(f); break;
         case 'ult': {
-          ultHalo.material.emissiveColor = new B.Color3(1, 0.45, 0.1);
+          ultHalo.material.emissiveColor = iceAtk ? new B.Color3(.18,.8,1.5) : dark ? new B.Color3(.65,.15,1.3) : new B.Color3(1, 0.45, 0.1);
           ultHalo.position.set(f.x, 1.2, -0.3); ultHalo.setEnabled(true); ultLife = 40;
           break;
         }
-        case 'vanish': case 'appear': if (dark) break; spawnBurst('flame', f.x, f.y); if (fire) fire.puff(f.x, f.y, 1); break;
+        case 'vanish': case 'appear':
+          if (dark) break;
+          if (iceAtk && ice) { ice.shatter(f.x); break; }
+          spawnBurst('flame', f.x, f.y); if (fire) fire.puff(f.x, f.y, 1); break;
         case 'dust': spawnBurst('dust', f.x, 0.08); break;
       }
     }
@@ -1280,7 +1286,7 @@ export function createView(canvas, opts = {}) {
           sg.sf.background = v >= 1 ? '#c4a8ff' : '#6a4fd8';
           sg.seg.color = v >= 1 ? '#e8dcff' : '#000000';
         });
-        setText(h.meterLbl, m >= 200 ? (en ? 'Finisher ready!' : 'ضربه‌ی نهایی آماده!') : m >= 100 ? (en ? 'Power ready' : 'حرکت قدرتی آماده') : '');
+        setText(h.meterLbl, p.m >= 200 ? (en ? 'L1 · Finisher ready!' : 'ضربه‌ی نهایی آماده! · L1') : '');
       }
       setText(h.combo, p.cb >= 2 ? fa(p.cb) + (en ? ' hits!' : ' ضربه!') : '');
     });

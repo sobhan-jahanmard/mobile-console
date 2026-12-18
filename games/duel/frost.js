@@ -21,6 +21,16 @@ const ATK = {
   throw: { clip: 'fr30_throw', map: same(43) },
   shot: { clip: 'fr40_ice_shot', map: same(42) },
   slide: { clip: 'fr41_slide', limb: 'ball_l', map: same(54) },
+  cjab: { clip: 'n03_crouch_jab', limb:'hand_l' },
+  hammer: { clip:'fr20_jump_punch', limb:'hand_l', map:m => [[0,0],[m.s,17],[m.s+m.a+m.r,40]] },
+  lunge: { clip:'fr12_low_kick', limb:'ball_l' },
+  dashatk: { clip:'fr11_straight', limb:'hand_r' },
+  harpoon: { clip:'fr40_ice_shot', map:m => [[0,0],[m.s,18],[m.s+m.a,26],[m.s+m.a+m.r,42]] },
+  gust: { clip:'fr11_straight', limb:'hand_r', map:m => [[0,0],[m.s,11],[m.s+m.a,14],[m.s+m.a+m.r,31]] },
+  spire: { clip:'fr14_uppercut', limb:'hand_r' },
+  glacier: { clip:'fr02_victory', map:m => [[0,6],[m.s,37],[m.s+m.a+m.r,69]] },
+  blink: { clip:'fr21_jump_kick', limb:'ball_r', map:m => [[0,1],[m.s,12],[m.s+m.a+m.r,40]] },
+  ult: { clip:'fr41_slide', map:m => [[0,0],[m.s,14],[m.s+m.a,26],[m.s+m.a+m.r,54]] },
 };
 
 export const frostKind = (ice) => defineKind('frost', {

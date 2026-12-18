@@ -22,6 +22,16 @@ const ATK = {
   throw: { clip: 'sh30_throw', map: same(43) },
   bolt: { clip: 'sh40_shadow_bolt', limb: 'hand_r', map: same(43) },
   strike: { clip: 'sh41_shadow_strike', limb: 'hand_r', map: same(54), reach: 0.8 },
+  cjab: { clip:'sh10_jab', limb:'hand_l' },
+  hammer: { clip:'sh20_jump_punch', limb:'hand_r', map:m => [[0,0],[m.s,16],[m.s+m.a+m.r,40]] },
+  lunge: { clip:'sh13_roundhouse', limb:'ball_r' },
+  dashatk: { clip:'sh12_low_kick', limb:'ball_r' },
+  tether: { clip:'sh40_shadow_bolt', limb:'hand_r', map:m => [[0,0],[m.s,18],[m.s+m.a,24],[m.s+m.a+m.r,43]] },
+  veil: { clip:'sh10_jab', limb:'hand_l', map:m => [[0,0],[m.s,6],[m.s+m.a,10],[m.s+m.a+m.r,21]] },
+  eclipse: { clip:'sh14_uppercut', limb:'hand_r' },
+  portal: { clip:'sh02_victory', map:m => [[0,6],[m.s,38],[m.s+m.a+m.r,80]] },
+  rush: { clip:'sh21_jump_kick', limb:'ball_l', map:m => [[0,0],[m.s,11],[m.s+m.a+m.r,40]] },
+  ult: { clip:'sh41_shadow_strike', map:m => [[0,0],[m.s,12],[m.s+m.a,18],[m.s+m.a+m.r,54]] },
 };
 
 export const shadowKind = (fire) => defineKind('shadow', {

@@ -51,3 +51,7 @@
 .phones .c-duel .edge .cap:before { left:calc(var(--u)*7); box-shadow:0 0 2px #000; }
 .phones .c-duel .edge span { text-shadow:0 0 4px #000,0 0 2px #000; }
 .phones .c-duel .edge.down .cap { background:color-mix(in srgb,var(--bc) 38%,transparent); }
+@keyframes finisher-ring {
+  from { opacity:1; transform:scale(1); }
+  to { opacity:0; transform:scale(1.12,1.4); }
+}

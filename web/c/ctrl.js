@@ -120,6 +120,7 @@ const net = connect({
       case 'ping': net.send({ t: 'pong', ts: m.ts }); break;
       case 'sync': clock.onSync(m); break;
       case 'buzz': pad.feel(m); break;
+      case 'finisher': if (m.phase === phase) pad.finisher(m.on); break;
       case 'vf': video.onFrame(m); break;
       case 'rtc-offer': case 'rtc-ice': case 'rtc-stop': video.onRtc(m); break;
     }

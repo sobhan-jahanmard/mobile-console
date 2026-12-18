@@ -30,27 +30,22 @@
   position:absolute; width:calc(var(--u)*296); height:calc(var(--u)*296);
   left:calc(var(--edge) + var(--u)*5); top:calc(50% + var(--u)*13); transform:translateY(-50%); perspective:calc(var(--u)*620);
 }
-.c-menu .cross svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
-.c-menu .cross .cap { --tilt:translateY(-2.4%); transform:var(--tilt); transition:transform .06s; }
-.c-menu .cross .ring { display:none; }      /* فقط در phones.css */
-.c-menu .cross .shade { opacity:0; }
-.c-menu .cross .arrow { fill:#fff; stroke:#fff; stroke-width:5; stroke-linejoin:round; }
-.c-menu .cross[data-down=up] .cap { --tilt:rotateX(13deg); }
-.c-menu .cross[data-down=down] .cap { --tilt:rotateX(-13deg); }
-.c-menu .cross[data-down=left] .cap { --tilt:rotateY(-13deg); }
-.c-menu .cross[data-down=right] .cap { --tilt:rotateY(13deg); }
-.c-menu .cross[data-down=up] .shade.up, .c-menu .cross[data-down=down] .shade.down,
-.c-menu .cross[data-down=left] .shade.left, .c-menu .cross[data-down=right] .shade.right { opacity:1; }
-.c-menu .cross[data-down=up] .arrow.up, .c-menu .cross[data-down=down] .arrow.down,
-.c-menu .cross[data-down=left] .arrow.left, .c-menu .cross[data-down=right] .arrow.right { fill:var(--lime); stroke:var(--lime); }
-/* جای لمس هر جهت از خود بازو بزرگ‌تره: مربع با دو قطرش چهار قسمت می‌شه */
-.c-menu .cross svg { pointer-events:none; }
-.c-menu .cross button { position:absolute; }
-.c-menu .cross button.up { inset:-3% -3% 50%; clip-path:polygon(0 0,100% 0,50% 100%); }
-.c-menu .cross button.down { inset:50% -3% -3%; clip-path:polygon(0 100%,100% 100%,50% 0); }
-.c-menu .cross button.left { inset:-3% 50% -3% -3%; clip-path:polygon(0 0,0 100%,100% 50%); }
-.c-menu .cross button.right { inset:-3% -3% -3% 50%; clip-path:polygon(100% 0,100% 100%,0 50%); }
-.c-menu .cross button:focus-visible { outline:none; background:#bef96322; }
+.c-menu .cross svg { width:62%; height:62%; transform:rotate(var(--angle)); pointer-events:none; }
+.c-menu .cross button {
+  position:absolute; display:grid; place-items:center; width:34%; height:34%; color:#efffff;
+  background:linear-gradient(145deg,#b5efff44,#3889cd22 55%,#00183760);
+  border:1px solid #9fdfff90; border-radius:35%; box-shadow:inset 0 1px 1px #fff6,0 3px 10px #0004;
+  backdrop-filter:blur(7px); -webkit-backdrop-filter:blur(7px); transition:transform 75ms,background 75ms;
+}
+.c-menu .cross .up { left:33%; top:-2%; }
+.c-menu .cross .down { left:33%; bottom:-2%; }
+.c-menu .cross .left { left:-2%; top:33%; }
+.c-menu .cross .right { right:-2%; top:33%; }
+.c-menu .cross::after { content:''; position:absolute; inset:44%; border-radius:100%; background:#8eeaff47; border:1px solid #7de9ff82; }
+.c-menu .cross[data-down=up] .up,.c-menu .cross[data-down=down] .down,
+.c-menu .cross[data-down=left] .left,.c-menu .cross[data-down=right] .right {
+  transform:scale(.91); background:#00abeb85; border-color:white; box-shadow:0 0 14px #06dfff,inset 0 0 9px #58eeff;
+}
 
 /* ---------- تأیید (بزرگ) و بازگشت (کوچک) ---------- */
 .c-menu .round {

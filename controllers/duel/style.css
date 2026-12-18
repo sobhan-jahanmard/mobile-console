@@ -94,6 +94,15 @@
   box-shadow:inset 0 14px 16px -2px #000d,inset 0 0 0 1.5px #0007;
 }
 .c-duel .shoulder.down span { color:#fff; }
+.c-duel.charged .l1 .cap {
+  --bc:#ffea98; border:2px solid #fff4c2;
+  box-shadow:0 0 6px #fff3a7,0 0 19px #ff9700,inset 0 0 15px #ff90009e;
+}
+.c-duel.charged .l1 .cap:after {
+  content:''; position:absolute; inset:0; border-radius:inherit; border:2px solid #ffdf88;
+  animation:finisher-ring 1.25s ease-out infinite; pointer-events:none;
+}
+@media (prefers-reduced-motion:reduce) { .c-duel.charged .l1 .cap:after { animation:none; } }
 
 /* ---------- دفاع: نوار نازک چسبیده به لبه‌ی راست ---------- */
 .c-duel .edge { position:absolute; right:0; top:0; bottom:0; width:var(--guard); background:#05070a; box-shadow:-1.5px 0 0 #ffffff1f; overflow:hidden; }
@@ -112,7 +121,7 @@
 
 /* ---------- لیست حرکات در توقف (داخل دسته‌ی منو نشون داده می‌شه) ---------- */
 /* اندازه‌ی خط از ارتفاع دسته میاد تا بلندترین لیست (آتشبان، ۲۳ خط) روی گوشی کوتاه هم جا بشه */
-.duel-moves { --f:clamp(8px,calc(var(--h1)*3),16px); height:100%; padding:4px 12px; border-radius:16px; background:#10141b; border:1px solid #ffffff24; overflow:hidden; font-size:var(--f); line-height:1.2; }
+.duel-moves { --f:min(calc(var(--h1)*3.2),calc(var(--w1)*1.55),13px); height:100%; padding:4px 9px; border-radius:16px; background:#10141b; border:1px solid #ffffff24; overflow:hidden; font-size:var(--f); line-height:1.2; }
 .duel-moves h2 { font-size:1.1em; margin:0; color:var(--player); text-align:center; }
 .duel-moves dl { margin:0; display:grid; grid-template-columns:1fr auto; gap:0 10px; align-items:baseline; }
 .duel-moves dt { color:#dbe1ec; }

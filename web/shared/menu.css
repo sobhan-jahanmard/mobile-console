@@ -177,5 +177,12 @@ body #soundGate button { background:#133650; border:1px solid #49e1ff; color:whi
 .c-menu #view .scene.invite .qr { width:11em; height:11em; }
 .c-menu #view .scene.invite code { margin:0; }
 .c-menu #view .scene.guide { display:flex; text-align:center; }
+.scene.guide { gap:.45em; }
+.guide table { width:78%; border-collapse:collapse; background:#03172dc9; table-layout:fixed; }
+.guide td,.guide th { border-bottom:1px solid #86d7ff33; padding:.35em .12em; }
+.guide th { color:var(--cyan); }
+.guide tr:nth-child(even) { background:#1676b320; }
+.phones .guide table { width:100%; font-size:.78em; }
+.phones .guide th,.phones .guide td { padding:.2em .08em; }
 .phones .c-menu.with-help #view .scene { inset:17% auto auto 3%; width:21%; }
 .phones .with-help .scene .choices { min-width:100%; }

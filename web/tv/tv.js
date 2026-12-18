@@ -6,9 +6,12 @@ import { label, tr } from '/shared/labels.js';
 import { qrSvg } from '/shared/qr.js';
 import { createClock } from '/shared/clock.js';
 import { createWired } from './wired.js';
+import { createMenuAudio } from '/shared/menu-audio.js';
+const menuAudio = createMenuAudio();
 
 const $ = (id) => document.getElementById(id);
 let state = null;
+const text = (en, fa) => tr(state || { lang: 'en' }, en, fa);
 let screen = 'nohost';
 let qrFor = '';
 // /tv?wired: the host app opened this page itself, on a screen connected to the phone with a cable
@@ -78,19 +81,19 @@ const wired = WIRED ? createWired({
   onReady: (on) => { $('vidMsg').hidden = on; },
   onShown: (f) => { video.count(); video.noteShown(f, performance.now()); },
 }) : null;
-if (WIRED) $('vidMsg').textContent = 'در حال آماده کردن بازی…';
 const net = connect({
   role: 'tv',
   // The host knows a wired screen by this prefix and sends it game states instead of video
   id: (WIRED ? 'wired-' : 'tv-') + Math.random().toString(36).slice(2, 8),
   onStatus: (s) => {
-    if (s === 'closed') { wired?.hostGone(); clock.stop(); show('nohost', 'اتصال قطع شد، دوباره وصل می‌شم…'); }
+    if (s === 'closed') { wired?.hostGone(); clock.stop(); show('nohost', text('Reconnecting…', 'در حال اتصال دوباره…')); }
     else clock.start();
   },
   onMessage: (m) => {
-    if (m.t === 'welcome') { clock.start(); reportSound(); if (!m.hasHost) show('nohost', 'اپ میزبان روی گوشی باز نیست.'); }
-    else if (m.t === 'hostgone') { wired?.hostGone(); clock.start(); video.presses.clear(); show('nohost', 'میزبان قطع شد. اپ رو روی گوشی باز نگه دار.'); }
+    if (m.t === 'welcome') { clock.start(); reportSound(); if (!m.hasHost) show('nohost', text('Open Consolak on the host phone.', 'اپ میزبان روی گوشی باز نیست.')); }
+    else if (m.t === 'hostgone') { wired?.hostGone(); clock.start(); video.presses.clear(); show('nohost', text('Host disconnected. Keep Consolak open on the phone.', 'میزبان قطع شد. اپ رو روی گوشی باز نگه دار.')); }
     else if (m.t === 'sync') clock.onSync(m);
+    else if (m.t === 'cue') menuAudio.play(m.id);
     else if (m.t === 'snap') wired?.onSnap(m);
     else if (m.t === 'state') { onState(m); wired?.onState(m); }
     else if (m.t === 'vf') { video.onFrame(m); if (!videoOn && screen === 'game') setVideoOn(true); }
@@ -110,6 +113,8 @@ function show(id, msg) {
 let lastMenu = '';
 function onState(m) {
   state = m;
+  menuAudio.enable(m.tv && !m.phoneAudio && !['setup','loading','game','paused'].includes(m.screen)
+    && (WIRED ? m.cableSound : !m.offline && !soundBlocked));
   document.documentElement.lang = m.lang || 'fa';
   document.documentElement.dir = m.lang === 'en' ? 'ltr' : 'rtl';
   $('soundGate').hidden = !soundBlocked || !m.tv || !m.phoneAudio;
@@ -223,7 +228,7 @@ function toggleFullscreen() {
 
 function updateFsButton() {
   const on = !!fsElement();
-  $('fsLabel').textContent = on ? 'خروج از تمام‌صفحه' : 'تمام‌صفحه';
+  $('fsLabel').textContent = on ? text('Exit fullscreen', 'خروج از تمام‌صفحه') : text('Fullscreen', 'تمام‌صفحه');
   $('fsIcon').setAttribute('d', on ? ICON_EXIT : ICON_ENTER);
   wakeFsButton();
 }

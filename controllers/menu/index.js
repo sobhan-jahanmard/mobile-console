@@ -4,7 +4,7 @@ import { haptic, icon, ICONS, listeners, tap } from '../kit.js';
 import { title, label, tr } from '/shared/labels.js';
 import { layout, players } from '/shared/menu-view.js';
 import { qrSvg } from '/shared/qr.js';
-import { drawCross } from './cross.js';
+import { drawCross, mountCross } from './cross.js';
 
 const KEYS = {
   ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
@@ -17,8 +17,7 @@ export function mount(root, { host = false, navigate, rename, toggleStats }) {
   root.innerHTML = `
     <div id="view" hidden></div>
     <div id="nav" dir="ltr">
-      <div class="cross">${drawCross()}${['up', 'right', 'down', 'left'].map(dir =>
-        `<button class="${dir}" aria-label="${dir}" data-key="${dir}"></button>`).join('')}</div>
+      <div class="cross">${drawCross()}</div>
       <button class="round a" data-key="ok"><span class="cap"><b>A</b><span id="action">تأیید</span></span></button>
       <button class="round b" data-key="back"><span class="cap"><b>B</b><span>بازگشت</span></span></button>
     </div>
@@ -49,10 +48,8 @@ export function mount(root, { host = false, navigate, rename, toggleStats }) {
     navigate(key);
   }
   const cross = root.querySelector('.cross');
-  root.querySelectorAll('[data-key]').forEach(el => tap(el, () => send(el.dataset.key), el.parentNode === cross
-    // صلیب یک‌تکه‌ست: به همون سمتی که زده می‌شه کج می‌شه
-    ? on => { if (on) cross.dataset.down = el.dataset.key; else delete cross.dataset.down; }
-    : undefined));
+  mountCross(cross, send);
+  root.querySelectorAll('.round').forEach(el => tap(el, () => send(el.dataset.key)));
   on(window, 'keydown', e => {
     if (!$('edit').hidden) {
       if (e.code === 'Escape') closeEdit();
@@ -144,6 +141,8 @@ export function mount(root, { host = false, navigate, rename, toggleStats }) {
     $('title').textContent = watching ? label(s, 'spectator') : title(s);
     $('note').textContent = watching ? t('Watch this round on TV', 'این دور را روی تلویزیون ببین') : '';
     $('identity').ariaLabel = t('Rename', 'تغییر نام');
+    $('fs').ariaLabel = t('Fullscreen', 'تمام‌صفحه');
+    $('statsBtn').ariaLabel = t('Show FPS and latency', 'نمایش نرخ فریم و تأخیر');
     $('save').textContent = t('Save', 'ذخیره');
     $('cancel').textContent = t('Cancel', 'انصراف');
     root.querySelector('label').textContent = t('Player name', 'نام بازیکن');

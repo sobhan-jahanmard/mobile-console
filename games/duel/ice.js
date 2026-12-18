@@ -255,7 +255,7 @@ export function createIce(B, scene, opts = {}) {
   const dartMat = material('iceDart', { tile: 2.2, alpha: 0.7, glow: 0.55 });
   const halos = radialTexture(B, scene, 'iceHalo', 64, [[0, [190, 232, 255, 0.85]], [0.22, [110, 190, 255, 0.4]], [1, [40, 110, 220, 0]]], true);
   const dart0 = mesh('iceDart', dartShape, dartMat);
-  const darts = Array.from({ length: 4 }, (_, i) => {
+  const darts = Array.from({ length: 12 }, (_, i) => {
     const m = i ? dart0.clone('iceDart' + i) : dart0; m.alwaysSelectAsActiveMesh = true; m.setEnabled(false);
     const h = B.MeshBuilder.CreatePlane('iceHalo', { size: 1 }, scene), hm = new B.StandardMaterial('iceHalo' + i, scene);
     hm.emissiveTexture = halos; hm.opacityTexture = halos; hm.disableLighting = true; hm.fogEnabled = false; hm.alphaMode = B.Engine.ALPHA_ADD; hm.backFaceCulling = false; hm.disableDepthWrite = true;
@@ -267,7 +267,8 @@ export function createIce(B, scene, opts = {}) {
   let dartN = 0;
   // k: بزرگی (هنگام جمع شدن سرما بین دست‌ها از صفر بزرگ می‌شه) · pale: نور دورش
   function dart(x, y, z, dir, k, turn, light) {
-    const d = darts[dartN++]; if (!d || k < 0.02) return;
+    if (k < .02 || dartN >= darts.length) return;
+    const d = darts[dartN++];
     d.m.setEnabled(true); d.m.position.set(x, y, z); d.m.rotation.set(turn, dir < 0 ? Math.PI : 0, 0); d.m.scaling.setAll(k);
     d.halo.setEnabled(true); d.halo.position.set(x, y, z + 0.05); d.halo.scaling.setAll(light * (1 + 0.08 * Math.sin(time * 31))); d.hm.alpha = Math.min(1, light);
     opts.lamp && opts.lamp(1, x, y + 0.05, z - 0.35, 5 * light * k, true);

@@ -152,8 +152,13 @@ export function navigate(s, p, key) {
       if (back) return go('settings');
       if (ok && (p.local || p.pad)) { s.lang = s.cursor ? 'fa' : 'en'; go('settings'); return 'language'; }
       break;
-    case 'guide': case 'gamepads': case 'invite':
-      if (ok || back) go({ guide: 'hub', gamepads: 'settings', invite: 'catalog' }[s.screen]);
+    case 'guide':
+      move(3);
+      if (back || ok && s.cursor === 2) go('hub');
+      else if (ok) s.cursor++;
+      break;
+    case 'gamepads': case 'invite':
+      if (ok || back) go(s.screen === 'gamepads' ? 'settings' : 'catalog');
       break;
     case 'sides': {
       if (back) {

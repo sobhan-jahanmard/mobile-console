@@ -3,11 +3,8 @@
 #console.phones .c-menu[data-screen=paused] { background:#05070ca6; }
 #console.phones .c-menu[data-screen=results] { background:#05070ce6; }
 .phones .c-menu .cross { width:calc(var(--u)*156); height:calc(var(--u)*156); left:calc(var(--edge) + var(--u)*8); top:calc(50% + var(--u)*92); perspective:none; }
-.phones .c-menu .cross .cap, .phones .c-menu .cross[data-down] .cap { transform:none; }
-.phones .c-menu .cross .well, .phones .c-menu .cross .cap > path:not(.arrow), .phones .c-menu .cross .cap > circle { display:none; }
-.phones .c-menu .cross .ring { display:inline; fill:#03244155; stroke:var(--line); stroke-width:3; }
 .phones .c-menu .round, .phones .c-menu.with-help .round { background:none; box-shadow:none; }
-.phones .c-menu .round .cap, .phones .c-menu .round.pressed .cap { inset:0; transform:none; background:#03244155; border:1.5px solid var(--line); box-shadow:none; text-shadow:0 0 4px #000,0 0 2px #000; }
+.phones .c-menu .round .cap, .phones .c-menu .round.pressed .cap { inset:0; transform:none; background:linear-gradient(145deg,#b5efff35,#03244155); border:1.5px solid var(--line); box-shadow:inset 0 1px 1px #fff6; backdrop-filter:blur(7px); -webkit-backdrop-filter:blur(7px); text-shadow:0 0 4px #000,0 0 2px #000; }
 .phones .c-menu .round.pressed .cap { border-color:#fff; background:#ffffff38; }
 .phones .c-menu .a, .phones .c-menu.with-help .a { --d:96; right:calc(var(--edge) + var(--u)*14); top:calc(50% + var(--u)*52); }
 .phones .c-menu .a .cap { color:#eaf0dd; font-size:calc(var(--u)*14); }

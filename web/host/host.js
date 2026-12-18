@@ -5,6 +5,7 @@ import { changeScreen, dropPlayer, inMatch, navigate, resetPlayer, roster, scree
 import { createSetup } from './setup.js';
 import { viewKey, viewOptions, tr } from '../shared/labels.js';
 import { inventory, download, discard } from '/games/duel/packs.js';
+import { createMenuAudio } from '../shared/menu-audio.js';
 import { createGamepads, gameButtons, rumble, watchGamepads } from './gamepads.js';
 import { createSender, drawFrameCode, RESOLUTIONS } from '/shared/rtc.js';
 
@@ -45,6 +46,18 @@ const net = connect({
   },
 });
 const to = (target, msg) => net.send({ t: 'to', to: target, msg });
+const menuAudio = createMenuAudio();
+const menuActive = () => !['loading', 'game', 'paused'].includes(S.screen);
+function cue(id) {
+  if (phoneOutput() || S.screen === 'setup') menuAudio.play(id);
+  else to('tv', { t: 'cue', id });
+}
+window.addEventListener('pointerdown', e => {
+  if (S.screen === 'setup') {
+    menuAudio.enable(true);
+    cue(e.target.closest('[data-option="10"]') ? 'back' : 'ok');
+  }
+}, true);
 
 // ---------- استریم ویدیو (WebRTC) ----------
 // هر بازی بوم (canvas) خودش رو داره (2D یا WebGL). تصویر همون بوم با captureStream استریم می‌شه
@@ -462,6 +475,7 @@ function onJoin({ id, role, name, deviceId }) {
       return;
     }
   }
+  p.customName = !!name;
   if (p.connId && p.connId !== id) {
     to(p.connId, { t: 'ui', screen: 'replaced', lang: S.lang });
     delete inputs[p.key];
@@ -469,6 +483,7 @@ function onJoin({ id, role, name, deviceId }) {
   Object.assign(p, { connected: true, connId: id, rtt: null });
   if (name) p.name = String(name).slice(0, 12);
   refresh();
+  cue('join');
   if (handheld()) syncPicture();
 }
 
@@ -587,6 +602,7 @@ function onFrom(connId, msg) {
     p.rtt = Math.round(performance.now() - msg.ts);
   } else if (msg.t === 'name' && msg.name && !inMatch(S)) {
     p.name = String(msg.name).trim().slice(0, 12) || p.name;
+    p.customName = true;
     refresh();
   }
 }
@@ -623,6 +639,7 @@ function refresh() {
   setup.update();
   if (S.phase !== lastPhase) {
     lastPhase = S.phase;
+    for (const p of S.players) p.charged = false;
     for (const k of Object.keys(inputs)) delete inputs[k];
     for (const k of Object.keys(lastButtons)) delete lastButtons[k];
     pressQueue.length = wiredPresses.length = 0;
@@ -630,6 +647,7 @@ function refresh() {
     gamepads.screenChanged();
   }
   syncPhoneAudio();
+  menuAudio.enable(menuActive() && (phoneOutput() || S.screen === 'setup') && !document.hidden);
   const ui = state();
   for (const p of S.players) {
     if (p.local) controller.update({ ...ui, number: p.number });
@@ -641,6 +659,9 @@ function refresh() {
 function saveLanguage() {
   localStorage.setItem('mc.lang', S.lang);
   if (!localStorage.getItem('mc.hostName')) me.name = tr(S, 'Host', 'میزبان');
+  for (const p of S.players) if (!p.local && !p.customName) {
+    p.name = (p.pad ? tr(S, 'Gamepad', 'دسته') : tr(S, 'Player', 'بازیکن')) + ' ' + p.number.toLocaleString(S.lang);
+  }
 }
 
 let task;
@@ -675,10 +696,13 @@ async function transfer(effect) {
 
 function command(p, key) {
   if (S.screen === 'setup') {
-    if ((p.local || p.pad) && S.games.length) setup.navigate(key);
+    if ((p.local || p.pad) && S.games.length) { setup.navigate(key); cue(key === 'ok' ? 'ok' : 'move'); }
     return;
   }
+  const before = S.screen;
   const effect = navigate(S, p, key);
+  if (menuActive() || S.screen === 'loading') cue(S.notice ? 'error' : key === 'back' ? 'back' :
+    before !== S.screen ? 'open' : key === 'ok' ? 'ok' : 'move');
   if (effect === 'language') saveLanguage();
   if (['download', 'pause', 'close', 'cancel'].includes(effect)) transfer(effect);
   if (effect === 'stop') { stopLoop(); sim = null; for (const a of matchAudio()) a.stopMusic(0); }
@@ -744,6 +768,15 @@ async function startGame() {
     // فقط وقتی وضعیت عوض شده فریم جدید بساز و بفرست
     if (stepped) {
       const snap = sim.snapshot();
+      for (const f of snap.p) {
+        const p = S.players.find(p => p.key === f.id);
+        const on = snap.ph === 'fight' && f.m >= 200;
+        if (!p || p.charged === on) continue;
+        p.charged = on;
+        if (p.local) controller.finisher(on);
+        else if (p.connId) to(p.connId, { t: 'finisher', phase: S.phase, on });
+        else if (p.pad && on) rumble(gamepads.idOf(p), [[0, 65, .65, .7], [145, 85, .8, .7]]);
+      }
       lastSnap = snap;
       sendWired(snap, all);
       if (phoneAudio && phoneAudioNew) { phoneAudioNew = false; phoneAudio.join(snap); }
@@ -831,6 +864,7 @@ const controller = createController({
     refresh();
   },
 });
+document.addEventListener('visibilitychange', () => menuAudio.enable(!document.hidden && menuActive() && (phoneOutput() || S.screen === 'setup')));
 refresh();
 watchGamepads(list => gamepads.update(list));
 window.__hostReady = true;
