@@ -134,7 +134,11 @@ function content(s) {
     case 'characters': return fighters(s);
     case 'arenas': return arenas(s);
     case 'loading': return `<div class="arenaSplash">${art(s.arena)}</div><h1>${named(s, g.arenas.find(a => a.id === s.arena))}</h1><p>${title(s)}</p>`;
-    case 'paused': return heading + (seats(s).some(p => !p?.connected) ? `<p>${t('Reconnect the missing controller to resume.', 'برای ادامه، دسته قطع‌شده را وصل کنید.')}</p>` : '') + choices(s);
+    case 'paused': {
+      const middle = heading + (seats(s).some(p => !p?.connected) ? `<p>${t('Reconnect the missing controller to resume.', 'برای ادامه، دسته قطع‌شده را وصل کنید.')}</p>` : '') + choices(s);
+      const pair = seats(s), order = s.flip ? [1, 0] : [0, 1];
+      return `<div class="pauseGuide">${pauseMoves(s, pair[order[0]], false)}<div class="pauseMid">${middle}</div>${pauseMoves(s, pair[order[1]], true)}</div>`;
+    }
     case 'results': {
       const w = s.results.winner, p = s.players.find(p => p.number === w?.number);
       const ch = p && g.characters[p.character];
@@ -144,6 +148,19 @@ function content(s) {
     }
     default: return heading + choices(s);
   }
+}
+
+// The move list of the fighter on one side of the picture while paused. The one on the right faces left, so its
+// arrows are turned around: they show the way to push the stick right now.
+export const facing = (text, right) => right ? text.replace(/[←→]/g, c => c === '←' ? '→' : '←') : text;
+function pauseMoves(s, p, right) {
+  const c = p && s.game.characters[p.character];
+  if (!c) return '<div class="side"></div>';
+  const tag = p.cpu ? 'CPU' : 'P' + p.number;
+  const col = part => '<dl>' + part.map(m => m.g ? `<dt class="g">${m[s.lang] || m.en}</dt>` :
+    `<dt>${m[s.lang] || m.en}</dt><dd dir="ltr">${facing(m.i, right)}</dd>`).join('') + '</dl>';
+  return `<div class="side ${right ? 'right' : 'left'}" style="--c:${p.color}"><h3><b>${tag}</b>${esc(named(s, c))}${p.skin ? ' II' : ''}</h3>
+    <div class="cols">${splitMoves(FIGHTER_MOVES[c.id] || []).map(col).join('')}</div></div>`;
 }
 
 export function layout(s) {

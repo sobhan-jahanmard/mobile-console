@@ -622,6 +622,8 @@ function state() {
     screen, cursor, phase, results, notice, res, gfx, stats, tv: S.tv, phoneAudio: phoneOutput(), cableSound: cableSound(),
     lang: S.lang, packs: S.packs, transfer: S.transfer, arena: S.arena, category: S.category, recent: S.recent,
     offline: S.mode?.[1] === 2,
+    // Paused: the seat on the right stands on the left of the picture right now. The TV puts each move list on its side.
+    flip: S.screen === 'paused' && !!lastSnap && lastSnap.p[0].x > lastSnap.p[1].x,
     joinUrl: address() && (S.info.platform === 'dev' || S.info.ip !== '127.0.0.1') ? 'http://' + address() + '/' : '',
     game: S.game || S.games[index], count: S.games.length,
     players: S.players.filter(p => S.mode?.[1] !== 2 || p.local || p.pad).concat(S.cpu || []).map(p => ({
