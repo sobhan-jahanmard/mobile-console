@@ -91,10 +91,12 @@ export function mount(root, { host = false, navigate, rename, toggleStats }) {
   const doc = document.documentElement;
   const fullscreen = () => document.fullscreenElement || document.webkitFullscreenElement;
   const updateFs = () => { $('fs').innerHTML = icon(fullscreen() ? ICONS.shrink : ICONS.expand); };
-  // Safari on iPhone has no fullscreen for pages. A page opened from the home screen runs without Safari's bars
-  // (apple-mobile-web-app-capable in /c/index.html), so there the button explains that instead.
-  const native = !!(doc.requestFullscreen || doc.webkitRequestFullscreen);
+  // No browser on iPhone can show a page full screen: Apple makes them all use Safari's engine, which allows it only for
+  // videos (some even have the method, which then does nothing). A page opened from the home screen runs without any
+  // browser bars (manifest.json and apple-mobile-web-app-capable in /c/index.html), so there the button explains that.
   const iphone = /iPhone|iPod/.test(navigator.userAgent);
+  const native = !iphone && !!(doc.requestFullscreen || doc.webkitRequestFullscreen) &&
+    (document.fullscreenEnabled ?? document.webkitFullscreenEnabled ?? true);
   const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
   $('fs').hidden = !!window.AndroidBridge || standalone || !(native || iphone && !host);
   tap($('homeOk'), () => { $('homeTip').hidden = true; });
@@ -108,6 +110,15 @@ export function mount(root, { host = false, navigate, rename, toggleStats }) {
       }
     } catch { /* Some browsers disallow orientation lock. */ }
   });
+  // Where the Share button is: Safari's bottom bar, Chrome's address bar, or the menu in other browsers
+  function homeSteps(t) {
+    const ua = navigator.userAgent, share = '<b>' + t('Share', 'اشتراک‌گذاری') + '</b> <span dir="ltr">⬆︎</span>';
+    const where = /CriOS/.test(ua) ? t(`tap ${share} at the right of the address bar`, `در Chrome دکمه‌ی ${share} کنار نوار آدرس را بزنید`)
+      : /FxiOS|EdgiOS|OPiOS/.test(ua) ? t(`open the browser menu and tap ${share}`, `منوی مرورگر را باز کنید و ${share} را بزنید`)
+      : t(`tap ${share} in Safari's bottom bar`, `در Safari دکمه‌ی ${share} پایین صفحه را بزنید`);
+    return t(`iPhone does not let any browser show a page full screen. To play without the browser bars, ${where}, choose <b>Add to Home Screen</b>, then open Consolak from the home screen.`,
+      `آیفون به هیچ مرورگری اجازه‌ی تمام‌صفحه نمی‌دهد. برای بازی بدون نوارهای مرورگر، ${where}، <b>افزودن به صفحه اصلی</b> (Add to Home Screen) را انتخاب کنید و کنسولک را از صفحه اصلی باز کنید.`);
+  }
   for (const type of ['fullscreenchange', 'webkitfullscreenchange']) on(document, type, updateFs);
   updateFs();
 
@@ -154,8 +165,7 @@ export function mount(root, { host = false, navigate, rename, toggleStats }) {
     $('statsBtn').ariaLabel = t('Show FPS and latency', 'نمایش نرخ فریم و تأخیر');
     $('save').textContent = t('Save', 'ذخیره');
     $('cancel').textContent = t('Cancel', 'انصراف');
-    $('homeText').innerHTML = t('Full screen on iPhone: in Safari tap <b>Share</b> <span dir="ltr">⬆︎</span>, choose <b>Add to Home Screen</b>, then open Consolak from the home screen.',
-      'تمام‌صفحه روی آیفون: در Safari دکمه‌ی <b>اشتراک‌گذاری</b> <span dir="ltr">⬆︎</span> را بزنید، <b>افزودن به صفحه اصلی</b> را انتخاب کنید و کنسولک را از صفحه اصلی باز کنید.');
+    $('homeText').innerHTML = homeSteps(t);
     $('homeOk').textContent = t('OK', 'باشه');
     root.querySelector('label').textContent = t('Player name', 'نام بازیکن');
   }

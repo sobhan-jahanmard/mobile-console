@@ -1,0 +1,11 @@
+{
+  "name": "Consolak",
+  "short_name": "Consolak",
+  "start_url": "/",
+  "scope": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0e1020",
+  "theme_color": "#0e1020",
+  "icons": [{ "src": "/shared/touch-icon.png", "sizes": "180x180", "type": "image/png" }]
+}
