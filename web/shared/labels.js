@@ -1,6 +1,19 @@
 export const tr = (s, en, fa) => s.lang === 'en' ? en : fa;
 export const named = (s, item) => tr(s, item.nameEn, item.name);
 export const installed = (s, item) => !item.pack || s.packs[item.pack]?.installed;
+const present = pack => pack?.present ?? pack?.installed;
+export function gameDownloads(s, game) {
+  return [
+    ...(!s.packs[game.id]?.installed ? [game.id] : []),
+    ...(game.basePacks || []).filter(id => !present(s.packs[id])),
+  ];
+}
+export function transferSize(s, ids) {
+  return ids.reduce((size, id) => {
+    const pack = s.packs[id];
+    return { total: size.total + pack.total, done: size.done + pack.done };
+  }, { total: 0, done: 0 });
+}
 export const catalogItems = ['home', 'library', 'recent', 'installed', 'downloads', 'settings'];
 const labels = {
   home: ['Home', 'خانه'], library: ['Games', 'بازی‌ها'], recent: ['Recently played', 'بازی‌های اخیر'],
@@ -15,6 +28,8 @@ const labels = {
   resume: ['Resume', 'ادامه'], rematch: ['Rematch', 'بازی دوباره'], repick: ['Rematch with new fighters', 'بازی دوباره با مبارزان جدید'],
   pause: ['Pause', 'توقف'], cancel: ['Cancel download', 'لغو دانلود'], retry: ['Retry', 'تلاش دوباره'],
   download: ['Download', 'دانلود'], progress: ['Downloading', 'در حال دانلود'], failed: ['Download failed', 'دانلود ناموفق بود'],
+  update: ['Update', 'به‌روزرسانی'], required: ['Update required', 'به‌روزرسانی لازم است'],
+  checking: ['Checking for updates…', 'در حال بررسی به‌روزرسانی…'],
   transfer: ['Downloads', 'دانلودها'], full: ['Two players only. Both sides are taken.', 'فقط دو بازیکن؛ هر دو سمت پر است.'],
   taken: ['That side is taken. Choose the other side.', 'این سمت پر است. سمت دیگر را انتخاب کنید.'],
   choose: ['Choose a side first.', 'اول یک سمت انتخاب کنید.'], error: ['Could not load. Try again.', 'بارگذاری ناموفق بود. دوباره امتحان کنید.'],
@@ -33,7 +48,7 @@ export function menuItems(s) {
   const keys = {
     catalog: catalogItems, settings, hub: ['multiplayer', 'solo', 'practice', 'guide'],
     paused: ['resume', 'home'], results: ['rematch', 'repick', 'home'],
-    transfer: s.transfer?.status === 'confirm' ? ['yes', 'no'] :
+    transfer: s.transfer?.status === 'confirm' ? (s.transfer.update ? ['update', 'back'] : ['yes', 'no']) :
       [{ progress: 'pause', failed: 'retry', paused: 'resume' }[s.transfer?.status], 'cancel'],
   }[s.screen];
   if (s.screen === 'language') return ['English', 'فارسی'];
@@ -41,9 +56,12 @@ export function menuItems(s) {
 }
 
 export function viewOptions(s) {
-  return { arena: s.arena || 'temple', shadow: !!s.packs?.shadow?.installed, lang: s.lang, gfx: s.gfx || 'auto' };
+  const arena = s.arena || 'temple';
+  const shadow = present(s.packs.shadow);
+  const content = [s.game.id, 'ember', 'frost', 'shadow', arena].map(id => s.packs[id]?.version || 0).join('-');
+  return { arena, shadow: !!shadow, lang: s.lang, gfx: s.gfx || 'auto', content };
 }
 export function viewKey(s) {
-  const { arena, shadow, lang, gfx } = viewOptions(s);
-  return `${s.game.id}.${s.res}.${arena}.${+shadow}.${lang}.${gfx}`;
+  const { arena, shadow, lang, gfx, content } = viewOptions(s);
+  return `${s.game.id}.${s.res}.${arena}.${+shadow}.${lang}.${gfx}.${content}`;
 }

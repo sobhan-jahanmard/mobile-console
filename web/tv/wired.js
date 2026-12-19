@@ -33,8 +33,8 @@ export function createWired({ canvasBox, send, onReady, onShown }) {
     try { audio = game.createAudio({ monitor: true }); audioNew = true; } catch (e) { console.warn('audio', e); }
   }
   async function build(key) {
-    const [id, res, arena, shadow, lang, gfx] = key.split('.');
-    const options = { arena, shadow: shadow === '1', lang, gfx };
+    const [id, res, arena, shadow, lang, gfx, content] = key.split('.');
+    const options = { arena, shadow: shadow === '1', lang, gfx, content };
     const { w, h } = RESOLUTIONS[res];
     const mod = await import(`/games/${id}/view.js`);
     if (mod.preload) await mod.preload(options);

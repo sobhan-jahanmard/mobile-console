@@ -1,4 +1,4 @@
-import { catalogItems, installed, menuItems, settings } from '../shared/labels.js';
+import { catalogItems, gameDownloads, installed, menuItems, settings } from '../shared/labels.js';
 
 export const roster = s => [0, 1].map(side => side === 1 && s.cpu ? s.cpu : s.players.find(p => p.side === side));
 export const inMatch = s => ['game', 'paused'].includes(s.screen);
@@ -12,7 +12,7 @@ export function changeScreen(s, screen) {
   s.cursor = 0;
   s.notice = '';
   s.category = -1;
-  if (screen !== 'results') s.results = null;
+  if (screen !== 'results' && screen !== 'transfer') s.results = null;
   if (['catalog', 'sides', 'setup', 'hub'].includes(screen)) {
     s.cpu = null;
     s.practice = false;
@@ -24,7 +24,7 @@ export function changeScreen(s, screen) {
     for (const p of s.players) { p.locked = false; p.skin = 0; }
     if (s.cpu) {
       const available = s.game.characters.map((_, i) => i).filter(i => installed(s, s.game.characters[i]));
-      s.cpu.character = available[Math.floor(Math.random() * available.length)];
+      s.cpu.character = available[Math.floor(Math.random() * available.length)] ?? 0;
       s.cpu.locked = true;
     }
   }
@@ -49,6 +49,7 @@ export function dropPlayer(s, p) {
     s.players.forEach(resetPlayer);
     s.transfer.from = fallback;
     s.transfer.cursor = 0;
+    s.transfer.continue = false;
   } else if (['characters', 'arenas', 'loading'].includes(s.screen)) changeScreen(s, fallback);
   else if (s.screen === 'sides') resetPlayer(p);
 }
@@ -73,13 +74,18 @@ export function navigate(s, p, key) {
   const seated = p.side !== null;
   const game = s.games[s.index];
   const move = size => { if (delta) s.cursor = wrap(s.cursor + delta, size); };
-  function get(id) {
+  function get(id, ids = [id], continueAfter = false) {
     if (!p.local && !p.pad && !seated) { s.notice = 'hostOnly'; return; }
-    const confirm = s.screen === 'characters' || s.screen === 'arenas';
-    s.transfer = { id, from: s.screen, cursor: s.cursor, requester: p.number, status: confirm ? 'confirm' : 'progress' };
+    const update = ids.some(pack => s.packs[pack].update);
+    const confirm = update || ['characters', 'arenas', 'results'].includes(s.screen);
+    s.transfer = { id, ids, update, continue: update || continueAfter, from: s.screen,
+      cursor: s.cursor, requester: p.number, status: confirm ? 'confirm' : 'progress' };
     go('transfer');
     if (!confirm) return 'download';
   }
+  const gamePacks = () => gameDownloads(s, game);
+  const fighterUpdate = () => roster(s).filter(Boolean).map(player => game.characters[player.character])
+    .find(item => !installed(s, item));
   s.notice = '';
   switch (s.screen) {
     case 'catalog': {
@@ -107,14 +113,15 @@ export function navigate(s, p, key) {
     case 'library': case 'installed': case 'recent':
       if (back) return go('catalog');
       if (delta) s.index = wrap(s.index + delta, s.games.length);
-      if (ok && (s.screen !== 'recent' || s.recent === game.id) && (s.screen !== 'installed' || s.packs[game.id].installed)) {
-        if (!s.packs[game.id].installed) return get(game.id);
+      if (ok && (s.screen !== 'recent' || s.recent === game.id) &&
+          (s.screen !== 'installed' || s.packs[game.id].installed || s.packs[game.id].present)) {
+        if (gamePacks().length) return get(game.id, gamePacks(), true);
         go('hub');
       }
       break;
     case 'downloads': {
       if (back) return go('catalog');
-      if (ok && !s.packs[game.id].installed) return get(game.id);
+      if (ok && gamePacks().length) return get(game.id, gamePacks(), true);
       if (ok) go('hub');
       break;
     }
@@ -129,6 +136,7 @@ export function navigate(s, p, key) {
       move(menuItems(s).length);
       if (back) return go('library');
       if (ok && s.cursor === 3) return go('guide');
+      if (ok && gamePacks().length) return get(game.id, gamePacks(), true);
       // تک‌نفره و تمرین: نفر دوم کامپیوتره؛ در تمرین هیچ کاری نمی‌کنه و جان‌ها تموم نمی‌شن
       if (ok && (s.cursor === 1 || s.cursor === 2)) {
         const practice = s.cursor === 2;
@@ -205,6 +213,11 @@ export function navigate(s, p, key) {
         const item = list[p[field]];
         if (!installed(s, item)) return get(item.pack);
         const other = roster(s)[1 - p.side];
+        if (!fighter && (s.cpu || other.ready)) {
+          if (gamePacks().length) return get(game.id, gamePacks(), true);
+          const outdated = fighterUpdate() || (!s.cpu && !installed(s, list[other.vote]) ? list[other.vote] : null);
+          if (outdated) return get(outdated.pack, [outdated.pack], true);
+        }
         if (fighter) p.skin = +(other.locked && other.character === p.character);
         p[lock] = true;
         if (!s.cpu && !other[lock]) break;
@@ -232,7 +245,14 @@ export function navigate(s, p, key) {
       if (back || ok && s.cursor === 2) go('catalog');
       else if (ok && !roster(s).every(x => x?.connected)) go(s.cpu ? 'hub' : 'sides');
       else if (ok && s.cursor === 1) go('characters');
-      else if (ok) { go('loading'); return 'start'; }
+      else if (ok) {
+        if (gamePacks().length) return get(game.id, gamePacks(), true);
+        const arena = game.arenas.find(item => item.id === s.arena);
+        const outdated = fighterUpdate() || (!installed(s, arena) ? arena : null);
+        if (outdated) return get(outdated.pack, [outdated.pack], true);
+        go('loading');
+        return 'start';
+      }
       break;
   }
 }

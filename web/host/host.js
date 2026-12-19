@@ -4,7 +4,7 @@ import { createController } from '/controllers/index.js';
 import { changeScreen, dropPlayer, inMatch, navigate, resetPlayer, roster, screensChanged, returnFromTransfer } from './menu.js';
 import { createSetup } from './setup.js';
 import { GRAPHICS, viewKey, viewOptions, tr } from '../shared/labels.js';
-import { inventory, download, discard } from '/games/duel/packs.js';
+import { checkForUpdates, needsUpdateCheck, inventory, download, discard } from '/games/duel/packs.js';
 import { createMenuAudio } from '../shared/menu-audio.js';
 import { createGamepads, gameButtons, rumble, watchGamepads } from './gamepads.js';
 import { createSender, drawFrameCode, RESOLUTIONS } from '/shared/rtc.js';
@@ -255,14 +255,15 @@ let phoneAudio = null, phoneAudioFor = '', phoneAudioNew = false;
 const cableSound = () => window.__cableSound !== false;
 const matchAudio = () => [streamAudio, phoneAudio].filter(Boolean);
 function syncPhoneAudio() {
-  const want = S.game && phoneOutput() ? S.game.id : '';
+  const id = S.game?.id;
+  const want = id && phoneOutput() ? id + '.' + S.packs[id].version : '';
   if (want === phoneAudioFor) return;
   phoneAudioFor = want;
   if (phoneAudio) { phoneAudio.destroy(); phoneAudio = null; }
   // iPhone: play even when the ring/silent switch is on silent
   try { if (navigator.audioSession) navigator.audioSession.type = want ? 'playback' : 'auto'; } catch (e) { /* older iOS */ }
   if (!want) return;
-  import(`/games/${want}/view.js`).then((mod) => {
+  import(`/games/${id}/view.js`).then((mod) => {
     if (phoneAudioFor !== want || phoneAudio || !mod.createAudio) return;
     phoneAudio = mod.createAudio({ monitor: true });
     phoneAudioNew = true;
@@ -671,21 +672,25 @@ async function transfer(effect) {
   const current = task = new AbortController();
   const job = S.transfer;
   if (!job) return;
-  const pack = S.packs[job.id];
   if (effect === 'pause') { job.status = 'paused'; return; }
   if (effect === 'close') { returnFromTransfer(S); return; }
   job.status = 'progress';
   try {
-    if (effect === 'cancel') await discard(job.id);
-    else await download(job.id, S.info.platform === 'dev', current.signal, done => {
-      if (task === current) { pack.done = done; refresh(); }
-    });
+    for (const id of job.ids) {
+      if (task !== current) return;
+      if (effect === 'cancel') await discard(id);
+      else await download(id, S.info.platform === 'dev', current.signal, done => {
+        if (task === current) { S.packs[id].done = done; refresh(); }
+      });
+    }
     if (task !== current) return;
     const fresh = await inventory();
     if (task !== current) return;
     S.packs = fresh;
+    if (effect !== 'cancel' && !job.ids.every(id => fresh[id].installed)) throw new Error('Content version changed');
     returnFromTransfer(S);
-    if (effect !== 'cancel' && S.screen === 'library') changeScreen(S, 'hub');
+    const requester = S.players.find(p => p.connected && p.number === job.requester);
+    if (effect !== 'cancel' && job.continue && requester) command(requester, 'ok', true);
   } catch (error) {
     if (task !== current) return;
     console.error(error);
@@ -695,10 +700,40 @@ async function transfer(effect) {
   refresh();
 }
 
-function command(p, key) {
+const CONTENT_SCREENS = ['library', 'installed', 'recent', 'downloads', 'hub', 'characters', 'arenas', 'results'];
+let updateCheck;
+function command(p, key, checked = false) {
   if (S.screen === 'setup') {
     if ((p.local || p.pad) && S.games.length) { setup.navigate(key); cue(key === 'ok' ? 'ok' : 'move'); }
     return;
+  }
+  if (!checked && CONTENT_SCREENS.includes(S.screen)) {
+    const phase = S.phase;
+    if (updateCheck?.phase === phase && key !== 'back') {
+      if (key === 'ok') updateCheck.players.add(p);
+      return;
+    }
+    if (key === 'ok' && p.connected && needsUpdateCheck()) {
+      const check = updateCheck = { phase, players: new Set([p]) };
+      S.notice = 'checking';
+      refresh();
+      checkForUpdates(S.info.platform === 'dev').then(inventory).then(packs => {
+        if (phase !== S.phase) return;
+        S.packs = packs;
+        S.notice = '';
+        for (const player of check.players) {
+          if (S.phase !== phase) break;
+          if (player.connected) command(player, key, true);
+        }
+        refresh();
+      }).catch(error => {
+        if (phase !== S.phase) return;
+        console.error(error);
+        S.notice = 'error';
+        refresh();
+      }).finally(() => { if (updateCheck === check) updateCheck = null; });
+      return;
+    }
   }
   const before = S.screen;
   const effect = navigate(S, p, key);

@@ -1,11 +1,12 @@
 {
   "name": "consolak",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "private": true,
   "type": "module",
   "scripts": {
     "test": "node --test tests/menu.test.mjs tests/gamepads.test.mjs tests/duel.test.mjs tests/native-parity.test.mjs",
     "test:console": "node tests/console.mjs",
+    "test:content": "node tests/content.mjs",
     "dev": "node scripts/dev-host.mjs",
     "version": "node scripts/version.mjs",
     "sync:ios": "node scripts/sync-ios.mjs",

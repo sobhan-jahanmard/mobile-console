@@ -17,6 +17,7 @@ import { frostKind, loadFrost } from './frost.js';
 import { loadShadow, shadowKind } from './shadow.js';
 
 let loading = null;
+let loadedContent = '';
 let MODELS = null;
 let BODIES = null;  // { azar, frost, shadow } مدل‌ها و حرکت‌ها؛ اگه بار نشدن، مدل قطعه‌ای ساده (fighters.json) جاشون میاد
 let temple = null;
@@ -27,29 +28,32 @@ function loadScript(src) {
     document.head.appendChild(s);
   });
 }
-export async function preload({ arena, shadow } = {}) {
-  await prepareTextures(['duel', ...(arena === 'temple' ? ['temple'] : [])]);
+export async function preload({ arena, shadow, content } = {}) {
+  const key = `${content}:${arena}:${+shadow}`;
+  if (loadedContent !== key) {
+    loading = null;
+    loadedContent = key;
+  }
   if (!loading) loading = (async () => {
-    const models = asset('/games/duel/assets/models/fighters.json').then(r => r.json());
-    const bodies = Promise.all([loadAzar(), loadFrost()]).then(([azar, frost]) => { BODIES = { azar, frost }; });
+    const [models, azar, frost, third] = await Promise.all([
+      asset('/games/duel/assets/models/fighters.json').then(r => r.json()),
+      loadAzar(), loadFrost(), shadow ? loadShadow() : null,
+      prepareTextures(['duel', 'ember', 'frost', ...(shadow ? ['shadow'] : []), ...(arena === 'temple' ? ['temple'] : [])]),
+    ]);
     if (!window.BABYLON) await loadScript('/vendor/babylon.js');
     if (!window.BABYLON.GUI) await loadScript('/vendor/babylon.gui.js');
-    if (!window.BABYLON.SceneLoader.IsPluginForExtensionAvailable('.glb')) {
-      try { await loadScript('/vendor/babylon.gltf2.js'); } catch (e) { console.warn(e); }
-    }
-    MODELS = await models;
-    await bodies;
-    if (!window.BABYLON.SceneLoader.IsPluginForExtensionAvailable('.glb')) {
-      throw new Error('GLB loader missing');
-    }
+    if (!window.BABYLON.SceneLoader.IsPluginForExtensionAvailable('.glb')) await loadScript('/vendor/babylon.gltf2.js');
+    if (!window.BABYLON.SceneLoader.IsPluginForExtensionAvailable('.glb')) throw new Error('GLB loader missing');
+    const ground = arena === 'temple' ? {
+      meta: await (await asset(ARENA_DIR + 'arena.json')).json(),
+      glb: await (await asset(ARENA_DIR + 'arena.glb')).arrayBuffer(),
+    } : null;
+    MODELS = models;
+    BODIES = third ? { azar, frost, shadow: third } : { azar, frost };
+    temple = ground;
   })();
-  await loading.catch(error => { loading = null; throw error; });
-  if (shadow && !BODIES.shadow) BODIES.shadow = await loadShadow();
-  if (arena === 'temple' && !temple) {
-    const meta = await (await asset(ARENA_DIR + 'arena.json')).json();
-    const glb = await (await asset(ARENA_DIR + 'arena.glb')).arrayBuffer();
-    temple = { meta, glb };
-  }
+  const pending = loading;
+  await pending.catch(error => { if (loading === pending) loading = null; throw error; });
 }
 
 const PI = Math.PI;

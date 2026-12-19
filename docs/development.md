@@ -25,6 +25,7 @@ Use Node 20 or later and a Chromium browser with WebGL.
 ```powershell
 npm ci
 npm test
+npm run test:content
 npm run test:console
 npm run dev
 ```
@@ -65,6 +66,15 @@ A gamepad connected to the PC also works on `/host`.
 - First run: turn on Developer Mode, trust the Apple ID under VPN & Device Management, and allow local network access.
 - If the macOS job fails with "job was not acquired", GitHub had no free Mac: rerun it.
 - Without a Mac, debug iOS from the host's on-screen errors, the TV stats overlay and `/api/info` (`"platform":"ios"`).
+
+## Release RIFT content
+
+The app bundles a baseline catalog in `games/duel/packs.json`. Installed apps check the same path on the GitHub branch `consolak-content-v1`. The catalog versions RIFT's shared files, each fighter, and the Fire Temple independently. It points to immutable asset files at a Git commit. Models, textures, animation data and audio can ship this way. Changes to JavaScript, including move rules in `sim.js`, require an app build.
+
+1. Commit the asset changes. Run `node scripts/game-packs.mjs` from the repo root. It advances the catalog and only the pack versions whose files changed.
+2. Verify the catalog and test the affected picks. Commit the generated `packs.json`. To publish, advance `consolak-content-v1` to a commit containing the new catalog. Keep that branch fast-forward and keep asset commits reachable. Existing apps use the published catalog without a new app build.
+
+Only publish asset changes the installed engine can already load. Keep the existing paths and formats for this feed. A client that has seen a required update keeps that requirement offline. A client that has never seen the update can use its installed content offline. On first install RIFT downloads its shared files and both starter fighters, which share clips and effects. Later fighter updates are checked when that fighter is picked, and replace the whole fighter pack. Arena and core updates reuse verified unchanged files.
 
 ## Install on Android
 

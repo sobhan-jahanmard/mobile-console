@@ -1,4 +1,4 @@
-import { installed, label, menuItems, named, title, tr } from './labels.js';
+import { gameDownloads, installed, label, menuItems, named, title, transferSize, tr } from './labels.js';
 import { FIGHTER_MOVES, splitMoves } from '../../controllers/duel/moves.js';
 const GUIDE = ['ember', 'frost', 'shadow'];
 
@@ -15,7 +15,10 @@ const seats = s => [0, 1].map(side => s.players.find(p => p.side === side));
 const tags = (which, ready) => which.map((p, i) => p ? `<b class="tag p${i}">${p.cpu ? 'CPU' : 'P' + (i + 1)}${ready(p) ? ' ✓' : ''}</b>` : '').join('');
 const networkHint = s => tr(s, 'Connect to Wi-Fi or start a hotspot', 'وای‌فای یا هات‌اسپات را روشن کنید');
 const qr = s => s.joinUrl ? `<div class="qr"></div><code dir="ltr">${esc(s.joinUrl)}</code>` : `<p>${networkHint(s)}</p>`;
-const badge = (s, id) => `<em dir="ltr">⇩ ${mb(s.packs[id].total)}</em>`;
+const badge = (s, id) => {
+  const { update, total, done } = s.packs[id];
+  return `<em>${update ? label(s, 'update') : '⇩'} <bdi dir="ltr">${mb(total - done)}</bdi></em>`;
+};
 const cover = s => `<div class="coverTile">${art('temple')}${art('frost')}${art('ember')}<strong>${named(s, s.game)}</strong></div>`;
 
 function home(s) {
@@ -87,23 +90,28 @@ function content(s) {
   const heading = `<h1>${esc(title(s))}</h1>`;
   const g = s.game;
   const packName = id => named(s, [g, ...g.characters, ...g.arenas].find(x => x.id === id));
-  const status = id => {
-    const pack = s.packs[id];
-    return !id || pack.installed ? '✓' : `⇩ ${pack.done ? Math.floor(pack.done * 100 / pack.total) + '% · ' : ''}${mb(pack.total)}`;
-  };
   switch (s.screen) {
     case 'setup': return '';
     case 'catalog': return home(s);
     case 'library': case 'installed': case 'recent': {
       const pack = s.packs[g.id];
-      if (s.screen === 'installed' && !pack.installed || s.screen === 'recent' && !s.recent) return heading + `<p>${label(s, 'empty')}</p>`;
+      if (s.screen === 'installed' && !pack.installed && !pack.present || s.screen === 'recent' && !s.recent) return heading + `<p>${label(s, 'empty')}</p>`;
+      const ids = gameDownloads(s, g), { total, done } = transferSize(s, ids);
       return `${heading}${cover(s)}
-        ${choices(s, [pack.installed ? label(s, 'play') : `${label(s, pack.done ? 'resume' : 'download')} · ${mb(pack.total)}`])}`;
+        ${choices(s, [ids.length ? `${label(s, pack.update ? 'update' : done ? 'resume' : 'download')} · ${mb(total - done)}` : label(s, 'play')])}`;
     }
-    case 'downloads': return heading + choices(s, [`${named(s, g)}　${status(g.id)}`]);
+    case 'downloads': {
+      const ids = gameDownloads(s, g), { total, done } = transferSize(s, ids);
+      return heading + choices(s, [`${named(s, g)}　${ids.length ? '⇩ ' + mb(total - done) : '✓'}`]);
+    }
     case 'transfer': {
-      const { id, status } = s.transfer, { done, total } = s.packs[id];
+      const { id, ids, status, update } = s.transfer, { done, total } = transferSize(s, ids);
       if (status === 'confirm') {
+        if (update) {
+          const { version, target } = s.packs[id];
+          return `<h1>${label(s, 'required')}</h1><h2>${packName(id)}</h2>
+            <p dir="ltr">${version} → ${target} · ${mb(total - done)}</p>${choices(s)}`;
+        }
         const action = label(s, done ? 'resume' : 'download');
         return `<h1>${t(`${action} ${packName(id)}?`, `${action} ${packName(id)}؟`)}</h1>
           <p dir="ltr">${done ? `${mb(done)} / ` : ''}${mb(total)}</p>${choices(s)}`;

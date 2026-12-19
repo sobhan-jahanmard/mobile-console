@@ -13,7 +13,7 @@ import { menuItems, viewKey, viewOptions } from '../web/shared/labels.js';
 const game = JSON.parse(readFileSync(new URL('../games/duel/manifest.json', import.meta.url)));
 function room() {
   const players = [1, 2, 3].map(number => resetPlayer({ number, connected: true, local: number === 1 }));
-  const packs = Object.fromEntries(['duel','shadow','temple'].map(id => [id, { installed: true }]));
+  const packs = Object.fromEntries(['duel', 'ember', 'frost', 'shadow', 'temple'].map(id => [id, { installed: true }]));
   const s = { phase: 0, index: 0, games: [game], players, packs };
   changeScreen(s, 'catalog');
   return [s, ...players.map(p => (key = 'ok') => navigate(s, p, key))];
@@ -104,6 +104,39 @@ test('guest add-on prompt preserves the other lock and allows pause and retry by
   returnFromTransfer(s);
   b();
   assert.equal(s.screen, 'arenas');
+});
+
+test('a mandatory fighter update blocks selection and leaves the other fighter locked', () => {
+  const [s, a, b] = room();
+  seats(a, b); a();
+  Object.assign(s.packs.ember, { installed: false, present: true, update: true });
+  b();
+  assert.equal(s.screen, 'transfer');
+  assert.deepEqual(s.transfer.ids, ['ember']);
+  assert.equal(s.transfer.update, true);
+  assert.equal(s.transfer.continue, true);
+  returnFromTransfer(s);                   // Back from the update prompt
+  assert.equal(roster(s)[0].locked, true);
+  b();
+  assert.equal(s.screen, 'transfer');      // The old copy cannot be selected
+  s.packs.ember.installed = true;
+  returnFromTransfer(s);
+  b();
+  assert.equal(s.screen, 'arenas');
+});
+
+test('a rematch still gates an arena update and keeps its results if the prompt closes', () => {
+  const [s, a, b] = room();
+  seats(a, b); a(); b(); a(); b();
+  changeScreen(s, 'results');
+  const results = s.results = { scores: [2, 0] };
+  Object.assign(s.packs.temple, { installed: false, present: true, update: true });
+  a();
+  assert.equal(s.screen, 'transfer');
+  assert.equal(s.transfer.id, 'temple');
+  returnFromTransfer(s);
+  assert.equal(s.results, results);
+  assert.equal(s.screen, 'results');
 });
 
 test('single player uses one controller and an installed opponent, with direct arena choice', () => {
