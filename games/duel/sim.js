@@ -25,8 +25,11 @@ const ROUND_TIME = 90;
 const WINS_NEEDED = 2;
 const MAX_ROUNDS = 5;
 const BUFFER = 8;
-const HIST = 24;            // تاریخچه‌ی جهت‌ها برای تشخیص حرکت ویژه (فریم)
+const HIST = 72;            // تاریخچه‌ی جهت‌ها برای تشخیص حرکت ویژه (فریم)
 const MOTION_WIN = 20;      // دسته‌ی لمسی دقیق نیست: پنجره‌ی بلندتر از دسته‌ی واقعی
+// On a touch pad the thumb stays on the last direction while the other hand reaches 1-4. Holding the last direction
+// keeps the motion alive this long, and the earlier parts are counted back from where that hold started.
+const MOTION_HOLD = 40;
 export const METER_MAX = 200;
 const BAR = 100;
 const FINISHER = { s: 12, a: 34, r: 28, ult: 'rush', cost: METER_MAX, inv: [0, 18] };
@@ -640,11 +643,15 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     const seq = name === 'BF' ? [IS.B, IS.F] : name === 'DF' ? [IS.D, IS.F] : name === 'DB' ? [IS.D, IS.B] : name === 'DU' ? [IS.D, IS.U] : null;
     if (!seq) return 0;
     let k = seq.length - 1, i = n - 1;
-    // جزء آخر باید در ۱۰ فریم اخیر باشه
+    // جزء آخر باید در ۱۰ فریم اخیر باشه (یا از اون موقع نگه داشته شده باشه)
     while (i >= 0 && n - 1 - i < 10 && !seq[k](h[i])) i--;
     if (i < 0 || n - 1 - i >= 10) return 0;
+    // اول نگه داشتن جزء آخر: بقیه‌ی جزءها از اونجا به عقب شمرده می‌شن
+    let start = i;
+    while (start > 0 && seq[k](h[start - 1]) && i - start < MOTION_HOLD) start--;
+    if (start > 0 && seq[k](h[start - 1])) return 0;        // too long ago: that was walking, not a motion
     k--;
-    for (i--; i >= 0 && n - 1 - i < MOTION_WIN && k >= 0; i--) if (seq[k](h[i])) k--;
+    for (i = start - 1; i >= 0 && start - 1 - i < MOTION_WIN && k >= 0; i--) if (seq[k](h[i])) k--;
     return k < 0 ? i + 2 : 0;
   }
   // دو بار زدن جلو/عقب: جهت تازه زده شده، قبلش رها شده، قبل‌ترش همون جهت

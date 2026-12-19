@@ -96,6 +96,17 @@ test('ember specials have their new inputs, and they are his own', () => {
   }
 });
 
+// Touch pad: the thumb stays on the stick while the other hand reaches 1-4
+test('a special still comes out while the last direction is held, or just after letting go', () => {
+  for (const hold of [2, 20, 35]) {
+    assert.deepEqual(run(fight(), [[B, 6], [F, hold], [btn(F, BTN.FP), 2], [N, 60]]), ['lash'], 'held ' + hold);
+    assert.deepEqual(run(fight(), [[B, 6], [F, hold], [N, 3], [btn(N, BTN.FP), 2], [N, 60]]), ['lash'], 'let go after ' + hold);
+    assert.deepEqual(run(fight(), [[D, 6], [F, hold], [btn(F, BTN.FP), 2], [N, 60]]), ['pillar'], 'down, held forward ' + hold);
+  }
+  // walking forward for a while is not a motion any more
+  assert.notDeepEqual(run(fight(), [[B, 6], [F, 60], [btn(F, BTN.FP), 2], [N, 60]]), ['lash']);
+});
+
 const LASH = [[N, 6], [B, 4], [N, 1], [F, 2], [btn(F, BTN.FP), 2]];
 test('the chain pulls the opponent in front of the fist', () => {
   const sim = fight();
