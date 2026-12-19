@@ -8,7 +8,7 @@
 import { asset } from './packs.js';
 const DIR = '/games/duel/assets/audio/';
 const VARIANTS = {
-  whoosh_light: 3, whoosh_heavy: 2, hit_light: 3, hit_heavy: 3, block: 2, bodyfall: 2,
+  whoosh_light: 3, whoosh_heavy: 2, hit_light: 5, hit_heavy: 5, block: 2, bodyfall: 2,
 };
 const SINGLE = [
   'land', 'jump', 'throw_grab', 'fire_cast', 'fire_impact', 'fire_whoosh', 'ice_cast', 'ice_shatter',
