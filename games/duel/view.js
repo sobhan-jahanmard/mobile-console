@@ -799,7 +799,9 @@ export function createView(canvas, opts = {}) {
 
   // ---- پله‌های کیفیت (برای GPU گوشی). میزبان وقتی استریم عقب می‌افته اول کیفیت رو کم می‌کنه، بعد نرخ فریم ----
   // 3: کامل (MSAA×4، bloom، بازتاب زمین) · 2: FXAA، بازتاب با تاری کمتر · 1: بدون بازتاب و bloom · 0: بدون پس‌پردازش
-  const QKEY = ARENA ? 'mc.q3.duel' : 'mc.q3.rift';   // نسخه‌ی ۳: کیفیت‌هایی که منطق قبلی بی‌دلیل کم کرده بود برمی‌گردن
+  // نسخه‌ی ۳: کیفیت‌هایی که منطق قبلی بی‌دلیل کم کرده بود برمی‌گردن. A picture made for phones keeps its own level: what
+  // the TV's encoder needed must not lower a game played on the phone, where only a TV or guest report raises it again.
+  const QKEY = (ARENA ? 'mc.q3.duel' : 'mc.q3.rift') + (phones ? '.phone' : '');
   let quality = 3, ppOn = true, cinematic = false;
   function applyQuality(q) {
     quality = q;
@@ -822,9 +824,10 @@ export function createView(canvas, opts = {}) {
       const ipc = scene.imageProcessingConfiguration;
       ipc.toneMappingEnabled = !on; ipc.toneMappingType = B.ImageProcessingConfiguration.TONEMAPPING_ACES;
       ipc.exposure = EXPOSURE; ipc.contrast = CONTRAST;
-      const ip = pp.imageProcessing;
-      ip.colorCurves = curves; ip.colorCurvesEnabled = cinematic;
-      ip.vignetteWeight = cinematic ? 3.2 : 2.4;
+      // The pass keeps these in the scene's configuration. It is null while switched off: the warm-up's step to 0 threw
+      // on it and left the match at level 0.
+      ipc.colorCurves = curves; ipc.colorCurvesEnabled = cinematic;
+      ipc.vignetteWeight = cinematic ? 3.2 : 2.4;
       if (on !== ppOn) {
         ppOn = on;
         // روشن کردن دوباره‌ی جلوه‌ها گاهی خودش pipeline رو وصل می‌کنه

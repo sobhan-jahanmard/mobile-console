@@ -71,7 +71,7 @@ let lastSnap = null, repaints = 0;
 let viewQueue = Promise.resolve();
 let frameNo = 0;
 const senders = new Map(); // connId of a TV, or of a guest's phone when there is no TV -> sender
-const perf = { renderMs: 0, renderMax: 0, ticks: 0, steps: 0, enc: '' };
+const perf = { renderMs: 0, renderMax: 0, ticks: 0, steps: 0, enc: '', raf: 0, backup: 0 };
 
 // ---------- Latency measurement ----------
 // Controllers and TVs sync their clocks to this page (clock.js). Each new button press arrives with
@@ -329,7 +329,8 @@ const cap = {
 };
 const WARMUP_SECS = 6;
 // نسخه‌ی ۲: سطح‌های ذخیره‌شده‌ی قبلی (که هیچ‌وقت برنمی‌گشتن) نادیده گرفته می‌شن
-const capKey = () => `mc.cap2.${S.res}.${streamViewId || ''}`;
+// The phone's own screen has its own level: a limit the TV's encoder needed must not slow a game played on the phone
+const capKey = () => `mc.cap2.${handheld() ? 'phone.' : ''}${S.res}.${streamViewId || ''}`;
 function loadCapLevel() {
   cap.level = Math.min(CAP_LEVELS.length - 1, +localStorage.getItem(capKey()) || 0);
   cap.behind = 0; cap.lagHigh = 0; cap.lastSrc = -1;
@@ -363,13 +364,14 @@ function renderStreamFrame(snap) {
   let live = false;
   for (const snd of senders.values()) if (snd.pc.connectionState === 'connected') live = true;
   if (!live && !handheld()) return;
-  const pat = CAP_LEVELS[cap.level].pat;
+  // Nobody receives the video (a game on this phone alone): every frame is drawn, and none is captured or coded.
+  // The frame cap only protects the encoder, and only a TV or a guest's report can raise it again.
+  const pat = live ? CAP_LEVELS[cap.level].pat : [1];
   if (!pat[cap.tick++ % pat.length]) return;   // این فریم ساخته نمی‌شه (برای GPU گوشی هم سبک‌تره)
-  cap.pushed++;
+  if (live) cap.pushed++;
   const t0 = performance.now();
   streamView.render(snap);
-  drawCode();
-  pushFrame();
+  if (live) { drawCode(); pushFrame(); }
   const t1 = performance.now();
   const dt = t1 - t0;
   perf.renderMs += dt; perf.renderMax = Math.max(perf.renderMax, dt); perf.ticks++;
@@ -424,7 +426,9 @@ setInterval(async () => {
   const msg = { t: 'hoststats', line, fps: perf.ticks, sim: perf.steps, cap: CAP_LEVELS[cap.level].fps, res: S.res, players };
   perf.renderMs = 0; perf.renderMax = 0; perf.ticks = 0; perf.steps = 0; perf.enc = enc;
   if (S.screen === 'game' || S.stats) to('tv', msg);
-  controller.stats(S.screen === 'game' && S.stats ? `${msg.fps} fps · ${avg.toFixed(1)} ms` : '');
+  // raf / timer: how many loop runs the page's frames made and how many the backup timer had to make
+  controller.stats(S.screen === 'game' && S.stats ? `${msg.fps} fps${senders.size ? ' / ' + msg.cap : ''}${q >= 0 ? ' · q' + q : ''} · ${avg.toFixed(1)} ms · raf ${perf.raf}${perf.backup ? ' +' + perf.backup : ''}` : '');
+  perf.raf = 0; perf.backup = 0;
 }, 1000);
 
 function handle(m) {
@@ -837,9 +841,10 @@ async function startGame() {
 function startLoop(tick) {
   let alive = true, lastRun = 0, raf = 0;
   const run = () => { lastRun = performance.now(); tick(); };
-  const onRaf = () => { if (!alive) return; run(); raf = requestAnimationFrame(onRaf); };
+  const onRaf = () => { if (!alive) return; perf.raf++; run(); raf = requestAnimationFrame(onRaf); };
   raf = requestAnimationFrame(onRaf);
-  const backup = setInterval(() => { if (alive && performance.now() - lastRun > 24) run(); }, 8);
+  // perf.backup: runs the page's own frames did not make (they come about every 24-32 ms, so ~34 fps when rAF stalls)
+  const backup = setInterval(() => { if (alive && performance.now() - lastRun > 24) { perf.backup++; run(); } }, 8);
   return { stop() { alive = false; cancelAnimationFrame(raf); clearInterval(backup); } };
 }
 function stopLoop() { if (loopTimer) { loopTimer.stop(); loopTimer = null; } }
