@@ -1065,6 +1065,12 @@ export function createView(canvas, opts = {}) {
   timer.outlineWidth = 8; timer.outlineColor = '#000000';
   timer.verticalAlignment = VT; timer.top = '18px'; timer.height = '110px';
   ui.addControl(timer);
+  // Consolak wordmark under the timer: it is in every picture the TV and the phones show
+  const brand = new G.Image('brand', '/shared/wordmark.webp');
+  brand.width = '219px'; brand.height = '48px'; brand.alpha = 0.85; brand.stretch = G.Image.STRETCH_UNIFORM;
+  brand.verticalAlignment = VT; brand.top = '124px'; brand.isPointerBlocker = false;
+  brand.shadowColor = 'rgba(0,0,0,0.9)'; brand.shadowBlur = 10;
+  ui.addControl(brand);
   const banner = new G.TextBlock();
   banner.color = '#ffd166'; banner.fontSize = 150; banner.fontWeight = 'bold'; banner.fontFamily = FONT;
   banner.outlineWidth = 14; banner.outlineColor = '#2a0a00';
@@ -1105,6 +1111,10 @@ export function createView(canvas, opts = {}) {
       h.shown = {};
     }
     timer.fontSize = phones ? 76 : 84; timer.top = phones ? '8px' : '18px'; timer.height = phones ? '100px' : '110px';
+    // On phones the pad's pause button is under the timer, so the wordmark goes to the bottom middle (above the frame code)
+    brand.verticalAlignment = phones ? G.Control.VERTICAL_ALIGNMENT_BOTTOM : VT;
+    brand.top = phones ? '-84px' : '124px'; brand.width = phones ? '164px' : '219px'; brand.height = phones ? '36px' : '48px';
+    brand.alpha = phones ? 0.6 : 0.85;
     banner.fontSize = phones ? 130 : 150;
   }
   layoutHud();

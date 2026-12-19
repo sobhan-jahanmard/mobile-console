@@ -32,3 +32,4 @@
 .phones .c-menu[data-screen=catalog] .a { --d:81; top:73%; }
 .phones .c-menu[data-screen=catalog] .b { --d:58; top:88%; }
 .phones .c-menu[data-screen=catalog] #view .player:only-child { display:none; }
+.phones .c-menu .brand { display:none; }

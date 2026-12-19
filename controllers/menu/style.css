@@ -96,6 +96,14 @@
 
 /* ---------- تغییر اسم ---------- */
 .c-menu #edit { position:absolute; inset:0; display:grid; place-items:center; background:#000000f2; z-index:4; }
+.c-menu #homeTip { position:absolute; inset:0; display:grid; place-items:center; background:#000000e6; z-index:4; }
+.c-menu #homeTip>div { max-width:min(calc(var(--w1)*70),520px); padding:18px 22px; border-radius:16px; background:#0b1d33; border:1px solid #79eeff80; text-align:center; }
+.c-menu #homeTip p { margin:0 0 14px; font-size:16px; line-height:1.6; color:#e9f3ff; }
+.c-menu #homeTip b { color:#79eeff; }
+.c-menu #homeTip button { min-width:110px; height:44px; border-radius:12px; background:#074464; border:1px solid #79eeff; color:#fff; font-weight:700; }
+/* Consolak wordmark at the top middle (with a TV the middle of the pad is empty) */
+.c-menu .brand { position:absolute; left:50%; top:calc(var(--top) + 8px); height:28px; transform:translateX(-50%); pointer-events:none; opacity:.92; }
+.c-menu.with-help .brand { display:none; }
 .c-menu form { padding:16px; width:min(90%,340px); display:grid; gap:12px; text-align:center; }
 .c-menu input { font:inherit; width:100%; text-align:center; padding:10px; border-radius:12px; background:#1b2029; border:1px solid #535965; color:white; user-select:text; -webkit-user-select:text; touch-action:manipulation; }
 .c-menu form button { height:46px; width:45%; border-radius:12px; }

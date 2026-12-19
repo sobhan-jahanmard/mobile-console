@@ -28,9 +28,11 @@ export function mount(root, { host = false, navigate, rename, toggleStats }) {
         <button id="fs" aria-label="تمام‌صفحه"></button>
       </div>
     </header>
+    <img class="brand" src="/shared/wordmark.webp" alt="Consolak">
     <div class="center" hidden><strong id="title"></strong><span id="note"></span></div>
     <div id="address"></div>
     <div id="help" hidden></div>
+    <div id="homeTip" hidden><div><p id="homeText"></p><button type="button" id="homeOk"></button></div></div>
     <div id="edit" hidden>
       <form><label for="newName">نام بازیکن</label>
         <input id="newName" dir="auto" maxlength="12" autocomplete="off">
@@ -89,8 +91,15 @@ export function mount(root, { host = false, navigate, rename, toggleStats }) {
   const doc = document.documentElement;
   const fullscreen = () => document.fullscreenElement || document.webkitFullscreenElement;
   const updateFs = () => { $('fs').innerHTML = icon(fullscreen() ? ICONS.shrink : ICONS.expand); };
-  $('fs').hidden = !!window.AndroidBridge || !(doc.requestFullscreen || doc.webkitRequestFullscreen);
+  // Safari on iPhone has no fullscreen for pages. A page opened from the home screen runs without Safari's bars
+  // (apple-mobile-web-app-capable in /c/index.html), so there the button explains that instead.
+  const native = !!(doc.requestFullscreen || doc.webkitRequestFullscreen);
+  const iphone = /iPhone|iPod/.test(navigator.userAgent);
+  const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
+  $('fs').hidden = !!window.AndroidBridge || standalone || !(native || iphone && !host);
+  tap($('homeOk'), () => { $('homeTip').hidden = true; });
   tap($('fs'), async () => {
+    if (!native) { $('homeTip').hidden = false; return; }
     try {
       if (fullscreen()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
       else {
@@ -145,6 +154,9 @@ export function mount(root, { host = false, navigate, rename, toggleStats }) {
     $('statsBtn').ariaLabel = t('Show FPS and latency', 'نمایش نرخ فریم و تأخیر');
     $('save').textContent = t('Save', 'ذخیره');
     $('cancel').textContent = t('Cancel', 'انصراف');
+    $('homeText').innerHTML = t('Full screen on iPhone: in Safari tap <b>Share</b> <span dir="ltr">⬆︎</span>, choose <b>Add to Home Screen</b>, then open Consolak from the home screen.',
+      'تمام‌صفحه روی آیفون: در Safari دکمه‌ی <b>اشتراک‌گذاری</b> <span dir="ltr">⬆︎</span> را بزنید، <b>افزودن به صفحه اصلی</b> را انتخاب کنید و کنسولک را از صفحه اصلی باز کنید.');
+    $('homeOk').textContent = t('OK', 'باشه');
     root.querySelector('label').textContent = t('Player name', 'نام بازیکن');
   }
   return { update, destroy: off };
