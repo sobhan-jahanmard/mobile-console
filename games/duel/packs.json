@@ -1,10 +1,10 @@
 {
   "format": 1,
-  "version": 1,
-  "revision": "edd76a724dd76c9366f86b652247d350c05cd745",
+  "version": 2,
+  "revision": "6bff59a0a938fbd3bb3de1ef3975044f836a1117",
   "packs": {
     "duel": {
-      "version": 1,
+      "version": 2,
       "files": [
         [
           "audio/ann_fight.mp3",
@@ -58,23 +58,23 @@
         ],
         [
           "audio/block_1.mp3",
-          7313,
-          "b0f6876f209c277c7fdf1a945cbd0647edcc58cd4b39015381b0ed5a43a44b78"
+          6626,
+          "74af723573282b4725b9d8689e29ac835d59921f7040a0af91a7f952a6cecf19"
         ],
         [
           "audio/block_2.mp3",
-          7313,
-          "c3ca6c136771ccb4cb33dea5965800826a4e109e96e6a012f88cb56546a57990"
+          6626,
+          "3cf3faca1577208dda48e4c942ab99acf0f6ffe66ff3687f0c279ead3dc98468"
         ],
         [
           "audio/bodyfall_1.mp3",
-          10239,
-          "f26e2c430cf8f2fc66a4d9099dff450486f1754643915eef774f4339c23aba52"
+          13940,
+          "931732d86a0148da3ed7f932b30f7f72f919e0d81a86ced3012956f42072f2bd"
         ],
         [
           "audio/bodyfall_2.mp3",
-          10239,
-          "6ff6cf90d6f571fc7966036b812bff223c0ee9f551b145fc44149c9b46791044"
+          14306,
+          "077234eed29ec58e8b8075a51eb6637a7516a2dd54fa70657b094b2ff2303ac2"
         ],
         [
           "audio/fire_cast.mp3",
@@ -93,33 +93,53 @@
         ],
         [
           "audio/hit_heavy_1.mp3",
-          9142,
-          "53d76569d05164da34f6d73d102ab134828d8710a729246daa675b6428d6b7a1"
+          12843,
+          "1d75a7ad2e00e8e5beb7101aef15480575f0f458d1c39c34477af469e3238b25"
         ],
         [
           "audio/hit_heavy_2.mp3",
-          8410,
-          "a23cd6fd2cd3a660dcfd7314eba7debecc5956b71d1e6fe30df161c62de3101d"
+          12843,
+          "8614d00521f164e954f752ad1d9a1d0d50ef86c87a74a746ae501f11bdd97980"
         ],
         [
           "audio/hit_heavy_3.mp3",
-          8045,
-          "1b0de4861322df582fdcd3d1ef62dd2bff3ccc7268753379823f48cc7f403e87"
+          12843,
+          "3d36cb28ae2b7fbc4d944c7382dd0c64a16a00a0f35ea84561426911f3ae95c3"
+        ],
+        [
+          "audio/hit_heavy_4.mp3",
+          12843,
+          "3fd489bdc133e4969b8ba2f8c42abda08dcdaa16fd78a0d64786cb59ac42ab05"
+        ],
+        [
+          "audio/hit_heavy_5.mp3",
+          12843,
+          "f6f824aff90c347e837008f9ec580aba023bc78e089a0989d2715e3093921e0a"
         ],
         [
           "audio/hit_light_1.mp3",
-          5485,
-          "d62ea536a4ddad0fc97c0f251078d3d38ee1d7b608c43f972d46203f5ecfcfd5"
+          6260,
+          "ac01aca31debc83d44aa42b12c589442536debe47f2b9fbfdbee46b855d2c52d"
         ],
         [
           "audio/hit_light_2.mp3",
-          5119,
-          "534c5cf635c374e1d3b1e593873efa2fedcc51610efcba55d6aec5c7ef7f64c9"
+          6260,
+          "8108f0f11579eadf88c867a9a39b5e6789c85bcad00330de1bf7f314a48859de"
         ],
         [
           "audio/hit_light_3.mp3",
-          5485,
-          "74927706e91ad2dd34e61a40c8b17d44c5086c8616fb0df0754b4457407f13a3"
+          6260,
+          "6f256bec2b89c77c7a5482d80095e8a849eb63d94b9c75af9ac6c4343932dc8f"
+        ],
+        [
+          "audio/hit_light_4.mp3",
+          6260,
+          "57db09412eff61488a2d6096ac5b4fb23ac16965132d94e7e1429b09e1dbc16c"
+        ],
+        [
+          "audio/hit_light_5.mp3",
+          6260,
+          "66b1b1c2e92fbd1191119b04ae0fed9eb547d1e27cee3ea4077806894625d838"
         ],
         [
           "audio/ice_cast.mp3",
