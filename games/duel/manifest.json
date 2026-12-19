@@ -1,8 +1,8 @@
 {
   "id": "duel",
   "version": "0.7.0",
-  "name": "شکاف",
-  "nameEn": "RIFT",
+  "name": "کامبت",
+  "nameEn": "Kombat",
   "basePacks": ["frost", "ember"],
   "arenas": [
     { "id": "temple", "name": "معبد آتش", "nameEn": "Fire Temple", "pack": "temple" }

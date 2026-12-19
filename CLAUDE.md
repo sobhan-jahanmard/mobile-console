@@ -14,7 +14,7 @@ Since 2026-12-15 this branch (`mobile-host`) continues **version 1**, where a ph
 ## Folders
 
 - `games/<game>/`: the game's code, with its sounds, pictures and models in `assets/`. `controllers/<game>/`: its pad. `web/`: only the console's own pages (host, TV, guest).
-- The only game is the Babylon.js fighter, `duel`. The Unreal game (Kombat) and the Windows host were deleted on 2026-12-17; don't bring them back.
+- The only game is the Babylon.js fighter, `duel`, shown to players as «Kombat» (کامبت) since 2026-12-19. The old Unreal game of the same name and the Windows host were deleted on 2026-12-17; don't bring them back.
 - Keep source art in `art/` and finished builds in `dist/` (both not committed). Put temporary files outside the project.
 
 ## Several sessions, one build
