@@ -152,6 +152,40 @@ async function phonesOnly(host, guest, lastScreen, tap) {
   await press(x + size * .35, y, 8);
   for (const [sel, want] of [['.edge', 16], ['.r1', 32], ['.l1', 64]]) { const [a, b] = await middle(sel); await press(a, b, want); }
 
+  // Force both edges of each tap into one JS task while another finger moves the stick.
+  await host.evaluate(() => {
+    const { sim, S } = window.__mc, { step } = sim;
+    window.__taps = [];
+    sim.step = function (dt, inputs) {
+      const sample = inputs[S.players[1].key];
+      if (sample?.pressed) window.__taps.push([sample.pressed, sample.x]);
+      return step.call(this, dt, inputs);
+    };
+    window.__restoreStep = () => { sim.step = step; };
+  });
+  try {
+    const lit = await guest.evaluate(([x, y, size]) => {
+      const fire = (type, pointerId, clientX, clientY) => document.elementFromPoint(clientX, clientY)
+        .dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: 'touch', pointerId, clientX, clientY }));
+      fire('pointerdown', 71, 120, 200);
+      for (const [dx, dy] of [[-1, 0], [0, -1], [0, 1], [1, 0]]) {
+        fire('pointermove', 71, 120 + 36 * dx, 200 + 36 * dy);
+        const bx = x + dx * size * .3, by = y + dy * size * .3;
+        fire('pointerdown', 72, bx, by);
+        fire('pointerup', 72, bx, by);
+      }
+      fire('pointerup', 71, 120, 200);
+      return document.querySelectorAll('.key.down').length;
+    }, [x, y, size]);
+    assert.equal(lit, 4, 'sub-frame taps should still light up');
+    await host.waitForFunction(() => window.__taps.length >= 4);
+    assert.deepEqual(await host.evaluate(() => window.__taps), [[1, -1], [2, 0], [4, 0], [8, 1]]);
+    await guest.waitForFunction(() => !document.querySelector('.key.down'));
+    assert.equal(await bits(), 0);
+  } finally {
+    await host.evaluate(() => window.__restoreStep());
+  }
+
   // A TV can come and go in the middle of a match: the picture moves there and back
   const tv = await open('/tv', 1280, 720);
   await tv.evaluate(() => document.body.click());

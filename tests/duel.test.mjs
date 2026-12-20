@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSim, BTN } from '../games/duel/sim.js';
 import { CHARS } from '../games/duel/sim.js';
+import { queueInput, nextInputs } from '../web/host/inputs.js';
 
 const N = { x: 0, y: 0, b: 0 };
 const F = { x: 1, y: 0, b: 0 }, B = { x: -1, y: 0, b: 0 }, D = { x: 0, y: 1, b: 0 };
@@ -218,6 +219,75 @@ test('forward, forward = dash; POWER + THROW without meter does nothing', () => 
   assert.ok(seen);
   const s2 = fight();
   assert.deepEqual(run(s2, [[btn(N, BTN.THROW | BTN.POWER), 3], [N, 20]]), []);
+});
+
+test('crossing neutral after a diagonal does not turn a strike into a dash', () => {
+  for (const [diagonal, horizontal] of [[DB, B], [DF, F]]) {
+    for (const b of [BTN.FP, BTN.BP, BTN.FK, BTN.BK]) {
+      const sim = fight('frost');
+      run(sim, [[D, 2], [diagonal, 2], [N, 1], [horizontal, 1]]);
+      assert.equal(sim.snapshot().p[0].st, horizontal === B ? 'walkB' : 'walkF');
+      assert.equal(run(sim, [[btn(horizontal, b), 1]]).length, 1);
+    }
+  }
+});
+
+test('a tap early in a real backdash fires once on recovery', () => {
+  for (const b of [BTN.FP, BTN.BP, BTN.FK, BTN.BK]) {
+    const sim = fight();
+    run(sim, [[B, 2], [N, 1], [B, 1]]);
+    assert.equal(sim.snapshot().p[0].st, 'dashB');
+    assert.deepEqual(run(sim, [[btn(N, b), 1], [N, 17]]), []);
+    assert.equal(run(sim, [[N, 1]]).length, 1);
+  }
+});
+
+test('between ticks a tap retains its direction and a second tap has its own press', () => {
+  const inputs = Object.create(null);
+  for (const value of [B, btn(D, BTN.BP), F, P2, N]) queueInput(inputs, 'a', value);
+  const first = nextInputs(inputs);
+  assert.deepEqual(first.a, { ...D, b: BTN.BP, pressed: BTN.BP });
+  const sim = fight();
+  sim.step(1 / 60, first);
+  assert.equal(sim.snapshot().p[0].mv, 'upper');
+  assert.deepEqual(nextInputs(inputs).a, { ...P2, pressed: BTN.BP });
+  assert.equal(nextInputs(inputs).a.b, 0);
+});
+
+test('a release and re-press between ticks continues 1,1 but a hold alone does not', () => {
+  for (const repeat of [false, true]) {
+    const sim = fight(), inputs = Object.create(null);
+    walkIn(sim);
+    queueInput(inputs, 'a', P1);
+    for (let i = 0; i < 10; i++) sim.step(1 / 60, nextInputs(inputs));
+    if (repeat) {
+      queueInput(inputs, 'a', N);
+      queueInput(inputs, 'a', P1);
+    }
+    let chained = false;
+    for (let i = 0; i < 30; i++) {
+      sim.step(1 / 60, nextInputs(inputs));
+      if (sim.snapshot().p[0].mv === 'jab2') chained = true;
+    }
+    assert.equal(chained, repeat);
+  }
+});
+
+test('same-tick chords, held buttons, independent seats and disconnects', () => {
+  const inputs = Object.create(null);
+  queueInput(inputs, 'a', P1);
+  queueInput(inputs, 'a', btn(N, BTN.FP | BTN.FK));
+  queueInput(inputs, 'b', K2);
+  queueInput(inputs, 'a', N);
+  const frame = nextInputs(inputs);
+  assert.equal(frame.a.pressed, BTN.FP | BTN.FK);
+  assert.equal(frame.b.pressed, BTN.BK);
+  assert.equal(queueInput(inputs, 'b', btn(F, BTN.BK)), false);
+  assert.equal(nextInputs(inputs).a.b, 0);
+  assert.equal(nextInputs(inputs).b.pressed, undefined);
+  queueInput(inputs, 'a', P1);
+  delete inputs.a;
+  assert.equal(nextInputs(inputs).a, undefined);
 });
 
 test('THROW throws, bodies never overlap while walking into each other', () => {

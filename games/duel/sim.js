@@ -655,14 +655,16 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     return k < 0 ? i + 2 : 0;
   }
   // دو بار زدن جلو/عقب: جهت تازه زده شده، قبلش رها شده، قبل‌ترش همون جهت
-  function doubleTap(f, is) {
+  function doubleTap(f, dir) {
     const h = f.hist, n = h.length;
-    if (n < 3 || !is(h[n - 1]) || is(h[n - 2])) return false;
+    // A diagonal on the way through the stick's dead zone is not a horizontal tap.
+    // Keep the broader IS.F / IS.B matches for special moves only.
+    if (n < 3 || h[n - 1] !== dir || h[n - 2] !== 5) return false;
     let i = n - 2;
     while (i >= 0 && h[i] === 5) i--;
-    if (i < 0 || n - 1 - i > 12 || !is(h[i])) return false;
+    if (i < 0 || n - 1 - i > 12 || h[i] !== dir) return false;
     const end = i;
-    while (i >= 0 && is(h[i])) i--;
+    while (i >= 0 && h[i] === dir) i--;
     return end - i <= 8;
   }
 
@@ -670,7 +672,8 @@ export function createSim({ players, lang = 'fa', practice = false }) {
   // دکمه‌های تازه رو در بافر می‌ذاره. وسط مکث ضربه (hit-stop) هم صدا زده می‌شه تا فشار دکمه گم نشه.
   function readInput(f, inp, paused) {
     const b = inp.b | 0;
-    const pressed = b & ~f.prevB;
+    // The host also sees releases between ticks. Direct callers and the CPU supply only b.
+    const pressed = inp.pressed ?? (b & ~f.prevB);
     f.prevB = b;
     const dir = dirOf(f, inp);
     if (!paused || dir !== f.hist[f.hist.length - 1]) {
@@ -683,7 +686,8 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       f.bufThrow = (f.bufT > 0 && f.bufThrow) || !!(act & THROW);
       f.bufPower = (f.bufT > 0 && f.bufPower) || !!(pressed & POWER);
       f.bufDir = dir; f.bufT = charOf(f).buffer || BUFFER;
-    } else if (f.bufT > 0 && !paused) {
+    } else if (f.bufT > 0 && !paused && f.st !== 'dashB') {
+      // Backdash locks attacks for longer than the buffer. Resume its clock on recovery.
       if (--f.bufT === 0) { f.buf = 0; f.bufThrow = false; f.bufPower = false; }
     }
     return dir;
@@ -762,7 +766,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
         if (mv && startMove(f, mv)) { f.route = [mv]; clearBuf(); f.hist.length = 0; return; }
       }
       if (fight && !holdBlock && !down && !up) {
-        const fwd = doubleTap(f, IS.F), bwd = !fwd && doubleTap(f, IS.B);
+        const fwd = doubleTap(f, 6), bwd = doubleTap(f, 4);
         if (fwd || bwd) {
           setState(f, bwd ? 'dashB' : 'dashF');
           f.vx = bwd ? -f.face * 6.5 : f.face * 7.5;

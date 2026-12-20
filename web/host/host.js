@@ -7,6 +7,7 @@ import { GRAPHICS, viewKey, viewOptions, tr } from '../shared/labels.js';
 import { checkForUpdates, needsUpdateCheck, inventory, download, discard } from '/games/duel/packs.js';
 import { createMenuAudio } from '../shared/menu-audio.js';
 import { createGamepads, gameButtons, rumble, watchGamepads } from './gamepads.js';
+import { queueInput, nextInputs } from './inputs.js';
 import { createSender, drawFrameCode, RESOLUTIONS } from '/shared/rtc.js';
 
 const PALETTE = ['#c0f86e', '#7dd9ff', '#ffa574', '#d7a0ff'];
@@ -79,11 +80,9 @@ const perf = { renderMs: 0, renderMax: 0, ticks: 0, steps: 0, raf: 0, backup: 0 
 // "button press → on TV" right when it shows that frame.
 const pressQueue = [];            // presses not yet in a frame: {n: player number, at}
 const wiredPresses = [];          // the same for wired screens, which get every state
-const lastButtons = Object.create(null);
-function notePress(p, b, at) {
-  const prev = lastButtons[p.key] || 0;
-  lastButtons[p.key] = b;
-  if (!(b & ~prev) || at == null) return;           // only new presses count, not holds or releases
+function receiveInput(p, value, at) {
+  const pressed = queueInput(inputs, p.key, value);
+  if (!pressed || at == null) return;
   for (const q of [pressQueue, wiredPresses]) {
     q.push({ n: p.number, at: Math.round(at * 10) / 10 });
     if (q.length > 8) q.shift();
@@ -566,8 +565,7 @@ const gamepads = createGamepads({
   input(p, value) {
     if (p.side === null || !padGame) return;
     const b = gameButtons(padGame.BUTTONS, value.b);
-    inputs[p.key] = { x: value.x, y: value.y, b };
-    notePress(p, b, performance.now());
+    receiveInput(p, { x: value.x, y: value.y, b }, performance.now());
   },
   playing: () => S.screen === 'game',
 });
@@ -625,10 +623,9 @@ function onFrom(connId, msg) {
   if (handheld() && onVideo(connId, msg)) return;
   if (msg.t === 'in' && msg.phase === S.phase && S.screen === 'game' && p.side !== null) {
     const b = (+msg.b || 0) & 0xff;
-    inputs[p.key] = { x: +msg.x || 0, y: +msg.y || 0, b };
     // ts = زمان ارسال، at = زمان فشار دادن دکمه؛ هر دو به ساعت میزبان (اگه دسته هنوز هم‌گام نشده، نیستن)
     if (typeof msg.ts === 'number') noteUplink(p, performance.now() - msg.ts);
-    notePress(p, b, typeof msg.at === 'number' ? msg.at : null);
+    receiveInput(p, { x: +msg.x || 0, y: +msg.y || 0, b }, typeof msg.at === 'number' ? msg.at : null);
   } else if (msg.t === 'nav' && msg.phase === S.phase) {
     command(p, msg.key);
   } else if (msg.t === 'pong') {
@@ -676,7 +673,6 @@ function refresh() {
     lastPhase = S.phase;
     for (const p of S.players) p.charged = false;
     for (const k of Object.keys(inputs)) delete inputs[k];
-    for (const k of Object.keys(lastButtons)) delete lastButtons[k];
     pressQueue.length = wiredPresses.length = 0;
     prune();
     gamepads.screenChanged();
@@ -832,7 +828,7 @@ async function startGame() {
     let stepped = false;
     const all = [];
     while (acc >= STEP) {
-      const events = sim.step(STEP, inputs);
+      const events = sim.step(STEP, nextInputs(inputs));
       perf.steps++;
       if (events.length) { handleEvents(events); all.push(...events); }
       acc -= STEP;
@@ -926,7 +922,7 @@ if (S.lang) saveLanguage();
 const controller = createController({
   host: true,
   navigate: key => command(me, key),
-  input: value => { inputs[HOST_KEY] = value; notePress(me, value.b, performance.now()); },
+  input: value => receiveInput(me, value, performance.now()),
   toggleStats() {
     S.stats = !S.stats;
     localStorage.setItem('mc.stats', S.stats ? '1' : '0');

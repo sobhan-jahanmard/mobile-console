@@ -84,7 +84,14 @@ let latest = { x: 0, y: 0, b: 0 };
 let pressedAt = null;   // زمان آخرین تغییر ورودی (ساعت این گوشی)
 const pad = createController({
   navigate: key => net.send({ t: 'nav', key, phase }),
-  input(value) { latest = value; pressedAt = performance.now(); queueSend(); },
+  input(value) {
+    const buttonsChanged = value.b !== latest.b;
+    latest = value;
+    pressedAt = performance.now();
+    // Only stick motion can be coalesced. Both edges of even a sub-frame tap must reach the host.
+    if (buttonsChanged) flush();
+    else queueSend();
+  },
   rename(name) {
     localStorage.setItem('mc.name', name);
     net.name = name;
@@ -153,7 +160,7 @@ function offline(text) {
   $('overlay').textContent = text;
   $('overlay').hidden = false;
 }
-// ارسال ورودی: بلافاصله با تغییر، حداکثر هر ۱۵ms یک بار
+// تغییر جهت جوی‌استیک، حداکثر هر ۱۵ms یک بار
 function queueSend() {
   const now = performance.now();
   if (now - lastSent >= 15) { flush(); return; }

@@ -75,14 +75,33 @@ export function mountPad(root, { buttons, onInput, onPress }) {
     return m;
   }
 
+  // A down/up pair can finish before the browser paints. Extend only the highlight,
+  // never the actual input. A new press takes ownership of its own release timer.
+  const litUntil = [], dimTimers = [];
+  function showButtons(b, changed) {
+    const now = performance.now();
+    btnEls.forEach((el, i) => {
+      const mask = 1 << i;
+      if (!(changed & mask)) return;
+      clearTimeout(dimTimers[i]);
+      if (b & mask) {
+        litUntil[i] = now + 70;
+        el.classList.add('down');
+      } else if (litUntil[i] > now) {
+        dimTimers[i] = setTimeout(() => el.classList.remove('down'), litUntil[i] - now);
+      } else el.classList.remove('down');
+    });
+  }
+
   function updateButtons() {
     let b = 0;
     for (const m of touches.values()) b |= m;
     for (const key of keys) if (key.startsWith('btn')) b |= 1 << +key.slice(3);
     const fresh = b & ~state.b;
-    if (fresh) onPress?.(buttons.filter((_, i) => fresh & (1 << i)).map((x) => x.at));
-    btnEls.forEach((el, i) => { if (el) el.classList.toggle('down', !!(b & (1 << i))); });
+    showButtons(b, b ^ state.b);
     state.b = b;
+    emit();
+    if (fresh) onPress?.(buttons.filter((_, i) => fresh & (1 << i)).map((x) => x.at));
   }
 
   pad.addEventListener('pointerdown', (e) => {
@@ -104,7 +123,7 @@ export function mountPad(root, { buttons, onInput, onPress }) {
     }
     touches.set(e.pointerId, m);
     capture(pad, e.pointerId);
-    updateButtons(); emit();
+    updateButtons();
   });
   pad.addEventListener('pointermove', (e) => {
     const at = point(e);
@@ -113,7 +132,7 @@ export function mountPad(root, { buttons, onInput, onPress }) {
     const m = hitMask(at.x, at.y);
     if (m === touches.get(e.pointerId)) return;
     touches.set(e.pointerId, m);
-    updateButtons(); emit();
+    updateButtons();
   });
   const end = (e) => {
     if (e.pointerId === stickId) {
@@ -123,11 +142,12 @@ export function mountPad(root, { buttons, onInput, onPress }) {
       setStick(0, 0);
       return;
     }
-    if (touches.delete(e.pointerId)) { updateButtons(); emit(); }
+    if (touches.delete(e.pointerId)) updateButtons();
   };
   pad.addEventListener('pointerup', end);
   pad.addEventListener('pointercancel', end);
-  pad.addEventListener('lostpointercapture', end);
+  // A child can lose implicit capture when the pad takes it over.
+  pad.addEventListener('lostpointercapture', e => { if (e.target === pad) end(e); });
 
   // کیبورد برای تست روی کامپیوتر
   const KEYMAP = {
@@ -141,7 +161,6 @@ export function mountPad(root, { buttons, onInput, onPress }) {
     const len = Math.hypot(x, y) || 1;
     if (stickId === null) { state.x = x / len; state.y = y / len; }
     updateButtons();
-    emit();
   }
   const onKey = (e) => {
     const key = KEYMAP[e.code];
@@ -156,7 +175,9 @@ export function mountPad(root, { buttons, onInput, onPress }) {
   function release() {
     keys.clear();
     touches.clear();
-    updateButtons();
+    dimTimers.forEach(id => clearTimeout(id));
+    btnEls.forEach(el => el.classList.remove('down'));
+    state.b = 0;
     stickId = null;
     base.classList.remove('active');
     base.style.left = base.style.top = '';
@@ -167,6 +188,7 @@ export function mountPad(root, { buttons, onInput, onPress }) {
 
   return {
     destroy() {
+      dimTimers.forEach(id => clearTimeout(id));
       window.removeEventListener('blur', release);
       document.removeEventListener('visibilitychange', release);
       window.removeEventListener('keydown', onKey);
