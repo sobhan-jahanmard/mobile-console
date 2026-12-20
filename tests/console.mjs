@@ -101,6 +101,7 @@ async function phonesOnly(host, guest, lastScreen, tap) {
     const v = document.querySelector('#stage:not(.off) video');
     return v && v.videoWidth > v.videoHeight * 1.9 && !v.paused;      // wider than a TV picture
   }, null, slow);
+  await host.evaluate(() => localStorage.setItem('mc.cap2.phone.720p.duel', '3')); // stream cap: 20 fps
   await lastScreen.close();
   await host.waitForFunction(() => window.__mc.S.screen === 'paused');
   await guest.setViewportSize({ width: 844, height: 390 });
@@ -114,6 +115,23 @@ async function phonesOnly(host, guest, lastScreen, tap) {
   assert.deepEqual(await host.evaluate(() => ({
     senders: window.__mc.senders.size, own: !!document.querySelector('#stage:not(.off) canvas'),
   })), { senders: 1, own: true }, 'the picture is on the host phone and goes to the guest');
+  const captures = await host.evaluate(() => new Promise((resolve, reject) => {
+    const view = window.__mc.view;
+    const { render, drawCode } = view;
+    let rendered = 0, captured = 0;
+    const restore = () => Object.assign(view, { render, drawCode });
+    const timeout = setTimeout(() => { restore(); reject(new Error('host did not render nine frames')); }, 15000);
+    view.drawCode = function (...args) { captured++; return drawCode.apply(this, args); };
+    view.render = function (...args) {
+      render.apply(this, args);
+      if (++rendered === 9) queueMicrotask(() => {
+        clearTimeout(timeout);
+        restore();
+        resolve(captured);
+      });
+    };
+  }));
+  assert.equal(captures, 3, 'capping the guest stream at 20 fps only captures one in three host renders');
   await host.waitForFunction(() => window.__audio.filter(c => c.state === 'running').length === 1);
   assert.equal(await guest.evaluate(() => window.__audio.length), 0, 'guests play no sound');
 

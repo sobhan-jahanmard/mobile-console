@@ -45,7 +45,7 @@ guide, gamepads, invite (no TV)               paused     └→ sides or catalog
 
 With no TV and no cable (`handheld()` in `host.js`, `tv: false` in the state) the phones are the screen. It starts by itself, and a TV can come or go at any time, also in the middle of a match.
 
-- **Host phone:** the game's canvas moves from its hidden place into `#stage`, right under the pad (`controllers/index.js`, `shell.css`).
+- **Host phone:** the game's canvas moves from its hidden place into `#stage`, right under the pad (`controllers/index.js`, `shell.css`). It draws the latest state on each game update, even when the capture cap skips frames for guests.
 - **Guests:** each guest gets the same WebRTC video a TV would get, in `#stage` under its pad (`web/c/ctrl.js`, `web/shared/video.js`). The connection starts when the game's view is loaded; menus need no video. Every guest is one more encoder on the host phone.
 - **Picture:** the same number of pixels as the chosen quality, in the shape of the host phone (16:9 to 2.2:1, `pictureSize()`). `setLayout({width, height, phones})` of the view moves the HUD between L1 and R1 and lets the camera look a little lower, without loading the scene again. A phone with another shape crops the sides or the floor, never the health bars.
 - **Sound:** only from the host phone (`phoneAudio`). The guests' phones would play it late and over each other.
@@ -80,7 +80,7 @@ When a TV or monitor is connected to the host phone (USB-C or Lightning to HDMI)
 
 ## Live FPS and latency overlay
 
-Without a TV, the host's pad shows its own frame rate and render time, and each guest's pad shows `fps · video ms · btn ms` (the last press until it is on that screen).
+Without a TV, the host's pad shows its own frame rate and render time, plus capture FPS and its cap when streaming. Each guest's pad shows `fps · video ms · btn ms` (the last press until it is on that screen). Auto graphics uses the host's measured render FPS, including in solo play. It reduces scene quality after sustained slow rendering and tries to raise it after a longer period with enough headroom.
 
 The host pad has an **ms** button (host only, next to Pause). It toggles `S.stats`, which is saved in `localStorage` and sent in `state`. While it is on, the TV shows an overlay at the bottom with these rows:
 

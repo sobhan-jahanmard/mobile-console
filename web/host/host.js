@@ -71,7 +71,7 @@ let lastSnap = null, repaints = 0;
 let viewQueue = Promise.resolve();
 let frameNo = 0;
 const senders = new Map(); // connId of a TV, or of a guest's phone when there is no TV -> sender
-const perf = { renderMs: 0, renderMax: 0, ticks: 0, steps: 0, enc: '', raf: 0, backup: 0 };
+const perf = { renderMs: 0, renderMax: 0, ticks: 0, steps: 0, raf: 0, backup: 0 };
 
 // ---------- Latency measurement ----------
 // Controllers and TVs sync their clocks to this page (clock.js). Each new button press arrives with
@@ -313,7 +313,7 @@ async function buildStreamView(id) {
 // ---------- نرخ فریم تطبیقی ----------
 // اگه گوشی نتونه همه‌ی فریم‌ها رو ضبط/انکود کنه، فریم‌ها توی صف جمع می‌شن و تأخیر تا ~۱ ثانیه بالا می‌ره.
 // پس هر ثانیه چک می‌کنیم چند فریم واقعاً به WebRTC رسیده؛ اگه عقب بود، نرخ رو یه پله پایین میاریم.
-// (منطق بازی همیشه ۶۰ بار در ثانیه اجرا می‌شه؛ فقط تعداد تصویرهای ساخته‌شده کم می‌شه)
+// In handheld mode the cap applies to capture. With a Wi-Fi TV it also saves off-screen rendering work.
 const CAP_LEVELS = [
   { fps: 60, pat: [1] },
   { fps: 45, pat: [1, 1, 1, 0] },
@@ -321,15 +321,14 @@ const CAP_LEVELS = [
   { fps: 20, pat: [1, 0, 0] },
 ];
 const cap = {
-  level: 0, tick: 0, pushed: 0, lastSrc: -1, behind: 0, lagHigh: 0, good: 0, gameId: null,
+  level: 0, tick: 0, pushed: 0, lastSrc: -1, behind: 0, lagHigh: 0, good: 0,
   gameSecs: 0,      // چند ثانیه از شروع صفحه‌ی بازی گذشته (چند ثانیه‌ی اول، لود و کامپایل شیدر، شمرده نمی‌شه)
-  renderAvg: 0,     // میانگین زمان ساخت هر فریم در ثانیه‌ی قبل (ms)
   wait: 20,         // چند ثانیه تأخیر کم لازمه تا یه پله نرخ فریم بالا بره
   upAt: 0,          // آخرین باری که نرخ فریم بالا رفت (ثانیه‌ی بازی)
 };
 const WARMUP_SECS = 6;
 // نسخه‌ی ۲: سطح‌های ذخیره‌شده‌ی قبلی (که هیچ‌وقت برنمی‌گشتن) نادیده گرفته می‌شن
-// The phone's own screen has its own level: a limit the TV's encoder needed must not slow a game played on the phone
+// TV streams and guest phone streams use different layouts, so remember their capture limits separately.
 const capKey = () => `mc.cap2.${handheld() ? 'phone.' : ''}${S.res}.${streamViewId || ''}`;
 function loadCapLevel() {
   cap.level = Math.min(CAP_LEVELS.length - 1, +localStorage.getItem(capKey()) || 0);
@@ -340,13 +339,6 @@ function capDown(reason) {
   // اگه تازه نرخ فریم بالا رفته بود و دوباره نکشید، دفعه‌ی بعد دیرتر امتحان کن
   if (cap.upAt && cap.gameSecs - cap.upAt < 20) cap.wait = Math.min(cap.wait * 2, 240);
   cap.upAt = 0;
-  // فقط وقتی ساخت تصویر خودش کُنده (نه انکودر)، کیفیت تصویر کم می‌شه؛ وگرنه نرخ فریم
-  const budget = 1000 / CAP_LEVELS[cap.level].fps;
-  if (cap.renderAvg > budget * 0.6 && streamView && streamView.lowerQuality && streamView.lowerQuality()) {
-    cap.behind = 0; cap.lagHigh = 0;
-    console.log(`quality -> ${streamView.quality()} (${reason})`);
-    return;
-  }
   if (cap.level >= CAP_LEVELS.length - 1) return;
   cap.level++;
   cap.behind = 0; cap.lagHigh = 0;
@@ -360,32 +352,74 @@ function drawCode() {
   else drawFrameCode(streamCv.getContext('2d'), frameNo, streamCv.width, streamCv.height);
 }
 function renderStreamFrame(snap) {
-  if (!streamView || !senders.size && !handheld()) return;
-  let live = false;
-  for (const snd of senders.values()) if (snd.pc.connectionState === 'connected') live = true;
-  if (!live && !handheld()) return;
-  // Nobody receives the video (a game on this phone alone): every frame is drawn, and none is captured or coded.
-  // The frame cap only protects the encoder, and only a TV or a guest's report can raise it again.
-  const pat = live ? CAP_LEVELS[cap.level].pat : [1];
-  if (!pat[cap.tick++ % pat.length]) return;   // این فریم ساخته نمی‌شه (برای GPU گوشی هم سبک‌تره)
-  if (live) cap.pushed++;
+  if (!streamView) return;
+  const receivers = [];
+  for (const [id, snd] of senders) if (snd.pc.connectionState === 'connected') receivers.push(id);
+  const { pat } = CAP_LEVELS[cap.level];
+  const capture = receivers.length > 0 && pat[cap.tick++ % pat.length];
+  if (!capture && !handheld()) return;
   const t0 = performance.now();
   streamView.render(snap);
-  if (live) { drawCode(); pushFrame(); }
-  const t1 = performance.now();
-  const dt = t1 - t0;
+  const dt = performance.now() - t0;
   perf.renderMs += dt; perf.renderMax = Math.max(perf.renderMax, dt); perf.ticks++;
+  if (!capture) return;
+  drawCode();
+  pushFrame();
+  cap.pushed++;
   // شماره‌ی فریم از راه WebSocket هم می‌ره تا TV تأخیر ویدیو رو اندازه بگیره.
   // h = زمان ساخت فریم (ساعت میزبان)، p = دکمه‌هایی که اولین بار توی همین فریم دیده می‌شن
-  const vf = { t: 'vf', n: frameNo, h: Math.round(t1 * 10) / 10 };
+  const vf = { t: 'vf', n: frameNo, h: Math.round(performance.now() * 10) / 10 };
   if (pressQueue.length) vf.p = pressQueue.splice(0);
-  for (const [id, snd] of senders) if (snd.pc.connectionState === 'connected') to(id, vf);
+  for (const id of receivers) to(id, vf);
+}
+
+// Auto graphics follows this WebView's render cadence, even with no WebRTC feedback.
+const graphics = { view: null, phase: -1, target: 0, seconds: 0, slow: 0, good: 0, wait: 30, raisedAt: 0 };
+function adjustRenderQuality(fps, avg, target, active) {
+  if (!active || document.hidden || S.gfx !== 'auto' || !streamView?.lowerQuality || !streamView.raiseQuality) {
+    graphics.view = null;
+    return;
+  }
+  if (graphics.view !== streamView || graphics.phase !== S.phase || graphics.target !== target) {
+    Object.assign(graphics, { view: streamView, phase: S.phase, target, seconds: 0, slow: 0, good: 0, wait: 30, raisedAt: 0 });
+  }
+  if (++graphics.seconds <= WARMUP_SECS) return;
+  if (fps < target * 0.85) {
+    graphics.good = 0;
+    if (++graphics.slow < 3) return;
+    graphics.slow = 0;
+    if (streamView.lowerQuality()) {
+      if (graphics.raisedAt && graphics.seconds - graphics.raisedAt < 20) graphics.wait = Math.min(graphics.wait * 2, 240);
+      graphics.raisedAt = 0;
+      console.log(`quality -> ${streamView.quality()} (${Math.round(fps)}/${target} render fps)`);
+    }
+    return;
+  }
+  graphics.slow = 0;
+  const budget = 1000 / target;
+  if (fps < target * 0.95 || avg > budget * 0.6) { graphics.good = 0; return; }
+  if (++graphics.good < graphics.wait) return;
+  graphics.good = 0;
+  if (streamView.raiseQuality()) {
+    graphics.raisedAt = graphics.seconds;
+    console.log(`quality -> ${streamView.quality()} (render recovered)`);
+  }
 }
 
 // آمار انکودر + دمای باتری + کنترل نرخ فریم، هر ثانیه
+let perfAt = performance.now();
 setInterval(async () => {
   let enc = '';
   const pushed = cap.pushed; cap.pushed = 0;
+  const now = performance.now(), rate = 1000 / (now - perfAt);
+  perfAt = now;
+  const { ticks, steps, renderMax, raf, backup } = perf;
+  const avg = ticks ? perf.renderMs / ticks : 0;
+  Object.assign(perf, { renderMs: 0, renderMax: 0, ticks: 0, steps: 0, raf: 0, backup: 0 });
+  const fps = ticks * rate;
+  const target = handheld() ? 60 : CAP_LEVELS[cap.level].fps;
+  const active = S.screen === 'game' && (handheld() || pushed > 0);
+  adjustRenderQuality(fps, avg, target, active);
   for (const snd of senders.values()) {
     if (snd.pc.connectionState !== 'connected') continue;
     try {
@@ -413,22 +447,19 @@ setInterval(async () => {
   }
   let temp = '';
   try { if (window.AndroidBridge && window.AndroidBridge.batteryTemp) temp = `${window.AndroidBridge.batteryTemp().toFixed(1)}°C`; } catch (e) { /* old APK */ }
-  const avg = perf.ticks ? perf.renderMs / perf.ticks : 0;
-  cap.renderAvg = avg;
   cap.gameSecs = S.screen === 'game' ? cap.gameSecs + 1 : 0;
   const q = streamView && streamView.quality ? streamView.quality() : -1;
-  const line = `${S.res}@${CAP_LEVELS[cap.level].fps}${q >= 0 ? ' q' + q : ''} · render ${avg.toFixed(1)}/${perf.renderMax.toFixed(1)}ms · ${perf.ticks}/s · ${enc} ${temp}`;
+  const captureFps = Math.round(pushed * rate);
+  const line = `${S.res}${q >= 0 ? ' q' + q : ''} · render ${Math.round(fps)}fps ${avg.toFixed(1)}/${renderMax.toFixed(1)}ms · capture ${captureFps}/${CAP_LEVELS[cap.level].fps}fps · ${enc} ${temp}`;
   const players = S.players.filter(p => p.connected).map(p => {
     const u = p.up;
     if (u && u.n) { u.avg = Math.round(u.sum / u.n); u.peak = Math.round(u.max); u.sum = 0; u.n = 0; u.max = 0; }
     return { n: p.number, name: p.name, local: !!(p.local || p.pad), rtt: p.rtt, up: u ? u.avg : null, upMax: u ? u.peak : null };
   });
-  const msg = { t: 'hoststats', line, fps: perf.ticks, sim: perf.steps, cap: CAP_LEVELS[cap.level].fps, res: S.res, players };
-  perf.renderMs = 0; perf.renderMax = 0; perf.ticks = 0; perf.steps = 0; perf.enc = enc;
+  const msg = { t: 'hoststats', line, fps: Math.round(fps), sim: Math.round(steps * rate), cap: CAP_LEVELS[cap.level].fps, res: S.res, players };
   if (S.screen === 'game' || S.stats) to('tv', msg);
   // raf / timer: how many loop runs the page's frames made and how many the backup timer had to make
-  controller.stats(S.screen === 'game' && S.stats ? `${msg.fps} fps${senders.size ? ' / ' + msg.cap : ''}${q >= 0 ? ' · q' + q : ''} · ${avg.toFixed(1)} ms · raf ${perf.raf}${perf.backup ? ' +' + perf.backup : ''}` : '');
-  perf.raf = 0; perf.backup = 0;
+  controller.stats(S.screen === 'game' && S.stats ? `${msg.fps} fps${senders.size ? ` · capture ${captureFps}/${msg.cap}` : ''}${q >= 0 ? ' · q' + q : ''} · ${avg.toFixed(1)} ms · raf ${raf}${backup ? ' +' + backup : ''}` : '');
 }, 1000);
 
 function handle(m) {
@@ -553,14 +584,10 @@ function onVideo(connId, msg) {
   if (msg.t === 'lag') {
     if (S.screen !== 'game' || cap.gameSecs <= WARMUP_SECS) return true;
     if (msg.ms > 180) { if (++cap.lagHigh >= 3) capDown('tv lag ' + msg.ms); } else cap.lagHigh = 0;
-    // برگشت: کیفیت (اگه ساخت تصویر جا داره) بعد از ۳۰ ثانیه تأخیر کم؛ نرخ فریم بعد از cap.wait ثانیه
+    // Try a higher capture rate once the stream has recovered.
     if (msg.ms < 120 && cap.behind === 0) {
       cap.good++;
-      const roomy = cap.renderAvg < (1000 / CAP_LEVELS[cap.level].fps) * 0.35;
-      if (roomy && cap.good >= 30 && streamView && streamView.raiseQuality && streamView.raiseQuality()) {
-        cap.good = 0;
-        console.log(`quality -> ${streamView.quality()} (recovered)`);
-      } else if (cap.level > 0 && cap.good >= cap.wait) {
+      if (cap.level > 0 && cap.good >= cap.wait) {
         cap.level--; cap.good = 0; cap.upAt = cap.gameSecs; localStorage.setItem(capKey(), cap.level);
         console.log(`capture -> ${CAP_LEVELS[cap.level].fps}fps (recovered)`);
       }
