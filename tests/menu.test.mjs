@@ -8,7 +8,7 @@ import { hitKeys } from '../controllers/duel/keys.js';
 import { hitPattern, PRESS, pressPattern } from '../controllers/duel/haptics.js';
 import { forMotor, onOff } from '../controllers/kit.js';
 import { FIGHTER_MOVES } from '../controllers/duel/moves.js';
-import { menuItems, viewKey, viewOptions } from '../web/shared/labels.js';
+import { installed, menuItems, viewKey, viewOptions } from '../web/shared/labels.js';
 
 const game = JSON.parse(readFileSync(new URL('../games/duel/manifest.json', import.meta.url)));
 function room() {
@@ -144,7 +144,8 @@ test('single player uses one controller and an installed opponent, with direct a
   s.packs.shadow.installed = false;
   host(); host(); host('down'); host();
   assert.equal(s.screen, 'characters');
-  assert.ok(s.cpu.character < 2);
+  assert.ok(installed(s, game.characters[s.cpu.character]));
+  assert.notEqual(game.characters[s.cpu.character].id, 'shadow');
   guest('right'); guest();
   assert.equal(s.screen, 'characters');
   host();

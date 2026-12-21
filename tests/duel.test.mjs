@@ -443,7 +443,7 @@ const buttonCases = (C) => {
   return out.concat([[btn(N, BTN.THROW), 'throw'], [btn(N, L1 | BTN.THROW), null]]);
 };
 test('every fighter: every button and direction gives its own move, and only those', () => {
-  for (const ch of ['ember', 'frost', 'shadow']) for (const [inp, want] of buttonCases(CHARS[ch])) {
+  for (const ch of ['ember', 'frost', 'shadow', 'kratos']) for (const [inp, want] of buttonCases(CHARS[ch])) {
     const got = run(near(fight(ch), 3), [[N, 20], [{ ...inp, b: 0 }, 5], [inp, 2], [N, 60]]);
     assert.deepEqual(got, want ? [want] : [], `${ch} ${want || 'nothing'}`);
   }
