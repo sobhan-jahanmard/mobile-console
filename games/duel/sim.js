@@ -240,7 +240,33 @@ export const CHARS = {
     },
   },
 };
-export const ROSTER = ['frost', 'ember', 'shadow'];
+const base = CHARS.ember.moves;
+CHARS.kratos = {
+  name: 'کریتوس', walkF: 2.35, walkB: 1.75, link: [2,12],
+  normals: { ...CHARS.ember.normals,
+    4: { [FP]:'gutcut', [BP]:'risesword', [FK]:'shin', [BK]:'sweep' },
+    6: { [BP]:'overaxe', [FK]:'stepkick', [BK]:'pushkick' } },
+  air: { ...CHARS.ember.air, [BK]:'spin' }, wake: CHARS.ember.wake,
+  routes: routes(['jab jab2 hook','jab jab2 knee','cross crossJab emberFist','cross crossJab wrath',
+    'gutcut cutkick cutjab','gutcut cutkick cutkick2','overaxe axe2 axe3','stepkick cinder','risesword sky1 sky2']),
+  specials: [sp('BF',FP,'lash'),sp('BF',BP,'recall'),sp('DF',BP,'chop'),sp('DF',FP,'blades'),
+    sp('DF',BK,'whirl'),sp('DB',BP,'ground'),sp('DB',FP,'trip'),sp('BF',FK,'charge'),
+    sp('DB',FK,'crush'),sp('DB',BK,'rising'),sp('DF',BP,'airaxe',true),sp('DB',BK,'grapple',true)],
+  moves: {
+    ...Object.fromEntries('jab2 hook crossJab emberFist wrath qlow gutcut cutkick cutjab cutkick2 shin stepkick cinder astab wakeBlade wakeLow dashatk whirl'.split(' ').map(k => [k,base[k]])),
+    risesword:{...base.risesword,kd:undefined,hs:22,push:.5}, knee:{...base.hook,k:FK},
+    sky1:{...base.jab2}, sky2:{...base.risesword,k:BP}, spin:{...COMMON.akick},
+    overaxe:{...base.gutcut,s:13,h:'over'}, axe2:{...base.cutkick,k:BP}, axe3:{...base.hook,k:FP},
+    pushkick:{...base.flipkick,h:'mid'}, lash:{...pull,reach:[.2,5],s:12,a:12},
+    recall:{...palm,s:15,a:31,r:16,dmg:5,push:.35,h:'high',hits:[31],chip:1,reach:[0,4.2],returning:true},
+    chop:{...base.wrath,s:21,h:'over',reach:[0,1.65]}, blades:{...base.slash,reach:[0,1.7]},
+    ground:{...pillar,reach:[.2,2.85],h:'low'}, trip:{...COMMON.sweep,reach:[.1,2.9],cast:true},
+    charge:{...base.comet,fire:false}, crush:{...pillar,h:'low',reach:[0,1.85],kd:'knock'},
+    rising:{...base.risesword,s:10}, airaxe:{...base.astab,dive:-5}, grapple:{...base.astab,reach:[.2,3.25],vx:5,vxFrom:4},
+    ult:{...FINISHER,s:24,a:40,inv:[0,30]},
+  },
+};
+export const ROSTER = ['frost', 'ember', 'shadow', 'kratos'];
 // دکمه‌ی هر ضربه وسط رشته: ضربه‌های ایستاده‌ی بی‌جهت، یا k خود حرکت
 for (const C of Object.values(CHARS)) {
   C.key = {};
@@ -504,6 +530,10 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     const rel = (d.x - f.x) * side;
     // زنجیر: هر فریم کمی دورتر می‌رسه
     const far = mv.grow ? mv.reach[1] * (0.12 + 0.88 * (f.t - mv.s + 1) / mv.a) : mv.reach[1];
+    if (mv.returning) {
+      const axe = .6 + 3.6 * Math.sin(Math.PI * (f.t - mv.s) / (mv.a - 1)) ** 1.2;
+      if (Math.abs(rel - axe) > BODY_R + .25) return;
+    }
     if (rel + BODY_R < mv.reach[0] || rel - BODY_R > far) return;
     if (mv.throw) {
       // گرفتن: فقط روی حریفی که روی زمینه و گیج یا تو هوا نیست
@@ -548,8 +578,8 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       const C = charOf(f), n = f.route.length;
       const more = n && C.routes.some((r) => r.length > n && f.route.every((m, i) => r[i] === m));
       applyHit(f, d, mv, { power, pushK: more ? 0.35 : 1 });
-      addFx(mv.kd || mv.dmg >= 12 ? 'heavy' : 'hit', sx, y, { ch: f.ch, fire: f.ch === 'ember' && !!(mv.rise || mv.fire) });
-      events.push({ type: 'hit', ids: [d.id], power, heavy: !!(mv.heavy || mv.kd), dark: f.ch === 'shadow' && !!mv.tele, fire: f.ch === 'ember' && !!(mv.rise || mv.tele || mv.fire) });
+      addFx(mv.kd || mv.dmg >= 12 ? 'heavy' : 'hit', sx, y, { ch: f.ch, fire: (f.ch === 'ember' || f.ch === 'kratos') && !!(mv.rise || mv.fire) });
+      events.push({ type: 'hit', ids: [d.id], power, heavy: !!(mv.heavy || mv.kd), dark: f.ch === 'shadow' && !!mv.tele, fire: (f.ch === 'ember' || f.ch === 'kratos') && !!(mv.rise || mv.tele || mv.fire) });
       events.push({ type: 'hit', ids: [f.id], power: power * 0.25, echo: true });
       freeze = mv.stop || (mv.heavy || mv.kd ? 8 : 5);
       // کشیدن با زنجیر: سرعتی که با اصطکاک حالت «hit» دقیقاً جلوی مشت تموم بشه
@@ -580,7 +610,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       addFx('block', d.x, 1.1);
       return;
     }
-    cin = { att: f, def: d, t: 0, len: 96, kind: f.ch };
+    cin = { att: f, def: d, t: 0, len: f.ch === 'kratos' ? 152 : 96, kind: f.ch };
     setState(d, 'cin'); d.vx = d.vy = d.y = 0;
     f.x = Math.min(WALL, Math.max(-WALL, d.x - f.face * .98));
     d.x = f.x + f.face * .98;
@@ -591,8 +621,9 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     const { att, def } = cin;
     cin.t++;
     att.t++; def.t++;
-    if (cin.t % 12 === 6 && cin.t < 80) {
-      addFx('heavy', def.x + (Math.random() - 0.5) * 0.4, 0.6 + Math.random() * 1.0, { ch: att.ch, fire: att.ch === 'ember' });
+    const rage = att.ch === 'kratos';
+    if (rage ? cin.t >= 16 && cin.t <= 97 && (cin.t - 16) % 9 === 0 : cin.t % 12 === 6 && cin.t < 80) {
+      addFx('heavy', def.x + (Math.random() - 0.5) * 0.4, 0.6 + Math.random() * 1.0, { ch: att.ch, fire: rage || att.ch === 'ember' });
       events.push({ type: 'hit', ids: [def.id], power: 0.6 });
       shake = Math.min(1, shake + 0.35);
     }

@@ -13,6 +13,7 @@ import { createIce } from './ice.js';
 import { createElements } from './elements.js';
 import { clipLibrary, createFighters } from './rig.js';
 import { azarKind, loadAzar } from './azar.js';
+import { kratosKind, loadKratos } from './kratos.js';
 import { frostKind, loadFrost } from './frost.js';
 import { loadShadow, shadowKind } from './shadow.js';
 
@@ -35,9 +36,9 @@ export async function preload({ arena, shadow, content } = {}) {
     loadedContent = key;
   }
   if (!loading) loading = (async () => {
-    const [models, azar, frost, third] = await Promise.all([
+    const [models, azar, frost, third, kratos] = await Promise.all([
       asset('/games/duel/assets/models/fighters.json').then(r => r.json()),
-      loadAzar(), loadFrost(), shadow ? loadShadow() : null,
+      loadAzar(), loadFrost(), shadow ? loadShadow() : null, loadKratos(),
       prepareTextures(['duel', 'ember', 'frost', ...(shadow ? ['shadow'] : []), ...(arena === 'temple' ? ['temple'] : [])]),
     ]);
     if (!window.BABYLON) await loadScript('/vendor/babylon.js');
@@ -50,6 +51,7 @@ export async function preload({ arena, shadow, content } = {}) {
     } : null;
     MODELS = models;
     BODIES = third ? { azar, frost, shadow: third } : { azar, frost };
+    BODIES.kratos = kratos;
     temple = ground;
   })();
   const pending = loading;
@@ -82,6 +84,7 @@ const LOOK = {
     second: { cloth: '#34353b', armor2: '#2a2b30' },
   },
 };
+LOOK.kratos = { ...LOOK.ember, rim: '#ff8055', aura: ['#a8eaff', '#ff5010'] };
 const PART_NODE = {
   torso: 'chest', waist: 'spine', pelvis: 'hips', neck: 'neck', head: 'head',
   lsh: 'lsh', rsh: 'rsh', lel: 'lel', rel: 'rel', lhip: 'lhip', rhip: 'rhip',
@@ -368,7 +371,7 @@ function makeFighter(scene, B, ch, shadow, spark, skinNo = 0) {
 
   const meshes = [];
   // مش‌ها از داده‌ی Blender
-  const data = MODELS.chars[ch];
+  const data = MODELS.chars[ch] || MODELS.chars.ember;
   const sp = MODELS.scale.p, sn = MODELS.scale.n;
   for (const part in data) {
     const parent = N[PART_NODE[part]];
@@ -793,6 +796,7 @@ export function createView(canvas, opts = {}) {
     const lib = clipLibrary(Object.values(BODIES)), o = { shadow: ARENA ? null : shadow, encase: ice.encase };
     bodies.ember = createFighters(B, scene, lib, BODIES.azar, azarKind(fire), o);
     bodies.frost = createFighters(B, scene, lib, BODIES.frost, frostKind(ice), o);
+    bodies.kratos = createFighters(B, scene, lib, BODIES.kratos, kratosKind(fire, BODIES.kratos), o);
     if (BODIES.shadow) bodies.shadow = createFighters(B, scene, lib, BODIES.shadow, shadowKind(fire), o);
   }
   if (fire && arena) arena.reflect(fire.meshes);
@@ -1294,10 +1298,10 @@ export function createView(canvas, opts = {}) {
     if (s.cin) {
       // نمای نزدیک و چرخان روی کسی که ضربه‌ی نهایی رو می‌خوره
       const v = s.p[1 - s.cin.a], att = s.p[s.cin.a];
-      const ang = -0.6 + s.cin.t * 0.012;
+      const ang = -0.6 + s.cin.t / s.cin.len * 1.152;
       const cx = v.x * 0.7 + att.x * 0.3;
       camTgt.set(cx, 1.15, 0);
-      camPos.set(cx + Math.sin(ang) * 2.6, 0.9 + s.cin.t * 0.004, -Math.cos(ang) * 2.6);
+      camPos.set(cx + Math.sin(ang) * 2.6, 0.9 + s.cin.t / s.cin.len * .384, -Math.cos(ang) * 2.6);
       kf = 1 - Math.pow(0.9, dtFrames);
     } else if ([a, b].some((g) => g.st === 'throwing' && g.ch === 'ember')) {
       // گرفتن: نزدیک می‌شه و آروم دورشون می‌چرخه

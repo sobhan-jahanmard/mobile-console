@@ -67,6 +67,15 @@ export function createElements(B, scene, fire, ice) {
         return;
       }
       if (p.st !== 'atk' || p.ch === 'ember') return;
+      if (p.ch === 'kratos') {
+        if (p.mv === 'ground' && fresh && t >= 17 && t <= 33) {
+          const px = x + d * (.6 + .14 * (t-17));
+          ice.spike(px, .1 * Math.sin(t), .42 + .22 * Math.cos(t), .13, d * .35, .6);
+          ice.chill(px, .16, 0, .65, 8);
+        }
+        if (s.cin?.a === i && fresh && s.cin.t >= 140) fire.puff(other.x, 1.5, .55);
+        return;
+      }
       const frost = p.ch === 'frost';
       const target = x + d * Math.min(6.2, Math.abs(x - other.x));
       if (s.cin?.a === i) {

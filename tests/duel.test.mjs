@@ -149,7 +149,9 @@ test('every move has a clip and the clip files are complete', async () => {
     assert.equal(fs.statSync(new URL(`assets/models/${n}/${n}_anim.bin`, dir)).size, bytes);
     return anim.clips;
   });
-  const clips = Object.assign({}, ...anims);
+  const north = JSON.parse(fs.readFileSync(new URL('assets/spartan/combat.json', dir), 'utf8'));
+  assert.equal(fs.statSync(new URL('assets/spartan/weapons.bin', dir)).size, north.frames * 21 * 4);
+  const clips = Object.assign({}, ...anims, north.clips);
   const src = ['rig.js', 'azar.js', 'frost.js', 'shadow.js'].map((f) => fs.readFileSync(new URL(f, dir), 'utf8')).join('\n');
   const used = new Set([...src.matchAll(/'((?:mv|df|n|ar|ct|cs|sp|th|rx|ul|fr|sh)\d\d[a-z]?_[a-z_]+)'/g)].map((m) => m[1]).filter((n) => n !== 'sp04_hearth_'));
   assert.ok(used.size > 45);
@@ -157,6 +159,7 @@ test('every move has a clip and the clip files are complete', async () => {
   for (const n of [...Object.keys(anims[1]), ...Object.keys(anims[2])]) assert.ok(used.has(n), `clip ${n} is never shown`);
   // هر حرکت هر مبارز در جدول انیمیشن خودش هست
   const { KINDS } = await import('../games/duel/rig.js');
+  (await import('../games/duel/kratos.js')).kratosKind(null);
   (await import('../games/duel/azar.js')).azarKind(null);
   (await import('../games/duel/frost.js')).frostKind(null);
   (await import('../games/duel/shadow.js')).shadowKind(null);

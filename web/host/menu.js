@@ -167,8 +167,8 @@ export function navigate(s, p, key) {
       if (ok && (p.local || p.pad)) { s.lang = s.cursor ? 'fa' : 'en'; go('settings'); return 'language'; }
       break;
     case 'guide':
-      move(3);
-      if (back || ok && s.cursor === 2) go('hub');
+      move(game.characters.length);
+      if (back || ok && s.cursor === game.characters.length - 1) go('hub');
       else if (ok) s.cursor++;
       break;
     case 'gamepads': case 'invite':

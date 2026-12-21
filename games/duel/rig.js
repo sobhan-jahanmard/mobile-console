@@ -76,6 +76,15 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
     container = c;
     const body = c.materials.find((m) => m.name === kind.body);
     second = body.clone(kind.body + '2');          // لباس دوم: همون بافت با رنگ دیگه
+    if (kind.tint) {
+      for (const m of [body, second]) {
+        m.backFaceCulling = false;
+        m.twoSidedLighting = true;
+        m.directIntensity = 1.45;
+      }
+      second.albedoColor = B.Color3.FromHexString(kind.tint);
+      return;
+    }
     const t = body.albedoTexture, u = URL.createObjectURL(new Blob([data.cloth], { type: 'image/jpeg' }));
     // همون تنظیمات بافت اصلی (sRGB، بدون برعکس کردن) تا شیدر هم یکی باشه و وسط بازی کامپایل نشه
     const n = new B.Texture(u, scene, { invertY: false, samplingMode: t.samplingMode, useSRGBBuffer: !t.gammaSpace, onLoad: () => URL.revokeObjectURL(u) });
@@ -134,6 +143,8 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
     // وضعیت sim → { id کلیپ ، f فریم ، b طول آمیختن }. همه‌چیز از s.t میاد، پس مکث ضربه و حرکت آهسته خودبه‌خود درسته.
     function choose(s, opp, cin) {
       const t = s.t;
+      const custom = kind.pose?.(s, cin);
+      if (custom) return custom;
       const loop = (id, b, speed = 1, off = 0) => ({ id, f: Math.max(0, t * speed + off) % CLIPS[id].len, b });
       const once = (id, b, speed = 1) => ({ id, f: Math.min(CLIPS[id].len, t * speed), b });
       if (cin) {
@@ -200,7 +211,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
         case 'win': return loop(kind.win, 12);
         case 'atk': {
           const a = ATK[s.mv] || ATK[s.mv.replace(/EX$/, '')] || ATK.jab, m = moveData(s.ch, s.mv), c = CLIPS[a.clip], end = m.s + m.a;
-          const map = a.map ? a.map(m) : [[0, 0], [m.s, c.ev.hit_on], [end, c.ev.hit_off], [end + (m.r || 20), c.len]];
+          const map = a.map ? a.map(m, c) : [[0, 0], [m.s, c.ev.hit_on], [end, c.ev.hit_off], [end + (m.r || 20), c.len]];
           const f = warp(map, t);
           return { id: a.clip === 'sp04_hearth_mid' ? 'sp04_hearth_' + aim : a.clip, f, b: 3, atk: a, m, fx: !a.mute && s.mv !== 'ult', turn: !!a.turn && f >= a.turn };
         }
@@ -273,7 +284,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
           for (let i = 0; i < size.s; i++) cur.s[i] = e < 1 ? lerp(from.s[i], tgt.s[i], e) : tgt.s[i];
           applyPose();
           // Secondary motion layered over the fighter-specific captured strikes.
-          if (c.atk && s.ch !== 'ember') {
+          if (c.atk && s.ch !== 'ember' && !kind.pose) {
             const envelope = smooth(s.t / c.m.s) * smooth((c.m.s + c.m.a + (c.m.r || 8) - s.t) / 12);
             const dark = s.ch === 'shadow';
             if (['round','lowkick','lunge','akick','sweep','rush'].includes(s.mv)) {

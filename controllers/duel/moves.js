@@ -9,6 +9,22 @@ const always = (finisher, grab) => [
 ];
 
 export const FIGHTER_MOVES = {
+  kratos: [
+    G('Specials|حرکات ویژه'),
+    M('← → 1', 'Twin chain pull|کشیدن با دو زنجیر'), M('← → 2', 'Axe throw and recall|پرتاب و بازگشت تبر'),
+    M('↓ → 2', 'Executioner|ضربه تبر از بالا'), M('↓ → 1', 'Crossed blades|تیغه‌های متقاطع'),
+    M('↓ → 4', 'Chaos cyclone|گردباد آتش'), M('↓ ← 2', 'Frozen ground|زمین یخی'),
+    M('↓ ← 1', 'Chain trip|زنجیر زیر پا'), M('← → 3', 'Spartan charge|یورش اسپارت'),
+    M('↓ ← 3', 'Earth crusher|زمین‌کوب'), M('↓ ← 4', 'Rising chaos|تیغه صعودی'),
+    M('↑ ↓ → 2', 'Aerial axe|تبر هوایی'), M('↑ ↓ ← 4', 'Aerial grapple|زنجیر هوایی'),
+    G('Strings|رشته‌ها'),
+    M('1 · 1 · 2', 'Spartan fury|خشم اسپارت'), M('1 · 1 · 3', 'Knee breaker|زانو شکن'),
+    M('2 · 1 · 2', 'Gods wrath|خشم خدایان'), M('2 · 1 · 2+4', 'Titan crusher|تایتان‌شکن'),
+    M('← 1 · 4 · 1', 'Chaos combo|تیغه‌های آشوب'), M('← 1 · 4 · 3', 'Spartan kick|لگد اسپارت'),
+    M('→ 2 · 2 · 1', 'Axe massacre|رگبار تبر'), M('→ 3 · 4', 'Double impact|ضربه دوتایی'),
+    M('← 2 · 1 · 2', 'Sky destroyer|شکاف آسمان'),
+    ...always('Spartan rage|خشم اسپارت', 'Spartan punishment|مجازات اسپارت'),
+  ],
   ember: [
     G('Specials|حرکات ویژه'),
     M('← → 1', 'Molten chain|زنجیر گداخته'), M('↓ → 1', 'Fire pillar|ستون آتش'), M('↓ → 3', 'Flame palm|کف آتشین'),

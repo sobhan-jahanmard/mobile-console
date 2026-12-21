@@ -7,13 +7,14 @@
   "arenas": [
     { "id": "temple", "name": "معبد آتش", "nameEn": "Fire Temple", "pack": "temple" }
   ],
-  "description": "مبارزه‌ی سه‌بعدی دونفره با سه مبارز: یخ‌زاد، آتشبان و شبگرد. چهار ضربه، دفاع جدا، رشته‌ی کمبو، و حرکت‌های ویژه‌ی هر مبارز. یخ‌زاد حریف را یخ می‌زند، آتشبان می‌سوزاند، شبگرد در دود غیب می‌شود. دو راند ببر!",
+  "description": "مبارزه‌ی سه‌بعدی دونفره با چهار مبارز: یخ‌زاد، آتشبان، شبگرد و کریتوس. چهار ضربه، دفاع جدا، رشته‌ی کمبو، و حرکت‌های ویژه‌ی هر مبارز. یخ‌زاد حریف را یخ می‌زند، آتشبان می‌سوزاند، شبگرد در دود غیب می‌شود. دو راند ببر!",
   "minPlayers": 2,
   "maxPlayers": 2,
   "colors": ["#5fd8ff", "#ff7a3a"],
   "characters": [
     { "id": "frost", "nameEn": "Frost", "name": "یخ‌زاد", "pack": "frost", "skill": "تیر یخ، سُر خوردن و یخ زدن حریف", "image": "/games/duel/assets/images/frost.webp", "image2": "/games/duel/assets/images/frost2.webp", "color": "#77dbff" },
     { "id": "ember", "nameEn": "Ember", "name": "آتشبان", "pack": "ember", "skill": "شمشیر آتشین، زنجیر گداخته و تله‌پورت", "image": "/games/duel/assets/images/ember.webp", "image2": "/games/duel/assets/images/ember2.webp", "color": "#ffae54" },
-    { "id": "shadow", "nameEn": "Shadow", "pack": "shadow", "name": "شبگرد", "skill": "تیر سایه، غیب شدن و ضربه از پشت", "image": "/games/duel/assets/images/shadow.webp", "image2": "/games/duel/assets/images/shadow2.webp", "color": "#a78bff" }
+    { "id": "shadow", "nameEn": "Shadow", "pack": "shadow", "name": "شبگرد", "skill": "تیر سایه، غیب شدن و ضربه از پشت", "image": "/games/duel/assets/images/shadow.webp", "image2": "/games/duel/assets/images/shadow2.webp", "color": "#a78bff" },
+    { "id": "kratos", "nameEn": "Kratos", "name": "کریتوس", "skill": "تیغه‌های آتشین، تبر یخی و خشم اسپارت", "image": "/games/duel/assets/images/kratos.webp", "image2": "/games/duel/assets/images/kratos2.webp", "color": "#ed8058" }
   ]
 }
