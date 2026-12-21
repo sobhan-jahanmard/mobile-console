@@ -146,7 +146,9 @@ export async function download(id, local, signal, progress) {
   const target = packs[id];
   const { installed, full, received, has, total } = progressFor(id, target, keys, records);
   if (installed) { progress(total); return; }
-  const suffix = local ? PREFIX : ORIGIN + revision + PREFIX;
+  // An offline IPA can include every file pinned to its baseline revision.
+  const fromBundle = local || (base.embedded === true && revision === base.revision);
+  const suffix = fromBundle ? PREFIX : ORIGIN + revision + PREFIX;
   let done = 0;
   for (const file of target.files) {
     if (signal.aborted) return;
@@ -155,7 +157,7 @@ export async function download(id, local, signal, progress) {
       const response = await fetch(suffix + path, { signal, cache: 'no-store' });
       if (!response.ok) throw new Error(`${response.status}: ${path}`);
       let data = await response.arrayBuffer();
-      if (local && path.endsWith('.json') && data.byteLength !== size) {
+      if (fromBundle && path.endsWith('.json') && data.byteLength !== size) {
         data = new TextEncoder().encode(new TextDecoder().decode(data).replace(/\r\n/g, '\n')).buffer;
       }
       const digest = await crypto.subtle.digest('SHA-256', data);

@@ -242,6 +242,7 @@ export const CHARS = {
 };
 const base = CHARS.ember.moves;
 CHARS.kratos = {
+  grab:{len:90,release:56,dmg:16,down:14,gap:[[10,.85],[56,.85],[80,1.25],[90,1.25]]},
   name: 'کریتوس', walkF: 2.35, walkB: 1.75, link: [2,12],
   normals: { ...CHARS.ember.normals,
     4: { [FP]:'gutcut', [BP]:'risesword', [FK]:'shin', [BK]:'sweep' },
@@ -253,7 +254,8 @@ CHARS.kratos = {
     sp('DF',BK,'whirl'),sp('DB',BP,'ground'),sp('DB',FP,'trip'),sp('BF',FK,'charge'),
     sp('DB',FK,'crush'),sp('DB',BK,'rising'),sp('DF',BP,'airaxe',true),sp('DB',BK,'grapple',true)],
   moves: {
-    ...Object.fromEntries('jab2 hook crossJab emberFist wrath qlow gutcut cutkick cutjab cutkick2 shin stepkick cinder astab wakeBlade wakeLow dashatk whirl'.split(' ').map(k => [k,base[k]])),
+    ...Object.fromEntries('jab2 hook crossJab emberFist wrath qlow gutcut cutkick cutjab cutkick2 shin stepkick cinder astab wakeBlade wakeLow dashatk'.split(' ').map(k => [k,base[k]])),
+    whirl:{...base.whirl,a:36,r:22,dmg:4,hits:[34,50]},
     risesword:{...base.risesword,kd:undefined,hs:22,push:.5}, knee:{...base.hook,k:FK},
     sky1:{...base.jab2}, sky2:{...base.risesword,k:BP}, spin:{...COMMON.akick},
     overaxe:{...base.gutcut,s:13,h:'over'}, axe2:{...base.cutkick,k:BP}, axe3:{...base.hook,k:FP},
@@ -944,7 +946,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     }
     const hurt = (n) => { d.hp = Math.max(floor, tenth(d.hp - n)); d.flash = 6; };
     if (own) {
-      if (t === 24) events.push({ type: 'swing', id: f.id, heavy: true, ch: f.ch });
+      if (t === (f.ch === 'kratos' ? 47 : 24)) events.push({ type: 'swing', id: f.id, heavy: true, ch: f.ch });
       if (t === T.release) {
         hurt(T.dmg); gain(f, 14); gain(d, 6); f.combo = 1; f.comboShow = 0;
         addFx('slam', d.x, 0.1, { ch: f.ch, dir: f.face });
@@ -952,7 +954,8 @@ export function createSim({ players, lang = 'fa', practice = false }) {
         shake = 0.9; zoom = Math.max(zoom, 0.4); freeze = 8;
       }
     } else if (t === 92) events.push({ type: 'swing', id: f.id, heavy: true, ch: f.ch, fire: f.ch === 'ember' });
-    if (t === GRAB.stab) {
+    if (own && t < T.len) return;
+    if (!own && t === GRAB.stab) {
       hurt(GRAB.dmg);
       gain(f, 14); gain(d, 6);
       f.combo = 1; f.comboShow = 0;

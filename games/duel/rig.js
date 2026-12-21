@@ -223,6 +223,9 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
     let hitClip = '';
     function pick(s, opp, cin) {
       const c = choose(s, opp, cin);
+      if (s.ch === 'kratos' && !cin && s.st==='atk' && ['jab','cross','kick','round'].includes(s.mv)) {
+        c.b = s.mv==='jab' ? 4 : 5;
+      }
       if (s.st === 'hit' && !cin) { if (s.t <= 1 || !hitClip) hitClip = c.id; c.id = hitClip; c.f = Math.min(c.f, CLIPS[c.id].len); } else hitClip = '';
       return c;
     }
@@ -319,7 +322,8 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
         }
         // Offset the shoulders in depth through the close turn, not the feet in X.
         const hold = s.st === 'throwing' || s.st === 'thrown';
-        const duration = (s.st === 'throwing' ? s : opp)?.ch === 'ember' ? GRAB.len : 66;
+        const holder = (s.st === 'throwing' ? s : opp)?.ch;
+        const duration = holder === 'ember' ? GRAB.len : holder === 'kratos' ? 90 : 66;
         const depth = hold ? Math.sin(PI * clamp(s.t/duration,0,1)) * (s.st === 'throwing' ? -.105 : .105) : 0;
         outer.position.set(s.x + shift * s.f, s.y + (s.st === 'getup' && clip?.rise || 0), depth);
         // چرخش بدن دور کمر (بلند شدن)؛ بعدش نرم به صفر برمی‌گرده

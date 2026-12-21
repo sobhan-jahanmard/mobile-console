@@ -604,6 +604,14 @@ function onFrom(connId, msg) {
   if (!msg || typeof msg.t !== 'string') return;
   if (msg.t === 'sync') { to(connId, { t: 'sync', c: msg.c, h: performance.now() }); return; }
   if (S.tvs.has(connId)) {
+    // Chrome suspends a background tab's rAF and throttles its timer fallback.
+    // Use the visible dev display's refreshes. Only the host clock advances the sim.
+    if (msg.t === 'displayFrame') {
+      if (S.info?.platform === 'dev' && wired.has(connId) && document.hidden && S.screen === 'game') {
+        loopTimer?.displayFrame();
+      }
+      return;
+    }
     if (msg.t === 'view') {
       const w = wired.get(connId);
       if (w) Object.assign(w, { key: String(msg.key || ''), failed: String(msg.failed || '') });
@@ -649,7 +657,7 @@ function state() {
   return {
     screen, cursor, phase, results, notice, res, gfx, stats, tv: S.tv, phoneAudio: phoneOutput(), cableSound: cableSound(),
     lang: S.lang, packs: S.packs, transfer: S.transfer, arena: S.arena, category: S.category, recent: S.recent,
-    offline: S.mode?.[1] === 2,
+    offline: S.mode?.[1] === 2, dev: S.info?.platform === 'dev',
     // Paused: the seat on the right stands on the left of the picture right now. The TV puts each move list on its side.
     flip: S.screen === 'paused' && !!lastSnap && lastSnap.p[0].x > lastSnap.p[1].x,
     joinUrl: address() && (S.info.platform === 'dev' || S.info.ip !== '127.0.0.1') ? 'http://' + address() + '/' : '',
@@ -868,7 +876,10 @@ function startLoop(tick) {
   raf = requestAnimationFrame(onRaf);
   // perf.backup: runs the page's own frames did not make (they come about every 24-32 ms, so ~34 fps when rAF stalls)
   const backup = setInterval(() => { if (alive && performance.now() - lastRun > 24) { perf.backup++; run(); } }, 8);
-  return { stop() { alive = false; cancelAnimationFrame(raf); clearInterval(backup); } };
+  return {
+    displayFrame() { if (alive && performance.now() - lastRun >= 4) run(); },
+    stop() { alive = false; cancelAnimationFrame(raf); clearInterval(backup); },
+  };
 }
 function stopLoop() { if (loopTimer) { loopTimer.stop(); loopTimer = null; } }
 

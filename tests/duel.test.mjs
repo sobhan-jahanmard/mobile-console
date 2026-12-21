@@ -1,5 +1,6 @@
 // منطق مبارزه: رشته‌ها، حرکت‌های ویژه، دَش و جدا موندن بدن‌ها
 import test from 'node:test';
+import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { createSim, BTN } from '../games/duel/sim.js';
 import { CHARS } from '../games/duel/sim.js';
@@ -381,8 +382,8 @@ test('every fighter has a full-body picture for both outfits', async () => {
   for (const c of game.characters) for (const src of [c.image, c.image2]) assert.ok((await stat(new URL('.' + src, root))).size > 10000, src);
 });
 
-test('all three fighters accept their ground specials and a full-meter L1 without R1', () => {
-  for (const ch of ['ember','frost','shadow']) {
+test('all fighters accept their ground specials and a full-meter L1 without R1', () => {
+  for (const ch of Object.keys(CHARS)) {
     for (const sp of CHARS[ch].specials.filter((s) => !s.air)) {
       const [name] = run(fight(ch), specialInput(sp));
       assert.equal(name, sp.move, `${ch} ${sp.motion} ${sp.btn}`);
@@ -392,13 +393,41 @@ test('all three fighters accept their ground specials and a full-meter L1 withou
     sim._debugMeter(0,200);
     assert.deepEqual(run(sim,[[btn(N,L1),2]]),['ult']);
     assert.equal(sim.snapshot().p[0].m,0);
-    run(sim,[[N,180]]);
+    run(sim,[[N,230]]);
     assert.equal(lost(sim),30);
   }
 });
 
+test('Kratos keeps his weapons attached in shared poses and has a matching grab pair', () => {
+  const { clips } = JSON.parse(fs.readFileSync(new URL('../games/duel/assets/spartan/combat.json', import.meta.url)));
+  for (const name of ['ready','jab','cross','roundhouse','uppercut','low_kick','front_kick','get_up','low_guard']) {
+    assert.deepEqual(Object.values(clips['kr_'+name].anchors), ['spine_03','hand_l','hand_r']);
+  }
+  const grab = CHARS.kratos.grab;
+  assert.equal(clips.kr_spartan_punishment.hits[0], grab.release);
+  assert.equal(clips.kr_choke_victim.len, grab.len);
+  assert.ok(grab.len < 108);
+});
+test('Kratos grab holds through the windup and damages once at axe impact', () => {
+  const sim = fight('kratos');
+  walkIn(sim);
+  run(sim, [[btn(N, BTN.THROW), 2]]);
+  let held = false, impact = false;
+  for (let i = 0; i < 130; i++) {
+    sim.step(1/60, {});
+    const [a, d] = sim.snapshot().p;
+    if (a.st !== 'throwing') continue;
+    held = true;
+    assert.equal(d.st, 'thrown');
+    assert.equal(d.t, a.t);
+    if (a.t >= 56) impact = true;
+    assert.equal(d.hp, a.t < 56 ? 100 : 84);
+  }
+  assert.ok(held && impact);
+  assert.equal(lost(sim), 16);
+});
 test('every fighter has an air special, started with the same motion in a jump', () => {
-  for (const ch of ['ember','frost','shadow']) {
+  for (const ch of Object.keys(CHARS)) {
     const sp = CHARS[ch].specials.find((s) => s.air);
     const sim = near(fight(ch), 2);
     const m = run(sim, [[UP, 2], [N, 8], ...specialInput(sp), [N, 70]]);
@@ -420,7 +449,7 @@ test('portal (down, up) drops the opponent through the floor, reappears overhead
 });
 
 test('grab contacts use one timer and maintain torso clearance in both directions', () => {
-  for (const ch of ['ember','frost','shadow']) for (const index of [0,1]) {
+  for (const ch of Object.keys(CHARS)) for (const index of [0,1]) {
     const sim = near(fight(ch,ch),.85);
     sim.step(1/60,{[index ? 'b':'a']:btn(N,BTN.THROW)});
     let paired = 0;

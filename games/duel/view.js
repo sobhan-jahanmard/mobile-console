@@ -951,7 +951,7 @@ export function createView(canvas, opts = {}) {
   }
 
   // صحنه‌ی ثابت: ماتریس‌ها یک بار حساب بشن (برای CPU ضعیف گوشی)
-  for (const m of scene.meshes) if (m.billboardMode === B.Mesh.BILLBOARDMODE_NONE && !/^(ice|floe|rim|void)/.test(m.name)) m.freezeWorldMatrix();
+  for (const m of scene.meshes) if (m.billboardMode === B.Mesh.BILLBOARDMODE_NONE && !/^(ice|floe|rim|void|turquoise|fracture)/.test(m.name)) m.freezeWorldMatrix();
 
   const fighters = [];
   let chars = '';
@@ -1419,6 +1419,18 @@ export function createView(canvas, opts = {}) {
       do { pose(n++ % 3); await wait(60); } while (!stop && performance.now() - t0 < limit && (n < 4 || !scene.isReady()));
       if (!stop) for (const k of [1, 2, 0]) pose(k);
     };
+    // Compile the skinned body and rigid weapons before the first visible round.
+    if (bodies.kratos?.loaded()) {
+      const ember = snap.p[0];
+      snap.p[0] = p('kratos', -1, 1);
+      render(snap);
+      for (let i=0; !stop && i<16 && !scene.isReady(); i++) {
+        await wait(40);
+        if (!stop) render(snap);
+      }
+      snap.p[0] = ember;
+      if (stop) return;
+    }
     if (bodies.shadow) await settle(9000, dark2);
     await settle(14000, ice2);
     // شیدرهای کمترین کیفیت هم از قبل ساخته بشن تا اگه وسط مسابقه کیفیت کم شد، کسی غیب نشه

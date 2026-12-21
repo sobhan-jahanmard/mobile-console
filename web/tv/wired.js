@@ -16,6 +16,7 @@ export function createWired({ canvasBox, send, onReady, onShown }) {
   let game = null, cableSound = true, audioNew = false;    // game: the loaded view.js
   let have = '', want = '', failed = '', busy = false;     // '<game id>.<resolution>'
   let snap = null, meta = null, playing = false, phase = -1;
+  let dev = false;
 
   // ---------- The game's picture and sound ----------
   function drop() {
@@ -68,6 +69,7 @@ export function createWired({ canvasBox, send, onReady, onShown }) {
   const report = () => send({ t: 'view', key: busy ? '' : have, failed });
 
   function onState(s) {
+    dev = s.dev === true;
     if (s.phase !== phase) { phase = s.phase; failed = ''; }    // a new screen is a new try
     playing = s.tv && s.screen === 'game';
     if (s.tv && s.game && ['loading', 'game', 'paused'].includes(s.screen)) { want = viewKey(s); load(); }
@@ -108,6 +110,9 @@ export function createWired({ canvasBox, send, onReady, onShown }) {
       if (gaps.length === 90) hz = Math.min(60, 1000 / [...gaps].sort((a, b) => a - b)[22]);
     }
     last = now;
+    // Keep the desktop host ticking even when its tab is behind this one.
+    // Send before checking snap, otherwise a stalled host can never restart.
+    if (dev && playing && !document.hidden) send({ t: 'displayFrame' });
     if (!snap || !playing || !have || !view) return;
     const t = performance.now();
     view.render(snap);
