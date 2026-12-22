@@ -25,7 +25,7 @@ export function connect({ role, name = '', id = deviceId(), onMessage, onStatus 
   let ws = null;
   let closed = false;
   let info = null;
-  let viaPort = false;
+  let viaPort = false, ios = false, lastWord = 0;
 
   const api = {
     name,
@@ -42,6 +42,8 @@ export function connect({ role, name = '', id = deviceId(), onMessage, onStatus 
     if (closed) return;
     try {
       if (!info) info = await getInfo();
+      // The iPhone's server has no /ws on the page's own port
+      if (info.platform === 'ios') viaPort = ios = true;
     } catch (e) {
       setTimeout(open, 1000);
       return;
@@ -50,7 +52,10 @@ export function connect({ role, name = '', id = deviceId(), onMessage, onStatus 
     const url = viaPort ? `ws://${location.hostname}:${info.wsPort}` : `ws://${location.host}/ws`;
     let opened = false;
     ws = new WebSocket(url);
+    // Some networks drop the packets without an answer: don't wait for the browser's own two minutes
+    const socket = ws, late = setTimeout(() => { if (socket.readyState === 0) { socket.onclose(); socket.onclose = null; socket.close(); } }, 6000);
     ws.onopen = () => {
+      clearTimeout(late);
       opened = true;
       ws.send(JSON.stringify({ t: 'hello', role, name: api.name, deviceId: id }));
       onStatus && onStatus('open');
@@ -58,15 +63,20 @@ export function connect({ role, name = '', id = deviceId(), onMessage, onStatus 
     ws.onmessage = (e) => {
       let m;
       try { m = JSON.parse(e.data); } catch (e) { return; }
+      lastWord = m.t === 'hostgone' || m.t === 'welcome' ? 0 : performance.now();
       onMessage && onMessage(m);
     };
     ws.onclose = () => {
-      if (!opened) viaPort = !viaPort;   // وصل نشد: دفعه‌ی بعد اون یکی آدرس
+      clearTimeout(late); lastWord = 0;
+      if (!opened && !ios) viaPort = !viaPort;   // وصل نشد: دفعه‌ی بعد اون یکی آدرس
       onStatus && onStatus('closed');
       if (!closed) setTimeout(open, opened ? 800 : 300);
     };
     ws.onerror = () => { try { ws.close(); } catch (e) {} };
   }
+
+  // The host tells a TV its state every two seconds. Silence means the line is dead (Wi-Fi changed, phone slept)
+  if (role === 'tv') setInterval(() => { if (lastWord && performance.now() - lastWord > 15000 && api.open) { lastWord = 0; ws.close(); } }, 3000);
 
   open();
   return api;

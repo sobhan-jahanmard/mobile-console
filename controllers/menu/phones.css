@@ -13,9 +13,11 @@
 .c-menu #view .player.off { opacity:.45; }
 .phones .c-menu.with-help #view .players { display:none; }
 /* Between the pause buttons on the left and Enter on the right */
-.phones .c-menu #help { left:calc(var(--w1)*56.5); width:calc(var(--w1)*50); max-width:none; }
+.phones .c-menu.with-help { --enter:84; }
+.phones .c-menu.with-help .b { --d:66; }
+.phones .c-menu #help { left:calc(var(--w1)*50.3); width:calc(var(--w1)*43); max-width:none; }
 .phones .duel-moves { background:none; border-color:#ffffff5c; }
 .phones .c-menu[data-screen=catalog] header { left:25%; top:var(--safe-top); justify-content:flex-end; gap:1em; }
-.phones .c-menu[data-screen=catalog] .a { --d:78; }
+.phones .c-menu[data-screen=catalog] { --enter:78; }
 .phones .c-menu[data-screen=catalog] .b { --d:66; }
 .phones .c-menu[data-screen=catalog] #view .player:only-child { display:none; }

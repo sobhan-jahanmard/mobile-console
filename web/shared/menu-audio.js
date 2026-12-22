@@ -34,7 +34,7 @@ export function createMenuAudio() {
   }
   function enable(on) {
     if (active === on) {
-      if (on && ctx?.state !== 'running') ctx?.resume().catch(() => {});
+      if (on && ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
       return;
     }
     if (!ctx) {

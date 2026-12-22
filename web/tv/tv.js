@@ -1,3 +1,5 @@
+// Runs in TV browsers from about 2019 on: no syntax newer than Chrome 73 in this page or what it imports (tests/tv.test.mjs),
+// or the page never gets past "Connecting…". wired.js is for the app's own web view only.
 // صفحه‌ی TV: فقط نمایش. وضعیت رو از میزبان می‌گیره و می‌کشه.
 import { connect } from '/shared/net.js';
 import { createVideo } from '/shared/video.js';
@@ -5,7 +7,6 @@ import { esc, layout, players } from '/shared/menu-view.js';
 import { label, tr } from '/shared/labels.js';
 import { qrSvg } from '/shared/qr.js';
 import { createClock } from '/shared/clock.js';
-import { createWired } from './wired.js';
 import { createMenuAudio } from '/shared/menu-audio.js';
 const menuAudio = createMenuAudio();
 
@@ -45,7 +46,7 @@ function trySound() {
 function setSoundBlocked(on) {
   if (on === soundBlocked) return;
   soundBlocked = on;
-  $('soundGate').hidden = !on || !state?.tv;
+  $('soundGate').hidden = !on || !(state && state.tv);
   reportSound();
 }
 function reportSound() { net.send({ t: 'sound', ok: !soundBlocked }); }
@@ -75,27 +76,29 @@ const video = createVideo({
   },
   onStop() { aud.srcObject = null; setVideoOn(false); },
 });
-const wired = WIRED ? createWired({
+let wired = null;
+const wiredHostGone = () => { if (wired) wired.hostGone(); };
+if (WIRED) import('./wired.js').then(({ createWired }) => { wired = createWired({
   canvasBox: $('wiredBox'),
   send: (msg) => net.send(msg),
   onReady: (on) => { $('vidMsg').hidden = on; },
   onShown: (f) => { video.count(); video.noteShown(f, performance.now()); },
-}) : null;
+}); if (state) wired.onState(state); });
 const net = connect({
   role: 'tv',
   // The host knows a wired screen by this prefix and sends it game states instead of video
   id: (WIRED ? 'wired-' : 'tv-') + Math.random().toString(36).slice(2, 8),
   onStatus: (s) => {
-    if (s === 'closed') { wired?.hostGone(); clock.stop(); show('nohost', text('Reconnecting…', 'در حال اتصال دوباره…')); }
+    if (s === 'closed') { wiredHostGone(); clock.stop(); show('nohost', text('Reconnecting…', 'در حال اتصال دوباره…')); }
     else clock.start();
   },
   onMessage: (m) => {
     if (m.t === 'welcome') { clock.start(); reportSound(); if (!m.hasHost) show('nohost', text('Open Consolak on the host phone.', 'اپ میزبان روی گوشی باز نیست.')); }
-    else if (m.t === 'hostgone') { wired?.hostGone(); clock.start(); video.presses.clear(); show('nohost', text('Host disconnected. Keep Consolak open on the phone.', 'میزبان قطع شد. اپ رو روی گوشی باز نگه دار.')); }
+    else if (m.t === 'hostgone') { wiredHostGone(); clock.start(); video.presses.clear(); show('nohost', text('Host disconnected. Keep Consolak open on the phone.', 'میزبان قطع شد. اپ رو روی گوشی باز نگه دار.')); }
     else if (m.t === 'sync') clock.onSync(m);
     else if (m.t === 'cue') menuAudio.play(m.id);
-    else if (m.t === 'snap') wired?.onSnap(m);
-    else if (m.t === 'state') { onState(m); wired?.onState(m); }
+    else if (m.t === 'snap') { if (wired) wired.onSnap(m); }
+    else if (m.t === 'state') { onState(m); if (wired) wired.onState(m); }
     else if (m.t === 'vf') { video.onFrame(m); if (!videoOn && screen === 'game') setVideoOn(true); }
     else if (m.t === 'hoststats') { hostLine = m.line; hostStats = m; }
     else if (m.t.indexOf('rtc-') === 0) video.onRtc(m);
@@ -103,8 +106,13 @@ const net = connect({
 });
 if (!WIRED) trySound();     // the app's own WebView always allows sound
 
-function show(id, msg) {
+let canTake = false;
+$('take').addEventListener('click', () => net.send({ t: 'take' }));
+function show(id, msg, why = '') {
   screen = id;
+  if (id !== 'nohost' || !/tv/.test(why)) canTake = false;
+  $('take').hidden = !canTake;
+  if (canTake) { $('take').textContent = text('Play on this TV · OK', 'بازی روی همین تلویزیون · تأیید'); $('take').focus(); }
   document.body.dataset.view = id;
   if (msg) $('nohostMsg').textContent = msg;
   for (const el of document.querySelectorAll('.screen')) el.classList.toggle('on', el.id === id);
@@ -122,7 +130,9 @@ function onState(m) {
   $('vidMsg').textContent = tr(m, 'Preparing game…', 'در حال آماده کردن بازی…');
   if (!m.tv || m.screen === 'setup' || m.offline && !WIRED) {
     lastMenu = '';
-    show('nohost', m.screen === 'setup' ? label(m, 'setupWait') : m.offline ? tr(m, 'Host offline', 'میزبان آفلاین است') : tr(m, 'Playing on phones', 'بازی روی گوشی‌ها'));
+    // The host chose to play on the phones or without a network, but this TV is here: one press brings the picture over
+    canTake = m.screen !== 'setup' && !WIRED;
+    show('nohost', m.screen === 'setup' ? label(m, 'setupWait') : m.offline ? tr(m, 'The host plays without a network', 'میزبان بدون شبکه بازی می‌کند') : tr(m, 'Playing on phones', 'بازی روی گوشی‌ها'), 'tv');
     return;
   }
   if (!WIRED) video.ask();
@@ -254,3 +264,4 @@ $('stats').hidden = !new URLSearchParams(location.search).has('stats');
 document.addEventListener('keydown', e => {
   if (e.code === 'KeyD') $('stats').hidden = !$('stats').hidden;
 });
+window.__tvReady = true;

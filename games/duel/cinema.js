@@ -1,5 +1,6 @@
 // The look of a fight around the bodies: finisher camera and effects (script: scenes.js), swing trails, shock rings,
 // contact shadows, and the edge light of the fighters. Used by view.js only.
+import { writeVertices } from './buffers.js';
 import { SCENES, shotAt } from './scenes.js';
 import { GRABS, middleOf, onPath } from './grabs.js';
 import { withParents } from './rig.js';
@@ -113,7 +114,7 @@ export function createTrails(B, scene) {
           S.C[q] = tint[0]; S.C[q + 1] = tint[1]; S.C[q + 2] = tint[2]; S.C[q + 3] = al * core;
         }
       }
-      S.m.updateVerticesData('position', S.P); S.m.updateVerticesData('color', S.C);
+      writeVertices(S.m, { position: S.P, color: S.C });
     },
   };
 }

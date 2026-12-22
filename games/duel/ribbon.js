@@ -1,6 +1,7 @@
 // Narrow cloth and braids that fly behind a fighter. No bones and no clips: every frame the points are moved here (Verlet,
 // like the cape in cape.js), so they follow any clip, jump or teleport by themselves.
 import { BODY } from './cape.js';
+import { writeVertices } from './buffers.js';
 
 const DT = 1 / 60;
 
@@ -111,7 +112,7 @@ export function createRibbon(B, scene, { name, at, nodes, materials, length, wid
         }
       }
     }
-    mesh.updateVerticesData('position', V); mesh.updateVerticesData('normal', M);
+    writeVertices(mesh, { position: V, normal: M });
   }
 
   return {

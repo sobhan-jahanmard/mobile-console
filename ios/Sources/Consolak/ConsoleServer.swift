@@ -8,6 +8,8 @@ final class ConsoleServer: ObservableObject {
     static let httpPort: UInt16 = 8080
     static let wsPort: UInt16 = 8081
 
+    /// True from the first time both servers run. It stays true during a later restart: the pages connect again by
+    /// themselves, and taking the web view away would throw the player out of the match.
     @Published var isReady = false
     @Published var error: String?
 
@@ -39,6 +41,7 @@ final class ConsoleServer: ObservableObject {
             h.stop()
             r.stop()
             self.error = "\(error)"
+            if isReady { retrySoon() }
             return
         }
         http = h
@@ -55,13 +58,53 @@ final class ConsoleServer: ObservableObject {
     func restartIfNeeded(force: Bool = false) {
         if force || failed || http == nil {
             stop()
-            DispatchQueue.main.async {
-                self.error = nil
-                self.isReady = false
-            }
+            DispatchQueue.main.async { self.error = nil }
             // Give the ports a moment to be released
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self.start() }
         }
+    }
+
+    /// Back in front. iOS may have closed the listening sockets while the app was suspended (looking up the Wi-Fi
+    /// settings is enough) without a word to the listeners: everything looks fine, but no TV or phone can connect.
+    /// So knock on both ports, and open them again if nobody answers.
+    func checkAfterBackground() {
+        guard http != nil, !failed else { restartIfNeeded(); return }
+        let group = DispatchGroup()
+        var alive = true
+        for port in [Self.httpPort, Self.wsPort] {
+            group.enter()
+            knock(port) { ok in
+                if !ok { alive = false }
+                group.leave()
+            }
+        }
+        group.notify(queue: .main) { [weak self] in
+            if !alive { self?.restartIfNeeded(force: true) }
+        }
+    }
+
+    private func knock(_ port: UInt16, done: @escaping (Bool) -> Void) {
+        let conn = NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: port)!, using: .tcp)
+        var finished = false
+        let finish: (Bool) -> Void = { ok in
+            guard !finished else { return }
+            finished = true
+            conn.cancel()
+            done(ok)
+        }
+        conn.stateUpdateHandler = { state in
+            switch state {
+            case .ready: finish(true)
+            case .failed, .waiting: finish(false)
+            default: break
+            }
+        }
+        conn.start(queue: queue)
+        queue.asyncAfter(deadline: .now() + 1.5) { finish(false) }
+    }
+
+    private func retrySoon() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.restartIfNeeded() }
     }
 
     private func listenerChanged(isHTTP: Bool, state: NWListener.State) {
@@ -73,7 +116,7 @@ final class ConsoleServer: ObservableObject {
             let message = "\(isHTTP ? "HTTP" : "WebSocket") listener: \(err)"
             DispatchQueue.main.async {
                 self.error = message
-                self.isReady = false
+                if self.isReady { self.retrySoon() }
             }
             return
         case .cancelled:
@@ -83,8 +126,10 @@ final class ConsoleServer: ObservableObject {
         }
         let ready = httpReady && wsReady
         DispatchQueue.main.async {
-            if ready { self.error = nil }
-            self.isReady = ready
+            if ready {
+                self.error = nil
+                self.isReady = true
+            }
         }
     }
 
@@ -113,11 +158,14 @@ enum NetUtil {
             let name = String(cString: ifa.ifa_name)
             var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
             let rc = getnameinfo(addr, socklen_t(addr.pointee.sa_len), &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST)
-            if rc == 0 { found[name] = String(cString: host) }
+            let ip = String(cString: host)
+            // Not reachable from the TV: this phone itself, no address given yet, mobile data and VPN
+            let outside = ["lo", "pdp_ip", "utun", "ipsec", "awdl", "llw"].contains { name.hasPrefix($0) }
+            if rc == 0, !outside, !ip.hasPrefix("169.254.") { found[name] = ip }
         }
         for name in ["en0", "bridge100", "en1", "en2"] {
             if let ip = found[name] { return ip }
         }
-        return found.first(where: { !$0.value.hasPrefix("127.") && !$0.value.hasPrefix("169.254.") })?.value
+        return found.first(where: { !$0.value.hasPrefix("127.") })?.value
     }
 }

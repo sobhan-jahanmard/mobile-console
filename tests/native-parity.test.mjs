@@ -64,6 +64,13 @@ test('both hosts open the same TV page on a display connected with a cable', () 
   assert.match(fs.readFileSync(path.join(root, 'web/tv/tv.js'), 'utf8'), /has\('wired'\)/);
 });
 
+test('both hosts open the page again after its process ended, and the page knows', () => {
+  assert.match(java, /onRenderProcessGone\([\s\S]{0,400}"recovered"/);
+  assert.match(swift, /webViewWebContentProcessDidTerminate\([\s\S]{0,200}recovery/);
+  assert.ok(java.includes('/host?recovered') && swift.includes('"?recovered"'));
+  assert.match(fs.readFileSync(path.join(root, 'web/host/recover.js'), 'utf8'), /has\('recovered'\)/);
+});
+
 test('both hosts tell the page if the cable carries sound', () => {
   for (const src of [java, swift]) {
     assert.match(src, /window\.__cableSound=/);

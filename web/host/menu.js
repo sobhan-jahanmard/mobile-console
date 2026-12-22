@@ -1,4 +1,4 @@
-import { catalogItems, gameDownloads, installed, menuItems, packOf, settings } from '../shared/labels.js';
+import { catalogItems, gameDownloads, installed, menuItems, packOf, rosterColumns, settings } from '../shared/labels.js';
 
 export const roster = s => [0, 1].map(side => side === 1 && s.cpu ? s.cpu : s.players.find(p => p.side === side));
 export const inMatch = s => ['game', 'paused'].includes(s.screen);
@@ -290,8 +290,14 @@ export function navigate(s, p, key) {
         if (p[lock]) { p[lock] = false; if (fighter) p.skin = 0; }
         else go(fighter ? (s.cpu ? 'hub' : 'sides') : 'characters');
       } else if (!p[lock]) {
-        const step = fighter && list.length > 3 && ['up', 'down'].includes(key) ? 2 : 1;        // two columns
-        if (delta) p[field] = wrap(p[field] + delta * step, list.length);
+        const cols = fighter && ['up', 'down'].includes(key) ? rosterColumns(game) : 0;
+        if (cols) {                                    // same column, next row; the last row may be short
+          const rows = Math.ceil(list.length / cols), col = p[field] % cols;
+          for (let row = Math.floor(p[field] / cols), i = 0; i < rows; i++) {
+            row = wrap(row + delta, rows);
+            if (row * cols + col < list.length) { p[field] = row * cols + col; break; }
+          }
+        } else if (delta) p[field] = wrap(p[field] + delta, list.length);
         if (!ok) break;
         const item = list[p[field]];
         if (!installed(s, item)) return get(item.pack);

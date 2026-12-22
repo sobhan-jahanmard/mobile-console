@@ -17,8 +17,8 @@ struct ConsolakApp: App {
                 .preferredColorScheme(.dark)
         }
         .onChange(of: scenePhase) { phase in
-            // iOS stops the server in the background; restart it when we come back
-            if phase == .active { ConsoleServer.shared.restartIfNeeded() }
+            // iOS stops the server in the background; look after it when we come back
+            if phase == .active { ConsoleServer.shared.checkAfterBackground() }
         }
     }
 }

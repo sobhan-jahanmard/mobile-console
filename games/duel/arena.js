@@ -159,18 +159,26 @@ export function buildArena(scene, B, data, fx) {
     ps.minAngularSpeed = -2; ps.maxAngularSpeed = 2;
     ps.start();
     }
-    // جرقه‌های ریز که بالا می‌رن
-    const sp = new B.ParticleSystem('sparks', 16, scene);
-    sp.particleTexture = flameTex; sp.emitter = pos.clone();
-    sp.minEmitBox = new B.Vector3(-r, 0, -r); sp.maxEmitBox = new B.Vector3(r, 0.1, r);
+    const h = fx.halo(null, 2.2 * k, new B.Color3(1, 0.5, 0.15), 0.42, pos.add(new B.Vector3(0, 0.3 * k, 0)));
+    fires.push({ pos, k, h, seed: Math.random() * 10 });
+  }
+  // جرقه‌های ریز که بالا می‌رن. One system for all fires: each one of its own cost two draws and a buffer per frame
+  const heat = fires.reduce((n, f) => n + f.k, 0);
+  if (heat) {
+    const sp = new B.ParticleSystem('sparks', 16 * fires.length, scene);
+    sp.particleTexture = flameTex; sp.emitter = B.Vector3.Zero();
+    sp.startPositionFunction = (world, at) => {
+      let i = 0;
+      for (let n = Math.random() * heat; i < fires.length - 1 && (n -= fires[i].k) > 0;) i++;
+      const { pos, k } = fires[i], r = 0.32 * k;
+      at.set(pos.x + (Math.random() - 0.5) * r, pos.y + Math.random() * 0.1, pos.z + (Math.random() - 0.5) * r);
+    };
     sp.color1 = new B.Color4(1, 0.75, 0.3, 1); sp.color2 = new B.Color4(1, 0.45, 0.1, 1); sp.colorDead = new B.Color4(0.6, 0.1, 0, 0);
     sp.minSize = 0.015; sp.maxSize = 0.04; sp.minLifeTime = 0.8; sp.maxLifeTime = 1.8;
-    sp.emitRate = 7 * k; sp.blendMode = B.ParticleSystem.BLENDMODE_ADD;
+    sp.emitRate = 7 * heat; sp.blendMode = B.ParticleSystem.BLENDMODE_ADD;
     sp.direction1 = new B.Vector3(-0.3, 1, -0.3); sp.direction2 = new B.Vector3(0.3, 1.6, 0.3);
     sp.minEmitPower = 0.6; sp.maxEmitPower = 1.3; sp.gravity = new B.Vector3(0, 0.3, 0);
     sp.start();
-    const h = fx.halo(null, 2.2 * k, new B.Color3(1, 0.5, 0.15), 0.42, pos.add(new B.Vector3(0, 0.3 * k, 0)));
-    fires.push({ pos, k, h, seed: Math.random() * 10 });
   }
   // نور مه‌آلود دروازه
   const gate = meta.gate || { z: 23.6, depth: 1.6, floor: 1.5, half: 3.7, top: 6.4 };
@@ -196,7 +204,7 @@ export function buildArena(scene, B, data, fx) {
       mirrorLevel = level;
       for (const m of wetMats) m.reflectionTexture = level > 0 ? mirror : null;
       mirror.adaptiveBlurKernel = level > 1 ? 32 : 16;
-      // Cinematic: a wetter floor; mist and moon shafts from medium up
+      // Cinematic: a wetter floor; moon shafts from medium up
       mirror.level = level > 1 ? 0.36 : 0.24;
       night.detail(level > 0);
     },
@@ -224,7 +232,7 @@ export function buildArena(scene, B, data, fx) {
 }
 
 // ---------------------------------------------------------------- Night (cinematic look, no extra downloads)
-// Moonlit sky behind the gate, a bronze sun inlaid in the floor, drifting mist and moon shafts.
+// Moonlit sky behind the gate, a bronze sun inlaid in the floor and moon shafts.
 // Everything is painted once into canvases here, so the arena pack stays the same.
 function paint(B, scene, name, w, h, draw) {
   const t = new B.DynamicTexture(name, { width: w, height: h }, scene, true);
@@ -234,9 +242,6 @@ function paint(B, scene, name, w, h, draw) {
   t.update();
   t.wrapU = t.wrapV = B.Texture.CLAMP_ADDRESSMODE;
   return t;
-}
-function seeded(seed) {
-  return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 }
 const unlit = (B, scene, name, tex, color, alpha, add) => {
   const m = new B.StandardMaterial(name, scene);
@@ -263,7 +268,7 @@ function nightSky(scene, B, mirrorMeshes, meta, gate) {
   sky.material = skyMat; sky.isPickable = false;
   mirrorMeshes.push(sky);
 
-  // Moon shafts through the gate and mist rolling down the stairs (medium and high)
+  // Moon shafts through the gate (medium and high)
   const shaftTex = paint(B, scene, 'moonShaft', 64, 256, (g, w, h) => {
     const across = g.createLinearGradient(0, 0, w, 0);
     across.addColorStop(0, 'rgba(255,255,255,0)'); across.addColorStop(0.5, 'rgba(255,255,255,1)'); across.addColorStop(1, 'rgba(255,255,255,0)');
@@ -282,30 +287,6 @@ function nightSky(scene, B, mirrorMeshes, meta, gate) {
     p.position.set(x, gate.floor + 0.6, gate.z - 4.2); p.rotation.set(1.22, 0, tilt);
     extras.push(p);
   }
-  const mistTex = paint(B, scene, 'mist', 512, 128, (g, w, h) => {
-    const r = seeded(7);
-    for (let i = 0; i < 90; i++) {
-      const x = r() * w, y = h * (0.35 + r() * 0.4), rad = 18 + r() * 46;
-      const m = g.createRadialGradient(x, y, 0, x, y, rad);
-      m.addColorStop(0, 'rgba(255,255,255,0.22)'); m.addColorStop(1, 'rgba(255,255,255,0)');
-      g.fillStyle = m; g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
-      // wrap so the scroll has no seam
-      if (x < rad) { g.save(); g.translate(w, 0); g.fillRect(x - rad, y - rad, rad * 2, rad * 2); g.restore(); }
-      if (x > w - rad) { g.save(); g.translate(-w, 0); g.fillRect(x - rad, y - rad, rad * 2, rad * 2); g.restore(); }
-    }
-  });
-  mistTex.wrapU = B.Texture.WRAP_ADDRESSMODE;
-  const mists = [];
-  const gz = gate.z, gf = gate.floor;
-  for (const [z, y, w, a, speed] of [[gz + gate.depth + 2, gf + 0.7, 10, 0.45, 0.006], [gz - 0.3, gf + 0.3, 8, 0.32, -0.004],
-    [gz - 2.2, gf * 0.55, 9, 0.28, 0.003], [gz - 4.6, 0.4, 18, 0.2, -0.002], [3, 0.25, 26, 0.14, 0.0025]]) {
-    const t = mistTex.clone(); t.wrapU = B.Texture.WRAP_ADDRESSMODE; t.uScale = w / 12;
-    const m = unlit(B, scene, 'mistMat', t, new B.Color3(0.62, 0.72, 0.95), a, true);
-    const p = B.MeshBuilder.CreatePlane('mist', { width: w, height: 2.6 }, scene);
-    p.position.set(0, y, z); p.material = m; p.isPickable = false;
-    mists.push({ t, m, a, speed });
-    extras.push(p);
-  }
   let shown = true;
   return {
     detail(on) {
@@ -317,7 +298,6 @@ function nightSky(scene, B, mirrorMeshes, meta, gate) {
       skyTex.level = 0.35 + 0.65 * lightK;
       if (!shown) return;
       shaftMat.alpha = (0.07 + 0.02 * Math.sin(now * 0.7)) * lightK;
-      for (const m of mists) { m.t.uOffset = (now * m.speed) % 1; m.m.alpha = m.a * (0.6 + 0.4 * lightK); }
     },
   };
 }

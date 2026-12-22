@@ -1,7 +1,7 @@
 {
   "format": 1,
-  "version": 3,
-  "revision": "28601ac54c5aef85daa1352161c18838454e47c4",
+  "version": 4,
+  "revision": "57cfde0ac3c5f2c0fc5738fa12350bee8b8b6ea0",
   "packs": {
     "duel": {
       "version": 2,
@@ -349,7 +349,7 @@
       ]
     },
     "temple": {
-      "version": 1,
+      "version": 2,
       "files": [
         [
           "models/arena/arena.glb",
@@ -363,8 +363,8 @@
         ],
         [
           "models/arena/lm_arch.jpg",
-          1276785,
-          "416477d6e3dbfc970bcbed4bb5b58925859ef4dd6caf8fa84d54a7f784b26339"
+          691926,
+          "21de735fe47cb32c7d69d1f3219e7f608526aa7a039137bab65c89d8d6eee369"
         ],
         [
           "models/arena/lm_coins.jpg",
@@ -378,8 +378,8 @@
         ],
         [
           "models/arena/lm_props.jpg",
-          1393232,
-          "6c82b36ba70abbbe4bf1c68838b992eb18759d0eb289ae75b0a397b0bff19944"
+          829113,
+          "dbf02708606b630dfd69390b0c8bbdc98d57b1f7dfc28e4509ceb119eb4c03c2"
         ],
         [
           "models/arena/tex/cobblestone_floor_08_Diffuse.jpg",

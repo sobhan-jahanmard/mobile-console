@@ -350,6 +350,8 @@ export function createIce(B, scene, opts = {}) {
       mist.emitRate = cold.sum * (linear ? 7 : 1.6);      // بدون تون‌مپ، بخار روی هم زود سفید می‌شه
       snow.emitRate = cold.sum * 9;
     },
+    // Nothing of the warm-up is left when the first round opens
+    calm() { bits.length = clouds.length = 0; flash = null; for (const f of floes) Object.assign(f, { id: '', t: 9, grow: 0 }); mist.reset(); snow.reset(); },
     // همه‌ی شیدرها یک بار کشیده بشن
     warm() { shards(0, 1, 3, 1); spike(0, 0, 0.3, 0.16, 0, 0.5); floe('warm', -0.5, 0.5, 0.4, 0.2, 0.3); cloud(0, 1, 0.3, 10, 0.3); },
   };

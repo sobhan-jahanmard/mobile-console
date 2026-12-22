@@ -25,7 +25,7 @@
   direction:ltr; font:600 14px/44px ui-monospace,monospace; color:#dfe4ec; pointer-events:none;
 }
 
-/* ---------- بازگشت زیر شست چپ، تأیید زیر شست راست؛ وسط مال خود منوه ---------- */
+/* ---------- Enter in the lower right corner under the thumb, Back right next to it. The rest belongs to the menu ---------- */
 .c-menu .round {
   position:absolute; bottom:max(calc(var(--u)*14),var(--safe-bottom)); width:calc(var(--u)*var(--d)); height:calc(var(--u)*var(--d)); z-index:1; border-radius:50%;
 }
@@ -36,9 +36,10 @@
   backdrop-filter:blur(7px); -webkit-backdrop-filter:blur(7px); text-shadow:0 0 4px #000,0 0 2px #000; transition:transform .06s,background .06s;
 }
 .c-menu .round b { font:900 1em/1.1 system-ui; color:var(--bc); }
-.c-menu .a { --d:100; --bc:#56eaff; right:calc(var(--edge) + var(--u)*8); font-size:calc(var(--u)*14); }
+.c-menu { --enter:100; }
+.c-menu .a { --d:var(--enter); --bc:#56eaff; right:calc(var(--edge) + var(--u)*8); font-size:calc(var(--u)*14); }
 .c-menu .a b { font-size:calc(var(--u)*38); }
-.c-menu .b { --d:82; --bc:#ff9aaf; left:calc(var(--edge) + var(--u)*8); font-size:calc(var(--u)*12); }
+.c-menu .b { --d:82; --bc:#ff9aaf; right:calc(var(--edge) + var(--u)*(var(--enter) + 20)); font-size:calc(var(--u)*12); }
 .c-menu .b b { font-size:calc(var(--u)*29); }
 .c-menu .round.pressed .cap { transform:scale(.94); border-color:#fff; background:#ffffff4d; }
 

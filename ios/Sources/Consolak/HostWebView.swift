@@ -8,7 +8,9 @@ struct HostWebView: UIViewRepresentable {
     let url: URL
     var isPad = true
 
-    func makeCoordinator() -> Coordinator { Coordinator(haptics: isPad ? Haptics() : nil) }
+    func makeCoordinator() -> Coordinator {
+        Coordinator(haptics: isPad ? Haptics() : nil, recovery: isPad ? URL(string: url.absoluteString + "?recovered") : nil)
+    }
 
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
@@ -50,11 +52,13 @@ struct HostWebView: UIViewRepresentable {
 
     final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         private let haptics: Haptics?
+        private let recovery: URL?
         var sound: SoundOutput?
         var gamepads: Gamepads?
 
-        init(haptics: Haptics?) {
+        init(haptics: Haptics?, recovery: URL?) {
             self.haptics = haptics
+            self.recovery = recovery
             super.init()
         }
 
@@ -73,9 +77,10 @@ struct HostWebView: UIViewRepresentable {
             gamepads?.tell(again: true)
         }
 
-        // If the web page process crashes, reload it
+        // If iOS ends the web page's process (out of memory), open it again. "?recovered" tells the host page to go back to
+        // the match it was in (web/host/recover.js). The same as onRenderProcessGone in MainActivity.java.
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-            webView.reload()
+            if let recovery = recovery { webView.load(URLRequest(url: recovery)) } else { webView.reload() }
         }
 
         // If the page loads before the server is ready, try again

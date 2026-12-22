@@ -19,6 +19,7 @@
   </button>
   <section class="screen on" id="nohost">
     <img src="/shared/orbit.webp" alt="Consolak"><div id="nohostMsg">Connecting… · در حال اتصال به گوشی میزبان…</div>
+    <button id="take" type="button" hidden></button>
   </section>
   <section class="screen" id="game">
     <div id="vidMsg">در حال دریافت تصویر…</div>
@@ -41,6 +42,19 @@
   <section id="soundGate" hidden>
     <button id="soundBtn" type="button"></button>
   </section>
+  <script>
+    // Old JavaScript on purpose: says what is wrong when the browser cannot run the page itself
+    (function () {
+      var bad = '';
+      window.addEventListener('error', function (e) { bad = bad || e.message || 'file not loaded'; }, true);
+      setTimeout(function () {
+        if (window.__tvReady) return;
+        var v = /(?:Chrome|Version)\/(\d+)/.exec(navigator.userAgent);
+        document.getElementById('nohostMsg').textContent = 'This TV browser could not open the page' + (v ? ' (version ' + v[1] + ')' : '') +
+          '. Update it, use another browser on the TV, or connect the phone with a cable. ' + bad;
+      }, 12000);
+    })();
+  </script>
   <script type="module" src="/tv/tv.js"></script>
 </body>
 </html>

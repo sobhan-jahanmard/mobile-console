@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import { createSim, BTN } from '../games/football/sim.js';
 import { readFileSync } from 'node:fs';
 import { BUTTONS } from '../controllers/football/buttons.js';
-import { BITS } from '../controllers/football/gestures.js';
 import { hitPattern, pressPattern } from '../controllers/football/haptics.js';
 import { KITS } from '../games/football/teams.js';
 import { changeScreen, navigate, resetPlayer, roster } from '../web/host/menu.js';
@@ -161,7 +160,8 @@ test('practice has no clock and the other team gives the ball back', () => {
 });
 
 test('the pad sends the bits the match reads, and every button has its own feel', () => {
-  assert.deepEqual(BUTTONS.map(b => 1 << BUTTONS.indexOf(b)), BUTTONS.map(b => BITS[b.id]));
+  const at = { PASS: 'bottom', SHOOT: 'right', THROUGH: 'top', LOB: 'left', FINESSE: 'r1', SKILL: 'l1', SPRINT: 'hub' };
+  for (const [name, bit] of Object.entries(BTN)) assert.equal(BUTTONS[Math.log2(bit)].at, at[name]);
   const patterns = BUTTONS.map(b => JSON.stringify(pressPattern([b.at])));
   assert.equal(new Set(patterns).size, BUTTONS.length);
   assert.ok(hitPattern({ power: 1, heavy: true }).length);
@@ -186,7 +186,7 @@ test('menus: the Football tile opens the game without a download, from the hub t
   assert.doesNotMatch(page(), /games\/duel/);
   host('up'); host();
   assert.equal(s.screen, 'guide');
-  assert.match(page(), /Finesse shot/); host(); assert.match(page(), /Rainbow flick/); host(); assert.match(page(), /Slide tackle/); host(); assert.match(page(), /Penalty/); host();
+  assert.match(page(), /Finesse shot/); host(); assert.match(page(), /Slide tackle/); host();
   assert.equal(s.screen, 'hub');
   host('down'); host('down'); host();
   assert.equal(s.screen, 'characters');
@@ -198,7 +198,7 @@ test('menus: the Football tile opens the game without a download, from the hub t
   assert.equal(host(), 'start');
   assert.equal(s.arena, 'park');
   assert.match(page(), /VS/);
-  assert.equal(viewKey(s).split('.').length, 7);
+  assert.equal(viewKey(s).split('.').length, 8);
   changeScreen(s, 'results');
   s.results = { winner: null, scores: [{ score: 1 }, { score: 1 }] };
   assert.ok(menuItems(s).includes('Rematch with new teams'));

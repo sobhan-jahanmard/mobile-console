@@ -3,7 +3,7 @@
 // plays the sound here, with the game's own view.js. The host page then builds no picture at all.
 // If the cable carries no sound (state.cableSound), the host page plays it on the phone's speaker instead.
 import { RESOLUTIONS } from '/shared/rtc.js';
-import { viewKey } from '../shared/labels.js';
+import { readViewKey, sameScene, viewKey } from '../shared/labels.js';
 
 const WARMUP_SECS = 6;
 
@@ -34,11 +34,16 @@ export function createWired({ canvasBox, send, onReady, onShown }) {
     try { audio = game.createAudio({ monitor: true }); audioNew = true; } catch (e) { console.warn('audio', e); }
   }
   async function build(key) {
-    const [id, res, arena, shadow, lang, gfx, content] = key.split('.');
-    const options = { arena, shadow: shadow === '1', lang, gfx, content };
+    const { id, res, options } = readViewKey(key);
     const { w, h } = RESOLUTIONS[res];
     const mod = await import(`/games/${id}/view.js`);
     if (mod.preload) await mod.preload(options);
+    if (view?.changeFighters && sameScene(key, have)) {
+      onReady(false);
+      snap = meta = null;
+      await Promise.race([view.changeFighters(options.fighters), new Promise((r) => setTimeout(r, 20000))]);
+      return;
+    }
     drop();
     canvas = document.createElement('canvas');
     canvasBox.append(canvas);

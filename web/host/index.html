@@ -14,12 +14,14 @@
       function boot() { return document.getElementById('boot'); }
       function report(msg) {
         var b = boot();
-        if (b) { b.style.display = 'block'; b.textContent += '\n' + msg; }
+        // Once the console runs, a missing picture must not cover the match: only the log gets it
+        if (b && !window.__hostReady) { b.style.display = 'block'; b.textContent += '\n' + msg; }
         if (window.AndroidBridge && window.AndroidBridge.log) window.AndroidBridge.log(String(msg));
+        else console.warn(msg);
       }
       window.__report = report;
       window.addEventListener('error', function (e) {
-        report('JS error: ' + (e.message || e.type) + (e.filename ? ' @ ' + e.filename + ':' + e.lineno : ''));
+        report('JS error: ' + (e.message || (e.target && (e.target.currentSrc || e.target.src || e.target.href)) || e.type) + (e.filename ? ' @ ' + e.filename + ':' + e.lineno : ''));
       }, true);
       window.addEventListener('unhandledrejection', function (e) { report('Promise error: ' + (e.reason && e.reason.message || e.reason)); });
       setTimeout(function () {

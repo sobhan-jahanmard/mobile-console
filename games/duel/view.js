@@ -23,7 +23,21 @@ import { loadShadow, shadowKind } from './shadow.js';
 let loading = null;
 let loadedContent = '';
 let MODELS = null;
-let BODIES = null;  // { azar, frost, shadow } مدل‌ها و حرکت‌ها؛ اگه بار نشدن، مدل قطعه‌ای ساده (fighters.json) جاشون میاد
+// Fighter → its files. A match loads the bodies of its own two fighters only: one body with its pictures is about 80 MB on
+// the GPU, and a phone that runs out of memory throws the whole page away. Ember and Frost also hold clips and pictures
+// that every match uses, so those parts are always here.
+let BODIES = null;
+const LOADERS = { ember: loadAzar, frost: loadFrost, shadow: loadShadow, kratos: loadKratos, dancer: loadDancer };
+const PARTS = new Set(['ember', 'frost', 'shadow']);       // loaders that split clips and body
+const MAKE_KIND = { ember: (fire) => azarKind(fire), frost: (fire, ice) => frostKind(ice), shadow: (fire) => shadowKind(fire), kratos: (fire, ice, data) => kratosKind(fire, data), dancer: (fire) => dancerKind(fire) };
+async function loadBodies(ids) {
+  for (const id in BODIES) if (!ids.includes(id)) { delete BODIES[id].glb; delete BODIES[id].cloth; if (!PARTS.has(id)) delete BODIES[id]; }
+  await Promise.all(ids.map(async (id) => {
+    if (BODIES[id]?.glb) return;
+    const parts = PARTS.has(id) ? [BODIES[id]?.anim ? null : LOADERS[id]('clips'), LOADERS[id]('body')] : [LOADERS[id]()];
+    BODIES[id] = Object.assign(BODIES[id] || {}, ...await Promise.all(parts));
+  }));
+}
 let temple = null;
 function loadScript(src) {
   return new Promise((res, rej) => {
@@ -32,16 +46,17 @@ function loadScript(src) {
     document.head.appendChild(s);
   });
 }
-export async function preload({ arena, shadow, content } = {}) {
+/** fighters: the two of this match, as ['ember', 'frost']. Without it every fighter is loaded (the review scripts) */
+export async function preload({ arena, shadow, content, fighters } = {}) {
   const key = `${content}:${arena}:${+shadow}`;
   if (loadedContent !== key) {
     loading = null;
     loadedContent = key;
   }
   if (!loading) loading = (async () => {
-    const [models, azar, frost, third, kratos, dancer] = await Promise.all([
+    const [models, ember, frost] = await Promise.all([
       asset('/games/duel/assets/models/fighters.json').then(r => r.json()),
-      loadAzar(), loadFrost(), shadow ? loadShadow() : null, loadKratos(), loadDancer(),
+      loadAzar('clips'), loadFrost('clips'),
       prepareTextures(['duel', 'ember', 'frost', ...(shadow ? ['shadow'] : []), ...(arena === 'temple' ? ['temple'] : [])]),
     ]);
     if (!window.BABYLON) await loadScript('/vendor/babylon.js');
@@ -53,12 +68,12 @@ export async function preload({ arena, shadow, content } = {}) {
       glb: await (await asset(ARENA_DIR + 'arena.glb')).arrayBuffer(),
     } : null;
     MODELS = models;
-    BODIES = third ? { azar, frost, shadow: third } : { azar, frost };
-    BODIES.kratos = kratos; BODIES.dancer = dancer;
+    BODIES = { ember, frost };
     temple = ground;
   })();
   const pending = loading;
   await pending.catch(error => { if (loading === pending) loading = null; throw error; });
+  await loadBodies(fighters?.length ? [...new Set(fighters)] : Object.keys(LOADERS).filter((id) => id !== 'shadow' || shadow));
 }
 
 const PI = Math.PI;
@@ -561,7 +576,7 @@ export function createView(canvas, opts = {}) {
   let W = opts.width || 1280, H = opts.height || 720;
   let phones = !!opts.phones;                      // the picture is shown on phones, under the buttons of the pad
   canvas.width = W; canvas.height = H;
-  const engine = new B.Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true, antialias: true, powerPreference: 'high-performance' }, false);
+  const engine = new B.Engine(canvas, false, { preserveDrawingBuffer: true, stencil: true, antialias: false, loseContextOnDispose: true, powerPreference: 'high-performance' }, false);
   engine.setSize(W, H);
   engine.enableOfflineSupport = false;
   const scene = new B.Scene(engine);
@@ -795,18 +810,22 @@ export function createView(canvas, opts = {}) {
   }
 
   // آتش، یخ و مدل مبارزها
-  const fire = BODIES ? createFire(B, scene, { ...BODIES.azar.fire, cold: BODIES.frost.cold }) : null;
+  const fire = BODIES ? createFire(B, scene, { ...BODIES.ember.fire, cold: BODIES.frost.cold }) : null;
   const ice = BODIES ? createIce(B, scene, fire) : null;
   const elements = ice && createElements(B, scene, fire, ice);
   const bodies = {};
-  if (BODIES) {
-    const lib = clipLibrary(Object.values(BODIES).filter((b) => b.anim)), o = { shadow: ARENA ? null : shadow, encase: ice.encase };
-    bodies.ember = createFighters(B, scene, lib, BODIES.azar, azarKind(fire), o);
-    bodies.frost = createFighters(B, scene, lib, BODIES.frost, frostKind(ice), o);
-    bodies.kratos = createFighters(B, scene, lib, BODIES.kratos, kratosKind(fire, BODIES.kratos), o);
-    bodies.dancer = createFighters(B, scene, lib, BODIES.dancer, dancerKind(fire), o);
-    if (BODIES.shadow) bodies.shadow = createFighters(B, scene, lib, BODIES.shadow, shadowKind(fire), o);
+  const lib = BODIES ? clipLibrary([BODIES.ember, BODIES.frost]) : null;
+  let cast = opts.fighters?.length ? opts.fighters : null;       // the two of this match; null: all of them
+  function dress(kept = {}) {
+    const second = !cast || cast[0] === cast[1];
+    for (const id in BODIES) {
+      if (kept[id] || !BODIES[id].glb || cast && !cast.includes(id)) continue;
+      lib.add(BODIES[id]);
+      bodies[id] = createFighters(B, scene, lib, BODIES[id], MAKE_KIND[id](fire, ice, BODIES[id]), { shadow: ARENA ? null : shadow, encase: ice.encase, second });
+      bodies[id].second = second;
+    }
   }
+  if (BODIES) dress();
   if (fire && arena) arena.reflect(fire.meshes);
   const trails = BODIES ? createTrails(B, scene) : null, impacts = createImpacts(B, scene, spark);
   const sceneFx = ice && createSceneFx(B, scene, fire, ice, impacts), grabFx = ice && createGrabFx(B, fire, ice, impacts);
@@ -993,7 +1012,7 @@ export function createView(canvas, opts = {}) {
     const g = s.p.findIndex((p) => p.ch === 'shadow' && p.st === 'throwing' && p.gl === GRABS.shadow.len);
     if (g >= 0) {
       const p = s.p[g], G = GRABS.shadow;
-      if (p.t < G.twin[0] || p.t >= G.twin[1] || !BODIES.shadow.anim.clips.sh34_twin) return null;
+      if (p.t < G.twin[0] || p.t >= G.twin[1] || !lib.CLIPS.sh34_twin) return null;
       const [x, z] = onPath(G, 'twin', p.t);
       return { o: g, grab: true, s: { ...p, x: middleOf(G, p) + p.f * x, y: 0, st: 'twin', hd: 0, ghost: 1 }, z };
     }
@@ -1451,47 +1470,40 @@ export function createView(canvas, opts = {}) {
   let closed = false;
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   let stop = false;                                // صحنه بسته شد یا مسابقه‌ی واقعی شروع شد
+  // A move that shows the fighter's own effects, and its frame
+  const WARM = { ember: ['lash', 20], frost: ['shot', 12], shadow: ['orb', 12], dancer: ['crown', 20], kratos: ['lash', 20] };
+  let warming = 0;
   async function warmUp() {
+    const me = ++warming, off = () => stop || me !== warming;
     if (arena) await arena.ready.catch(() => {});
     for (const k in bodies) await bodies[k].ready.catch((e) => console.warn('fighter model', k, e));
-    if (stop) return;
+    if (off()) return;
     const t0 = performance.now();
-    const p = (ch, x, f) => ({ ch, x, y: 0, f, st: 'intro', t: 30, mv: null, hp: 100, m: 0, s: 0, cb: 0, fl: 0, n: '', c: '#fff' });
-    // سه مبارز و دو جا: شبگرد نوبتی جای یخ‌زاد میاد
-    const ice2 = p('frost', 1, -1), dark2 = p('shadow', 1, -1);
-    const snap = { ph: 'fight', pt: 0, p: [p('ember', -1, 1), ice2], pr: [], fx: [], tm: 90, sk: 0, zm: 0, msg: '', sub: '' };
+    const p = (ch, x, f, sk) => ({ ch, sk, x, y: 0, f, st: 'intro', t: 30, mv: null, hp: 100, m: 0, s: 0, cb: 0, fl: 0, n: '', c: '#fff' });
+    const pairs = cast ? [cast] : [['kratos', 'dancer'], ['ember', 'shadow'], ['ember', 'frost']].filter((c) => c.every((id) => bodies[id]));
+    const snap = { ph: 'fight', pt: 0, p: [], pr: [], fx: [], tm: 90, sk: 0, zm: 0, msg: '', sub: '' };
     // fl: رنگ پوشش لحظه‌ی ضربه هم شیدر خودش رو داره
-    const settle = async (limit, partner) => {
-      snap.p[1] = partner;
+    const settle = async (limit, [a, b]) => {
+      const both = snap.p = [p(a, -1, 1, 0), p(b, 1, -1, +(a === b))];
       // جلوه‌هایی که شیدر خودشون رو دارن هم گرم بشن: زنجیر، تیر یخ، پوسته‌ی یخ و خرده‌یخ
-      const [e, f] = snap.p;
       const pose = (k) => {
-        Object.assign(e, k === 1 ? { st: 'atk', mv: 'lash', t: 20 } : k === 2 ? { st: 'frozen', mv: null, t: 20, fr: 10 } : { st: 'intro', mv: null, t: 30 });
-        Object.assign(f, k === 1 ? { st: 'atk', mv: f === dark2 ? 'orb' : 'shot', t: 12 } : k === 2 ? { st: 'frozen', mv: null, t: 20, fr: 10 } : { st: 'intro', mv: null, t: 30 });
+        for (const f of both) {
+          const w = WARM[f.ch];
+          Object.assign(f, k === 1 && w ? { st: 'atk', mv: w[0], t: w[1] } : k === 2 ? { st: 'frozen', mv: null, t: 20, fr: 10 } : { st: 'intro', mv: null, t: 30 });
+          f.fl = k & 1;
+        }
         if (ice) ice.warm();
         if (fire) fire.smoke(0, 1, 0.5, 1);
-        e.fl = f.fl = k & 1; render(snap);
+        render(snap);
       };
       let n = 0;
-      do { pose(n++ % 3); await wait(60); } while (!stop && performance.now() - t0 < limit && (n < 4 || !scene.isReady()));
-      if (!stop) for (const k of [1, 2, 0]) pose(k);
+      do { pose(n++ % 3); await wait(60); } while (!off() && performance.now() - t0 < limit && (n < 4 || !scene.isReady()));
+      if (!off()) for (const k of [1, 2, 0]) pose(k);
     };
-    // Compile the skinned body and rigid weapons before the first visible round.
-    for (const own of ['kratos', 'dancer']) if (bodies[own]?.loaded()) {
-      const ember = snap.p[0];
-      snap.p[0] = p(own, -1, 1);
-      render(snap);
-      for (let i=0; !stop && i<16 && !scene.isReady(); i++) {
-        await wait(40);
-        if (!stop) render(snap);
-      }
-      snap.p[0] = ember;
-      if (stop) return;
-    }
-    if (bodies.shadow) await settle(9000, dark2);
-    await settle(14000, ice2);
+    for (const c of pairs) if (!off()) await settle(14000, c);
     // شیدرهای کمترین کیفیت هم از قبل ساخته بشن تا اگه وسط مسابقه کیفیت کم شد، کسی غیب نشه
-    if (!stop && pp && FIXED === null && quality > 0) { const q = quality; applyQuality(0); if (bodies.shadow) await settle(16000, dark2); await settle(17000, ice2); if (!closed) applyQuality(q); }
+    if (!off() && pp && FIXED === null && quality > 0) { const q = quality; applyQuality(0); for (const c of pairs) if (!off()) await settle(17000, c); if (!closed) applyQuality(q); }
+    if (!stop) { ice?.calm(); fire?.calm(); }
     console.log('duel warm-up', Math.round(performance.now() - t0), 'ms');
   }
 
@@ -1505,8 +1517,29 @@ export function createView(canvas, opts = {}) {
     engine.disableScissor();
   }
 
+  // Another match in the same arena: only the bodies change. preload() with the new fighters comes first.
+  let changing = null;
+  async function changeFighters(list) {
+    stop = true;
+    await changing;
+    if (closed) return;
+    trails?.reset();
+    ice?.calm(); fire?.calm();
+    for (const f of fighters) { if (arena) arena.unreflect(reflected(f)); f.release(); }
+    if (clone) { clone.release(); clone = null; }
+    fighters.length = 0; chars = '';
+    cast = list?.length ? list : null;
+    const second = !cast || cast[0] === cast[1];
+    for (const id in bodies) if (cast && !cast.includes(id) || second && !bodies[id].second) { bodies[id].dispose(); delete bodies[id]; }
+    const kept = { ...bodies };
+    dress(kept);
+    stop = false;
+    await warmUp();
+  }
+
   return {
-    render(s) { stop = true; render(s); },
+    render(s) { if (changing) return; stop = true; render(s); },
+    changeFighters(list) { return (changing = changeFighters(list).finally(() => { changing = null; })); },
     ready: warmUp().catch((e) => console.warn('warm-up', e)),
     drawCode,
     // Same scene, other screen: the picture's size, and phones or TV. Draw a frame after it.

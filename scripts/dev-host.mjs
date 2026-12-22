@@ -17,6 +17,8 @@ import { WebSocketServer } from 'ws';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const HTTP_PORT = Number(process.env.PORT) || 8080;
 const WS_PORT = HTTP_PORT + 1;
+// AS=ios answers like the iPhone app: no /ws on the page's own port
+const PLATFORM = process.env.AS || 'dev';
 
 const ROUTES = {
   '/': '/c/index.html',
@@ -62,7 +64,7 @@ const server = http.createServer((req, res) => {
 
   if (p === '/api/info') {
     res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' });
-    res.end(JSON.stringify({ ip: lanIp(), httpPort: HTTP_PORT, wsPort: WS_PORT, platform: 'dev' }));
+    res.end(JSON.stringify({ ip: lanIp(), httpPort: HTTP_PORT, wsPort: WS_PORT, platform: PLATFORM }));
     return;
   }
   if (ROUTES[p]) p = ROUTES[p];
@@ -95,7 +97,7 @@ server.listen(HTTP_PORT, '0.0.0.0');
 const wss = new WebSocketServer({ port: WS_PORT, host: '0.0.0.0' });
 // همون relay روی پورت HTTP با مسیر /ws هم هست؛ بعضی مرورگرهای داخل‌برنامه‌ای (مثل اسکنر QR)
 // به پورت دیگه وصل نمی‌شن ولی به همون آدرس صفحه وصل می‌شن
-const wssSame = new WebSocketServer({ server, path: '/ws' });
+const wssSame = PLATFORM === 'ios' ? new WebSocketServer({ noServer: true }) : new WebSocketServer({ server, path: '/ws' });
 const clients = new Map();
 let nextId = 1;
 let hostId = null;

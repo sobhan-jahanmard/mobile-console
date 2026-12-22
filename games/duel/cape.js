@@ -1,6 +1,8 @@
 // شنل شبگرد: یه پارچه‌ی صاف که از پشت شونه‌ها آویزونه و شناوره. استخوان و کلیپ نداره؛ هر فریم همین‌جا حساب می‌شه
 // (نقطه‌ها با فاصله‌ی ثابت، روش Verlet)، پس با هر حرکت، پرش و تله‌پورتی خودش جور می‌شه.
 
+import { writeVertices } from './buffers.js';
+
 const NX = 8, NY = 12, UP = 3;                     // خانه‌های شبکه‌ی محاسبه؛ هر خانه موقع کشیدن UP تکه می‌شه
 const LENGTH = 1.12, HEM = 1.02;                   // بلندی و پهنای پایین (متر)
 // جای دوخت پشت شونه‌ها در فضای استخوان spine_03 (art/shadow/cape_anchor.py)
@@ -127,7 +129,7 @@ export function createCape(B, scene, nodes) {
       const x = uy * wz - uz * wy, y = uz * wx - ux * wz, z = ux * wy - uy * wx, l = Math.hypot(x, y, z) || 1;
       M[o] = x / l; M[o + 1] = y / l; M[o + 2] = z / l;
     }
-    mesh.updateVerticesData('position', V); mesh.updateVerticesData('normal', M);
+    writeVertices(mesh, { position: V, normal: M });
   }
   return {
     mesh,

@@ -6,7 +6,7 @@ import { SHADOW_DIR } from './fire.js';
 import { createCape, CAPE_NODES } from './cape.js';
 import { defineKind, loadFiles, smooth, withParents } from './rig.js';
 
-export const loadShadow = () => loadFiles(SHADOW_DIR, { glb: 'shadow.glb', bin: 'shadow_anim.bin', anim: 'shadow_anim.json', cloth: 'shadow_grey.jpg' });
+export const loadShadow = (part) => loadFiles(SHADOW_DIR, part === 'body' ? { glb: 'shadow.glb', cloth: 'shadow_grey.jpg' } : { bin: 'shadow_anim.bin', anim: 'shadow_anim.json' });
 
 // limb: دست یا پایی که می‌زنه (ازش دود می‌مونه)
 const same = (n) => () => [[0, 0], [n, n]];

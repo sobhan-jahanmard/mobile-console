@@ -3,7 +3,7 @@ import { connect, getInfo } from '/shared/net.js';
 import { createController } from '/controllers/index.js';
 import { changeScreen, dropPlayer, inMatch, navigate, resetPlayer, roster, screensChanged, returnFromTransfer, touch } from './menu.js';
 import { createSetup } from './setup.js';
-import { GRAPHICS, packOf, viewKey, viewOptions, tr } from '../shared/labels.js';
+import { GRAPHICS, packOf, sameScene, viewKey, viewOptions, tr } from '../shared/labels.js';
 import { checkForUpdates, needsUpdateCheck, inventory, download, discard } from '/games/duel/packs.js';
 import { createMenuAudio } from '../shared/menu-audio.js';
 import { createGamepads, createGestureInputs, gameButtons, rumble, watchGamepads } from './gamepads.js';
@@ -11,6 +11,8 @@ import { cleanInput, queueInput, nextInputs } from './inputs.js';
 import { createSender, drawFrameCode, RESOLUTIONS } from '/shared/rtc.js';
 import { createLobby, createDataPeer, onlineUrls } from '/shared/online.js';
 import { createGuestStage } from './online-stage.js';
+import { createTicker, STEP } from './ticker.js';
+import { forget, recovered, remember } from './recover.js';
 
 const PALETTE = ['#c0f86e', '#7dd9ff', '#ffa574', '#d7a0ff'];
 const MAX_PLAYERS = 4;
@@ -132,7 +134,13 @@ function placeCanvas(c) {
 function useCanvas(c) {
   const old = streamCv, oldTrack = streamTrack;
   streamCv = c;
-  if (!c.captureStream) return;
+  // Nobody watches over the network (solo on the phone, or a cable): recording the picture would only cost frames
+  if (!c.captureStream || !wantsVideo()) {
+    if (oldTrack) oldTrack.stop();
+    streamTrack = mediaStream = null;
+    if (old && old !== c) old.remove();
+    return;
+  }
   // ۰ = فریم فقط وقتی فرستاده می‌شه که خودمون requestFrame بزنیم (دقیقاً یک فریم به ازای هر تیک)
   mediaStream = c.captureStream(0);
   streamTrack = mediaStream.getVideoTracks()[0];
@@ -153,7 +161,7 @@ function blankCanvas() {
 }
 
 function getMediaStream() {
-  if (!mediaStream) blankCanvas();
+  if (!mediaStream) { if (streamCv && streamView) useCanvas(streamCv); else blankCanvas(); }
   return mediaStream;
 }
 
@@ -190,6 +198,7 @@ function stopSender(tvId) {
 }
 // Who gets the video: every TV on Wi-Fi, or every guest when there is no TV
 const watching = (id) => id !== ONLINE && S.mode?.[1] !== 2 && (handheld() ? S.players.some(p => p.connId === id) : S.tvs.has(id) && !wired.has(id));
+const wantsVideo = () => [...S.tvs, ...S.players.map(p => p.connId)].some(id => id && watching(id));
 function syncSenders() {
   for (const id of [...senders.keys()]) if (!watching(id)) stopSender(id);
   // Guests draw the menus themselves, so they need no connection before there is a game
@@ -306,10 +315,22 @@ function ensureStreamView(id) {
   });
   return viewQueue;
 }
+function dropStreamView() {
+  if (streamView) { try { streamView.destroy(); } catch (e) { /* ignore */ } }
+  streamView = streamViewId = null;
+  streamKey = '';
+}
 async function buildStreamView(id) {
   const options = viewOptions(S), key = viewKey(S);
   const mod = await import(`/games/${id}/view.js`);
   if (mod.preload) await mod.preload(options);
+  lastSnap = null;        // it may show fighters that are gone now
+  if (streamView?.changeFighters && streamViewId === id && sameScene(key, streamKey)) {
+    streamKey = '';
+    await Promise.race([streamView.changeFighters(options.fighters), new Promise((r) => setTimeout(r, 20000))]);
+    streamKey = key;
+    return;
+  }
   if (streamView) { try { streamView.destroy(); } catch (e) { /* ignore */ } streamView = null; }
   const c = newCanvas();
   streamPhones = handheld();
@@ -559,11 +580,34 @@ function onLeave(id) {
   }
   refresh();
 }
+// Phones drop off Wi-Fi for a moment and come back by themselves, above all while this page is busy loading a match.
+// The picks stay for a while then, and a match that is loading goes on: it opens paused if the player is still away.
+const GRACE = 8000;
+const picking = () => ['characters', 'arenas', 'loading'].includes(S.screen);
 function gone(p) {
   p.connected = false;
   delete inputs[p.key];
+  if (p.side !== null && picking()) {
+    setTimeout(() => {
+      if (p.connected || !S.players.includes(p) || !['characters', 'arenas'].includes(S.screen)) return;
+      dropPlayer(S, p);
+      prune();
+      refresh();
+    }, GRACE);
+    return;
+  }
   dropPlayer(S, p);
   prune();
+}
+
+// "Play on this TV" was pressed on a TV while the setup says phones, or no network (web/tv/tv.js)
+function takeScreen() {
+  if (!S.mode || S.tv) return;
+  S.mode = [0, S.mode[1] === 2 ? 0 : S.mode[1], S.mode[2]];
+  if (S.tv) screensChanged(S);
+  if (S.game && ['loading', 'game', 'paused', 'results'].includes(S.screen)) ensureStreamView(S.game.id).catch(console.error);
+  syncPicture();
+  refresh();
 }
 
 // ---------- Bluetooth gamepads ----------
@@ -608,7 +652,7 @@ function tellPads() {
 const phoneOutput = () => handheld() || [...S.tvs].every(id => wired.has(id) ? !cableSound() : !hasStreamTv() || mutedTvs.has(id));
 
 function prune() {
-  S.players = S.players.filter(p => p.connected || (inMatch(S) && p.side !== null));
+  S.players = S.players.filter(p => p.connected || ((inMatch(S) || picking()) && p.side !== null));
 }
 
 // Messages about the video, from a TV or from a guest's phone that shows the game. true: it was one
@@ -646,6 +690,7 @@ function onFrom(connId, msg) {
       }
       return;
     }
+    if (msg.t === 'take') return takeScreen();
     if (msg.t === 'view') {
       const w = wired.get(connId);
       if (w) Object.assign(w, { key: String(msg.key || ''), failed: String(msg.failed || '') });
@@ -715,6 +760,7 @@ function refresh() {
   setup.update();
   if (S.phase !== lastPhase) {
     lastPhase = S.phase;
+    if (!['setup', 'loading', 'game', 'paused'].includes(S.screen)) forget();
     for (const p of S.players) p.charged = false;
     for (const k of Object.keys(inputs)) delete inputs[k];
     pressQueue.length = wiredPresses.length = 0;
@@ -847,7 +893,7 @@ function command(p, key, checked = false) {
     const keys = Object.keys(RESOLUTIONS);
     S.res = keys[(keys.indexOf(S.res) + 1) % keys.length];
     localStorage.setItem('mc.res', S.res);
-    if (mediaStream && S.game) applyResolution();
+    if (streamView && S.game) applyResolution();
   }
   if (effect === 'graphics') {
     S.gfx = GRAPHICS[(GRAPHICS.indexOf(S.gfx) + 1) % GRAPHICS.length];
@@ -863,7 +909,16 @@ async function startGame() {
   try {
     const { createSim } = await import('/games/' + g.id + '/sim.js');
     padGame = { ...await import(`/controllers/${g.id}/buttons.js`), ...await import(`/controllers/${g.id}/haptics.js`) };
-    if (handheld() || hasStreamTv()) await ensureStreamView(g.id);
+    remember(S);
+    if (handheld() || hasStreamTv()) {
+      await ensureStreamView(g.id).catch(error => {
+        if (phase !== S.phase) return;
+        // Once more from nothing: a lost graphics context or a file that did not arrive must not cost the match
+        console.warn('match view', error);
+        dropStreamView();
+        return ensureStreamView(g.id);
+      });
+    }
     await wiredReady(phase);
     const deadline = performance.now() + 90000;
     while (phase === S.phase && onlineCtl?.peer && onlineCtl.ready !== phase) {
@@ -885,12 +940,12 @@ async function startGame() {
   }
   S.results = null;
   lastSnap = null;
-  changeScreen(S, 'game');
+  changeScreen(S, roster(S).every(p => p?.connected) ? 'game' : 'paused');
   S.recent = g.id;
   localStorage.setItem('mc.recent', g.id);
   refresh();
-  const STEP = 1 / 60;
-  let acc = 0, last = performance.now(), overAt = 0;
+  const ticker = createTicker();
+  let last = performance.now(), overAt = 0;
   stopLoop();
   loopTimer = startLoop(() => {
     const now = performance.now();
@@ -900,15 +955,14 @@ async function startGame() {
       last = now;
       return;
     }
-    acc += Math.min(0.25, (now - last) / 1000);
+    const steps = ticker.steps((now - last) / 1000);
     last = now;
     let stepped = false;
     const all = [];
-    while (acc >= STEP) {
+    for (let i = 0; i < steps; i++) {
       const events = sim.step(STEP, nextInputs(inputs));
       perf.steps++;
       if (events.length) { handleEvents(events); all.push(...events); }
-      acc -= STEP;
       stepped = true;
     }
     // فقط وقتی وضعیت عوض شده فریم جدید بساز و بفرست
@@ -944,8 +998,11 @@ function startLoop(tick) {
   const run = () => { lastRun = performance.now(); tick(); };
   const onRaf = () => { if (!alive) return; perf.raf++; run(); raf = requestAnimationFrame(onRaf); };
   raf = requestAnimationFrame(onRaf);
-  // perf.backup: runs the page's own frames did not make (they come about every 24-32 ms, so ~34 fps when rAF stalls)
-  const backup = setInterval(() => { if (alive && performance.now() - lastRun > 24) { perf.backup++; run(); } }, 8);
+  // perf.backup: runs the page's own frames did not make (they come about every 24-32 ms, so ~34 fps when rAF stalls).
+  // A picture on this phone's own screen waits for the screen: drawing it in between only makes a slow moment slower.
+  const backup = setInterval(() => {
+    if (alive && performance.now() - lastRun > (handheld() && !senders.size && !document.hidden ? 150 : 24)) { perf.backup++; run(); }
+  }, 8);
   return {
     displayFrame() { if (alive && performance.now() - lastRun >= 4) run(); },
     stop() { alive = false; cancelAnimationFrame(raf); clearInterval(backup); },
@@ -1459,6 +1516,31 @@ async function load() {
   S.games = await Promise.all(index.games.map(async id =>
     (await fetch('/games/' + id + '/manifest.json', { cache: 'no-store' })).json()));
   refresh();
+  comeBack();
+}
+// After the phone ended this page in a match (recover.js): the same match again, or its sides when friends played too
+function comeBack() {
+  const m = recovered(), game = m && S.games.find(g => g.id === m.game);
+  if (!game || !m.mode) return;
+  S.mode = m.mode;
+  S.index = S.games.indexOf(game);
+  if (m.tries > 1 && S.gfx !== 'low') { S.gfx = 'low'; localStorage.setItem('mc.gfx', 'low'); }
+  changeScreen(S, 'hub');
+  S.game = game;
+  const start = m.solo && m.tries < 4;
+  if (start) {
+    S.cpu = { ...resetPlayer({ key: 'cpu', name: 'CPU', number: 0, connected: true }), cpu: true };
+    changeScreen(S, 'characters');
+    Object.assign(me, m.me, { locked: true });
+    Object.assign(S.cpu, m.cpu, { locked: true });
+    S.practice = m.practice;
+    S.arena = m.arena;
+    changeScreen(S, 'loading');
+  } else if (!m.solo) changeScreen(S, 'sides');
+  S.notice = m.tries > 1 ? 'recoveredLow' : 'recovered';
+  syncPicture();
+  refresh();
+  if (start) startGame();
 }
 load().catch(error => window.__report(String(error)));
 setInterval(async () => {

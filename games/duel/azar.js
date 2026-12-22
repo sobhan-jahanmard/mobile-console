@@ -7,7 +7,8 @@ import { clamp, defineKind, lerp, loadFiles, smooth, withParents } from './rig.j
 
 const PI = Math.PI;
 
-export const loadAzar = () => loadFiles(AZAR_DIR, { glb: 'azar.glb', bin: 'azar_anim.bin', anim: 'azar_anim.json', fire: 'fire.json', cloth: 'azar_red.jpg' });
+// part: 'clips' (every match needs them, the other fighters play them too) or 'body'
+export const loadAzar = (part) => loadFiles(AZAR_DIR, part === 'body' ? { glb: 'azar.glb', cloth: 'azar_red.jpg' } : { bin: 'azar_anim.bin', anim: 'azar_anim.json', fire: 'fire.json' });
 
 // ---------------- کدوم کلیپ برای کدوم حرکت ----------------
 // clip: نام کلیپ · reach: نقطه‌ی برخورد جلوی بدن (متر؛ اگه نباشه از خود کلیپ)

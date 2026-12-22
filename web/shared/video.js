@@ -19,7 +19,7 @@ export function createVideo({ vid, send, clock, onAudio, onStop }) {
   function close() {
     if (rx) { rx.close(); rx = null; }
     vid.srcObject = null; state = '';
-    onStop?.();
+    if (onStop) onStop();
   }
   function onRtc(m) {
     if (m.t === 'rtc-stop') { close(); return; }
@@ -28,7 +28,7 @@ export function createVideo({ vid, send, clock, onAudio, onStop }) {
       rx = createReceiver({
         send,
         onTrack(stream, track) {
-          if (track && track.kind === 'audio') { onAudio?.(stream); return; }
+          if (track && track.kind === 'audio') { if (onAudio) onAudio(stream); return; }
           if (vid.srcObject !== stream) vid.srcObject = stream;
           play();
         },

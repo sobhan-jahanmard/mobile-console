@@ -37,8 +37,11 @@ function warp(map, t) {
 
 /** کلیپ‌های همه‌ی مبارزها در یک فهرست. ترتیب استخوان‌ها در همه‌ی فایل‌ها یکیه. */
 export function clipLibrary(list) {
-  const CLIPS = {}, { step, tracks } = list[0].anim;
-  for (const { anim, bin } of list) {
+  const CLIPS = {}, { step, tracks } = list[0].anim, seen = new Set();
+  function add(data) {
+    const { anim, bin } = data;
+    if (!anim || seen.has(anim)) return;
+    seen.add(anim);
     const bank = {};
     for (const k in anim.tracks) {
       const t = anim.tracks[k], w = k === 'r' ? 4 : 3;
@@ -46,7 +49,8 @@ export function clipLibrary(list) {
     }
     for (const id in anim.clips) CLIPS[id] = { ...anim.clips[id], bank };
   }
-  return { CLIPS, step, r: tracks.r.nodes, t: tracks.t.nodes, s: tracks.s.nodes };
+  list.forEach(add);
+  return { CLIPS, add, step, r: tracks.r.nodes, t: tracks.t.nodes, s: tracks.s.nodes };
 }
 
 // هر مبارز یک «نوع» داره: atk جدول حرکت → کلیپ، نام کلیپ‌های مخصوص خودش، و look که جلوه‌هاش (آتش یا یخ) رو می‌سازه
@@ -64,16 +68,19 @@ export function withParents(N, names) {
   return out;
 }
 
-/** lib: کلیپ‌ها · data: { glb, cloth } · kind: defineKind · opts: { shadow, encase(outer, meshes) → پوسته‌ی یخ } */
+/** lib: کلیپ‌ها · data: { glb, cloth } · kind: defineKind · opts: { shadow, encase(outer, meshes) → پوسته‌ی یخ, second: false when nobody
+ * wears the second outfit in this match (its picture is not loaded then) } */
 export function createFighters(B, scene, lib, data, kind, opts = {}) {
   const { CLIPS } = lib, ATK = kind.atk;
   const isLash = (n) => n.startsWith('lash_');
   const free = [];
-  let container = null, second = null;
+  let container = null, second = null, dye = null, closed = false;
+  const made = [];               // everything build() put into the scene, for dispose()
   const dyed = new Map();        // material → the same one for the second outfit
   const edges = new Map();       // material → its edge light (cinema.js)
 
   const ready = B.SceneLoader.LoadAssetContainerAsync('', new Uint8Array(data.glb), scene, undefined, '.glb').then((c) => {
+    if (closed) { c.dispose(); return; }
     for (const m of c.materials) {
       m.maxSimultaneousLights = 7;                 // پنج نور میدان + دو نور آتش و یخ
       m.environmentIntensity = 1.05;
@@ -91,11 +98,13 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
       light();
       return;
     }
+    if (opts.second === false) { light(); return; }
     const t = body.albedoTexture, u = URL.createObjectURL(new Blob([data.cloth], { type: 'image/jpeg' }));
     // همون تنظیمات بافت اصلی (sRGB، بدون برعکس کردن) تا شیدر هم یکی باشه و وسط بازی کامپایل نشه
     const n = new B.Texture(u, scene, { invertY: false, samplingMode: t.samplingMode, useSRGBBuffer: !t.gammaSpace, onLoad: () => URL.revokeObjectURL(u) });
     n.wrapU = t.wrapU; n.wrapV = t.wrapV; n.coordinatesIndex = t.coordinatesIndex; n.anisotropicFilteringLevel = t.anisotropicFilteringLevel;
-    second.albedoTexture = n;
+    second.albedoTexture?.dispose();
+    second.albedoTexture = dye = n;
     if (kind.dye) second.albedoColor = B.Color3.FromHexString(kind.dye).toLinearSpace();
     light();
   });
@@ -113,6 +122,12 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
 
   // یک نسخه از مدل (وقتی هر دو بازیکن یک مبارز رو بردارن، دو نسخه با هندسه و بافت مشترک)
   function build() {
+    const had = ['meshes', 'transformNodes', 'particleSystems', 'skeletons'].map((k) => new Set(scene[k]));
+    const self = assemble();
+    ['meshes', 'transformNodes', 'particleSystems', 'skeletons'].forEach((k, i) => made.push([k, scene[k].filter((x) => !had[i].has(x))]));
+    return self;
+  }
+  function assemble() {
     const inst = container.instantiateModelsToScene((n) => n, false, { doNotInstantiate: true });
     const top = inst.rootNodes[0];
     const outer = new B.TransformNode('fighter', scene);
@@ -452,6 +467,17 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
   return {
     ready,
     loaded: () => !!container,
+    // The next match has other fighters: give all the memory back. What is shared by the scene (glow pictures, ice) stays.
+    dispose() {
+      closed = true;
+      free.length = 0;
+      for (const [k, list] of made) for (const x of list) if (k === 'particleSystems') x.dispose(false); else if (k === 'skeletons') x.dispose(); else x.dispose(true, false);
+      made.length = 0;
+      for (const m of dyed.values()) m.dispose(false, true);        // the copies hold copies of the textures
+      dye?.dispose();
+      container?.dispose();
+      container = null;
+    },
     get() { const a = free.pop() || build(); a.outer.setEnabled(true); return a; },
   };
 }

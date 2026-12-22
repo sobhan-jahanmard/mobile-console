@@ -4,6 +4,7 @@
 //
 // هر تصویر فقط مقدار نور شعله رو داره (ریشه‌ی دوم)؛ رنگ داخل شیدر ساخته می‌شه: نازک = سرخ، ضخیم = نارنجی، مغز = زرد.
 
+import { writeVertices } from './buffers.js';
 import { texture } from './packs.js';
 export const AZAR_DIR = '/games/duel/assets/models/azar/', FROST_DIR = '/games/duel/assets/models/frost/', SHADOW_DIR = '/games/duel/assets/models/shadow/';
 
@@ -187,6 +188,7 @@ export function createFire(B, scene, meta) {
     eye(out) { out.x = ex; out.y = ey; out.z = ez; return out; },
     // انفجار شعله موقع ضربه
     puff(x, y, size) { puffs.push({ x, y, size, t: 0, seed: Math.random() * 60 }); if (puffs.length > 4) puffs.shift(); },
+    calm() { puffs.length = veils.length = 0; },
     // دود سیاه: ضربه (کوچیک) یا غیب و ظاهر شدن (tall 1: ستون دود از زمین · 2: همون، ولی بیشترش پشت بدن تا خودش دیده بشه)
     smoke(x, y, size, tall) { veils.push({ x, y, size, tall, red, t: 0, seed: Math.random() * 60 }); if (veils.length > 5) veils.shift(); },
     // تیر سایه: هسته‌ی سیاه با لبه‌ی بنفش و دنباله‌ی دود
@@ -246,7 +248,7 @@ export function createFire(B, scene, meta) {
       for (const k in books) {
         const b = books[k];
         if (b.last > b.n) b.P.fill(0, b.n * step, b.last * step);
-        if (b.n || b.last) { b.mesh.updateVerticesData('position', b.P); b.mesh.updateVerticesData('fire', b.F); }
+        if (b.n || b.last) { writeVertices(b.mesh, { position: b.P, fire: b.F }); }
         b.mesh.isVisible = b.n > 0; b.last = b.n;
       }
       for (const L of lamps) { L.l.intensity = L.want; if (L.want > 0) L.l.position.set(L.x, L.y, L.z); }

@@ -1,4 +1,4 @@
-import { gameDownloads, installed, label, menuItems, named, packOf, title, transferSize, tr } from './labels.js';
+import { gameDownloads, installed, label, menuItems, named, packOf, rosterColumns, rosterSlots, title, transferSize, tr } from './labels.js';
 import { FIGHTER_MOVES, splitMoves } from '../../controllers/duel/moves.js';
 import { PAGES as FOOTBALL } from '../../controllers/football/moves.js';
 const GUIDE = ['ember', 'frost', 'shadow', 'kratos', 'dancer'];
@@ -52,7 +52,7 @@ function home(s) {
 }
 
 // ---------------- Kombat: the pages between the game's own menu and the fight ----------------
-const colorOf = (s, p) => s.game.characters[p?.character ?? 0].color;
+const colorOf = (s, p) => s.game.characters[p && p.character || 0].color;
 // A fighter as large as the page, fading out at the inner side and at the floor. i: which side of the picture
 const hero = (c, i, skin = 0, cls = '') => `<div class="hero p${i} ${cls}" style="--c:${c.color}"><img src="${skin ? c.image2 : c.image}" alt=""></div>`;
 const plate = (s, c, p, i) => `<div class="plate p${i}"><b>${p.cpu ? 'CPU' : 'P' + p.number}</b><strong>${named(s, c)}${p.skin ? ' II' : ''}</strong></div>`;
@@ -67,7 +67,7 @@ function lobby(s) {
   const waiting = s.players.filter(p => p.connected && p.aim === null);
   const slot = i => {
     const p = s.players.find(p => p.aim === i);
-    return `<div class="slot p${i} ${p?.ready ? 'fixed' : ''}" data-tap="${i}"><strong>P${i + 1}</strong>
+    return `<div class="slot p${i} ${p && p.ready ? 'fixed' : ''}" data-tap="${i}"><strong>P${i + 1}</strong>
       ${p ? device(p) : '<span>＋</span>'}<small>${p ? label(s, p.ready ? 'ready' : 'ok') : tr(s, 'Open', 'خالی')}</small></div>`;
   };
   return `<h1>${title(s)}</h1><p>${tr(s, 'Choose a side, then press Ready.', 'سمت خود را انتخاب کنید، سپس آماده را بزنید.')}</p>
@@ -78,13 +78,14 @@ function fighters(s) {
   const pair = seats(s), list = s.game.characters;
   const cards = list.map((c, i) => {
     const picks = pair.map(p => p.character === i ? p : null);
-    return `<div class="portrait ${picks[0] ? 'blue' : ''} ${picks[1] ? 'gold' : ''}" style="--c:${c.color}" data-tap="${i}">
+    return `<div class="portrait ${picks[0] ? 'blue' : ''} ${picks[1] ? 'gold' : ''} ${installed(s, c) ? '' : 'away'}" style="--c:${c.color}" data-tap="${i}">
       ${art(s, c.id + '-face')}<strong>${named(s, c)}</strong>${tags(picks, p => p.locked)}${installed(s, c) ? '' : badge(s, c.pack)}</div>`;
-  }).join('');
+  }).join('') + '<div class="portrait empty"></div>'.repeat(rosterSlots(s.game) - list.length);
+  const cols = rosterColumns(s.game);
   // The second colours show while still choosing: whoever locks a fighter first keeps the first outfit
-  const look = pair.map((p, i) => { const o = pair[1 - i]; return { ...p, skin: p.locked ? p.skin : +!!(o?.locked && o.character === p.character) }; });
+  const look = pair.map((p, i) => { const o = pair[1 - i]; return { ...p, skin: p.locked ? p.skin : +!!(o && o.locked && o.character === p.character) }; });
   return look.map((p, i) => hero(list[p.character], i, p.skin, p.locked ? 'locked' : '') + plate(s, list[p.character], p, i)).join('') +
-    `<div class="middle"><h1>${title(s)}</h1><div class="tiles">${cards}</div></div>`;
+    `<div class="middle"><h1>${title(s)}</h1><div class="tiles ${cols > 2 ? 'roster' : ''}" style="--cols:${cols}">${cards}</div></div>`;
 }
 
 function arenas(s) {
@@ -105,7 +106,7 @@ function versus(s) {
 }
 
 function winner(s) {
-  const w = s.results.winner, p = s.players.find(p => p.number === w?.number);
+  const w = s.results.winner, p = s.players.find(p => w && p.number === w.number);
   const ch = p && s.game.characters[p.character];
   return `${ch ? hero(ch, 0, p.skin) : ''}<div class="middle"><h1>${w ? esc(w.name) + tr(s, ' wins!', ' برنده شد!') : tr(s, 'Draw', 'مساوی')}</h1>
     ${ch ? `<p>${named(s, ch)}${p.skin ? ' II' : ''}</p>` : ''}
@@ -115,9 +116,9 @@ function winner(s) {
 // Behind those pages: the arena in the dark, lit by the two fighters' colours
 const KOMBAT = ['hub', 'online', 'sides', 'characters', 'arenas', 'loading', 'results', 'guide'];
 function backdrop(s) {
-  if (!KOMBAT.includes(s.screen) || !s.game?.characters) return '';
+  if (!KOMBAT.includes(s.screen) || !(s.game && s.game.characters)) return '';
   const pair = ['characters', 'arenas', 'loading'].includes(s.screen) ? seats(s) : [];
-  const w = s.screen === 'results' && s.players.find(p => p.number === s.results?.winner?.number);
+  const w = s.screen === 'results' && s.results && s.results.winner && s.players.find(p => p.number === s.results.winner.number);
   const [a, b] = w ? [colorOf(s, w), '#1a2130'] : pair[0] && pair[1] ? pair.map(p => colorOf(s, p)) : s.game.characters.slice(0, 2).map(c => c.color);
   return `<div class="backdrop" style="--a:${a};--b:${b}">${art(s, s.game.arenas[0].id)}</div>`;
 }
@@ -191,7 +192,7 @@ function content(s) {
     case 'arenas': return arenas(s);
     case 'loading': return versus(s);
     case 'paused': {
-      const middle = heading + (seats(s).some(p => !p?.connected) ? `<p>${t('Reconnect the missing controller to resume.', 'برای ادامه، دسته قطع‌شده را وصل کنید.')}</p>` : '') + choices(s);
+      const middle = heading + (seats(s).some(p => !(p && p.connected)) ? `<p>${t('Reconnect the missing controller to resume.', 'برای ادامه، دسته قطع‌شده را وصل کنید.')}</p>` : '') + choices(s);
       const pair = seats(s), order = s.flip ? [1, 0] : [0, 1];
       return `<div class="pauseGuide">${pauseMoves(s, pair[order[0]], false)}<div class="pauseMid">${middle}</div>${pauseMoves(s, pair[order[1]], true)}</div>`;
     }
@@ -210,7 +211,7 @@ function pauseMoves(s, p, right) {
   const col = part => '<dl>' + part.map(m => m.g ? `<dt class="g">${m[s.lang] || m.en}</dt>` :
     `<dt>${m[s.lang] || m.en}</dt><dd dir="ltr">${s.lang === 'fa' && m.ifa || facing(m.i, right)}</dd>`).join('') + '</dl>';
   return `<div class="side ${right ? 'right' : 'left'}" style="--c:${p.color}"><h3><b>${tag}</b>${esc(named(s, c))}${p.skin ? ' II' : ''}</h3>
-    <div class="cols">${(s.game.id === 'football' ? [FOOTBALL[right ? 2 : 0].list] : splitMoves(FIGHTER_MOVES[c.id] || [])).map(col).join('')}</div></div>`;
+    <div class="cols">${(s.game.id === 'football' ? [FOOTBALL[+right].list] : splitMoves(FIGHTER_MOVES[c.id] || [])).map(col).join('')}</div></div>`;
 }
 
 export function layout(s) {

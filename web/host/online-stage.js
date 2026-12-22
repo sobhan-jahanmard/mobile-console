@@ -3,7 +3,7 @@
 
 import { RESOLUTIONS } from '/shared/rtc.js';
 import { inventory, download } from '/games/duel/packs.js';
-import { viewKey } from '/shared/labels.js';
+import { readViewKey, sameScene, viewKey } from '/shared/labels.js';
 
 const even = (n) => Math.floor(n / 16) * 16;
 function pictureSize(res) {
@@ -35,12 +35,15 @@ export function createGuestStage(canvasBox) {
     catch (e) { console.warn('online audio', e); audio = null; }
   }
   async function build(key) {
-    const [id, res, arena, shadow, lang, gfx, content] = key.split('.');
-    const options = { arena, shadow: shadow === '1', lang, gfx, content };
+    const { id, res, options } = readViewKey(key);
     const mod = await import(`/games/${id}/view.js`);
     if (closed) return;
     if (mod.preload) await mod.preload(options);
     if (closed) return;
+    if (view?.changeFighters && sameScene(key, have)) {
+      await Promise.race([view.changeFighters(options.fighters), new Promise((r) => setTimeout(r, 20000))]);
+      return;
+    }
     drop();
     canvas = document.createElement('canvas');
     const { w, h } = pictureSize(res);

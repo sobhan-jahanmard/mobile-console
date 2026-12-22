@@ -21,6 +21,7 @@ import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.ConsoleMessage;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -140,6 +141,16 @@ public class MainActivity extends Activity {
                 soundOutput.tell();
                 gamepads.tell(true);
             }
+
+            // Android ended the page's process (out of memory): without this the whole app would close. "?recovered" tells the
+            // host page to go back to the match it was in (web/host/recover.js). The same as in HostWebView.swift.
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                Log.w(TAG, "page process gone, crashed: " + detail.didCrash());
+                getIntent().putExtra("recovered", true);
+                recreate();
+                return true;
+            }
         });
         main.postDelayed(this::loadHost, 200);
     }
@@ -150,7 +161,8 @@ public class MainActivity extends Activity {
             server.start();
             addDiag(server.status());
         }
-        web.loadUrl("http://127.0.0.1:" + server.httpPort() + "/host");
+        String page = getIntent().getBooleanExtra("recovered", false) ? "/host?recovered" : "/host";
+        web.loadUrl("http://127.0.0.1:" + server.httpPort() + page);
     }
 
     private void addDiag(String line) {

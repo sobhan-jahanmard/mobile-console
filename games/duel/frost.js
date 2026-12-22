@@ -5,7 +5,7 @@ import { moveData } from './sim.js';
 import { FROST_DIR } from './fire.js';
 import { clamp, defineKind, loadFiles, smooth, withParents } from './rig.js';
 
-export const loadFrost = () => loadFiles(FROST_DIR, { glb: 'frost.glb', bin: 'frost_anim.bin', anim: 'frost_anim.json', cloth: 'frost_light.jpg', cold: 'cold.json' });
+export const loadFrost = (part) => loadFiles(FROST_DIR, part === 'body' ? { glb: 'frost.glb', cloth: 'frost_light.jpg' } : { bin: 'frost_anim.bin', anim: 'frost_anim.json', cold: 'cold.json' });
 
 // limb: دست یا پایی که می‌زنه (ازش بخار سرد می‌ریزه)
 const same = (n) => () => [[0, 0], [n, n]];

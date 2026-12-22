@@ -4,6 +4,7 @@
   "name": "کامبت",
   "nameEn": "Kombat",
   "basePacks": ["frost", "ember"],
+  "castView": true,
   "arenas": [
     { "id": "temple", "name": "معبد آتش", "nameEn": "Fire Temple", "pack": "temple" }
   ],

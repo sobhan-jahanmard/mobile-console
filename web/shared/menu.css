@@ -144,9 +144,10 @@
 .plate.p1 { right:3.5%; align-items:flex-end; }
 .plate b { background:var(--accent); color:#08111c; font:900 .72em/1 system-ui; padding:.3em .6em; border-radius:.25em; }
 .plate strong { font-size:2em; font-weight:900; line-height:1.25; color:#fff; text-transform:uppercase; white-space:nowrap; text-shadow:0 0 .5em var(--accent),0 .06em .3em #000; }
-/* Four tall cards */
-.tiles { display:grid; grid-template-columns:repeat(2,1fr); gap:.5em; width:100%; max-width:19em; min-height:0; }
-.portrait { position:relative; aspect-ratio:1.06; overflow:hidden; border-radius:.4em; border:2px solid #9fb2cc59; background:radial-gradient(circle at 50% 38%,color-mix(in srgb,var(--c) 60%,#0a0e16),#080b12 78%); }
+/* The fighters to choose from */
+.tiles { display:grid; grid-template-columns:repeat(var(--cols,2),1fr); gap:.5em; width:100%; max-width:19em; min-height:0; }
+.portrait:before { content:''; display:block; padding-top:94%; }
+.portrait { position:relative; overflow:hidden; border-radius:.4em; border:2px solid #9fb2cc59; background:radial-gradient(circle at 50% 38%,color-mix(in srgb,var(--c) 60%,#0a0e16),#080b12 78%); }
 .portrait img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 0; }
 .portrait strong { position:absolute; inset:auto 0 0; padding:1.1em 0 .22em; font-size:.8em; line-height:1.25; font-weight:800; color:#fff; background:linear-gradient(transparent,#04060cf0 62%); }
 .scene .portrait.blue { border-color:#4beaff; box-shadow:0 0 .8em #26bbff; }
@@ -155,8 +156,8 @@
 .portrait .tag { position:absolute; top:.25em; left:.25em; }
 .portrait .tag.p1 { left:auto; right:.25em; }
 .portrait em { position:absolute; inset:auto 0 0; padding:.2em; color:white; font-style:normal; font-size:.62em; background:#00152cf5; }
-.portrait:has(em) img { opacity:.5; }
-.portrait:has(em) strong { bottom:1.7em; background:none; }
+.portrait.away img { opacity:.5; }
+.portrait.away strong { bottom:1.7em; background:none; }
 .arenaList { display:flex; direction:ltr; justify-content:center; gap:1em; width:100%; }
 .arenaList>div { position:relative; flex:1; overflow:hidden; border-radius:.5em; border:2px solid #9fb2cc59; background:#0a0e16; }
 .arenaList .selected { border-color:#ffd9a0; box-shadow:0 0 1em #ff7a3a99; }
@@ -178,10 +179,14 @@
 .phones .middle { width:35%; padding:7% 0 6.5%; }
 .phones .middle h1:not(.logo) { font-size:1.3em; }
 .phones .tiles { max-width:17.6em; }
-/* Five fighters: three rows that fit, the odd one in the middle */
-.tiles:has(:nth-child(5)) { max-width:16em; }
-.phones .tiles:has(:nth-child(5)) { max-width:15em; }
-.tiles .portrait:last-child:nth-child(odd):not(:first-child) { grid-column:1 / -1; justify-self:center; width:calc(50% - .25em); }
+/* A big roster: faces only (the name of the one you stand on is at the foot of the page), and places kept for more */
+.tiles.roster,.phones .tiles.roster { direction:ltr; gap:.3em; max-width:none; }
+.roster .portrait { border-width:1.5px; border-radius:.3em; }
+.roster .portrait strong { display:none; }
+.roster .portrait .tag { top:.1em; left:.1em; font-size:.52em; }
+.roster .portrait .tag.p1 { left:auto; right:.1em; }
+.roster .portrait em { font-size:.42em; padding:.15em 0; white-space:nowrap; overflow:hidden; }
+.portrait.empty { border-color:#9fb2cc26; background:#0a0e1699; }
 .phones .portrait em,.phones .arenaList em { font-size:.6em; }
 .phones .tag { font-size:.65em; }
 .phones .scene.hub .choices>div { height:2.45em; }
@@ -234,6 +239,7 @@ body #soundGate button { background:#133650; border:1px solid #49e1ff; color:whi
 .phones .collection { top:37%; width:69%; }
 .phones .genres>div { max-height:calc(var(--h1)*24); }
 .phones .scene.catalog .notice { bottom:10%; }
+.phones .c-menu #view .scene.sides { bottom:27%; }        /* above Back and Enter */
 .phones .scene .slot { width:33%; }
 .phones .queue { width:32%; }
 .phones .device img { width:6.6em; height:4em; }
