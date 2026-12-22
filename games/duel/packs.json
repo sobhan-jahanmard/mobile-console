@@ -1,7 +1,7 @@
 {
   "format": 1,
-  "version": 2,
-  "revision": "6bff59a0a938fbd3bb3de1ef3975044f836a1117",
+  "version": 3,
+  "revision": "28601ac54c5aef85daa1352161c18838454e47c4",
   "packs": {
     "duel": {
       "version": 2,
@@ -279,7 +279,7 @@
       ]
     },
     "frost": {
-      "version": 1,
+      "version": 2,
       "files": [
         [
           "models/frost/cold.jpg",
@@ -298,13 +298,13 @@
         ],
         [
           "models/frost/frost_anim.bin",
-          440742,
-          "f94da6e9072081a1e9febd376b8b7b6412cd15bb8bedc4efdd4bddd4dc7404fb"
+          600474,
+          "126699d8418fa6254c3994721794ebca473bababec6c3af2eded3844dcb339ef"
         ],
         [
           "models/frost/frost_anim.json",
-          3395,
-          "1c3053a745ce6d5fba1c3b23415c64bd69ca4973205df861d7947eae030f125c"
+          3516,
+          "fbfe74e8d6d51227c4d41ed53e550c322f71affe0d1b3c7a441066923692f754"
         ],
         [
           "models/frost/frost_light.jpg",
@@ -324,7 +324,7 @@
       ]
     },
     "shadow": {
-      "version": 1,
+      "version": 2,
       "files": [
         [
           "models/shadow/shadow.glb",
@@ -333,13 +333,13 @@
         ],
         [
           "models/shadow/shadow_anim.bin",
-          397358,
-          "ae98984e1f7146f6bda8f2597cb62ddce61267ddfc743903d4b638e39a03bf83"
+          677382,
+          "caa692785282ee4508f3b54d1ace48dab30d60ed81b173a670fe0ca1e9147ca7"
         ],
         [
           "models/shadow/shadow_anim.json",
-          3293,
-          "a7ca0ee5d36aaff1b5145df0864646398815e32e0543966fb6524d235b4c3534"
+          3530,
+          "ba72678f536e4ea31d802ef42128320c9f0c9c3e0b8c2129fbc3f2c103b3a638"
         ],
         [
           "models/shadow/shadow_grey.jpg",
