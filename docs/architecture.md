@@ -20,7 +20,7 @@ The host phone runs the server and the simulation in one app. Its WebView opens 
 | `web/c/ctrl.js` | Automatic guest connection, gesture suppression and input transmission |
 | `web/tv/` | Local menu rendering, join QR, status, results and streamed game video. `wired.js`: draws the game itself on a screen connected with a cable |
 | `web/shared/net.js`, `rtc.js`, `video.js` | Reconnecting WebSocket transport, WebRTC, and the receiver with its live timing (TV and guests' phones) |
-| `games/index.json`, `games/duel/` | Active game list, manifest, simulation (`sim.js`), Babylon renderer (`view.js`), sound and assets. See [its guide](../games/README.md) |
+| `games/index.json`, `games/duel/` | Active game list, manifest, simulation (`sim.js`), grabs and finishers as data (`grabs.js`, `scenes.js`), Babylon renderer (`view.js`), sound and assets. See [its guide](../games/README.md) |
 | `scripts/dev-host.mjs` | Development HTTP server and relay. The Android and Swift hosts implement the same envelope |
 
 ## State and messages

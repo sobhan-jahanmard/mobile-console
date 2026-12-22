@@ -131,7 +131,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
     const outfits = meshes.map((m) => ({ m, a: m.material, b: dyed.get(m.material) || m.material }));
     const nr = lib.r.map((n) => N[n]), nt = lib.t.map((n) => N[n]), ns = lib.s.map((n) => N[n]);
     for (const n of nr) if (!n.rotationQuaternion) n.rotationQuaternion = B.Quaternion.Identity();
-    const iRoot = lib.t.indexOf('root') * 3, iHipUp = lib.t.indexOf('pelvis') * 3 + 2;
+    const jHip = lib.r.indexOf('pelvis') * 4, iHip = lib.t.indexOf('pelvis') * 3, iRoot = lib.t.indexOf('root') * 3, iHipUp = lib.t.indexOf('pelvis') * 3 + 2;
     const lashS = lib.s.map((n, i) => (isLash(n) ? i * 3 : -1)).filter((i) => i >= 0);
     const iBurst = lib.s.indexOf('fx_burst_01') * 3, iBreath = lib.s.indexOf('fx_breath_01') * 3, iGround = lib.s.indexOf('fx_ground_01') * 3;
     // نوک دست و پا، و این‌که چقدر جلوتر از گره‌شون هستن
@@ -216,22 +216,23 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
       };
       const lying = () => (s.pn ? loop(opp?.ch === 'shadow' && CLIPS.sh33_prone_hold ? 'sh33_prone_hold' : 'rx21_prone_hold', 0) : loop('rx08_knockdown_hold', 7));
       // بلند شدن. pitch: چرخش کل بدن دور کمر به درجه (۹۰ = طاق‌باز، سر عقب؛ منفی = دمر) · rise: بالا رفتن
-      // ۴ فریم اول، چرخش هم‌پای آمیختن از ژست خوابیده بالا میاد تا بدن نپره
+      // Everyone lies with the head behind him. Face down is the forward pitch seen from the other side, so he also turns
+      // round (yaw) while he rises. The body lies from the first frame: `lieDown` takes the turn out of the old pose.
       const getUp = () => {
-        const sg = s.pn ? -1 : 1, u = (a, b) => clamp((t - a) / (b - a), 0, 1), e = (a, b) => smooth(u(a, b)), lie = 90 * e(0, 4);
+        const sg = s.pn ? -1 : 1, u = (a, b) => clamp((t - a) / (b - a), 0, 1), e = (a, b) => smooth(u(a, b)), yaw = s.pn ? PI * (1 - e(8, 21)) : 0, push = s.pn ? Math.sin(PI * u(1, 13)) : 0;      // face down he first pushes himself off the floor
         if (s.ch === 'frost') {
           // کیپ‌آپ: روی شونه‌ها عقب می‌ره، پاها رو جمع می‌کنه و با یه جهش رو به جلو روی پا میاد
-          const p = t < 8 ? lie + 25 * e(3, 8) : 115 * (1 - e(8, 17));
-          return { id: 'mv05_jump', f: t < 8 ? 30 : t < 17 ? 30 + 16 * u(8, 17) : 46 + 18 * u(17, GETUP), b: 4, pitch: sg * p, rise: 0.5 * Math.sin(PI * u(8, 19)) };
+          const p = t < 8 ? 90 + 25 * e(3, 8) : 115 * (1 - e(8, 17));
+          return { id: 'mv05_jump', f: t < 8 ? 30 : t < 17 ? 30 + 16 * u(8, 17) : 46 + 18 * u(17, GETUP), b: 4, yaw, pitch: sg * p, rise: 0.5 * Math.sin(PI * u(8, 19)) + 0.36 * push };
         }
         if (s.ch === 'shadow') {
           // انرژی سیاه صاف و خوابیده بلندش می‌کنه، تو هوا راست می‌شه و آروم فرود میاد
           const rise = t < 15 ? 0.95 * e(3, 15) : 0.95 * (1 - e(15, GETUP));
-          return { id: kind.idle, f: t, b: 4, pitch: sg * (t < 13 ? lie : 90 * (1 - e(13, 25))), rise };
+          return { id: kind.idle, f: t, b: 4, yaw, pitch: sg * 90 * (1 - e(13, 25)), rise };
         }
         // آتشبان: پشتک از روی زمین؛ به عقب می‌غلته، یه دور کامل می‌چرخه و روی پا میاد (دمر: با یه جهش از روی دست‌ها)
-        if (s.pn) return { id: 'mv05_jump', f: 30 + 34 * u(6, GETUP), b: 4, pitch: -(t < 6 ? lie : 90 * (1 - e(6, 18))), rise: 0.4 * Math.sin(PI * u(6, 20)) };
-        return { id: 'mv05_jump', f: t < 19 ? 30 : 46 + 18 * u(19, GETUP), b: 4, pitch: lie + 270 * e(4, 20), rise: 0.55 * Math.sin(PI * u(5, 21)) };
+        if (s.pn) return { id: 'mv05_jump', f: 30 + 34 * u(6, GETUP), b: 4, yaw, pitch: -90 * (1 - e(6, 18)), rise: 0.4 * Math.sin(PI * u(6, 20)) + 0.28 * push };
+        return { id: 'mv05_jump', f: t < 19 ? 30 : 46 + 18 * u(19, GETUP), b: 4, pitch: 90 + 270 * e(4, 20), rise: 0.55 * Math.sin(PI * u(5, 21)) };
       };
       switch (s.st) {
         case 'intro': return t < 60 ? { id: kind.intro, f: t, b: 0, fx: true } : loop(kind.idle, 10, 1, -60);
@@ -285,6 +286,21 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
       return c;
     }
 
+    // The whole body turned round the hips: pitch in the plane of the fight, then yaw
+    function layBody(pitch, yaw) {
+      const sn = Math.sin(pitch), H = 0.95;
+      turn.rotation.z = pitch; turn.rotation.y = yaw;
+      turn.position.set(H * sn * Math.cos(yaw), H * (1 - Math.cos(pitch)) - (H - 0.17) * Math.abs(sn), -H * sn * Math.sin(yaw));
+    }
+    // Lying clips lie by themselves, rising is done by `layBody`. This writes the lying pose as a pose inside the leaning body, so
+    // the change can't be seen and the blend has only a small way to go.
+    function lieDown(pitch, yaw) {
+      const hip = N.pelvis, was = hip.computeWorldMatrix(true).clone(), up = hip.parent.computeWorldMatrix(true).multiply(B.Matrix.Invert(turn.computeWorldMatrix(true)));
+      layBody(pitch, yaw);
+      const q = new B.Quaternion(), v = new B.Vector3();
+      was.multiply(B.Matrix.Invert(up.multiply(turn.computeWorldMatrix(true)))).decompose(undefined, q, v);
+      for (const p of [cur, past]) { q.toArray(p.r, jHip); v.toArray(p.t, iHip); }
+    }
     function applyPose() {
       for (let i = 0, j = 0; i < nr.length; i++, j += 4) nr[i].rotationQuaternion.set(cur.r[j], cur.r[j + 1], cur.r[j + 2], cur.r[j + 3]);
       for (let i = 0, j = 0; i < nt.length; i++, j += 3) nt[i].position.set(cur.t[j], cur.t[j + 1], cur.t[j + 2]);
@@ -326,6 +342,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
           if (c.drop) tgt.t[iHipUp] -= c.drop;
           if (!c.fx) { off(iBreath); off(iGround); }
           if (!(c.atk && c.atk.chain)) for (const i of lashS) tgt.s[i] = tgt.s[i + 1] = tgt.s[i + 2] = 0.001;
+          if (fresh > 0 && s.st === 'getup' && c.pitch !== undefined) lieDown(c.pitch * PI / 180, c.yaw || 0);
           if (fresh) { from.s.set(cur.s); if (fresh > 0) startBlend(fresh); else blendLen = 0; }
           past.r.set(cur.r); past.t.set(cur.t); pastDt = dtFrames;
           blendT += dtFrames;
@@ -390,9 +407,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
         // چرخش بدن دور کمر (بلند شدن)؛ بعدش نرم به صفر برمی‌گرده
         pitch = clip?.pitch !== undefined && s.st === 'getup' ? clip.pitch * PI / 180 : lerp(pitch, 0, 1 - Math.pow(0.6, dtFrames));
         if (pitch) {
-          turn.rotation.z = pitch;
-          const sn = Math.sin(pitch), H = 0.95;
-          turn.position.set(H * sn, H * (1 - Math.cos(pitch)) - (H - 0.17) * Math.abs(sn), 0);
+          layBody(pitch, s.st === 'getup' && clip?.yaw || 0);
           if (Math.abs(pitch) < 0.002) { pitch = 0; turn.position.set(0, 0, 0); }
         }
         outer.scaling.x = s.f;

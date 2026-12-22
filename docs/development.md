@@ -34,6 +34,7 @@ Each host defaults to its own hostname on port 8787 with path `/ws`. For separat
 | `web/` | The console itself: `host/` (host phone), `tv/`, `c/` (guest phone), `shared/`, `vendor/` (Babylon.js, QR) |
 | `android/`, `ios/` | The two native apps |
 | `scripts/` | Dev server, builds, version, `duel-shots.mjs` (review pictures and films of the fighters, usage at its top), and `blender/` (arena and simple fighter models) |
+- `node scripts/phone-budget.mjs` measures how heavy a fighter may be on a phone: it prints an address to open in the phone's browser and saves frame time and a five-minute heat test for 80k, 120k and 160k triangles with 2K and 4K textures.
 | `tests/`, `docs/` | Tests and these guides |
 | `art/`, `dist/` | Art sources and finished builds. Not committed, only on the main PC |
 
