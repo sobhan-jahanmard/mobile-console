@@ -1,7 +1,20 @@
-/* Without a TV the match is behind the pad. Words instead of letters: a phone has no A or B to look for. */
-.phones .c-football .keys .num { display:none; }
-.phones .c-football .keys .sub { display:inline; font-size:27px; font-weight:800; fill:#fff; stroke:#05070ce0; stroke-width:5; paint-order:stroke; stroke-linejoin:round; transform:translateY(-10px); }
-.phones .c-football .hub .sub { font-size:24px; fill:var(--sprint); }
-.phones .c-football .stick.far { outline:none; border-color:var(--sprint); }
-.phones .c-football .shoulder b { display:none; }
-.phones .c-football .shoulder span { display:inline; font-size:calc(var(--u)*17); color:#fff; text-shadow:0 0 4px #000,0 0 2px #000; }
+/* Without a TV the match is behind the pad: the same places, a little smaller and lower, outlines and words only.
+   Every line has a dark edge too, so that it stays readable on white lines and bright grass. */
+#console.phones .c-football { background:none; }
+.phones .c-football .fpad { --size:.86; --max:1.75; }
+.phones .c-football .fpad .ring, .phones .c-football .fpad .knob circle, .phones .c-football .key .shape {
+  fill:#0000; stroke:#ffffffb8; stroke-width:1.1; filter:drop-shadow(0 0 .7px #000) drop-shadow(0 0 .7px #000);
+}
+.phones .c-football .fpad .knob circle { filter:none; }      /* it moves: no filter to draw again */
+.phones .c-football .fpad .arrows { opacity:0; }
+.phones .c-football .key .shape, .phones .c-football .skill .ring, .phones .c-football .skill .knob circle { stroke:color-mix(in srgb,var(--line,#b69ae3) 45%,#fff); stroke-opacity:.95; stroke-width:1.4; }
+.phones .c-football .fpad text { fill:#fff; font-weight:800; stroke:#05070ccc; stroke-width:2; paint-order:stroke; stroke-linejoin:round; }
+.phones .c-football .fpad .walk text { opacity:.75; }
+.phones .c-football .key.down .shape { fill:var(--fill); fill-opacity:.5; stroke:#fff; stroke-opacity:1; stroke-width:2; }
+.phones .c-football .key.off { opacity:.35; }
+.phones .c-football .hub .bolt { stroke:#05070ccc; stroke-width:1.5; paint-order:stroke; }
+.phones .c-football .hub.on .shape { stroke:#facc15; stroke-width:2.5; stroke-opacity:1; }
+.phones .c-football .walk.active .ring { stroke:var(--player); }
+.phones .c-football #pause, .phones .c-football #statsBtn { background:#0000004d; border:1.5px solid #ffffffb8; width:44px; height:32px; }
+.phones .c-football .who { display:none; }
+.phones .c-football.watching .who { display:flex; top:auto; bottom:18px; left:calc(var(--edge) + 8px); transform:none; flex-direction:row; font-size:14px; text-shadow:0 0 4px #000; }

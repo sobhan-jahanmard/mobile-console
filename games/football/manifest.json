@@ -5,7 +5,7 @@
   "nameEn": "Football",
   "builtIn": true,
   "genre": 2,
-  "guidePages": 2,
+  "guidePages": 4,
   "arenas": [
     { "id": "park", "name": "پارک شب", "nameEn": "Night Park" }
   ],

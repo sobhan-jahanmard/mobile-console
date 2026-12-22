@@ -11,8 +11,7 @@ const KEYS = {
   hub: ['KeyL', 'ShiftLeft', 'ShiftRight'], l1: ['KeyQ'], r1: ['KeyE'],
 };
 
-// far: optional place of a button that is also pressed while the stick's finger is FAR beyond the edge
-export function mountPad(root, { buttons, onInput, onPress, far }) {
+export function mountPad(root, { buttons, onInput, onPress }) {
   const bit = Object.fromEntries(buttons.map((b, i) => [b.at, i]));
   const button = (at) => buttons[bit[at]];
   const shoulder = (at) => `<div class="shoulder ${at}" data-i="${bit[at]}" style="--bc:${button(at).color}"><div class="cap"><b>${button(at).label}</b><span>${button(at).sub}</span></div></div>`;
@@ -30,12 +29,12 @@ export function mountPad(root, { buttons, onInput, onPress, far }) {
   root.querySelectorAll('[data-i]').forEach((el) => { btnEls[+el.dataset.i] = el; });
 
   // کل مسیر شست از وسط تا آخر، و جای خنثای وسط (لرزش شست نباید مبارز رو راه ببره). اندازه‌ی ظاهرش: .stick در style.css
-  const RADIUS = 30, DEAD = 7, FAR = 62;
+  const RADIUS = 30, DEAD = 7;
   // اگه صفحه زوم شده باشه و دسته خودش رو کوچیک کرده باشه (ctrl.js)، فاصله‌های لمس باید در این ضریب ضرب بشن
   const k = () => window.__uiScale || 1;
   const capture = (el, id) => { try { el.setPointerCapture(id); } catch (e) { /* ignore */ } };
   const state = { x: 0, y: 0, b: 0 };
-  let stickId = null, ox = 0, oy = 0, pulled = false;
+  let stickId = null, ox = 0, oy = 0;
   const touches = new Map();   // pointerId → bitmask دکمه‌های زیر انگشت
   const keys = new Set();
   let last = '';
@@ -51,15 +50,11 @@ export function mountPad(root, { buttons, onInput, onPress, far }) {
 
   function setStick(dx, dy) {
     let len = Math.hypot(dx, dy);
-    const full = len;
     if (len > RADIUS) { dx *= RADIUS / len; dy *= RADIUS / len; len = RADIUS; }
     knob.style.transform = `translate(${dx}px, ${dy}px)`;
     let nx = dx / RADIUS, ny = dy / RADIUS;
     if (len < DEAD) { nx = 0; ny = 0; }
     state.x = nx; state.y = ny;
-    // A little slack, so a thumb resting on the line does not switch it on and off
-    const out = far !== undefined && full > (pulled ? FAR - 12 : FAR);
-    if (out !== pulled) { pulled = out; base.classList.toggle('far', out); updateButtons(); }
     emit();
   }
 
@@ -97,7 +92,7 @@ export function mountPad(root, { buttons, onInput, onPress, far }) {
   }
 
   function updateButtons() {
-    let b = pulled ? 1 << bit[far] : 0;
+    let b = 0;
     for (const m of touches.values()) b |= m;
     for (const key of keys) if (key.startsWith('btn')) b |= 1 << +key.slice(3);
     const fresh = b & ~state.b;

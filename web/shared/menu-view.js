@@ -162,7 +162,7 @@ function content(s) {
       // هر صفحه حرکات یک مبارز، در دو ستون (هر گروه کامل در یک ستون)
       const football = g.id === 'football' && FOOTBALL[s.cursor], pages = football ? FOOTBALL.length : GUIDE.length;
       const id = GUIDE[s.cursor], list = football ? football.list : FIGHTER_MOVES[id];
-      const col = (part) => `<dl>${part.map(m => m.g ? `<dt class="g">${m[s.lang]}</dt>` : `<dt>${m[s.lang]}</dt><dd dir="ltr">${m.i}</dd>`).join('')}</dl>`;
+      const col = (part) => `<dl>${part.map(m => m.g ? `<dt class="g">${m[s.lang]}</dt>` : `<dt>${m[s.lang]}</dt><dd dir="ltr">${s.lang === 'fa' && m.ifa || m.i}</dd>`).join('')}</dl>`;
       return `<h1>${football ? football[s.lang] : named(s, g.characters.find(c => c.id === id))}</h1><p>${football ? t('Two halves. The stick aims every pass and shot.', 'دو نیمه. جهت دسته، جهت پاس و شوت است.') : t('Win two rounds. Arrows flip when facing left. L1 needs a full meter. Strings go on only when they hit.', 'دو راند ببرید. رو به چپ، جهت‌ها برعکس می‌شوند. برای L1 نوار باید پر باشد. رشته‌ها فقط با برخورد ادامه پیدا می‌کنند.')}</p>
         <div class="moveCols">${splitMoves(list).map(col).join('')}</div><b class="pages" dir="ltr"><i data-key="left">‹</i>${s.cursor + 1} / ${pages}<i data-key="right">›</i></b>`;
     }
@@ -208,9 +208,9 @@ function pauseMoves(s, p, right) {
   if (!c) return '<div class="side"></div>';
   const tag = p.cpu ? 'CPU' : 'P' + p.number;
   const col = part => '<dl>' + part.map(m => m.g ? `<dt class="g">${m[s.lang] || m.en}</dt>` :
-    `<dt>${m[s.lang] || m.en}</dt><dd dir="ltr">${facing(m.i, right)}</dd>`).join('') + '</dl>';
+    `<dt>${m[s.lang] || m.en}</dt><dd dir="ltr">${s.lang === 'fa' && m.ifa || facing(m.i, right)}</dd>`).join('') + '</dl>';
   return `<div class="side ${right ? 'right' : 'left'}" style="--c:${p.color}"><h3><b>${tag}</b>${esc(named(s, c))}${p.skin ? ' II' : ''}</h3>
-    <div class="cols">${(s.game.id === 'football' ? [FOOTBALL[+right].list] : splitMoves(FIGHTER_MOVES[c.id] || [])).map(col).join('')}</div></div>`;
+    <div class="cols">${(s.game.id === 'football' ? [FOOTBALL[right ? 2 : 0].list] : splitMoves(FIGHTER_MOVES[c.id] || [])).map(col).join('')}</div></div>`;
 }
 
 export function layout(s) {

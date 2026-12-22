@@ -6,9 +6,7 @@ import { hitPattern, pressPattern } from './haptics.js';
 import { mountPad } from './pad.js';
 import { label, named, tr } from '/shared/labels.js';
 
-// Football uses the same pad with its own buttons (controllers/football/index.js).
-// far: the button that is also pressed by pulling the stick well beyond its edge
-export const createMount = ({ buttons, hitPattern, pressPattern, far }) => (root, { host = false, navigate, input, toggleStats }) => {
+export function mount(root, { host = false, navigate, input, toggleStats }) {
   root.innerHTML = `
     <div id="pad" hidden></div>
     <button id="pause" aria-label="توقف بازی" data-key="pause" hidden>${icon(ICONS.pause)}</button>
@@ -47,7 +45,7 @@ export const createMount = ({ buttons, hitPattern, pressPattern, far }) => (root
     $('role').textContent = seated ? named(s, s.game.characters[me.character]) : label(s, 'spectator');
     $('note').textContent = !seated && !host && s.tv ? tr(s, 'Watch on TV', 'این دور را روی تلویزیون ببین') : '';
     if (seated) pad ||= mountPad($('pad'), {
-      far, buttons: buttons.map(b => ({ ...b, sub: tr(s, b.en, b.sub) })),
+      buttons: BUTTONS.map(b => ({ ...b, sub: tr(s, b.en, b.sub) })),
       onInput: input, onPress: list => haptic(pressPattern(list)),
     });
     else { pad?.destroy(); pad = null; }
@@ -59,9 +57,7 @@ export const createMount = ({ buttons, hitPattern, pressPattern, far }) => (root
     stats(text) { $('live').textContent = text; },      // فقط بدون تلویزیون؛ وگرنه خود تلویزیون نشونش می‌ده
     destroy() { pad?.destroy(); off(); },
   };
-};
-const mountDuel = createMount({ buttons: BUTTONS, hitPattern, pressPattern });
-export function mount(root, actions) { return mountDuel(root, actions); }
+}
 
 // لیست حرکات مبارز خود بازیکن؛ دسته‌ی منو در توقف نشونش می‌ده.
 // The fighter standing on the right faces left, so the arrows turn around (s.flip: the seats swapped places).

@@ -70,6 +70,12 @@ test('eight swipes, only far enough, also at the end of a hold with its power', 
   }
   assert.deepEqual(rig().swipe('s', 0, -12).log(), ['sd', 'st'], 'a small shake is a tap');
   assert.deepEqual(rig().swipe('s', 0, -40, { hold: 500 }).log(), ['sd', 'sh', 'su:560']);
+  // The same with the few points a phone really sends: a thumb at rest is silent
+  const rest = rig();
+  rest.g.down('s', rest.t); rest.wait(400);
+  for (const y of [14, 28]) { rest.wait(16); rest.g.move('s', 0, y, rest.t); }
+  rest.g.up('s', rest.t);
+  assert.deepEqual(rest.log(), ['sd', 'sh', 'sn:432']);
   // A thumb that drifts slowly while loading did not swipe
   const slow = rig();
   slow.g.down('s', slow.t);

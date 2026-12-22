@@ -21,6 +21,10 @@ export const SETTINGS = {
   half: 150, full: 300,
   calm: 400,                     // sprint ends when the move stick was in the middle this long
 };
+// The power of a held kick, 0 to 1. The pad's bar, the bar over the player and the ball itself all use this one curve.
+export const FULL_POWER = 850;                                // ms
+export const powerAt = ms => Math.min(1, Math.max(0, ms) / FULL_POWER) ** 0.9;
+
 // The longest row of taps that means something. One more starts a new row.
 const ROWS = { a: { p: 2, t: 2, s: 3, c: 2, r: 2, k: 2 }, d: { p: 2, t: 1, s: 2, c: 1, r: 2, k: 2 } };
 const SWIPES = ['r', 'nr', 'n', 'nl', 'l', 'ul', 'u', 'ur'];
@@ -48,6 +52,8 @@ export function createGestures({ settings = {}, emit, first = 1, mode: startMode
     advance(t);
     const f = touches.get(key);
     if (!f) return;
+    // A thumb at rest sends nothing: until this moment it was where it was, so a swipe out of a hold counts from there
+    if (t - f.path[f.path.length - 1][0] > 30) f.path.push([t - 1, f.x, f.y]);
     f.x = x; f.y = y;
     f.path.push([t, x, y]);
     while (f.path.length > 1 && t - f.path[0][0] > S.flick) f.path.shift();

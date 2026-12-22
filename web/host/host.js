@@ -532,7 +532,7 @@ function onJoin({ id, role, name, deviceId }) {
     to(p.connId, { t: 'ui', screen: 'replaced', lang: S.lang });
     delete inputs[p.key];
   }
-  Object.assign(p, { connected: true, connId: id, rtt: null });
+  Object.assign(p, { connected: true, connId: id, rtt: null, hint: '' });
   if (name) p.name = String(name).slice(0, 12);
   refresh();
   cue('join');

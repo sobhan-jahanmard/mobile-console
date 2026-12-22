@@ -1,23 +1,43 @@
-// What the buttons do, for the guide and the pause page. Same form as controllers/duel/moves.js
-const G = text => { const [en, fa] = text.split('|'); return { g: true, en, fa }; };
-const M = (i, text) => { const [en, fa] = text.split('|'); return { i, en, fa }; };
+// What the buttons do, for the guide and the pause page (docs/football-controls.md is the long version).
+// Old TV browsers read this file too: no ?. and no ?? here.
+const cut = text => text.split('|');
+const G = text => { const t = cut(text); return { g: true, en: t[0], fa: t[1] }; };
+const M = (keys, text) => { const k = cut(keys), t = cut(text); return { i: k[0], ifa: k[1] || k[0], en: t[0], fa: t[1] }; };
 
-export const ATTACK = [
-  G('Kicks: hold longer for more power|ضربه‌ها: نگه داشتن = قدرت بیشتر'),
-  M('A', 'Pass|پاس'), M('Y', 'Through ball|پاس عمقی'), M('X', 'Lob, cross|ارسال هوایی'),
-  M('B', 'Shot|شوت'), M('R1 + B', 'Finesse shot|شوت کات‌دار'), M('L1 + B', 'Chip|شوت چیپ'),
-  G('Skills|تکنیک‌ها'),
-  M('L1', 'Step-over|پا دوتا'), M('L1 + ↕', 'Elastico (stick to the side)|الاستیکو (دسته به پهلو)'),
-  M('L1 + ↺', 'Roulette (stick back)|رولت (دسته به عقب)'), M('L1 + X', 'Rainbow flick|رنگین‌کمان'),
+export const KICKS = [
+  G('Hold longer for more power|نگه داشتن = قدرت بیشتر'),
+  M('PASS|پاس', 'Pass|پاس'), M('PASS ↑ / ×2|پاس ↑ / ×2', 'Pass and run|پاس و فرار'),
+  M('THROUGH|عمقی', 'Through ball|پاس عمقی'), M('THROUGH ↑ / ×2|عمقی ↑ / ×2', 'Lofted through ball|پاس عمقی هوایی'),
+  M('SHOOT|شوت', 'Shot|شوت'), M('SHOOT ↑ / ×3|شوت ↑ / ×3', 'Finesse shot|شوت کات‌دار'),
+  M('SHOOT ×2|شوت ×2', 'Low driven shot|شوت زمینی محکم'), M('SHOOT ↓|شوت ↓', 'Chip|چیپ'),
+  M('CROSS|سانتر', 'Cross|سانتر'), M('CROSS ↑|سانتر ↑', 'High cross|سانتر بلند'), M('CROSS ↓ / ×2|سانتر ↓ / ×2', 'Low cross|سانتر زمینی'),
+  G('↑ ↓ swipe on the button, also after holding|↑ ↓ یعنی کشیدن روی دکمه، حتی بعد از نگه داشتن'),
+];
+export const SKILLS = [
   G('Running|دویدن'),
-  M('R2', 'Sprint, or pull the stick far out|سرعت، یا دسته را تا بیرون بکشید'),
+  M('SPRINT|سرعت', 'Sprint on or off; hold: while held|روشن یا خاموش؛ نگه داشتن: تا وقتی نگه دارید'), M('SPRINT ×2|سرعت ×2', 'Knock the ball ahead|توپ را جلو انداختن'),
+  G('R3, seen from the player|R3، از دید بازیکن'),
+  M('side|پهلو', 'Ball roll|غلتاندن توپ'), M('press|ضربه وسط', 'Fake shot|شوت دروغین'), M('hold|نگه داشتن', 'Close control|کنترل نزدیک'),
+  M('back|عقب', 'Drag back|کشیدن به عقب'), M('forward + side|جلو + پهلو', 'Body feint|فریب بدن'), M('back + side|عقب + پهلو', 'Step-over|پا دوتا'),
+  M('forward|جلو', 'Heel to heel|پاشنه به پاشنه'), M('half circle|نیم‌دایره', 'Roulette|رولت'), M('side, other side|پهلو، پهلوی دیگر', 'Elastico|الاستیکو'),
+  M('back, forward|عقب، جلو', 'Rainbow flick|رنگین‌کمان'), M('circle|دایره', 'Spin|چرخش کامل'),
 ];
 export const DEFEND = [
   G('Without the ball|بدون توپ'),
-  M('A', 'Hold: stay in front of him|نگه دارید: جلوی حریف بمانید'), M('B', 'Tackle|تکل ایستاده'), M('X', 'Slide tackle|تکل سُر خوردنی'),
-  M('Y / R1', 'Hold: a team mate presses|نگه دارید: فشار هم‌تیمی'), M('L1', 'Switch player|تعویض بازیکن'), M('R2', 'Sprint|سرعت'),
-  G('When the ball is coming to you|وقتی توپ در راه است'),
-  M('A / B', 'Press early: first-time pass or shot|زودتر بزنید: پاس یا شوت تک‌ضرب'), M('B', 'High ball: header|توپ بلند: ضربه‌ی سر'),
-  G('Keeper with the ball|توپ در دست دروازه‌بان'), M('A', 'Throw to a team mate|پرتاب برای هم‌تیمی'),
+  M('PRESS|پرس', 'Press the man on the ball|پرس روی صاحب توپ'), M('PRESS ×2|پرس ×2', 'A second man too|نفر دوم هم پرس کند'),
+  M('STAND|ایستاده', 'Tackle|تکل ایستاده'), M('STAND ×2|ایستاده ×2', 'Shoulder challenge|تنه'), M('STAND, hold|ایستاده، نگه دارید', 'Stay in front of him|ماندن جلوی حریف'),
+  M('SLIDE|سُر', 'Slide tackle|تکل سُر خوردنی'), M('GK RUSH|خروج', 'The keeper comes out|خروج دروازه‌بان'),
+  M('R3', 'Change to the player that way|انتخاب بازیکن آن طرف'), M('R3 press|ضربه وسط R3', 'Best defender|بهترین مدافع'),
+  G('In the air|توپ هوایی'), M('SHOOT|شوت', 'Header or volley|ضربه‌ی سر یا والی'), M('PASS|پاس', 'Headed pass|پاس با سر'),
 ];
-export const PAGES = [{ en: 'Attack', fa: 'حمله', list: ATTACK }, { en: 'Defence', fa: 'دفاع', list: DEFEND }];
+export const RESTARTS = [
+  G('Throw-in, corner, free kick, goal kick|اوت، کرنر، ضربه‌ی آزاد، ضربه‌ی دروازه'),
+  M('stick|دسته', 'Aim|نشانه‌گیری'), M('PASS|پاس', 'Short|کوتاه'), M('CROSS|سانتر', 'Long|بلند'),
+  M('SHOOT|شوت', 'Direct free kick|شوت مستقیم'), M('R3 side|R3 پهلو', 'Bend the ball|کات دادن'),
+  G('Penalty|پنالتی'), M('SHOOT|شوت', 'Shoot, the stick aims|شوت؛ دسته جهت می‌دهد'), M('stick + SHOOT|دسته + شوت', 'Keeper: dive|دروازه‌بان: شیرجه'),
+  G('Keeper with the ball|توپ در دست دروازه‌بان'), M('PASS|پاس', 'Roll or throw|پرتاب دستی'), M('THROUGH|عمقی', 'Fast long throw|پرتاب سریع بلند'), M('CROSS|سانتر', 'Long kick|شوت بلند'),
+];
+export const PAGES = [
+  { en: 'With the ball', fa: 'با توپ', list: KICKS }, { en: 'Running and skills', fa: 'دویدن و تکنیک', list: SKILLS },
+  { en: 'Without the ball', fa: 'بدون توپ', list: DEFEND }, { en: 'Restarts', fa: 'شروع دوباره', list: RESTARTS },
+];

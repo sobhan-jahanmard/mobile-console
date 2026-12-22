@@ -561,7 +561,7 @@ export function createSim({ players, lang = 'fa', practice = false, seed = 0 }) 
       if (shake > 0) shake--;
       for (const t of teams) {
         const i = t.cpu ? null : inputs[t.id];
-        t.b = i ? i.b : 0; t.stick.x = i ? i.x : 0; t.stick.z = i ? -i.y : 0;
+        t.b = !i ? 0 : i.g ? i.b & 47 | (i.b & 16 ? BTN.SPRINT : 0) : i.b; t.stick.x = i ? i.x : 0; t.stick.z = i ? -i.y : 0;
       }
       switch (ph) {
         case 'intro': case 'ready':
@@ -600,6 +600,7 @@ export function createSim({ players, lang = 'fa', practice = false, seed = 0 }) 
       }
       return events;
     },
+    pad(id) { const t = teams.find(t => t.id === id), a = owner || last; return t && { m: a && a.team !== t.side ? 'd' : 'a', w: '', z: 0 }; },
     snapshot() {
       const min = Math.min(90, Math.floor(clock / HALF * 45));
       return {

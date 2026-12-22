@@ -39,9 +39,9 @@ The job is in [football-11-prompt.md](football-11-prompt.md), the controls in [f
 
 | Stage | State |
 |---|---|
-| 1. Gestures and input on all four ways | next |
-| 2. Pad | open |
-| 3. Actions | open |
+| 1. Gestures and input on all four ways | done |
+| 2. Pad | done |
+| 3. Actions | next |
 | 4. Eleven players, laws, restarts | open |
 | 5. Team mates, defence, keepers, computer | open |
 | 6. Player bodies and moves | open |

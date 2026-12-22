@@ -6,7 +6,7 @@ Each screen of the phone has its own controller. A controller owns its layout, b
 |---|---|
 | `menu/` | Every menu screen: catalog, guide, sides, characters, ready, paused, results |
 | `duel/` | Clash of Elements, while the match is running |
-| `football/` | Football: Kombat's stick and buttons (`createMount` in `duel/index.js`) with its own meaning; pulling the stick far out sprints |
+| `football/` | Football: two sticks and five buttons (`pad.js`), whose taps, holds and swipes become gestures (`gestures.js`); the words follow the match (`hint`) |
 | `<game id>/` | Any other game. The folder name is the game's `id` in `games/` |
 
 `index.js` is the shell that swaps them, `shell.css` is the shared background, and `kit.js` has small helpers (tap, vibration, icons). Nothing else is shared.
