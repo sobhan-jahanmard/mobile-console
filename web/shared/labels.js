@@ -21,7 +21,13 @@ const labels = {
   setup: ['Switch mode', 'تغییر حالت'], settings: ['Settings', 'تنظیمات'], guide: ['How to play', 'راهنمای بازی'],
   language: ['Language', 'زبان'], gamepads: ['Bluetooth controllers', 'دسته‌های بلوتوثی'], quality: ['Picture quality', 'کیفیت تصویر'], graphics: ['Graphics', 'گرافیک'],
   auto: ['Auto', 'خودکار'], low: ['Low', 'پایین'], medium: ['Medium', 'متوسط'], high: ['High · cinematic', 'بالا · سینمایی'],
-  play: ['Play', 'اجرا'], multiplayer: ['Multiplayer', 'چندنفره'], solo: ['Single Player', 'تک‌نفره'], practice: ['Practice', 'تمرین'],
+  play: ['Play', 'اجرا'], online: ['Online Multiplayer', 'چندنفره آنلاین'], local: ['Local Multiplayer', 'چندنفره محلی'], solo: ['Single Player', 'تک‌نفره'], practice: ['Practice', 'تمرین'],
+  inviteMatch: ['Invite', 'دعوت'], accept: ['Accept', 'پذیرفتن'], decline: ['Decline', 'رد کردن'], disconnect: ['Disconnect', 'قطع اتصال'],
+  cancelInvite: ['Cancel', 'لغو'], connecting: ['Connecting…', 'در حال اتصال…'], onlineOffline: ['Server unreachable. Tap your name to edit the server address.', 'سرور در دسترس نیست. برای تغییر آدرس روی نام خود بزنید.'],
+  onlineEmpty: ['No one else is online yet.', 'هنوز کسی آنلاین نیست.'], onlineChoose: ['Choose a player to invite.', 'بازیکنی را برای دعوت انتخاب کنید.'],
+  waitingReply: ['Waiting for reply…', 'در انتظار پاسخ…'], connectingPeer: ['Connecting to player…', 'در حال اتصال به بازیکن…'],
+  invitedYou: ['invited you to a match.', 'شما را به بازی دعوت کرد.'], connectedWith: ['Connected with', 'متصل به'],
+  declined: ['Invitation declined.', 'دعوت رد شد.'], cancelled: ['Invitation cancelled.', 'دعوت لغو شد.'], onlineLost: ['Connection lost.', 'اتصال قطع شد.'],
   yes: ['Yes', 'بله'], no: ['No', 'خیر'],
   sides: ['Choose sides', 'انتخاب سمت'], characters: ['Choose fighters', 'انتخاب مبارز'], arenas: ['Vote for an arena', 'انتخاب میدان'],
   loading: ['Loading…', 'در حال بارگذاری…'], paused: ['Paused', 'توقف بازی'], results: ['Match over', 'پایان بازی'],
@@ -46,10 +52,11 @@ export const settings = ['language', 'quality', 'graphics', 'gamepads', 'setup']
 export const GRAPHICS = ['auto', 'low', 'medium', 'high'];
 export function menuItems(s) {
   const keys = {
-    catalog: catalogItems, settings, hub: ['multiplayer', 'solo', 'practice', 'guide'],
+    catalog: catalogItems, settings, hub: ['online', 'local', 'solo', 'practice', 'guide'],
     paused: ['resume', 'home'], results: ['rematch', 'repick', 'home'],
     transfer: s.transfer?.status === 'confirm' ? (s.transfer.update ? ['update', 'back'] : ['yes', 'no']) :
       [{ progress: 'pause', failed: 'retry', paused: 'resume' }[s.transfer?.status], 'cancel'],
+    online: s.online?.incoming ? ['accept', 'decline'] : s.online?.outgoing ? ['cancelInvite'] : s.online?.peer ? ['disconnect'] : [],
   }[s.screen];
   if (s.screen === 'language') return ['English', 'فارسی'];
   return keys?.map(key => label(s, key) + (key === 'quality' ? ' · ' + s.res : key === 'graphics' ? ' · ' + label(s, s.gfx || 'auto') : ''));

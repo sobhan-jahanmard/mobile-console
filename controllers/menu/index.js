@@ -12,7 +12,7 @@ const KEYS = {
   Enter: 'ok', Space: 'ok', KeyJ: 'ok', KeyK: 'back', Backspace: 'back', Escape: 'back', KeyP: 'pause',
 };
 
-export function mount(root, { host = false, navigate, rename, toggleStats }) {
+export function mount(root, { host = false, navigate, rename, setLobbyAddress, toggleStats }) {
   root.innerHTML = `
     <div id="view" hidden></div>
     <div id="nav" dir="ltr">
@@ -32,6 +32,9 @@ export function mount(root, { host = false, navigate, rename, toggleStats }) {
     <div id="edit" hidden>
       <form><label for="newName">نام بازیکن</label>
         <input id="newName" dir="auto" maxlength="12" autocomplete="off">
+        <label id="lobbyField" hidden><span></span>
+          <input id="lobbyAddress" dir="ltr" inputmode="url" autocapitalize="none" spellcheck="false" autocomplete="off" maxlength="256">
+        </label>
         <div><button id="save">ذخیره</button><button type="button" id="cancel">انصراف</button></div>
       </form>
     </div>`;
@@ -78,20 +81,35 @@ export function mount(root, { host = false, navigate, rename, toggleStats }) {
 
   // ---------- اسم بازیکن ----------
   function closeEdit() {
+    $('lobbyAddress').blur();
     $('newName').blur();
     $('edit').hidden = true;
   }
   function save() {
+    const address = $('lobbyAddress');
+    if (!$('lobbyField').hidden && !setLobbyAddress(address.value.trim())) {
+      address.setCustomValidity(root.dir === 'rtl' ? 'آدرس سرور را بررسی کنید' : 'Check the server address');
+      address.reportValidity();
+      return;
+    }
     const name = $('newName').value.trim();
     closeEdit();
     if (name) rename(name);
   }
   tap($('identity'), () => {
+    const field = $('lobbyField');
+    field.hidden = !setLobbyAddress || screenName !== 'online' || new URLSearchParams(location.search).has('online');
+    if (!field.hidden) {
+      field.querySelector('span').textContent = root.dir === 'rtl' ? 'سرور بازی (اختیاری)' : 'Lobby server (optional)';
+      $('lobbyAddress').value = localStorage.getItem('mc.onlineUrl') || '';
+      $('lobbyAddress').placeholder = root.dir === 'rtl' ? 'خودکار' : 'Automatic';
+    }
     $('edit').hidden = false;
     $('newName').value = $('name').textContent;
     $('newName').focus();
     $('newName').select();
   });
+  on($('lobbyAddress'), 'input', () => $('lobbyAddress').setCustomValidity(''));
   tap($('cancel'), closeEdit);
   tap($('save'), save);
   root.querySelector('form').onsubmit = e => { e.preventDefault(); save(); };
@@ -166,7 +184,7 @@ export function mount(root, { host = false, navigate, rename, toggleStats }) {
     $('name').textContent = me.name;
     $('number').textContent = 'P' + me.number;
     $('address').textContent = watching && !host ? label(s, 'spectator') : '';
-    $('action').textContent = label(s, s.screen === 'sides' ? 'ready' : 'ok');
+    $('action').textContent = label(s, s.screen === 'sides' ? 'ready' : s.screen === 'online' && s.online?.players.length && !s.online.incoming && !s.online.outgoing && !s.online.peer ? 'inviteMatch' : 'ok');
     root.querySelector('.b .cap span').textContent = label(s, 'back');
     $('identity').ariaLabel = t('Rename', 'تغییر نام');
     $('fs').ariaLabel = t('Fullscreen', 'تمام‌صفحه');

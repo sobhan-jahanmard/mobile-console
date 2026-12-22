@@ -4,6 +4,27 @@ Consolak turns a phone into the console: the game runs on the host phone, a TV b
 
 More: [architecture](architecture.md) (who does what, messages, latency) · [art](art.md) (arena, fighters, fire) · [adding a game](../games/README.md) · [adding a controller](../controllers/README.md)
 
+## Online multiplayer
+
+Install Rust with Cargo and run `npm run server` from the repository root. This starts the independent Axum lobby. The default bind address is `0.0.0.0:8787`. Set `ONLINE_ADDR` to change it. The lobby is in memory and unauthenticated. Keep this development server on a trusted network.
+
+For two players on one PC, leave the server running and use two separate PowerShell terminals. Each game needs its own local host process because a local room allows one host.
+
+| Terminal | Command | Open in Chrome |
+| --- | --- | --- |
+| Player 1 | `npm run dev` | http://127.0.0.1:8080/host |
+| Player 2 | `$env:PORT='8090'; npm run dev` | http://127.0.0.1:8090/host |
+
+Choose Phones for the display, enter Kombat and select **Online Multiplayer** on each host. Rename players using the name button. Tap an opponent to invite them (or use arrow keys and **A / Invite**). The opponent can accept or decline. **B** cancels a pending invitation. Both players pick sides, fighters and an arena. **Local Multiplayer** uses the existing local room and works without the Axum process.
+
+Each host defaults to its own hostname on port 8787 with path `/ws`. For separate devices, point both hosts to the same reachable lobby. For example, append `?online=ws://192.168.1.20:8787/ws` to the host URL, replacing the address with the development PC's LAN address. On the phone, open Online Multiplayer, tap your player name and enter the PC address in **Lobby server**. A bare IP uses port 8787 and path `/ws`. Save to reconnect, or clear the field to restore automatic selection. A query setting takes priority. If the server is unreachable, open `http://<PC-IP>:8787/health` from the phone to check LAN access. HTTPS hosts need a secure WebSocket endpoint.
+
+- `GET /health` returns service status and the current lobby count. `GET /api/players` lists player IDs and display names for website use.
+- `/ws` handles presence, invitations and WebRTC setup. The protocol is documented in `server/src/main.rs`. The lobby retries dropped connections. Entering it initiates direct ping probes to other participants, which can expose network addresses to peers. A dash means there is no measured round trip yet.
+- Once the match channel opens, both players leave the lobby and close their probes. The inviter runs the simulation. Inputs, menu changes, game snapshots and events use the WebRTC data channel. Each device uses its own game assets and downloads missing selected packs via the normal content system. Both displays must be ready before play starts.
+- Use matching game builds. Public STUN assists discovery. There is no TURN fallback, so some networks cannot connect. A failed connection returns to the lobby after at most 20 seconds of setup. A disconnected fight cannot be resumed.
+- `npm run test:online` uses two Chrome contexts, two game hosts and a test lobby. It stops the lobby before combat and checks guest rendering, input, pause, resume and recovery. Set `CHROMIUM_PATH` to use a different Chromium executable. Run `cargo test --manifest-path server/Cargo.toml` for the server tests.
+
 ## Folders
 
 | Folder | What is in it |

@@ -86,6 +86,17 @@ export function touch(s, p, id) {
     case 'hub': return pick(menuItems(s).length);
     case 'settings': return pick(settings.length);
     case 'language': return p.local || p.pad ? pick(2) : null;
+    case 'online': {
+      // The names carry what was on the screen: an invitation that pops up under the finger is never answered by it
+      const on = s.online, [, kind, value] = /^(in|out|peer|id)(\d+)$/.exec(id) || [];
+      if (!on || !p.local || !kind) return null;
+      const now = on.incoming ? 'in' : on.outgoing ? 'out' : on.peer ? 'peer' : 'id';
+      if (kind !== now) return null;
+      const at = kind === 'id' ? (on.players || []).findIndex(x => x.id === +value) : +value;
+      if (at < 0 || kind === 'in' && at > 1) return null;
+      s.cursor = at;
+      return 'ok';
+    }
     case 'sides': return seated || n < 0 || n > 1 ? null : p.aim === n ? 'ok' : ['left', 'right'][n];
     case 'characters': case 'arenas': {
       const fighter = s.screen === 'characters', field = fighter ? 'character' : 'vote';
@@ -170,11 +181,17 @@ export function navigate(s, p, key) {
     case 'hub':
       move(menuItems(s).length);
       if (back) return go('library');
-      if (ok && s.cursor === 3) return go('guide');
+      if (ok && s.cursor === 4) return go('guide');
+      if (ok && s.cursor === 0 && !p.local) { s.notice = 'hostOnly'; break; }
       if (ok && gamePacks().length) return get(game.id, gamePacks(), true);
+      if (ok && s.cursor === 0) {
+        s.game = game;
+        go('online');
+        return 'online';
+      }
       // تک‌نفره و تمرین: نفر دوم کامپیوتره؛ در تمرین هیچ کاری نمی‌کنه و جان‌ها تموم نمی‌شن
-      if (ok && (s.cursor === 1 || s.cursor === 2)) {
-        const practice = s.cursor === 2;
+      if (ok && (s.cursor === 2 || s.cursor === 3)) {
+        const practice = s.cursor === 3;
         s.game = game;
         p.side = p.aim = 0;
         s.cpu = { ...resetPlayer({ key: 'cpu', name: 'CPU', number: 0, connected: true }), side: 1, cpu: true };
@@ -184,6 +201,33 @@ export function navigate(s, p, key) {
       }
       if (ok) { s.game = game; go('sides'); }
       break;
+    case 'online': {
+      const on = s.online;
+      if (!on || !p.local) break;
+      if (on.incoming) {
+        if (delta) s.cursor = wrap(s.cursor + delta, 2);
+        if (ok) return s.cursor ? 'online-decline' : 'online-accept';
+        if (back) return 'online-decline';
+        break;
+      }
+      if (on.outgoing) {
+        if (ok || back) return 'online-cancel';
+        break;
+      }
+      if (on.peer) {
+        if (ok || back) return 'online-leave';
+        break;
+      }
+      const list = on.players || [];
+      if (delta) s.cursor = wrap(s.cursor + delta, Math.max(1, list.length));
+      if (back) { go('hub'); return 'online-close'; }
+      if (ok && list[s.cursor]) {
+        on.outgoing = { to: list[s.cursor].id, name: list[s.cursor].name };
+        s.cursor = 0;
+        return 'online-invite';
+      }
+      break;
+    }
     case 'settings':
       move(settings.length);
       if (back) return go('catalog');

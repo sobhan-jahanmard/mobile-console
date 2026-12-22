@@ -111,7 +111,7 @@ function winner(s) {
 }
 
 // Behind those pages: the arena in the dark, lit by the two fighters' colours
-const KOMBAT = ['hub', 'sides', 'characters', 'arenas', 'loading', 'results', 'guide'];
+const KOMBAT = ['hub', 'online', 'sides', 'characters', 'arenas', 'loading', 'results', 'guide'];
 function backdrop(s) {
   if (!KOMBAT.includes(s.screen) || !s.game?.characters) return '';
   const pair = ['characters', 'arenas', 'loading'].includes(s.screen) ? seats(s) : [];
@@ -166,6 +166,22 @@ function content(s) {
       <p>${t('Bottom: OK · Right: Back · Start: Pause', 'پایین: تأیید · راست: بازگشت · شروع: توقف')}</p>
       <b>${s.players.filter(p => p.pad && p.connected).map(p => esc(p.name)).join(' · ') || t('No controllers found', 'دسته‌ای پیدا نشد')}</b>`;
     case 'invite': return heading + (s.offline ? `<p>${t('Switch to Wi-Fi or hotspot to invite phones.', 'برای دعوت، حالت وای‌فای یا هات‌اسپات را انتخاب کنید.')}</p>` : qr(s));
+    case 'online': {
+      const o = s.online || {};
+      if (o.incoming) return heading + `<p><b>${esc(o.incoming.from.name)}</b> ${label(s, 'invitedYou')}</p>${choices(s, undefined, 'in')}`;
+      if (o.outgoing) return heading + `<p>${label(s, 'waitingReply')} <b>${esc(o.outgoing.name)}</b></p>${choices(s, undefined, 'out')}`;
+      if (o.peer) return heading + `<p>${label(s, o.peer.state === 'connected' ? 'connectedWith' : 'connectingPeer')} <b>${esc(o.peer.name)}</b></p>${choices(s, undefined, 'peer')}`;
+      if (o.status !== 'ready') {
+        const offline = o.status === 'offline' || o.status === 'error';
+        return heading + `<p class="onlineStatus">${label(s, offline ? 'onlineOffline' : 'connecting')}</p>`;
+      }
+      const list = o.players || [];
+      if (!list.length) return heading + `<p class="onlineStatus">${label(s, 'onlineEmpty')}</p>`;
+      const start = Math.max(0, Math.min(s.cursor - 1, list.length - 3));
+      const position = list.length > 3 ? ` · <b class="pages" dir="ltr"><i data-key="up">‹</i>${s.cursor + 1} / ${list.length}<i data-key="down">›</i></b>` : '';
+      return heading + `<p>${label(s, 'onlineChoose')}${position}</p><div class="onlineList">${list.slice(start, start + 3).map(p =>
+        `<div class="onlineRow ${list[s.cursor] === p ? 'selected' : ''}" data-tap="id${Number(p.id)}"><b dir="auto">${esc(p.name)} <small dir="ltr">#${Number(p.id)}</small></b><em dir="ltr">${p.ping != null ? Math.round(p.ping) + ' ms' : '—'}</em></div>`).join('')}</div>`;
+    }
     case 'sides': return lobby(s);
     case 'characters': return fighters(s);
     case 'arenas': return arenas(s);

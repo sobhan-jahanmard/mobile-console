@@ -45,7 +45,7 @@ async function wiredScreen(host, tv, guest, tap) {
   await screen.waitForSelector('.dashboard .qr svg');
   await tv.close();
   await host.waitForFunction(() => window.__mc.S.tvs.size === 1 && !window.__mc.view);
-  for (let i = 0; i < 3; i++) await tap(host, 'ok');
+  for (const key of ['ok', 'ok', 'down', 'ok']) await tap(host, key);
   await menu(screen, 'sides');
   await tap(host, 'left'); await tap(host, 'ok');
   await tap(guest, 'right'); await tap(guest, 'ok');
@@ -284,8 +284,8 @@ try {
     await tap(a, 'ok');
   }
   await menu('hub');
-  assert.deepEqual(await tv.locator('.hub .choices > div').allTextContents(), ['Multiplayer','Single Player','Practice','How to play']);
-  await b.tap('#view .choices > div:nth-child(1)');
+  assert.deepEqual(await tv.locator('.hub .choices > div').allTextContents(), ['Online Multiplayer','Local Multiplayer','Single Player','Practice','How to play']);
+  await b.tap('#view .choices > div:nth-child(2)');
   await menu('sides');
   assert.equal(await tv.locator('.queue .device').count(), 2);
   await tap(a, 'right');

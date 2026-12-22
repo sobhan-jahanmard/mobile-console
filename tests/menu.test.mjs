@@ -23,7 +23,7 @@ function room() {
 
 test('guests share catalog navigation, then own only their side and fighter', () => {
   const [s, host, a, b] = room();
-  a('down'); host(); b(); host();
+  a('down'); host(); b(); host('down'); host();
   assert.equal(s.screen, 'sides');
   a('right'); b('right');
   assert.equal(s.notice, 'taken');
@@ -69,7 +69,7 @@ test('touch opens menu items, picks sides, fighters and arenas, and respects who
   const [s] = room(), [host, a, b] = s.players, tap = tapper(s);
   tap(host, 'game'); assert.equal(s.screen, 'library');
   tap(host, '0'); assert.equal(s.screen, 'hub');
-  tap(a, '0'); assert.equal(s.screen, 'sides');
+  tap(a, '1'); assert.equal(s.screen, 'sides');
   tap(a, '1'); assert.deepEqual([a.aim, a.side], [1, null]);        // first touch: selected, not confirmed
   tap(b, '1'); assert.equal(s.notice, 'taken');
   tap(a, '1'); assert.equal(a.side, 1);                             // second touch confirms
@@ -85,12 +85,19 @@ test('touch opens menu items, picks sides, fighters and arenas, and respects who
   assert.equal(tap(b, '1'), 'stop');
 });
 
-test('every item that can be touched is on the page', () => {
+test('every item that can be touched is on the page, and an invitation is never answered by a touch meant for the list', () => {
   const [s] = room(), tap = tapper(s), host = s.players[0];
   Object.assign(s, { lang: 'en', res: '480p', gfx: 'auto', tv: true, game, joinUrl: 'http://10.0.0.2/' });
   s.players.forEach((p, i) => Object.assign(p, { name: 'P' + i, color: '#fff' }));
   assert.match(layout(s), /data-tap="invite"[\s\S]*data-tap="5"[\s\S]*data-tap="genre3"[\s\S]*data-tap="game"/);
   tap(host, 'invite'); assert.equal(s.screen, 'invite');
+  changeScreen(s, 'online'); s.game = game;
+  s.online = { status: 'ready', players: [{ id: 71, name: 'Ali' }] };
+  assert.match(layout(s), /data-tap="id71"/);
+  s.online.incoming = { from: { id: 5, name: 'Sara' } };
+  assert.equal(tap(host, 'id71'), null);
+  assert.match(layout(s), /data-tap="in0"/);
+  assert.equal(tap(host, 'in0'), 'online-accept');
 });
 
 test('a second player on the same fighter sees the second colours before locking in', () => {
@@ -130,7 +137,7 @@ test('graphics setting is host-only, shows its level and rebuilds the game view'
 });
 
 function seats(a, b) {
-  a(); a(); a();
+  a(); a(); a('down'); a();
   a('left'); a(); b('right'); b();
 }
 
@@ -192,7 +199,7 @@ test('a rematch still gates an arena update and keeps its results if the prompt 
 test('single player uses one controller and an installed opponent, with direct arena choice', () => {
   const [s, host, guest] = room();
   s.packs.shadow.installed = false;
-  host(); host(); host('down'); host();
+  host(); host(); host('down'); host('down'); host();
   assert.equal(s.screen, 'characters');
   assert.ok(installed(s, game.characters[s.cpu.character]));
   assert.notEqual(game.characters[s.cpu.character].id, 'shadow');
@@ -209,20 +216,56 @@ test('single player uses one controller and an installed opponent, with direct a
   assert.deepEqual(roster(s), [undefined, undefined]);
 });
 
-test('practice: the third hub item seats the computer as a dummy; leaving the hub clears it', () => {
+test('practice: the fourth hub item seats the computer as a dummy; leaving the hub clears it', () => {
   const [s, host] = room();
-  host(); host(); host('down'); host('down'); host();
+  host(); host(); host('down'); host('down'); host('down'); host();
   assert.equal(s.screen, 'characters');
   assert.equal(s.practice, true);
   assert.ok(s.cpu);
   host('back');
   assert.equal(s.practice, false);
   const [t, h2] = room();
-  h2(); h2(); h2('down'); h2();
+  h2(); h2(); h2('down'); h2('down'); h2();
   assert.equal(t.practice, false, 'single player is not practice');
   const [u, h3] = room();
-  h3(); h3(); h3('down'); h3('down'); h3('down'); h3();
+  h3(); h3(); h3('down'); h3('down'); h3('down'); h3('down'); h3();
   assert.equal(u.screen, 'guide');
+});
+
+test('online hub item opens the online screen and handles list, invite and prompt navigation', () => {
+  const [s, host, guest] = room();
+  s.lang = 'en';
+  host(); host();
+  assert.equal(s.screen, 'hub');
+  assert.deepEqual(menuItems(s), ['Online Multiplayer', 'Local Multiplayer', 'Single Player', 'Practice', 'How to play']);
+  assert.equal(host(), 'online');
+  assert.equal(s.screen, 'online');
+  s.online = { status: 'ready', id: 1, players: [{ id: 2, name: 'Ali', ping: null }, { id: 3, name: 'Sara', ping: 24 }],
+    cursor: 0, incoming: null, outgoing: null, peer: null };
+  assert.equal(guest(), undefined, 'only the local host drives online menus');
+  assert.equal(host(), 'online-invite');
+  assert.deepEqual(s.online.outgoing, { to: 2, name: 'Ali' });
+  assert.equal(host('ok'), 'online-cancel');
+  s.online.outgoing = null;
+  s.online.incoming = { from: { id: 2, name: 'Ali' } };
+  s.cursor = 0;
+  assert.deepEqual(menuItems(s), ['Accept', 'Decline']);
+  assert.equal(host('down'), undefined);
+  assert.equal(s.cursor, 1);
+  assert.equal(host(), 'online-decline');
+  s.online.incoming = null;
+  s.cursor = 0;
+  assert.equal(host('down'), undefined);
+  assert.equal(s.cursor, 1);
+  assert.equal(host(), 'online-invite');
+  assert.deepEqual(s.online.outgoing, { to: 3, name: 'Sara' });
+  s.online.outgoing = null;
+  s.online.peer = { id: 2, name: 'Ali', state: 'connected' };
+  assert.deepEqual(menuItems(s), ['Disconnect']);
+  assert.equal(host(), 'online-leave');
+  s.online.peer = null;
+  assert.equal(host('back'), 'online-close');
+  assert.equal(s.screen, 'hub');
 });
 
 test('CPU approaches and damages an idle human using standard fight inputs', () => {

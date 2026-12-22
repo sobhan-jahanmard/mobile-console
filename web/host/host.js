@@ -9,23 +9,29 @@ import { createMenuAudio } from '../shared/menu-audio.js';
 import { createGamepads, gameButtons, rumble, watchGamepads } from './gamepads.js';
 import { queueInput, nextInputs } from './inputs.js';
 import { createSender, drawFrameCode, RESOLUTIONS } from '/shared/rtc.js';
+import { createLobby, createDataPeer, onlineUrls } from '/shared/online.js';
+import { createGuestStage } from './online-stage.js';
 
 const PALETTE = ['#c0f86e', '#7dd9ff', '#ffa574', '#d7a0ff'];
 const MAX_PLAYERS = 4;
 const HOST_KEY = 'host';
+const ONLINE = 'online';
 const me = resetPlayer({ key: HOST_KEY, number: 1, name: localStorage.getItem('mc.hostName') || 'میزبان',
   connId: null, local: true, connected: true, rtt: 0 });
 const S = {
   screen: 'setup', games: [], game: null, cursor: 0, index: 0, phase: 0,
   lang: localStorage.getItem('mc.lang'), recent: localStorage.getItem('mc.recent'),
   mode: null, packs: {}, transfer: null, arena: 'temple',
-  players: [me], tvs: new Set(), info: null, results: null,
+  players: [me], tvs: new Set(), info: null, results: null, online: null,
   res: RESOLUTIONS[localStorage.getItem('mc.res')] ? localStorage.getItem('mc.res') : '720p',
   gfx: GRAPHICS.includes(localStorage.getItem('mc.gfx')) ? localStorage.getItem('mc.gfx') : 'auto',
   stats: localStorage.getItem('mc.stats') === '1',
   get tv() { return this.mode?.[0] !== 2 && (this.mode?.[1] === 2 ? wired.size > 0 : this.tvs.size > 0); },
 };
 const inputs = Object.create(null);
+// Online lobby session while on the online screen or in an online match; guestMode is the invited phone.
+let onlineCtl = null, guestMode = false, guestStage = null, guestUi = null;
+let guestLatest = { x: 0, y: 0, b: 0 }, guestLastSent = 0, guestTimer = null;
 // Screens on a cable (/tv?wired, opened by the app on the connected display): connId -> {key, failed}.
 // They are in S.tvs too, but draw the game themselves (web/tv/wired.js), so they get states instead of video.
 const wired = new Map();
@@ -44,10 +50,13 @@ const net = connect({
   onMessage: handle,
   onStatus(status) {
     if (status === 'open') return broadcastState();
-    for (const id of [...S.tvs, ...S.players.map(p => p.connId).filter(Boolean)]) onLeave(id);
+    for (const id of [...S.tvs, ...S.players.map(p => p.connId).filter(id => id && id !== ONLINE)]) onLeave(id);
   },
 });
-const to = (target, msg) => net.send({ t: 'to', to: target, msg });
+const to = (target, msg) => {
+  if (target === ONLINE) { onlineCtl?.peer?.send(msg); return; }
+  net.send({ t: 'to', to: target, msg });
+};
 const menuAudio = createMenuAudio();
 const menuActive = () => !['loading', 'game', 'paused'].includes(S.screen);
 function cue(id) {
@@ -180,11 +189,11 @@ function stopSender(tvId) {
   if (s0) { s0.close(); senders.delete(tvId); to(tvId, { t: 'rtc-stop' }); }
 }
 // Who gets the video: every TV on Wi-Fi, or every guest when there is no TV
-const watching = (id) => S.mode?.[1] !== 2 && (handheld() ? S.players.some(p => p.connId === id) : S.tvs.has(id) && !wired.has(id));
+const watching = (id) => id !== ONLINE && S.mode?.[1] !== 2 && (handheld() ? S.players.some(p => p.connId === id) : S.tvs.has(id) && !wired.has(id));
 function syncSenders() {
   for (const id of [...senders.keys()]) if (!watching(id)) stopSender(id);
   // Guests draw the menus themselves, so they need no connection before there is a game
-  const ids = handheld() ? (streamView ? S.players.map(p => p.connId).filter(Boolean) : []) : [...S.tvs];
+  const ids = handheld() ? (streamView ? S.players.map(p => p.connId).filter(id => id && id !== ONLINE) : []) : [...S.tvs];
   for (const id of ids) if (watching(id) && !senders.has(id)) startSender(id);
 }
 
@@ -240,11 +249,18 @@ async function wiredReady(phase) {
   if (phase === S.phase && screenNotReady()) throw new Error('Display timed out');
 }
 function sendWired(snap, events) {
-  if (!S.tv || !wired.size) return;
-  const m = { t: 'snap', h: Math.round(performance.now() * 10) / 10, s: snap };
-  if (events.length) m.e = events;
-  if (wiredPresses.length) m.p = wiredPresses.splice(0);
-  for (const id of wired.keys()) to(id, m);
+  const h = Math.round(performance.now() * 10) / 10;
+  if (S.tv && wired.size) {
+    const m = { t: 'snap', h, s: snap };
+    if (events.length) m.e = events;
+    if (wiredPresses.length) m.p = wiredPresses.splice(0);
+    for (const id of wired.keys()) to(id, m);
+  }
+  if (onlineCtl?.peer && S.players.some(p => p.online)) {
+    const m = { t: 'snap', h, s: snap };
+    if (events.length) m.e = events;
+    to(ONLINE, m);
+  }
 }
 // ---------- Sound from this phone ----------
 // Without a TV the sound comes from this phone only: the guests' phones would play it late and over each other.
@@ -627,8 +643,8 @@ function onFrom(connId, msg) {
     return;
   }
   const p = S.players.find(x => x.connId === connId);
-  if (!p || p.local || S.mode?.[1] === 2) return;
-  if (handheld() && onVideo(connId, msg)) return;
+  if (!p || p.local || (!p.online && S.mode?.[1] === 2)) return;
+  if (!p.online && handheld() && onVideo(connId, msg)) return;
   if (msg.t === 'in' && msg.phase === S.phase && S.screen === 'game' && p.side !== null) {
     const b = (+msg.b || 0) & 0xff;
     // ts = زمان ارسال، at = زمان فشار دادن دکمه؛ هر دو به ساعت میزبان (اگه دسته هنوز هم‌گام نشده، نیستن)
@@ -650,19 +666,20 @@ setInterval(() => {
   broadcastState();
 }, 2000);
 
-const colorOf = p => p.cpu ? '#ffaf71' : PALETTE[p.number - 1];
+const colorOf = p => p.cpu ? '#ffaf71' : PALETTE[(p.number - 1) % PALETTE.length];
 const address = () => S.info ? S.info.ip + ':' + S.info.httpPort : '';
 function state() {
   const { screen, cursor, index, phase, results, notice, res, gfx, stats } = S;
   return {
     screen, cursor, phase, results, notice, res, gfx, stats, tv: S.tv, phoneAudio: phoneOutput(), cableSound: cableSound(),
     lang: S.lang, packs: S.packs, transfer: S.transfer, arena: S.arena, category: S.category, recent: S.recent,
+    online: publicOnline(),
     offline: S.mode?.[1] === 2, dev: S.info?.platform === 'dev',
     // Paused: the seat on the right stands on the left of the picture right now. The TV puts each move list on its side.
     flip: S.screen === 'paused' && !!lastSnap && lastSnap.p[0].x > lastSnap.p[1].x,
     joinUrl: address() && (S.info.platform === 'dev' || S.info.ip !== '127.0.0.1') ? 'http://' + address() + '/' : '',
     game: S.game || S.games[index], count: S.games.length,
-    players: S.players.filter(p => S.mode?.[1] !== 2 || p.local || p.pad).concat(S.cpu || []).map(p => ({
+    players: S.players.filter(p => S.mode?.[1] !== 2 || p.local || p.pad || p.online).concat(S.cpu || []).map(p => ({
       number: p.number, name: p.name, connected: p.connected, rtt: p.rtt, color: colorOf(p),
       pad: !!p.pad, local: !!p.local, side: p.side, aim: p.aim, character: p.character, locked: p.locked, ready: p.ready,
       skin: p.skin, vote: p.vote, cpu: !!p.cpu,
@@ -676,6 +693,7 @@ function broadcastState() {
 
 let lastPhase = -1;
 function refresh() {
+  if (guestMode) return;
   setup.update();
   if (S.phase !== lastPhase) {
     lastPhase = S.phase;
@@ -689,7 +707,11 @@ function refresh() {
   menuAudio.enable(menuActive() && (phoneOutput() || S.screen === 'setup') && !document.hidden);
   const ui = state();
   for (const p of S.players) {
-    if (p.local) controller.update({ ...ui, number: p.number });
+    if (p.online) {
+      const { screen, phase, cursor, players, arena, notice, packs, transfer, results, flip } = ui;
+      to(ONLINE, { t: 'ui', screen, phase, cursor, arena, notice, packs, transfer, results, flip,
+        players: players.filter(x => x.local || x.number === p.number), number: p.number });
+    } else if (p.local) controller.update({ ...ui, number: p.number });
     else if (p.connId) to(p.connId, ui.offline ? { t: 'ui', screen: 'offline', lang: S.lang } : { t: 'ui', ...ui, number: p.number });
   }
   broadcastState();
@@ -698,7 +720,7 @@ function refresh() {
 function saveLanguage() {
   localStorage.setItem('mc.lang', S.lang);
   if (!localStorage.getItem('mc.hostName')) me.name = tr(S, 'Host', 'میزبان');
-  for (const p of S.players) if (!p.local && !p.customName) {
+  for (const p of S.players) if (!p.local && !p.customName && !p.online) {
     p.name = (p.pad ? tr(S, 'Gamepad', 'دسته') : tr(S, 'Player', 'بازیکن')) + ' ' + p.number.toLocaleString(S.lang);
   }
 }
@@ -740,6 +762,11 @@ async function transfer(effect) {
 const CONTENT_SCREENS = ['library', 'installed', 'recent', 'downloads', 'hub', 'characters', 'arenas', 'results'];
 let updateCheck;
 function command(p, key, checked = false) {
+  if (guestMode || (S.online?.peer && !p.local && !p.online)) return;
+  if (p.online && S.screen === 'sides' && key === 'back' && p.aim === null) {
+    onlineHostLost(onlineCtl);
+    return;
+  }
   if (String(key).startsWith('tap:')) {
     if (updateCheck?.phase === S.phase) return;
     key = touch(S, p, key.slice(4));
@@ -782,8 +809,20 @@ function command(p, key, checked = false) {
   if (menuActive() || S.screen === 'loading') cue(S.notice ? 'error' : key === 'back' ? 'back' :
     before !== S.screen ? 'open' : key === 'ok' ? 'ok' : 'move');
   if (effect === 'language') saveLanguage();
-  if (['download', 'pause', 'close', 'cancel'].includes(effect)) transfer(effect);
+  if (effect === 'online') openOnline();
+  else if (effect === 'online-close') closeOnline();
+  else if (effect === 'online-invite') onlineInvite();
+  else if (effect === 'online-cancel') onlineCancel();
+  else if (effect === 'online-accept') onlineAccept();
+  else if (effect === 'online-decline') onlineDecline();
+  else if (effect === 'online-leave') onlineLeave();
+  else if (['download', 'pause', 'close', 'cancel'].includes(effect)) transfer(effect);
   if (effect === 'stop') { stopLoop(); sim = null; for (const a of matchAudio()) a.stopMusic(0); }
+  if (onlineCtl?.peer && (S.screen === 'catalog' || S.screen === 'hub')) {
+    stopLoop(); sim = null;
+    for (const a of matchAudio()) a.stopMusic(0);
+    closeOnline();
+  }
   if (effect === 'resolution') {
     const keys = Object.keys(RESOLUTIONS);
     S.res = keys[(keys.indexOf(S.res) + 1) % keys.length];
@@ -806,6 +845,11 @@ async function startGame() {
     padGame = { ...await import(`/controllers/${g.id}/buttons.js`), ...await import(`/controllers/${g.id}/haptics.js`) };
     if (handheld() || hasStreamTv()) await ensureStreamView(g.id);
     await wiredReady(phase);
+    const deadline = performance.now() + 90000;
+    while (phase === S.phase && onlineCtl?.peer && onlineCtl.ready !== phase) {
+      if (performance.now() > deadline) throw Error('Guest display timed out');
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
     if (phase !== S.phase) return;
     sim = createSim({ lang: S.lang, practice: !!S.practice, players: roster(S).map(p => ({
       id: p.key, name: p.name, color: colorOf(p), ch: g.characters[p.character].id, skin: p.skin, cpu: !!p.cpu,
@@ -919,6 +963,400 @@ function finishGame() {
   refresh();
 }
 
+// ---------- Online multiplayer ----------
+// Lobby presence/invites/signals use the separate server (npm run server). Once an invite is accepted,
+// menus, inputs and snapshots travel directly between the two phones over a WebRTC data channel.
+function publicOnline() {
+  const o = S.online;
+  if (!o) return null;
+  return {
+    status: o.status, id: o.id, incoming: o.incoming, outgoing: o.outgoing, peer: o.peer,
+    players: (o.players || []).map(p => ({ id: p.id, name: p.name, ping: p.ping ?? null })),
+  };
+}
+function ensureOnlineState() {
+  if (!S.online) S.online = { status: 'connecting', id: null, players: [], cursor: 0, incoming: null, outgoing: null, peer: null };
+  return S.online;
+}
+function cleanupOnlinePlayer() {
+  if (!S.players.some(p => p.online)) return;
+  S.players = S.players.filter(p => !p.online);
+  prune();
+}
+function setOnlinePing(ctl, id, value) {
+  if (onlineCtl !== ctl || !S.online) return;
+  const p = S.online.players.find(x => x.id === id);
+  if (!p || p.ping === value) return;
+  p.ping = value;
+  if (S.screen === 'online' && !guestMode) refresh();
+}
+function makeProbe(ctl, to, initiator, offer) {
+  const existing = ctl.probes.get(to);
+  if (existing && !offer) return existing;
+  if (existing) { clearInterval(existing.timer); existing.close(); }
+  const probe = createDataPeer({
+    initiator, kind: 'probe', localIp: S.info?.ip,
+    signal: data => { if (onlineCtl === ctl) ctl.lobby?.signal(to, data); },
+    onOpen() {
+      if (onlineCtl !== ctl) return;
+      const tick = () => {
+        if (onlineCtl === ctl && ctl.probes.get(to) === probe && probe.open) probe.send({ t: 'p', ts: performance.now() });
+      };
+      probe.timer = setInterval(tick, 1500);
+      tick();
+    },
+    onMessage(m) {
+      if (!m) return;
+      if (m.t === 'p') probe.send({ t: 'q', ts: m.ts });
+      else if (m.t === 'q') {
+        const rtt = performance.now() - m.ts;
+        if (rtt >= 0 && rtt < 5000) setOnlinePing(ctl, to, Math.round(rtt));
+      }
+    },
+    onClose() {
+      if (probe.timer) clearInterval(probe.timer);
+      if (ctl.probes.get(to) !== probe) return;
+      ctl.probes.delete(to);
+      setOnlinePing(ctl, to, null);
+      if (onlineCtl === ctl && initiator && S.screen === 'online' && !guestMode) {
+        setTimeout(() => {
+          if (onlineCtl !== ctl || S.screen !== 'online' || guestMode) return;
+          if (S.online?.players.some(p => p.id === to) && !ctl.probes.has(to)) makeProbe(ctl, to, true);
+        }, 2000);
+      }
+    },
+  });
+  ctl.probes.set(to, probe);
+  if (offer) probe.onSignal(offer);
+  return probe;
+}
+function syncProbes(ctl) {
+  const o = S.online;
+  if (!o || !window.RTCPeerConnection) return;
+  const ids = new Set(o.players.map(p => p.id));
+  for (const [id, probe] of [...ctl.probes]) {
+    if (ids.has(id)) continue;
+    if (probe.timer) clearInterval(probe.timer);
+    ctl.probes.delete(id);
+    probe.close();
+  }
+  if (o.id == null) return;
+  for (const p of o.players) {
+    if (p.ping === undefined) p.ping = null;
+    if (ctl.probes.has(p.id)) continue;
+    // Lower id makes the offer, so the two sides never both start the probe.
+    if (o.id < p.id) makeProbe(ctl, p.id, true);
+  }
+}
+function handleLobbyChange(ctl, info) {
+  if (onlineCtl !== ctl) return;
+  const o = ensureOnlineState();
+  o.status = info.status;
+  o.id = info.id;
+  if (info.status !== 'ready') {
+    if (o.peer) onlineLeave();
+    o.players = [];
+    o.incoming = null;
+    o.outgoing = null;
+    for (const [id, probe] of [...ctl.probes]) {
+      if (probe.timer) clearInterval(probe.timer);
+      ctl.probes.delete(id);
+      probe.close();
+    }
+  } else {
+    const selected = o.players[S.cursor]?.id;
+    const old = new Map(o.players.map(p => [p.id, p.ping]));
+    o.players = info.players.filter(p => p.id !== info.id).map(p => ({
+      id: p.id, name: p.name, ping: old.get(p.id) ?? null,
+    }));
+    const present = id => o.players.some(p => p.id === id);
+    if ((o.incoming && !present(o.incoming.from.id)) || (o.outgoing && !present(o.outgoing.to))) {
+      o.incoming = o.outgoing = null;
+      S.notice = 'onlineLost';
+    }
+    if (!o.incoming) S.cursor = Math.max(0, o.players.findIndex(p => p.id === selected));
+    syncProbes(ctl);
+  }
+  refresh();
+}
+function handleInvite(ctl, from) {
+  if (onlineCtl !== ctl) return;
+  const o = ensureOnlineState();
+  if (guestMode || S.screen !== 'online' || o.peer || o.incoming || o.outgoing) {
+    ctl.lobby?.reply(from.id, false);
+    return;
+  }
+  o.incoming = { from: { id: from.id, name: from.name } };
+  S.cursor = 0;
+  S.notice = '';
+  refresh();
+}
+function handleInviteReply(ctl, from, accept) {
+  if (onlineCtl !== ctl) return;
+  const o = S.online;
+  if (!o?.outgoing || o.outgoing.to !== from.id) return;
+  o.outgoing = null;
+  if (accept) startOnlinePeer(ctl, from.id, from.name, true);
+  else { S.notice = 'declined'; refresh(); }
+}
+function handleInviteCancel(ctl, from) {
+  if (onlineCtl !== ctl) return;
+  const o = S.online;
+  if (o?.peer?.id === from.id) { onlineLeave(); return; }
+  if (!o?.incoming || o.incoming.from.id !== from.id) return;
+  o.incoming = null;
+  S.cursor = 0;
+  S.notice = 'cancelled';
+  refresh();
+}
+function handleSignal(ctl, from, data) {
+  if (onlineCtl !== ctl || !data || !ctl.lobby) return;
+  const o = S.online;
+  if (data.k === 'game') {
+    if (o?.peer?.id === from && ctl.peer) ctl.peer.onSignal(data);
+  } else if (data.k === 'probe') {
+    const existing = ctl.probes.get(from);
+    if (data.t === 'offer' && o?.id != null && from < o.id && o.players.some(p => p.id === from)) makeProbe(ctl, from, false, data);
+    else existing?.onSignal(data);
+  }
+}
+function startOnlinePeer(ctl, id, name, initiator) {
+  if (onlineCtl !== ctl) return;
+  if (ctl.peer) { const old = ctl.peer; ctl.peer = null; old.close(); }
+  const o = ensureOnlineState();
+  o.incoming = o.outgoing = null;
+  S.cursor = 0;
+  o.peer = { id, name, state: 'connecting' };
+  const peer = createDataPeer({
+    initiator, kind: 'game', localIp: S.info?.ip,
+    signal: data => { if (onlineCtl === ctl) ctl.lobby?.signal(id, data); },
+    onOpen() {
+      if (onlineCtl !== ctl || ctl.peer !== peer) return;
+      clearTimeout(ctl.timeout);
+      // ICE is connected. Drop presence, signaling and unrelated ping channels.
+      ctl.lobby.close();
+      ctl.lobby = null;
+      for (const probe of ctl.probes.values()) { clearInterval(probe.timer); probe.close(); }
+      ctl.probes.clear();
+      S.online.players = [];
+      S.online.id = null;
+      S.online.status = 'disconnected';
+      S.online.peer = { id, name, state: 'connected' };
+      if (initiator) beginOnlineMatch(ctl, id, name);
+      else enterGuestMode();
+    },
+    onMessage(msg) {
+      if (onlineCtl !== ctl) return;
+      if (ctl.peer !== peer || !msg) return;
+      if (initiator && msg.t === 'ready' && msg.phase === S.phase) ctl.ready = msg.phase;
+      else if (initiator && ['in','nav'].includes(msg.t)) onFrom(ONLINE, msg);
+      else if (!initiator) onGuestMessage(msg);
+    },
+    onClose() {
+      if (onlineCtl !== ctl || ctl.peer !== peer) return;
+      peer.close();
+      if (initiator) onlineHostLost(ctl);
+      else onlineGuestLost(ctl);
+    },
+  });
+  ctl.peer = peer;
+  ctl.timeout = setTimeout(() => {
+    if (onlineCtl !== ctl || ctl.peer !== peer) return;
+    onlineLeave();
+    S.notice = 'onlineLost';
+    refresh();
+  }, 20000);
+  refresh();
+}
+function openOnline() {
+  closeOnline();
+  const o = ensureOnlineState();
+  if (!window.RTCPeerConnection) { o.status = 'error'; S.notice = 'error'; return; }
+  const ctl = { lobby: null, probes: new Map(), peer: null };
+  onlineCtl = ctl;
+  ctl.lobby = createLobby({
+    name: me.name, urls: onlineUrls(),
+    onChange: info => handleLobbyChange(ctl, info),
+    onInvite: from => handleInvite(ctl, from),
+    onInviteReply: (from, accept) => handleInviteReply(ctl, from, accept),
+    onInviteCancel: from => handleInviteCancel(ctl, from),
+    onSignal: (from, data) => handleSignal(ctl, from, data),
+  });
+  refresh();
+}
+function closeOnline() {
+  const ctl = onlineCtl;
+  onlineCtl = null;
+  if (ctl) {
+    clearTimeout(ctl.timeout);
+    for (const [, probe] of ctl.probes) {
+      if (probe.timer) clearInterval(probe.timer);
+      probe.close();
+    }
+    ctl.probes.clear();
+    if (ctl.peer) ctl.peer.close();
+    ctl.lobby?.close();
+  }
+  cleanupOnlinePlayer();
+  S.online = null;
+}
+function onlineInvite() {
+  if (!onlineCtl || !S.online?.outgoing) return;
+  onlineCtl.lobby?.invite(S.online.outgoing.to);
+  S.notice = '';
+  refresh();
+}
+function onlineCancel() {
+  const out = S.online?.outgoing;
+  if (!onlineCtl || !out) return;
+  onlineCtl.lobby?.cancel(out.to);
+  S.online.outgoing = null;
+  S.cursor = 0;
+  S.notice = '';
+  refresh();
+}
+function onlineAccept() {
+  const inv = S.online?.incoming;
+  if (!onlineCtl || !inv) return;
+  S.online.incoming = null;
+  onlineCtl.lobby?.reply(inv.from.id, true);
+  startOnlinePeer(onlineCtl, inv.from.id, inv.from.name, false);
+}
+function onlineDecline() {
+  const inv = S.online?.incoming;
+  if (!onlineCtl || !inv) return;
+  S.online.incoming = null;
+  S.cursor = 0;
+  onlineCtl.lobby?.reply(inv.from.id, false);
+  refresh();
+}
+function onlineLeave() {
+  const ctl = onlineCtl;
+  if (!ctl) return;
+  clearTimeout(ctl.timeout);
+  if (S.online?.peer) ctl.lobby?.cancel(S.online.peer.id);
+  const peer = ctl.peer;
+  ctl.peer = null;
+  if (peer) peer.close();
+  cleanupOnlinePlayer();
+  if (S.online) { S.online.peer = null; S.online.incoming = null; S.online.outgoing = null; }
+  S.cursor = 0;
+  S.notice = '';
+  refresh();
+}
+function beginOnlineMatch(ctl, id, name) {
+  if (onlineCtl !== ctl) return;
+  const game = S.game || S.games[S.index];
+  if (!game) { closeOnline(); return; }
+  S.game = game;
+  changeScreen(S, 'sides');
+  const number = S.players.reduce((n, p) => Math.max(n, p.number + 1), 2);
+  const p = resetPlayer({
+    key: 'online-' + id, name, number, connId: ONLINE, local: false, connected: true, rtt: null, online: true,
+  });
+  S.players.push(p);
+  refresh();
+}
+function onlineHostLost(ctl) {
+  if (onlineCtl !== ctl) return;
+  if (S.transfer) { task?.abort(); task = null; S.transfer = null; }
+  stopLoop();
+  sim = null;
+  for (const a of matchAudio()) a.stopMusic(0.2);
+  cleanupOnlinePlayer();
+  S.cpu = null;
+  S.practice = false;
+  S.results = null;
+  S.players.forEach(p => resetPlayer(p));
+  if (S.online) { S.online.peer = null; S.online.incoming = null; S.online.outgoing = null; }
+  S.cursor = 0;
+  changeScreen(S, 'online');
+  openOnline();
+  S.notice = 'onlineLost';
+  refresh();
+}
+function onlineGuestLost(ctl) {
+  if (onlineCtl !== ctl) return;
+  S.cursor = 0;
+  clearTimeout(guestTimer);
+  guestTimer = null;
+  if (guestMode) {
+    guestMode = false;
+    if (streamCv) streamCv.hidden = false;
+    guestUi = null;
+    if (guestStage) { guestStage.destroy(); guestStage = null; }
+  }
+  openOnline();
+  S.notice = 'onlineLost';
+  refresh();
+}
+// ---------- Invited phone: guest over the data channel ----------
+function enterGuestMode() {
+  if (guestMode) return;
+  guestMode = true;
+  if (streamCv) streamCv.hidden = true;
+  menuAudio.enable(false);
+  guestUi = null;
+  guestLatest = { x: 0, y: 0, b: 0 };
+  S.notice = '';
+  if (!guestStage) guestStage = createGuestStage(controller.stage);
+}
+function onGuestMessage(msg) {
+  if (!msg || typeof msg.t !== 'string') return;
+  if (msg.t === 'ui') {
+    if (!['sides','characters','arenas','transfer','loading','game','paused','results'].includes(msg.screen)
+        || !Array.isArray(msg.players) || !msg.players.some(p => p.number === msg.number)
+        || msg.players.some(p => !Number.isInteger(p.number) || !PALETTE.includes(p.color))) return;
+    if (!guestMode) enterGuestMode();
+    if (guestUi && guestUi.phase !== msg.phase) guestLatest = { x: 0, y: 0, b: 0 };
+    guestUi = msg;
+    const ui = { ...msg, category: -1, tv: false, dev: S.info.platform === 'dev', game: S.game, lang: S.lang, res: S.res, gfx: S.gfx };
+    controller.update(ui);
+    const ctl = onlineCtl;
+    guestStage?.onState(ui).then(() => {
+      if (ui.screen === 'loading' && onlineCtl === ctl) ctl.peer?.send({ t: 'ready', phase: ui.phase });
+    }).catch(error => {
+      console.error(error);
+      if (onlineCtl === ctl) onlineGuestLost(ctl);
+    });
+  } else if (msg.t === 'snap') {
+    guestStage?.onSnap(msg);
+  } else if (msg.t === 'finisher') {
+    controller.finisher?.(msg.on);
+  } else if (msg.t === 'buzz') {
+    controller.feel?.(msg);
+  }
+}
+function guestNavigate(key) {
+  if (!guestMode || !guestUi) return;
+  onlineCtl?.peer?.send({ t: 'nav', key, phase: guestUi.phase });
+}
+function guestActive() {
+  if (!guestMode || !guestUi || guestUi.screen !== 'game') return false;
+  return !!guestUi.players?.some(p => p.number === guestUi.number && p.side !== null);
+}
+function guestFlush() {
+  clearTimeout(guestTimer);
+  guestTimer = null;
+  guestLastSent = performance.now();
+  if (!guestActive()) return;
+  onlineCtl?.peer?.send({ t: 'in', phase: guestUi.phase, ...guestLatest });
+}
+function guestQueue() {
+  const now = performance.now();
+  if (now - guestLastSent >= 15) { guestFlush(); return; }
+  if (!guestTimer) guestTimer = setTimeout(guestFlush, 15 - (now - guestLastSent));
+}
+function guestInput(value) {
+  if (!guestMode) return;
+  const changed = value.b !== guestLatest.b;
+  guestLatest = value;
+  if (changed) guestFlush();
+  else guestQueue();
+}
+setInterval(() => { if (guestActive()) guestFlush(); }, 200);
+window.addEventListener('pagehide', () => { if (onlineCtl) closeOnline(); });
+
 const setup = createSetup(document.getElementById('console'), S, () => wired.size > 0, mode => {
   if (mode) S.mode = [...mode];
   if (S.mode?.[1] === 2) {
@@ -937,20 +1375,42 @@ const setup = createSetup(document.getElementById('console'), S, () => wired.siz
 if (S.lang) saveLanguage();
 const controller = createController({
   host: true,
-  navigate: key => command(me, key),
-  input: value => receiveInput(me, value, performance.now()),
+  navigate: key => guestMode ? guestNavigate(key) : command(me, key),
+  input: value => guestMode ? guestInput(value) : receiveInput(me, value, performance.now()),
   toggleStats() {
     S.stats = !S.stats;
     localStorage.setItem('mc.stats', S.stats ? '1' : '0');
     refresh();
   },
+  setLobbyAddress(raw) {
+    if (S.screen !== 'online' || guestMode || S.online?.peer) return false;
+    try {
+      let next = '';
+      if (raw) {
+        const url = new URL(raw.includes('://') ? raw : 'ws://' + raw);
+        if (!['ws:', 'wss:'].includes(url.protocol) || url.username || url.password || url.hash) return false;
+        if (!raw.includes('://') && !url.port) url.port = '8787';
+        if (url.pathname === '/') url.pathname = '/ws';
+        next = url.href;
+      }
+      if (next !== (localStorage.getItem('mc.onlineUrl') || '')) {
+        if (next) localStorage.setItem('mc.onlineUrl', next);
+        else localStorage.removeItem('mc.onlineUrl');
+        S.cursor = 0;
+        S.notice = '';
+        openOnline();
+      }
+      return true;
+    } catch { return false; }
+  },
   rename(name) {
     localStorage.setItem('mc.hostName', name);
     me.name = name;
+    onlineCtl?.lobby?.rename(name);
     refresh();
   },
 });
-document.addEventListener('visibilitychange', () => menuAudio.enable(!document.hidden && menuActive() && (phoneOutput() || S.screen === 'setup')));
+document.addEventListener('visibilitychange', () => menuAudio.enable(!guestMode && !document.hidden && menuActive() && (phoneOutput() || S.screen === 'setup')));
 refresh();
 watchGamepads(list => gamepads.update(list));
 window.__hostReady = true;
