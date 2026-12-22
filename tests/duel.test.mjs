@@ -3,7 +3,7 @@ import test from 'node:test';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { createSim, BTN } from '../games/duel/sim.js';
-import { CHARS } from '../games/duel/sim.js';
+import { CHARS, moveData } from '../games/duel/sim.js';
 import { queueInput, nextInputs } from '../web/host/inputs.js';
 
 const N = { x: 0, y: 0, b: 0 };
@@ -241,12 +241,18 @@ test('every move has a clip and the clip files are complete', async () => {
   const north = JSON.parse(fs.readFileSync(new URL('assets/spartan/combat.json', dir), 'utf8'));
   assert.equal(fs.statSync(new URL('assets/spartan/weapons.bin', dir)).size, north.frames * 21 * 4);
   const smith = JSON.parse(fs.readFileSync(new URL('assets/kaveh/kaveh_anim.json', dir), 'utf8'));
-  const clips = Object.assign({}, ...anims, north.clips, smith.clips);
+  const own = ['ember', 'frost', 'shadow', 'dancer'].map((n) => {
+    const anim = JSON.parse(fs.readFileSync(new URL(`assets/moves/${n}.json`, dir), 'utf8')), t = anim.tracks;
+    const size = Math.max(...Object.entries(t).map(([k, x]) => x.offset + anim.frames * x.nodes.length * (k === 'r' ? 4 : 3) * 2));
+    assert.equal(fs.statSync(new URL(`assets/moves/${n}.bin`, dir)).size, size, n);
+    return anim.clips;
+  });
+  const clips = Object.assign({}, ...anims, north.clips, smith.clips, ...own);
   const src = ['rig.js', 'azar.js', 'frost.js', 'shadow.js', 'dancer.js', 'kaveh.js', 'scenes.js'].map((f) => fs.readFileSync(new URL(f, dir), 'utf8')).join('\n');
   const used = new Set([...src.matchAll(/'((?:mv|df|n|ar|ct|cs|sp|th|rx|ul|fr|sh|kv)\d\d[a-z]?_[a-z_]+)'/g)].map((m) => m[1]).filter((n) => n !== 'sp04_hearth_'));
   assert.ok(used.size > 45);
   for (const n of used) assert.ok(clips[n], `missing clip ${n}`);
-  for (const n of [...Object.keys(anims[1]), ...Object.keys(anims[2]), ...Object.keys(smith.clips)]) assert.ok(used.has(n), `clip ${n} is never shown`);
+  for (const n of Object.keys(smith.clips)) assert.ok(used.has(n), `clip ${n} is never shown`);
   // هر حرکت هر مبارز در جدول انیمیشن خودش هست
   const { KINDS } = await import('../games/duel/rig.js');
   (await import('../games/duel/kratos.js')).kratosKind(null);
@@ -259,6 +265,18 @@ test('every move has a clip and the clip files are complete', async () => {
     assert.ok(KINDS[ch].atk[mv] || mv === 'ult', `${ch} ${mv} has no animation`);
     assert.ok(clips[(KINDS[ch].atk[mv] || {}).clip] || mv === 'ult', `${ch} ${mv} clip`);
   }
+  // The fighters with their own moves: every clip is played by something, lasts as long as its move and hits on the frame of the rules
+  ['ember', 'frost', 'shadow', 'dancer'].forEach((ch, i) => {
+    const K = KINDS[ch], shown = new Set([K.idle, K.intro, K.win, ...Object.values(K.atk).map((a) => a.clip)]);
+    for (const n of ['walkF', 'walkB', 'crouchIn', 'crouch', 'guardIn', 'guard', 'cguard', 'gjolt', 'cgjolt', 'dashF', 'dashB', 'jump', ...(K.flips ? ['flipF', 'flipB'] : [])]) { assert.ok(own[i][K.own + n], `${ch} ${n}`); shown.add(K.own + n); }
+    for (const n of Object.keys(own[i])) assert.ok(shown.has(n), `clip ${n} is never shown`);
+    for (const [mv, a] of Object.entries(K.atk)) {
+      const c = own[i][a.clip], m = CHARS[ch].moves[mv] || moveData(ch, mv);
+      if (!c || !m || !m.reach || m.throw || a.map) continue;
+      assert.equal(c.ev.hit_on, m.s, `${ch} ${mv} hits on frame ${c.ev.hit_on}, the rules on ${m.s}`);
+      if (m.r && !m.air) assert.equal(c.len, m.s + m.a + m.r, `${ch} ${mv} lasts ${c.len}`);
+    }
+  });
   for (const f of ['frost.glb', 'frost_light.jpg', 'ice.jpg', 'mist.jpg', 'cold.jpg', 'cold.json']) assert.ok(fs.existsSync(new URL('assets/models/frost/' + f, dir)), f);
   for (const f of ['shadow.glb', 'shadow_grey.jpg']) assert.ok(fs.existsSync(new URL('assets/models/shadow/' + f, dir)), f);
   for (const f of ['dancer.glb', 'dancer2.jpg']) assert.ok(fs.existsSync(new URL('assets/dancer/' + f, dir)), f);

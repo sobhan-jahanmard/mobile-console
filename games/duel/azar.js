@@ -4,6 +4,7 @@
 import { moveData } from './sim.js';
 import { AZAR_DIR } from './fire.js';
 import { clamp, defineKind, lerp, loadFiles, smooth, withParents } from './rig.js';
+import { ownTable } from './moves.js';
 
 const PI = Math.PI;
 
@@ -13,63 +14,23 @@ export const loadAzar = (part) => loadFiles(AZAR_DIR, part === 'body' ? { glb: '
 // ---------------- کدوم کلیپ برای کدوم حرکت ----------------
 // clip: نام کلیپ · reach: نقطه‌ی برخورد جلوی بدن (متر؛ اگه نباشه از خود کلیپ)
 // map(m): جفت‌های [فریم sim ، فریم کلیپ] · mute: آتش کف دست کلیپ خاموش · turn: از این فریم بدن کلیپ پشت‌ورو شده
-const ATK = {
-  jab: { clip: 'n01_straight' },
-  jab2: { clip: 'cs01_double' },
-  hook: { clip: 'cs02_double_finish' },
-  cross: { clip: 'n04_rear_strike' },
-  crossJab: { clip: 'cs06_rear_front' },
-  emberFist: { clip: 'cs07_rear_finish' },
-  // خشم شمشیر: ضربه‌ی سنگین دو دستی
-  wrath: { clip: 'sp09b_heavy_cut' },
-  kick: { clip: 'n07_hinge_kick' },
-  round: { clip: 'n11_step_kick' },
-  cjab: { clip: 'n03_crouch_jab' },
-  upper: { clip: 'n06_uppercut', reach: 0.75 },
-  lowkick: { clip: 'n10_crouch_side_kick' },
-  qlow: { clip: 'n14_quick_low' },
-  sweep: { clip: 'n12_low_sweep' },
-  gutcut: { clip: 'n02_body_slice' },
-  cutkick: { clip: 'cs03_slice_kick' },
-  cutjab: { clip: 'cs04_slice_hand' },
-  cutkick2: { clip: 'cs05_slice_leg' },
-  risesword: { clip: 'n05_rising_cut' },
-  flipkick: { clip: 'n08_flip_kick' },
-  stepkick: { clip: 'n09_advancing_kick' },
-  cinder: { clip: 'cs08_advance_finish' },
-  slash: { clip: 'cs11_lash_finish' },
-  shin: { clip: 'n13_shin_strike' },
-  shinFist: { clip: 'cs09_low_hand' },
-  shinKick: { clip: 'cs10_low_hand_kick' },
-  dashatk: { clip: 'cs12_advance_blade' },
-  bladewheel: { clip: 'sp09d_blade_sweep' },
-  bladewheel2: { clip: 'sp09d_blade_sweep' },
-  kick2: { clip: 'cs10_low_hand_kick' },
-  skycut: { clip: 'n05_rising_cut' },
-  dashkick: { clip: 'n09_advancing_kick' },
-  dashsweep: { clip: 'n12_low_sweep' },
-  apunch: { clip: 'ar01_air_hook' },
-  astab: { clip: 'ar02_air_stab' },
-  akick: { clip: 'ar03_air_kick' },
-  wakeBlade: { clip: 'ct01_rising_blade' },
-  wakeLow: { clip: 'ct02_recovery_sweep' },
+// Every blow is a clip of his own (moves.js) that lasts as long as the move, so most need no details here
+const same = (n) => () => [[0, 0], [n, n]];
+const ATK = ownTable('em_', `jab jab2 hook cross crossJab emberFist wrath kick kick2 round cjab lowkick qlow sweep gutcut cutkick cutjab cutkick2 risesword skycut flipkick
+  stepkick cinder slash shin shinFist shinKick dashatk bladewheel bladewheel2 dashkick dashsweep apunch astab akick wakeBlade wakeLow whirl comet pillar palm`, {
+  upper: { clip: 'em_upper', reach: 0.75 },
   throw: { clip: 'th04_blade_grab', map: (m) => [[0, 0], [m.s, 6], [m.s + m.a, 9], [m.s + m.a + m.r, 0]] },
-  tele: { clip: 'sp02_ash_step', reach: 0.9, turn: 17, map: (m) => [[0, 4], [4, 12], [m.tele, 21], [m.s, 27], [m.s + m.a, 32], [m.s + m.a + m.r, 62]] },
-  airtele: { clip: 'sp03_air_ash_step', reach: 0.9, map: (m) => [[0, 0], [m.hide, 8], [m.tele, 16], [m.s, 22], [m.s + m.a, 34], [m.s + m.a + 30, 58]] },
-  lash: { clip: 'sp01_fire_lash', chain: true, map: (m) => [[0, 2], [m.s, 17], [m.s + m.a, 26], [m.s + m.a + 20, 46], [m.s + m.a + m.r, 86]] },
-  palm: { clip: 'sp05_palm_fire', map: (m) => [[0, 0], [m.s, 22], [m.s + m.a, 46], [m.s + m.a + m.r, 70]] },
-  pillar: { clip: 'sp04_hearth_mid', map: (m) => [[0, 0], [m.s, 20], [m.s + m.a, 36], [m.s + m.a + m.r, 58]] },
-  comet: { clip: 'sp06_comet_rush', map: (m) => [[0, 0], [m.vxFrom, 12], [m.s, 25], [m.s + m.a, 31], [m.s + m.a + m.r, 71]] },
-  // چرخش زنجیر: کلیپ دو ضربه‌ی اولش روی دو ضربه‌ی حرکت میفته
-  whirl: { clip: 'sp07_ring_of_fire', map: (m) => [[0, 0], [m.s, 18], [m.hits[0], 34], [m.s + m.a, 44], [m.s + m.a + m.r, 92]] },
-  ult: { clip: 'sp06_comet_rush', map: (m) => [[0, 0], [m.s, 12], [m.s + m.a, 24], [m.s + m.a + m.r, 71]] },
-};
+  tele: { clip: 'em_tele', reach: 0.9 },
+  airtele: { clip: 'em_airtele', reach: 0.9, map: same(46) },
+  lash: { clip: 'em_lash', chain: true },
+  ult: { clip: 'em_ult', map: same(74) },
+});
 
 const LINKS = 150, LINK_GAP = 0.062;                // زنجیر: تعداد حلقه‌ها و فاصله‌شون
 const EDGE = [0.71, -0.704];                       // لبه‌ی تیغ در فضای weapon_r (x ، z)
 
 export const azarKind = (fire) => defineKind('ember', {
-  body: 'AzarBody', atk: ATK, idle: 'mv01_idle', intro: 'sp08_kindle_blade', win: 'rx18_victory', throwing: 'th04_blade_grab', holdFrom: 8, thrown: 'rx20_grabbed', flips: true, airTime: 50,
+  body: 'AzarBody', atk: ATK, own: 'em_', idle: 'em_idle', intro: 'em_intro', win: 'em_win', throwing: 'th04_blade_grab', holdFrom: 8, thrown: 'rx20_grabbed', flips: true, airTime: 50,
   look: (body) => fireLook(body, fire),
 });
 

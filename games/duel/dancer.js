@@ -1,5 +1,6 @@
 // Ember Dancer: the fire dancer with two burning rings. His body stands on the shared skeleton, so he plays the clips of the
 // common library; the move table, the rings, the flying cloth and the braid are his own. Model: art/ember2/game1-4.py
+import { ownTable } from './moves.js';
 import { moveData } from './sim.js';
 import { GRABS } from './grabs.js';
 import { clamp, defineKind, lerp, smooth, withParents } from './rig.js';
@@ -19,33 +20,16 @@ export async function loadDancer() {
   return { glb, cloth };
 }
 
-// Move → clip (see azar.js for the fields)
-const ATK = {
-  jab: { clip: 'n01_straight' }, jab2: { clip: 'cs01_double' }, hook: { clip: 'cs02_double_finish' },
-  cross: { clip: 'n04_rear_strike' }, crossJab: { clip: 'cs06_rear_front' }, crossEnd: { clip: 'cs07_rear_finish' },
-  kick: { clip: 'n07_hinge_kick' }, kick2: { clip: 'cs10_low_hand_kick' }, round: { clip: 'n11_step_kick' },
-  cjab: { clip: 'n03_crouch_jab' }, upper: { clip: 'n06_uppercut', reach: 0.75 }, lowkick: { clip: 'n10_crouch_side_kick' }, sweep: { clip: 'n12_low_sweep' },
-  arc: { clip: 'n02_body_slice' }, rising: { clip: 'n05_rising_cut' }, flipkick: { clip: 'n08_flip_kick' }, qlow: { clip: 'n14_quick_low' },
-  crown: { clip: 'sp09b_heavy_cut' }, stepkick: { clip: 'n09_advancing_kick' }, shin: { clip: 'n13_shin_strike' },
-  arcKick: { clip: 'cs03_slice_kick' }, arcEnd: { clip: 'cs05_slice_leg' }, twirl: { clip: 'sp09d_blade_sweep' }, stepEnd: { clip: 'cs08_advance_finish' },
-  shinHand: { clip: 'cs09_low_hand' }, shinRise: { clip: 'n05_rising_cut' },
-  dashatk: { clip: 'cs12_advance_blade' }, dashkick: { clip: 'n09_advancing_kick' }, dashsweep: { clip: 'n12_low_sweep' },
-  apunch: { clip: 'ar01_air_hook' }, astab: { clip: 'ar02_air_stab' }, akick: { clip: 'ar03_air_kick' }, aspin: { clip: 'ar05_hop_spin_kick' },
-  wakeRing: { clip: 'ct01_rising_blade' }, wakeLow: { clip: 'ct02_recovery_sweep' },
+// Every move is a clip of his own (moves.js) that lasts as long as the move
+const ATK = ownTable('da_', 'jab jab2 hook cross crossJab crossEnd kick kick2 round cjab lowkick sweep arc flipkick qlow crown stepkick shin '
+  + 'arcKick arcEnd twirl stepEnd shinHand dashatk dashkick dashsweep apunch astab akick aspin wakeRing wakeLow carousel spin skyfall ult', {
+  upper: { clip: 'da_upper', reach: 0.75 }, rising: { clip: 'da_rising', reach: 0.75 }, shinRise: { clip: 'da_shinRise', reach: 0.75 }, sunrise: { clip: 'da_sunrise', reach: 0.8 },
+  orbit: { clip: 'da_orbit', mute: true }, roll: { clip: 'da_roll', mute: true }, breath: { clip: 'da_breath', mute: true },
   throw: { clip: 'th01_throw_fwd', map: (m) => [[0, 0], [m.s, 6], [m.s + m.a, 9], [m.s + m.a + m.r, 0]] },
-  // Specials
-  orbit: { clip: 'cs11_lash_finish', mute: true, map: (m, c) => [[0, 0], [m.s, c.ev.hit_on], [m.s + m.a, c.ev.hit_on + 8], [m.s + m.a + m.r, c.len]] },
-  roll: { clip: 'n10_crouch_side_kick', mute: true },
-  breath: { clip: 'sp05_palm_fire', mute: true, map: (m) => [[0, 0], [m.s, 22], [m.s + m.a, 46], [m.s + m.a + m.r, 70]] },
-  carousel: { clip: 'sp07_ring_of_fire', map: (m) => [[0, 0], [m.s, 18], [m.hits[0], 34], [m.s + m.a, 44], [m.s + m.a + m.r, 92]] },
-  spin: { clip: 'cs12_advance_blade' },
-  sunrise: { clip: 'ct01_rising_blade' },
-  skyfall: { clip: 'ar06_descending_blade' },
-  ult: { clip: 'sp07_ring_of_fire', map: (m) => [[0, 0], [m.s, 18], [m.s + m.a, 34], [m.s + m.a + m.r, 92]] },
-};
+});
 
 export const dancerKind = (fire) => defineKind('dancer', {
-  body: 'DancerBody', atk: ATK, idle: 'mv01_idle', intro: 'sp07_ring_of_fire', win: 'rx18_victory',
+  body: 'DancerBody', atk: ATK, own: 'da_', idle: 'da_idle', intro: 'da_intro', win: 'da_win',
   throwing: 'th01_throw_fwd', holdFrom: 9, thrown: 'rx16_thrown', flips: true, airTime: 50, limbs: 0,
   tips: [['ring_l', RING * 0.85], ['ring_r', RING * 0.85]],
   look: (body) => danceLook(body, fire),

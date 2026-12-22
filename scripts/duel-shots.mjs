@@ -3,6 +3,7 @@
 //
 //   node scripts/duel-shots.mjs fighter ember [outfit 0|1]      8 angles, face, hands, weapon, feet, a finisher close-up
 //   node scripts/duel-shots.mjs clip ember n01_straight [every]  slow-motion strip of one clip, side view
+//   node scripts/duel-shots.mjs moves ember em_jab,em_cross [name]   one row per clip: anticipation, contact, follow-through, recovery
 //   node scripts/duel-shots.mjs grab frost [ember] [left|right|wall_left|wall_right]   strip and silhouettes of a grab;
 //                                                               add --video 1 for a film at full speed and at a third of it
 //   node scripts/duel-shots.mjs play ember "6:F 2:FP 30:"        strip of any input: frames:keys (F B U D FP BP FK BK BL TH PW)
@@ -21,7 +22,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2), opts = { out: 'C:/Projects/KombatReview/now', gfx: 'high', every: '', video: '' };
 for (let i = 0; i < args.length;) if (args[i].startsWith('--')) { opts[args[i].slice(2)] = args[i + 1]; args.splice(i, 2); } else i++;
 const [mode, ch, extra, more] = args;
-if (!['fighter', 'clip', 'grab', 'play'].includes(mode) || !ch) { console.log('See the top of scripts/duel-shots.mjs'); process.exit(1); }
+if (!['fighter', 'clip', 'moves', 'grab', 'play'].includes(mode) || !ch) { console.log('See the top of scripts/duel-shots.mjs'); process.exit(1); }
 const OUT = path.resolve(opts.out);
 if (!path.relative(ROOT, OUT).startsWith('..') && !path.isAbsolute(path.relative(ROOT, OUT))) throw new Error('Keep review pictures outside the repository');
 fs.mkdirSync(OUT, { recursive: true });
@@ -68,6 +69,8 @@ try {
     for (const [name, url] of Object.entries(await page.evaluate((o) => window.shots.fighter(o), { ch, skin: +(extra || 0) }))) save(`${ch}${+extra ? '_2' : ''}_${name}.jpg`, url);
   } else if (mode === 'clip') {
     save(`${ch}_${extra}.jpg`, await page.evaluate((o) => window.shots.clip(o), { ch, id: extra, every: +(opts.every || more || 3) }));
+  } else if (mode === 'moves') {
+    save(`${ch}_moves${more ? '_' + more : ''}.jpg`, await page.evaluate((o) => window.shots.moves(o), { ch, ids: extra.split(','), cells: +(opts.every || 9) }));
   } else if (mode === 'play') {
     const r = await page.evaluate((o) => window.shots.play(o), { ch, foe: 'frost', script: extra || '30:', every: +(opts.every || 4) });
     save(`${ch}_play.jpg`, r.sheet);
@@ -222,6 +225,24 @@ async function boot({ gfx }) {
         if (t % every) continue;
         cam.position.set(0, 1.15, -4.2); cam.setTarget(new B.Vector3(0, 0.95, 0)); cam.fov = 0.55; redraw();
         strip.add(String(t), [352, 0, 576, 720]);
+      }
+      return strip.url();
+    },
+
+    // Many clips on one sheet, one row each: evenly spread frames, and always the moment of contact
+    async moves({ ch, ids, cells }) {
+      const S = scenes$.SCENES[ch], strip = sheet(cells, 230, 250), bank = await (await fetch(`/games/duel/assets/moves/${ch}.json`)).json();
+      const body = (o) => ({ id: 'a', n: '', c: '#fff', ch, sk: 0, x: 0, y: 0, f: 1, hp: 100, st: 'cin', mv: null, t: 1, ex: false, s: 0, cb: 0, fl: 0, m: 0, fr: 0, hh: false, hd: 0, tw: 0, z: 0, j: 0, pn: 0, ...o });
+      showHud(false);
+      for (const id of ids) {
+        const c = bank.clips[id], e = c.ev, on = e.hit_on, list = on ? [0, on * 0.45, on * 0.75, on, e.hit_off] : [0];
+        for (let n = cells - list.length, i = 1, from = list[list.length - 1]; i <= n; i++) list.push(from + (c.len - from) * i / (n + 1));
+        for (const at of list.map(Math.round)) {
+          scenes$.SCENES.review = { ...S, att: [[0, 9999, id, at, at + 0.001, 0]], def: null, hits: [], hide: {}, turn: [], ice: null, move: { att: [[0, 0, 0, 0]], def: [[0, 3, 0, 0]] } };
+          for (let k = 0; k < 9; k++) draw({ ph: 'fight', pt: 0, rd: 1, msg: '', sub: '', tm: 90, sk: 0, zm: 0, sl: 0, fz: 0, pr: [], fx: [], cin: { a: 0, t: k, len: 240, k: 'review', x: 0, f: 1 }, p: [body(), body({ id: 'b', ch: 'frost', x: 4, hd: 1 })] });
+          cam.position.set(0.25, 1.15, -4.3); cam.setTarget(new B.Vector3(0.25, 0.92, 0)); cam.fov = 0.55; redraw();
+          strip.add((at === list[0] ? id + ' ' : '') + at + (at === on ? ' HIT' : ''), [310, 10, 644, 700]);
+        }
       }
       return strip.url();
     },

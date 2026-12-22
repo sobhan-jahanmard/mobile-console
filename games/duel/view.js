@@ -20,6 +20,7 @@ import { dancerKind, loadDancer } from './dancer.js';
 import { kavehKind, loadKaveh } from './kaveh.js';
 import { frostKind, loadFrost } from './frost.js';
 import { loadShadow, shadowKind } from './shadow.js';
+import { loadMoves } from './moves.js';
 
 let loading = null;
 let loadedContent = '';
@@ -29,14 +30,16 @@ let MODELS = null;
 // that every match uses, so those parts are always here.
 let BODIES = null;
 const LOADERS = { ember: loadAzar, frost: loadFrost, shadow: loadShadow, kratos: loadKratos, dancer: loadDancer, kaveh: loadKaveh };
-const PARTS = new Set(['ember', 'frost', 'shadow']);       // loaders that split clips and body
+const PARTS = new Set(['ember', 'frost', 'shadow', 'dancer']);       // loaders that split clips and body
+const OWN_MOVES = new Set(['ember', 'frost', 'shadow', 'dancer']);   // fighters with a move file of their own (moves.js)
 const MAKE_KIND = { ember: (fire) => azarKind(fire), frost: (fire, ice) => frostKind(ice), shadow: (fire) => shadowKind(fire), kratos: (fire, ice, data) => kratosKind(fire, data), dancer: (fire) => dancerKind(fire), kaveh: (fire) => kavehKind(fire) };
 async function loadBodies(ids) {
   for (const id in BODIES) if (!ids.includes(id)) { delete BODIES[id].glb; delete BODIES[id].cloth; if (!PARTS.has(id)) delete BODIES[id]; }
   await Promise.all(ids.map(async (id) => {
     if (BODIES[id]?.glb) return;
     const parts = PARTS.has(id) ? [BODIES[id]?.anim ? null : LOADERS[id]('clips'), LOADERS[id]('body')] : [LOADERS[id]()];
-    BODIES[id] = Object.assign(BODIES[id] || {}, ...await Promise.all(parts));
+    const [moves, ...got] = await Promise.all([OWN_MOVES.has(id) ? BODIES[id]?.moves || loadMoves(id) : null, ...parts]);
+    BODIES[id] = Object.assign(BODIES[id] || {}, ...got, moves && { moves });
   }));
 }
 let temple = null;
@@ -823,6 +826,7 @@ export function createView(canvas, opts = {}) {
     for (const id in BODIES) {
       if (kept[id] || !BODIES[id].glb || cast && !cast.includes(id)) continue;
       lib.add(BODIES[id]);
+      if (BODIES[id].moves) lib.add(BODIES[id].moves);
       bodies[id] = createFighters(B, scene, lib, BODIES[id], MAKE_KIND[id](fire, ice, BODIES[id]), { shadow: ARENA ? null : shadow, encase: ice.encase, second });
       bodies[id].second = second;
     }
@@ -986,7 +990,7 @@ export function createView(canvas, opts = {}) {
   }
 
   // صحنه‌ی ثابت: ماتریس‌ها یک بار حساب بشن (برای CPU ضعیف گوشی)
-  for (const m of scene.meshes) if (m.billboardMode === B.Mesh.BILLBOARDMODE_NONE && !/^(ice|floe|rim|void|turquoise|fracture|shock)/.test(m.name)) m.freezeWorldMatrix();
+  for (const m of scene.meshes) if (m.billboardMode === B.Mesh.BILLBOARDMODE_NONE && !/^(ice|sickle|floe|rim|void|turquoise|fracture|shock)/.test(m.name)) m.freezeWorldMatrix();
 
   const fighters = [];
   let chars = '';

@@ -3,61 +3,35 @@
 
 import { moveData } from './sim.js';
 import { FROST_DIR } from './fire.js';
+import { iceAxe } from './props.js';
 import { clamp, defineKind, loadFiles, smooth, withParents } from './rig.js';
 
 export const loadFrost = (part) => loadFiles(FROST_DIR, part === 'body' ? { glb: 'frost.glb', cloth: 'frost_light.jpg' } : { bin: 'frost_anim.bin', anim: 'frost_anim.json', cold: 'cold.json' });
 
-// limb: دست یا پایی که می‌زنه (ازش بخار سرد می‌ریزه)
+// Every blow is a clip of his own (moves.js) that lasts as long as the move. limb: the hand or foot that strikes, it trails cold vapour
 const same = (n) => () => [[0, 0], [n, n]];
+const by = (limb, names) => Object.fromEntries(names.split(' ').map((n) => [n, { clip: 'fz_' + n, limb }]));
 const ATK = {
-  jab: { clip: 'fr10_jab', limb: 'hand_l' },
-  straight: { clip: 'fr11_straight', limb: 'hand_r' },
-  fkick: { clip: 'n07_hinge_kick', limb: 'ball_r' },
-  round: { clip: 'fr13_roundhouse', limb: 'ball_r' },
-  cjab: { clip: 'n03_crouch_jab', limb:'hand_l' },
-  upper: { clip: 'fr14_uppercut', limb: 'hand_r', reach: 0.75 },
-  lowkick: { clip: 'fr12_low_kick', limb: 'ball_l' },
-  swingkick: { clip: 'n10_crouch_side_kick', limb: 'ball_r' },
-  axebash: { clip: 'n02_body_slice', limb: 'hand_r' },
-  riseaxe: { clip: 'n05_rising_cut', limb: 'hand_r' },
-  shinshatter: { clip: 'n13_shin_strike', limb: 'ball_r' },
-  sweep: { clip: 'fr15_sweep', limb: 'ball_r' },
-  // دو تبر از بالا (ایستاده دفاع می‌شه)
-  hammer: { clip: 'sp09b_heavy_cut', limb: 'hand_r' },
-  pushkick: { clip: 'n09_advancing_kick', limb: 'ball_r' },
-  dashatk: { clip:'fr11_straight', limb:'hand_r' },
-  axewheel: { clip: 'sp09d_blade_sweep', limb: 'hand_r' },
-  heelturn: { clip: 'ar05_hop_spin_kick', limb: 'ball_r' },
-  icerise: { clip: 'n05_rising_cut', limb: 'hand_r' },
-  dashknee: { clip: 'n09_advancing_kick', limb: 'ball_r' },
-  dashspin: { clip: 'ar05_hop_spin_kick', limb: 'ball_r' },
-  apunch: { clip: 'fr20_jump_punch', limb: 'hand_l', map: same(40) },
-  astraight: { clip: 'ar02_air_stab', limb: 'hand_r' },
-  akick: { clip: 'fr21_jump_kick', limb: 'ball_r', map: same(40) },
-  wakeAxe: { clip: 'ct01_rising_blade', limb: 'hand_r' },
-  wakeHeel: { clip: 'ct02_recovery_sweep', limb: 'ball_r' },
+  ...by('hand_l', 'jab cjab shot barrage'),
+  ...by('hand_r', 'straight dashatk axebash hammer axewheel icerise wakeAxe riseaxe gust spire creep glacier'),
+  ...by('ball_l', 'fkick lowkick slide'),
+  ...by('ball_r', 'round swingkick sweep shinshatter pushkick heelturn dashknee dashspin wakeHeel'),
+  upper: { clip: 'fz_upper', limb: 'hand_r', reach: 0.75 },
+  apunch: { clip: 'fz_apunch', limb: 'hand_r' }, astraight: { clip: 'fz_astraight', limb: 'hand_r' }, akick: { clip: 'fz_akick', limb: 'ball_l' },
+  airaxe: { clip: 'fz_airaxe', limb: 'hand_r', map: same(40) },
   throw: { clip: 'fr30_throw', map: same(43) },
-  shot: { clip: 'fr40_ice_shot', map: same(42) },
-  slide: { clip: 'fr41_slide', limb: 'ball_l', map: same(54) },
-  gust: { clip:'fr11_straight', limb:'hand_r', map:m => [[0,0],[m.s,11],[m.s+m.a,14],[m.s+m.a+m.r,31]] },
-  spire: { clip:'fr14_uppercut', limb:'hand_r' },
-  glacier: { clip:'fr02_victory', map:m => [[0,6],[m.s,37],[m.s+m.a+m.r,69]] },
-  // یخ خزنده: دست رو به زمین می‌کوبه
-  creep: { clip: 'sp04_hearth_mid', mute: true, map: (m) => [[0, 0], [m.s, 20], [m.s + m.a + 8, 36], [m.s + m.a + m.r, 58]] },
-  // رگبار: سه بار پرتاب پشت هم
-  barrage: { clip: 'fr40_ice_shot', map: (m) => [[0, 0], [m.s, 18], [m.s + m.volley[2], 24], [m.s + m.a + m.r, 42]] },
-  airaxe: { clip: 'ar06_descending_blade', limb: 'hand_r', map: (m) => [[0, 0], [m.s, 12], [m.s + 8, 21], [m.s + 40, 56]] },
-  ult: { clip:'fr41_slide', map:m => [[0,0],[m.s,14],[m.s+m.a,26],[m.s+m.a+m.r,54]] },
+  ult: { clip: 'fz_ult', map: same(74) },
 };
 
 export const frostKind = (ice) => defineKind('frost', {
-  body: 'FrostBody', atk: ATK, idle: 'fr00_idle', intro: 'fr01_intro', win: 'fr02_victory', throwing: 'fr31_winter_lock', thrown: 'fr32_locked', before: { throwing: ['fr31_throw_pair', 66], thrown: ['fr32_thrown', 66] }, flips: false, airTime: 47,
+  body: 'FrostBody', atk: ATK, own: 'fz_', idle: 'fz_idle', intro: 'fz_intro', win: 'fz_win', throwing: 'fr31_winter_lock', thrown: 'fr32_locked', before: { throwing: ['fr31_throw_pair', 66], thrown: ['fr32_thrown', 66] }, flips: false, airTime: 47,
   look: (body) => iceLook(body, ice),
 });
 
-function iceLook({ B, N, outer }, ice) {
+function iceLook({ B, scene, N, outer }, ice) {
+  const axe = iceAxe(B, scene, N.weapon_r);
   const nodes = withParents(N, ['plume_01', 'hand_l', 'hand_r', 'ball_l', 'ball_r']);
-  const pl = new B.Vector3(), pr = new B.Vector3(), v = new B.Vector3(), lag = {}, d1 = {}, d2 = {};
+  const axeTip = new B.Vector3(), pl = new B.Vector3(), pr = new B.Vector3(), v = new B.Vector3(), lag = {}, d1 = {}, d2 = {};
   const palm = (n, y, out) => { v.set(0, y, 0); B.Vector3.TransformCoordinatesToRef(v, N[n].getWorldMatrix(), out); return out; };
   let grow = 0, slideX = 0, lastT = 0;
   // بخار از حرکت دست عقب می‌مونه
@@ -71,7 +45,7 @@ function iceLook({ B, N, outer }, ice) {
     return out;
   }
   return {
-    meshes: [],
+    meshes: [axe],
     update({ s, hidden, frozen, dtFrames, now, index }) {
       for (const n of nodes) n.computeWorldMatrix(true);
       palm('hand_l', 0.08, pl); palm('hand_r', 0.08, pr);
@@ -94,6 +68,10 @@ function iceLook({ B, N, outer }, ice) {
         ice.chill(px, py + 0.1, pz, 0.12, 0.5 + 2 * show);
         ice.lamp(0, px, py + 0.2, pz - 0.25, (0.7 + 0.9 * show) * grow, true);
       }
+      // The axe of ice: seen while the clip holds it out, breaking up in cold air when it goes
+      const out = N.weapon_r.scaling.y;
+      axe.isVisible = out > 0.05 && !frozen;
+      if (out > 0.05) { v.set(0, 0.5, 0); B.Vector3.TransformCoordinatesToRef(v, N.weapon_r.computeWorldMatrix(true), axeTip); ice.chill(axeTip.x, axeTip.y, axeTip.z, 0.14, out < 0.95 ? 8 : 2.5); }
       if (active && a.limb) { const p = palm(a.limb, 0.05, v.clone()); ice.chill(p.x, p.y, p.z, 0.09, 4); }
       // تیر یخ: بین دو دست جمع می‌شه و همراه دست‌ها جلو می‌ره تا sim پرتابش کنه
       if (a && (s.mv === 'shot' || s.mv === 'barrage' || s.mv === 'airaxe') && s.t > 3 && s.t < m.s) {

@@ -3,61 +3,35 @@
 
 import { moveData } from './sim.js';
 import { SHADOW_DIR } from './fire.js';
+import { sickle } from './props.js';
 import { createCape, CAPE_NODES } from './cape.js';
 import { defineKind, loadFiles, smooth, withParents } from './rig.js';
 
 export const loadShadow = (part) => loadFiles(SHADOW_DIR, part === 'body' ? { glb: 'shadow.glb', cloth: 'shadow_grey.jpg' } : { bin: 'shadow_anim.bin', anim: 'shadow_anim.json' });
 
-// limb: دست یا پایی که می‌زنه (ازش دود می‌مونه)
+// Every blow is a clip of his own (moves.js) that lasts as long as the move. limb: the hand or foot that strikes, smoke stays behind it
 const same = (n) => () => [[0, 0], [n, n]];
+const by = (limb, names) => Object.fromEntries(names.split(' ').map((n) => [n, { clip: 'sd_' + n, limb }]));
 const ATK = {
-  jab: { clip: 'sh10_jab', limb: 'hand_l' },
-  straight: { clip: 'sh11_straight', limb: 'hand_r' },
-  fkick: { clip: 'n07_hinge_kick', limb: 'ball_r' },
-  round: { clip: 'sh13_roundhouse', limb: 'ball_r' },
-  cjab: { clip:'sh10_jab', limb:'hand_l' },
-  upper: { clip: 'sh14_uppercut', limb: 'hand_r', reach: 0.75 },
-  bootslide: { clip: 'fr41_slide', limb: 'ball_l', map: (m) => [[0, 0], [m.s, 14], [m.s + m.a, 30], [m.s + m.a + m.r, 54]] },
-  lowsickle: { clip: 'cs09_low_hand', limb: 'hand_r' },
-  longpoke: { clip: 'sp09c_hilt_poke', limb: 'hand_r' },
-  darkpush: { clip: 'sp05_palm_fire', limb: 'hand_r', mute: true, map: (m) => [[0, 0], [m.s, 22], [m.s + m.a, 30], [m.s + m.a + m.r, 46]] },
-  lowslice: { clip: 'sh12_low_kick', limb: 'ball_r' },
-  lowkick: { clip: 'sh12_low_kick', limb: 'ball_r' },
-  sweep: { clip: 'sh15_sweep', limb: 'ball_r' },
-  // چرخش و ضربه از بالا (ایستاده دفاع می‌شه)
-  turnchop: { clip: 'ar04_hop_stab', limb: 'hand_r' },
-  sneakkick: { clip: 'n09_advancing_kick', limb: 'ball_r' },
-  twin: { clip: 'cs07_rear_finish', limb: 'hand_r' },
-  dashatk: { clip:'sh12_low_kick', limb:'ball_r' },
-  duskwheel: { clip: 'ar05_hop_spin_kick', limb: 'ball_r' },
-  twist: { clip: 'sh13_roundhouse', limb: 'ball_r' },
-  nightrise: { clip: 'n05_rising_cut', limb: 'hand_r' },
-  dashchop: { clip: 'ar04_hop_stab', limb: 'hand_r' },
-  apunch: { clip: 'sh20_jump_punch', limb: 'hand_r', map: same(40) },
-  asickle: { clip: 'ar06_descending_blade', limb: 'hand_r' },
-  akick: { clip: 'sh21_jump_kick', limb: 'ball_l', map: same(40) },
-  dive: { clip: 'ar03_air_kick', limb: 'ball_r', map: (m) => [[0, 0], [m.s, 9], [m.s + m.a, 20], [m.s + m.a + 20, 48]] },
-  wakeSickle: { clip: 'ct01_rising_blade', limb: 'hand_r' },
-  wakeHeel: { clip: 'ct02_recovery_sweep', limb: 'ball_r' },
+  ...by('hand_l', 'jab cjab'),
+  ...by('hand_r', 'straight lowsickle longpoke darkpush lowslice turnchop twin nightrise dashchop apunch asickle wakeSickle tackle shslide tether orb'),
+  ...by('ball_l', 'bootslide dive'),
+  ...by('ball_r', 'fkick round lowkick sweep sneakkick dashatk duskwheel twist akick wakeHeel eclipse'),
+  upper: { clip: 'sd_upper', limb: 'hand_r', reach: 0.75 },
+  toss: { clip: 'sd_toss', limb: 'hand_r', map: same(40) },
   throw: { clip: 'sh30_throw', map: same(43) },
-  orb: { clip: 'sh40_shadow_bolt', limb: 'hand_r', map: same(43) },
-  // سایه‌ها: خودش فقط با دست می‌فرستدشون
-  tackle: { clip: 'sh40_shadow_bolt', limb: 'hand_r', map: (m) => [[0, 0], [m.s, 18], [m.s + m.a + m.r, 43]] },
-  shslide: { clip: 'sh40_shadow_bolt', limb: 'hand_r', map: (m) => [[0, 0], [m.s, 18], [m.s + m.a + m.r, 43]] },
-  toss: { clip: 'n05_rising_cut', limb: 'hand_r', map: (m) => [[0, 0], [m.s, 15], [m.s + m.a + m.r, 50]] },
-  tether: { clip:'sh40_shadow_bolt', limb:'hand_r', map:m => [[0,0],[m.s,18],[m.s+m.a,24],[m.s+m.a+m.r,43]] },
-  eclipse: { clip: 'ar05_hop_spin_kick', limb: 'ball_r' },
-  portal: { clip:'sh02_victory', map:m => [[0,6],[m.s,38],[m.s+m.a+m.r,80]] },
-  ult: { clip:'sh41_shadow_strike', map:m => [[0,0],[m.s,12],[m.s+m.a,18],[m.s+m.a+m.r,54]] },
+  portal: { clip: 'sd_portal' },
+  ult: { clip: 'sd_ult', map: same(74) },
 };
 
 export const shadowKind = (fire) => defineKind('shadow', {
-  body: 'ShadowBody', dye: '#ff4a4a', atk: ATK, idle: 'sh00_idle', intro: 'sh01_intro', win: 'sh02_victory', throwing: 'sh31_two_of_me', thrown: 'sh32_twinned', twin: 'sh34_twin', before: { throwing: ['sh31_throw_pair', 66], thrown: ['fr32_thrown', 66] }, flips: false, airTime: 47,
+  body: 'ShadowBody', dye: '#ff4a4a', atk: ATK, own: 'sd_', idle: 'sd_idle', intro: 'sd_intro', win: 'sd_win', throwing: 'sh31_two_of_me', thrown: 'sh32_twinned', twin: 'sh34_twin', before: { throwing: ['sh31_throw_pair', 66], thrown: ['fr32_thrown', 66] }, flips: false, airTime: 47,
   look: (body) => darkLook(body, fire),
 });
 
 function darkLook({ B, scene, N }, fire) {
   const nodes = withParents(N, ['plume_01', 'hand_l', 'hand_r', 'ball_l', 'ball_r', ...CAPE_NODES]);
+  const blade = sickle(B, scene, N.weapon_r);
   const cape = createCape(B, scene, N), v = new B.Vector3(), tip = new B.Vector3(), lag = {};
   const palm = (n, y, out) => { v.set(0, y, 0); B.Vector3.TransformCoordinatesToRef(v, N[n].getWorldMatrix(), out); return out; };
   let grow = 0;
@@ -71,7 +45,7 @@ function darkLook({ B, scene, N }, fire) {
     return [-L.vx * k * c, -L.vy * k * c];
   }
   return {
-    meshes: [cape.mesh],
+    meshes: [cape.mesh, blade],
     update({ s, hidden, frozen, dtFrames, index }) {
       for (const n of nodes) n.computeWorldMatrix(true);
       const dt = Math.max(0.001, dtFrames / 60), air = s.y > 0.05 || s.st === 'fly', run = s.st === 'walkF' ? 1.4 : s.st === 'walkB' ? 2.6 : 0;
@@ -79,6 +53,10 @@ function darkLook({ B, scene, N }, fire) {
       const under = N.spine_03.getAbsolutePosition().y < 0.25 && (s.st === 'throwing' || s.st === 'twin' || s.y < 0);
       cape.update(dt, s.f, { skin: s.sk ? 1 : 0, hidden: hidden || under, frozen, wind: 3.8 + run, lift: air ? 3.4 : 1.8 });
       if (hidden) return;
+      // The sickle: seen while the clip holds it out, smoke where it appears and goes
+      const out = N.weapon_r.scaling.y;
+      if (blade.isEnabled(false) !== out > 0.05) blade.setEnabled(out > 0.05);      // (view.js switches the extras of his double off)
+      blade.isVisible = !under;
       fire.hue(s.sk);
       const a = s.st === 'atk' ? ATK[s.mv] : null, m = a ? moveData('shadow', s.mv) : null, f = fire.flame, T = fire.frame() * 1.35 + index * 29;
       grow += ((frozen || s.st === 'ko' ? 0 : 1) - grow) * (1 - Math.pow(0.88, dtFrames));
@@ -95,6 +73,11 @@ function darkLook({ B, scene, N }, fire) {
         const q = palm(a.limb, 0.05, v.clone()), w = drag('x', q, dt, 0.10);
         f('shade', q.x, q.y - 0.03, q.z - 0.08, 0, 1, 0, 0.75, w[0] * 1.6, w[1], 0, T + 11, 0.8 * grow, false);
       } else delete lag.x;
+      if (out > 0.05 && !under) {
+        v.set(0, 0.42, 0); B.Vector3.TransformCoordinatesToRef(v, N.weapon_r.computeWorldMatrix(true), v);
+        const w = drag('b', v, dt, 0.12);
+        f('shade', v.x, v.y - 0.04, v.z - 0.05, 0, 1, 0, out < 0.95 ? 1.0 : 0.6, w[0] * 1.5, w[1], 0, T + 23, (out < 0.95 ? 1 : 0.55) * grow, false);
+      } else delete lag.b;
       // تیر سایه در کف دست راست جمع می‌شه تا sim پرتابش کنه
       if (a && (s.mv === 'orb' || s.mv === 'toss') && s.t > 3 && s.t < m.s) {
         const k = smooth((s.t - 3) / 12);

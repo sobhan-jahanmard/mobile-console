@@ -196,7 +196,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
 
     function sample(k3, out, c, f, n) {
       const tr = c.bank[k3];
-      const x = f / lib.step, a = Math.min(c.n - 1, Math.floor(x)), b = Math.min(c.n - 1, a + 1), k = x - a;
+      const x = f / (c.st || lib.step), a = Math.min(c.n - 1, Math.floor(x)), b = Math.min(c.n - 1, a + 1), k = x - a;
       const d = tr.d, sc = tr.k, A = (c.o + a) * n, Z = (c.o + b) * n;
       if (tr.w === 4) {
         for (let i = 0; i < n; i += 4) {
@@ -229,6 +229,8 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
         const [id, n] = K.before[side];
         return { id, f: t * n / (len || n), b: 3 };
       };
+      // The fighter's own stance, steps and guard, when his move file has them (moves.js)
+      const mine = (name, id) => (kind.own && CLIPS[kind.own + name] ? kind.own + name : id);
       const lying = () => (s.pn ? loop(opp?.ch === 'shadow' && CLIPS.sh33_prone_hold ? 'sh33_prone_hold' : 'rx21_prone_hold', 0) : loop('rx08_knockdown_hold', 7));
       // بلند شدن. pitch: چرخش کل بدن دور کمر به درجه (۹۰ = طاق‌باز، سر عقب؛ منفی = دمر) · rise: بالا رفتن
       // Everyone lies with the head behind him. Face down is the forward pitch seen from the other side, so he also turns
@@ -251,18 +253,18 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
       };
       switch (s.st) {
         case 'intro': return t < 60 ? { id: kind.intro, f: t, b: 0, fx: true } : loop(kind.idle, 10, 1, -60);
-        case 'walkF': return loop('mv02_walk_fwd', 7, 1.25);
-        case 'walkB': return loop('mv03_walk_back', 7, 1.25);
-        case 'crouch': return t < 8 ? once('mv04_crouch_down', 4, 1.5) : loop('mv04_crouch_hold', 4);
-        case 'block': return t < 5 ? once('df01_guard_in', 3, 1.2) : loop('df01_guard', 3);
-        case 'cblock': return loop('df02_crouch_guard', 5);
-        case 'bstun': return once('rx09_block_stand', 2);
-        case 'cbstun': return once('rx10_block_crouch', 2);
-        case 'dashF': return once('mv08_dash_fwd', 2, 28 / 16);
-        case 'dashB': return once('mv09_dash_back', 2, 28 / 18);
-        case 'prejump': return { id: 'mv05_jump', f: t * 1.25, b: 2 };
-        case 'jump': return { id: kind.flips && jumpDir > 0 ? 'mv06_jump_fwd' : kind.flips && jumpDir < 0 ? 'mv07_jump_back' : 'mv05_jump', f: warp([[0, 5], [kind.airTime, 50]], t), b: 3 };
-        case 'land': return { id: 'mv05_jump', f: Math.min(64, 49 + t), b: 4 };
+        case 'walkF': return kind.own ? loop(mine('walkF'), 7) : loop('mv02_walk_fwd', 7, 1.25);
+        case 'walkB': return kind.own ? loop(mine('walkB'), 7) : loop('mv03_walk_back', 7, 1.25);
+        case 'crouch': return t < 8 ? once(mine('crouchIn', 'mv04_crouch_down'), 4, 1.5) : loop(mine('crouch', 'mv04_crouch_hold'), 4);
+        case 'block': return t < 5 ? once(mine('guardIn', 'df01_guard_in'), 3, kind.own ? 1.6 : 1.2) : loop(mine('guard', 'df01_guard'), 3);
+        case 'cblock': return loop(mine('cguard', 'df02_crouch_guard'), 5);
+        case 'bstun': return once(mine('gjolt', 'rx09_block_stand'), 2);
+        case 'cbstun': return once(mine('cgjolt', 'rx10_block_crouch'), 2);
+        case 'dashF': return kind.own ? once(mine('dashF'), 2, 22 / 16) : once('mv08_dash_fwd', 2, 28 / 16);
+        case 'dashB': return kind.own ? once(mine('dashB'), 2, 22 / 18) : once('mv09_dash_back', 2, 28 / 18);
+        case 'prejump': return { id: mine('jump', 'mv05_jump'), f: t * 1.25, b: 2 };
+        case 'jump': return { id: kind.flips && jumpDir > 0 ? mine('flipF', 'mv06_jump_fwd') : kind.flips && jumpDir < 0 ? mine('flipB', 'mv07_jump_back') : mine('jump', 'mv05_jump'), f: warp([[0, 5], [kind.airTime, 50]], t), b: 3 };
+        case 'land': return { id: mine('jump', 'mv05_jump'), f: Math.min(64, 49 + t), b: 4 };
         case 'hit': {
           const m = opp && opp.st === 'atk' ? moveData(opp.ch, opp.mv) : null;
           const heavy = m && m.heavy;
@@ -377,7 +379,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
           for (let i = 0; i < size.s; i++) cur.s[i] = e < 1 ? lerp(from.s[i], tgt.s[i], e) : tgt.s[i];
           applyPose();
           // Secondary motion layered over the fighter-specific captured strikes.
-          if (c.atk && s.ch !== 'ember' && s.ch !== 'dancer' && !kind.pose) {
+          if (c.atk && !kind.own && s.ch !== 'ember' && s.ch !== 'dancer' && !kind.pose) {
             const envelope = smooth(s.t / c.m.s) * smooth((c.m.s + c.m.a + (c.m.r || 8) - s.t) / 12);
             const dark = s.ch === 'shadow';
             if (['round','lowkick','lunge','akick','sweep','rush'].includes(s.mv)) {
@@ -397,8 +399,11 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
           let want = 0;
           const strike = c.atk && c.m.reach && !c.m.throw && s.mv !== 'pillar' && dist > 0 && dist < 2.2;
           if (strike && !c.m.air && !c.m.cast) {
-            const reach = c.atk.reach || C.reach || 1, over = clamp(reach * (C.sword ? 0.72 : 1) - (dist - 0.16), -0.22, 0.55);
+            const reach = c.atk.reach || C.reach || 1, over = clamp(reach * (C.sword ? 0.72 : 1) - (dist - 0.16), kind.own ? -0.36 : -0.22, 0.55);
             want = -over * clamp(s.t / c.m.s, 0, 1) * clamp((c.m.s + c.m.a + (c.m.r || 12) - s.t) / 8, 0, 1);
+          } else if (kind.own && !c.atk && dist > 0 && !s.y && ['idle', 'walkF', 'walkB', 'crouch', 'block', 'cblock'].includes(s.st)) {
+            // Chest to chest the long guards would cross: both stand a hand's width further back than the rules say
+            want = -0.13 * clamp((1.15 - dist) / 0.3, 0, 1);
           }
           shift = s.st === 'thrown' || s.st === 'throwing' || cin ? 0 : lerp(shift, want, 1 - Math.pow(0.55, dtFrames));
           // و در هر فریم، دست و پای واقعی اندازه گرفته می‌شه: هیچ‌کدوم نباید وارد بدن حریف بشه

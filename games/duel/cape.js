@@ -73,7 +73,7 @@ export function createCape(B, scene, nodes) {
   mesh.setVerticesData('position', V, true); mesh.setVerticesData('normal', M, true); mesh.setVerticesData('uv', uv); mesh.setIndices(idx);
   mesh.material = skins[0]; mesh.isPickable = false; mesh.alwaysSelectAsActiveMesh = true; mesh.doNotSyncBoundingInfo = true; mesh.setEnabled(false);
   const ice = new B.Color3(0.15, 0.35, 0.55), p = new B.Vector3(), q = new B.Vector3(), seam = new Float32Array(COLS * 3), caps = BODY.map(([a, b, r]) => ({ a: nodes[a], b: nodes[b], r, v: new Float32Array(6) }));
-  let ready = false, face = 0, time = Math.random() * 20, left = 0;
+  let ready = false, face = 0, time = Math.random() * 20, left = 0, stray = 0;
 
   // تازه از انبار یا بعد از یه پرش بزرگ: آویزون از شونه‌ها، کمی به عقب
   function hang() {
@@ -85,6 +85,12 @@ export function createCape(B, scene, nodes) {
   }
   function step(dt, from, k, wind, lift) {
     time += dt;
+    // After a somersault or a full turn the cloth can come to rest on his chest, where the body itself holds it. Once he stands
+    // upright again it slides back through him to where it belongs (dark cloth on a dark suit, a few frames)
+    let ahead = 0; const s2 = caps[0].v, up = s2[4] / (Math.hypot(s2[3], s2[4], s2[5]) || 1);
+    for (let n = COLS * 5; n < N; n++) ahead += (P[n * 3] - s2[0]) * face;
+    stray = up > 0.6 && ahead / (N - COLS * 5) > (stray > 8 ? -0.16 : 0.03) ? stray + 1 : 0;
+    const home = stray > 8;
     // بالای شنل همراه شونه‌ها میاد
     for (let i = 0; i < COLS * 3; i++) P[i] = O[i] = from[i] + (seam[i] - from[i]) * k;
     const g = dt * dt;
@@ -93,7 +99,7 @@ export function createCape(B, scene, nodes) {
       const vx = Math.max(-0.16, Math.min(0.16, (x - O[o]) * 0.94)), vy = Math.max(-0.16, Math.min(0.16, (y - O[o + 1]) * 0.93)), vz = Math.max(-0.12, Math.min(0.12, (z - O[o + 2]) * 0.94));
       O[o] = x; O[o + 1] = y; O[o + 2] = z;
       // سبک‌تر از پارچه‌ی واقعی، با نسیمی که همیشه از جلو میاد و موج می‌اندازه
-      P[o] = x + vx + g * (-face * (wind + 1.6 * Math.sin(a)) * (0.35 + t));
+      P[o] = x + vx + g * (-face * (wind + 1.6 * Math.sin(a) + (home ? 46 : 0)) * (0.35 + t));
       P[o + 1] = y + vy + g * (-8.4 + lift * t + 2.4 * t * Math.sin(a + 1.2));
       P[o + 2] = z + vz + g * (1.1 + 1.3 * Math.sin(b)) * t;
     }
@@ -106,7 +112,7 @@ export function createCape(B, scene, nodes) {
         const wa = a < COLS ? 0 : 1, wb = b < COLS ? 0 : 1, c = (d - L) / d * s / (wa + wb || 1);
         P[i] += dx * c * wa; P[i + 1] += dy * c * wa; P[i + 2] += dz * c * wa; P[j] -= dx * c * wb; P[j + 1] -= dy * c * wb; P[j + 2] -= dz * c * wb;
       }
-      if (it % 3 === 0) for (let n = COLS; n < N; n++) {
+      if (it % 3 === 0 && !home) for (let n = COLS; n < N; n++) {
         const o = n * 3;
         for (const c of caps) {
           const v = c.v, r = c.r + 0.012, x = P[o] - v[0], y = P[o + 1] - v[1], z = P[o + 2] - v[2], u = Math.max(0, Math.min(1, (x * v[3] + y * v[4] + z * v[5]) / (v[3] * v[3] + v[4] * v[4] + v[5] * v[5] || 1)));
