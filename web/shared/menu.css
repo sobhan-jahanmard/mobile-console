@@ -120,7 +120,8 @@
   -webkit-mask:linear-gradient(#000 70%,transparent 99%); mask:linear-gradient(#000 70%,transparent 99%); }
 .hero.p0 { left:-3%; }
 .hero.p1 { right:-3%; }
-.hero img { width:100%; height:100%; object-fit:cover; object-position:50% 0; filter:drop-shadow(0 0 1.3em color-mix(in srgb,var(--c) 45%,transparent)); }
+.hero img { width:100%; height:100%; object-fit:cover; object-position:50% 0; filter:drop-shadow(0 0 1.3em color-mix(in srgb,var(--c) 45%,transparent));
+  -webkit-mask:linear-gradient(90deg,#000 78%,transparent 99%); mask:linear-gradient(90deg,#000 78%,transparent 99%); }   /* no hard edge toward the middle; mirrored along with the picture */
 .hero.p1 img { transform:scaleX(-1); }
 .hero.locked img { filter:brightness(1.18) contrast(1.05) drop-shadow(0 0 1.7em var(--c)); }
 .hero.far { opacity:.5; }
