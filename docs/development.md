@@ -33,7 +33,7 @@ Each host defaults to its own hostname on port 8787 with path `/ws`. For separat
 | `controllers/` | One folder per controller: `menu/`, and one for each game with the game's id |
 | `web/` | The console itself: `host/` (host phone), `tv/`, `c/` (guest phone), `shared/`, `vendor/` (Babylon.js, QR) |
 | `android/`, `ios/` | The two native apps |
-| `scripts/` | Dev server, builds, version, and `blender/` (arena and simple fighter models) |
+| `scripts/` | Dev server, builds, version, `duel-shots.mjs` (review pictures and films of the fighters, usage at its top), and `blender/` (arena and simple fighter models) |
 | `tests/`, `docs/` | Tests and these guides |
 | `art/`, `dist/` | Art sources and finished builds. Not committed, only on the main PC |
 
