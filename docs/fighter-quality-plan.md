@@ -1,6 +1,6 @@
 # Fighter quality plan: Ember first, then the others
 
-Written 2026-12-22. Nothing here is built yet.
+Written 2026-12-22. Nothing here is built yet. The prompt that starts the work is in [ember-quality-prompt.md](ember-quality-prompt.md).
 
 **Goal:** bring one fighter, Ember (آتشبان), as close as we can to the quality of Mortal Kombat 11, Mortal Kombat 1 and God of War, and turn that work into a workflow every other fighter goes through.
 
@@ -28,32 +28,31 @@ Kratos already runs at 257,973 triangles, so a much heavier Ember is possible. H
 
 ## Tools
 
-Prices were read on 2026-12-22 from the makers' own pages unless noted. Check them again before paying.
+Decided on 2026-12-22: **free tools only**. Unreal Engine 5.8 is already installed on this PC, so Epic's free tools are part of the plan.
 
-| Job | Tool | Price | Notes |
-|---|---|---|---|
-| Everything 3D, offline render | Blender 5.2 (installed) | Free | Stays the centre of the pipeline |
-| First 3D block-in from our concept | Rodin (Hyper3D) | $30 a month | Quads and PBR on paid plans. A starting point for the sculpt, never the final mesh |
-| Head and skin base | MetaHuman (Unreal 5.6 or later) | Free under $1M a year | Epic allows use in any engine since 5.6. Not to be used to train AI models. Not tested on this PC's RX 580 |
-| Fine sculpt | ZBrush, or Blender sculpting | 14-day trial; price not found | Pores, folds, dents |
-| Cloth | Marvelous Designer | $39 a month, 2-week trial | Real sewn folds instead of sculpted guesses |
-| Textures | Adobe Substance 3D | €57.95 a month (Netherlands), 30-day trial | Cloth weave, worn metal, leather |
-| Body motion | Move AI, filmed with phones | From $18 a month plus VAT (Move One, one phone) | Exports FBX and Blender files. Two fighters touching needs the multi-camera product; its price was not found |
-| Cheap motion test | Rokoko Vision | Free for 30 seconds a month | FBX export |
-| Weight, timing, polish | Cascadeur Indie | €19 a month | Commercial use under $100k a year. The free plan is not for commercial use and has no FBX |
-| Ready-made paired moves | Packs on Fab | Per pack | Check the licence of each one for use outside Unreal |
-
-AI 3D tools were compared mostly by blogs and by the makers themselves, so step 2 starts with our own test.
-
-### Three ways to do it
-
-| Way | What we use | What to expect |
+| Job | Tool | Notes |
 |---|---|---|
-| A. Free | Blender, MetaHuman, free trials | Clearly better than today, still below MK11 |
-| **B. Tools (recommended start)** | A plus Rodin, Marvelous, Substance, Move One, Cascadeur: about $170 a month while a fighter is in work | Close-ups that hold up, motion with real weight |
-| C. Artist | B plus a senior character artist for the sculpt and textures | The surest way to MK11 level. My rough estimate is $5,000 to $30,000 a fighter; ask for 3 to 5 quotes |
+| Sculpt, cloth, bake, rig, polish, offline render | Blender 5.2 (installed) | The centre of the pipeline |
+| Head, skin, hands, face shapes | MetaHuman, inside Unreal 5.8 (installed) | Reported as free under $1M a year and allowed in any engine since 5.6. This PC's RX 580 is below Epic's recommended card, so it is tested first |
+| Body motion from one phone video | MetaHuman Animator Markerless Motion Capture | Free on Fab, Windows only, experimental. Not installed yet. We found it shown with one person only, so grabs are filmed in two parts and joined by hand |
+| Extra martial-arts motion | ACCAD Open Motion Project | CC BY 3.0: free, with a credit |
+| Tiling textures | Made in Blender, or CC0 libraries | Checked file by file |
 
-Start with B. If Ember does not pass gate 2 after two rounds, buy only the sculpt (C) and keep the rest of the workflow.
+### Can we use Epic's assets?
+
+| Asset | Answer |
+|---|---|
+| MetaHuman | Yes, as reported by CG Channel. Epic's own licence page still has to be read by someone signed in |
+| Fab assets with the Standard License | Yes outside Unreal, says Fab's own summary, but not passed on as standalone files |
+| Anything marked UE-Only | No. Our game does not run in Unreal |
+| Unreal template animations, Paragon, Game Animation Sample | Not until their terms are confirmed. The Fab page of the Animation Sample names no licence |
+
+- **Our GitHub repository is public**, and the phones download the fighters from it. A converted Fab asset there could count as passing it on. Either we keep such assets out, or the packs move to another host.
+- The Fab pages of the capture plugin and the Animation Sample say "Allows usage with AI: No". What that covers must be checked before Claude works with them.
+
+### What free means for quality
+
+Movement, light, shading and camera can get much better at no cost. The sculpt is the weak point: free tools and scripts will be clearly better than today, but probably still below MK11. If the bust test in step 3 is not good enough, the one thing worth paying for is an artist's sculpt.
 
 ## The workflow
 
@@ -68,7 +67,7 @@ One stage at a time. A stage is finished only when it passes its gate. A failed 
 | **4. Rig** | Same 98 bones so old moves keep working, plus helper bones for shoulders, elbows and knees, face shapes, cloth | 20 test poses without broken shoulders, wrists or cloth through the body |
 | **5. Look in the game** | Skin, cloth and metal shaders, a shadow-casting light on fighters, light per camera shot | Game picture beside the Blender picture: same material read, stable frame time |
 | **6. Basic movement** | Idle, walk, crouch, jump, dash, turn, block, land | Feet do not slide; every change between two moves is smooth; controls answer as fast as today |
-| **7. Fighting** | Strikes, strings, reactions, grabs, falls, getting up | Each hit reads without sound or effects; attacker and victim really touch |
+| **7. Fighting** | Strikes, strings, reactions, grabs, falls, getting up | Each hit reads without sound or effects; attacker and victim really touch; every grab has at least four beats |
 | **8. Cinematics** | Intro, victory, finisher | Holds up when paused on any frame |
 | **9. Final check** | Full matches on both phones and the TV, all tests, download size | You approve it, and it becomes the standard for the next fighter |
 
@@ -83,16 +82,26 @@ One stage at a time. A stage is finished only when it passes its gate. A failed 
 
 1. **Measure.** Build the review-shot script. Try 80k, 120k and 160k triangles, and 2K against 4K textures, on both phones. Write the budget into this file.
 2. **Design.** Three original directions, for example a temple guard burned by his own flame, a blacksmith with a cooling-metal arm, a desert fire-dancer with layered cloth. You choose or mix.
-3. **Test the sculpting route on the bust only.** The same head, hood, mask and shoulder from Rodin plus cleanup, from MetaHuman plus Blender, and by hand in Blender. The best one makes the whole body. This is the cheapest moment to find out whether we need an artist.
+3. **Test the sculpting route on the bust only.** The same head, hood, mask and shoulder from MetaHuman plus Blender, and by hand in Blender. The best one makes the whole body. This is the cheapest moment to find out whether we need an artist.
 4. **Full sculpt and cloth**, then gate 2.
 5. **Game model and textures**, split into head, body, legs and gear so each gets its own detail, then gate 3.
 6. **Rig, face and cloth**, then gate 4. Old clips are played on the new body to catch problems early.
 7. **Shaders and light**, tested on the phones the same day, then gate 5. WebGL stays the base. WebGPU is only an experiment: iOS 26 has it, but I could not confirm it inside an app's WebView, and the app supports iOS 16.
 8. **Record movement.** You or a friend perform the basic moves in front of one phone. First only idle, walk, jab and one kick, all the way into the game. If that works, record the rest.
-9. **Polish in Cascadeur**, then fit each clip to the hit frames in `sim.js`. The rules and timing of the game do not change because of a new clip.
+9. **Polish in Blender**, then fit each clip to the hit frames in `sim.js`. The rules and timing of the game do not change because of a new clip.
 10. **Paired moves:** grab and finisher, animated together as one scene so hands really hold and hits really land.
 11. **Offline cinematics:** intro and victory first, because they do not depend on the opponent. Then test one finisher shot as video against the live version.
 12. **Final check and release** as a new content pack, with the old Ember kept until the new one is approved.
+
+## No simple moves: the grabs of Frost and Shadow
+
+Today both share one 66-frame rule with a single hit, and even the same victim animation: lift, turn, slam. They are replaced first, on the current bodies, because the skeleton stays the same.
+
+- Each gets its own scene of 130 to 170 frames with at least four beats, its own victim animation and its own camera.
+- **Frost, "Winter Lock":** ice climbs the caught arm, he turns the opponent by it, a knee folds them, one foot freezes to the floor, a turning elbow breaks the ice and throws them.
+- **Shadow, "Two of Me":** his twin catches the opponent from behind, both strike in turn, the twin melts into smoke, Shadow rises from the floor and drives them down.
+- Damage stays the same. The same standard then applies to every fighter's grab.
+- Quick strikes stay quick. They get richer through hips, follow-through and recovery, not through extra frames.
 
 ## Then the others
 
@@ -104,17 +113,19 @@ One stage at a time. A stage is finished only when it passes its gate. A failed 
 
 | Risk | What we do |
 |---|---|
-| AI meshes look good far away and melt up close | Use them only as a base; the bust test in step 3 decides |
+| Free tools do not reach the sculpt quality we want | The bust test in step 3 decides before the whole body is made |
 | Phones get hot and slow | Budget from stage 0; three detail levels; frame time checked at gates 3, 5 and 9 |
 | Bigger downloads | Compressed textures; each fighter stays a separate pack |
 | Phone mocap is noisy in the hands and at contact | Hands and contacts are finished by hand; paired moves are animated as one scene |
-| Licences change | Save the licence text of every tool and pack on the day we use it |
+| A free asset turns out to be UE-Only, or may not sit in a public repository | Every outside asset is listed in `docs/asset-licences.md` before it is used |
 
 ## Sources
 
 - MetaHuman in any engine: [CG Channel](https://www.cgchannel.com/2025/06/you-can-now-sell-metahumans-or-use-them-in-unity-or-godot/), [Epic, State of Unreal 2025](https://www.unrealengine.com/news/all-the-big-news-and-announcements-from-the-state-of-unreal-2025). Epic's licence page itself could not be opened; read it before release.
-- Prices: [Cascadeur](https://cascadeur.com/plans), [Rodin](https://hyper3d.ai/pricing), [Substance 3D](https://www.adobe.com/products/substance3d/plans.html), [Marvelous Designer](https://www.marvelousdesigner.com/pricing), [Rokoko](https://www.rokoko.com/pricing), [Move One](https://docs.move.ai/knowledge/move-one-pricing), [ZBrush](https://www.maxon.net/en/zbrush)
-- Move AI export formats: [Move AI docs](https://docs.move.ai/knowledge/which-file-formats-are-available-for-exporting)
+- Fab licence summary: [Fab](https://www.fab.com/eula). Only the summary was read, not the full legal text.
+- Motion capture plugin: [Fab](https://www.fab.com/listings/4095b8e0-3eff-44f1-acb4-cb40b99228b9), [CG Channel](https://www.cgchannel.com/2026/06/get-the-free-metahuman-animator-markerless-mocap-plugin/), [how it is used](https://anim.works/unreal-engine-5-8-markerless-motion-capture/) (sponsored by Epic)
+- MetaHuman hardware: [Epic](https://dev.epicgames.com/documentation/metahuman/metahuman-hardware-requirements-in-unreal-engine)
+- Game Animation Sample: [Fab](https://www.fab.com/listings/880e319a-a59e-4ed2-b268-b32dac7fa016)
+- Free martial-arts motion: [ACCAD, Ohio State University](https://accad.osu.edu/research/motion-lab/mocap-system-and-data)
 - How NetherRealm works: [weighted props in motion capture](https://www.gamereactor.eu/mortal-kombat-11-preview/), [tiling detail materials, GDC 2020](https://www.gdconf.com/news/learn-painterly-tricks-used-model-mortal-kombat-11-gdc-2020)
-- Artist rates used for the estimate: [Jobbers 2026 guide](https://www.jobbers.io/gaming-industry-freelancing-3d-artists-unity-developers-voice-actors-2026/)
 - WebGPU support: [gpuweb status page](https://github.com/gpuweb/gpuweb/wiki/Implementation-Status)
