@@ -71,7 +71,8 @@ jobs:
   ios:
     needs: test
     if: github.event_name == 'push' || inputs.platforms != 'android'
-    runs-on: macos-latest
+    # Intel: on 2026-12-22 the Apple Silicon runners (macos-latest) had no free Mac for over half an hour
+    runs-on: macos-26-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
