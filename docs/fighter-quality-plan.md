@@ -1,6 +1,16 @@
 # Fighter quality plan: Ember first, then the others
 
-Written 2026-12-22. Nothing here is built yet. The prompt that starts the work is in [ember-quality-prompt.md](ember-quality-prompt.md).
+Written 2026-12-22. The prompt that starts the work is in [ember-quality-prompt.md](ember-quality-prompt.md).
+
+**Status 2026-12-22:**
+
+- Step 0: the test page for the phones is ready (`node scripts/phone-budget.mjs`). Nothing is measured on a phone yet, so there is no budget.
+- Grabs of Frost and Shadow: in the game, waiting for the owner's approval.
+- Stage 1: three directions are drawn, waiting for the owner's choice:
+  - **A, the keeper:** last guard of a fire temple, crown of bronze flames, a collar full of burning coals, madder red coat, staff with a caged fire and a hooked blade.
+  - **B, the smith:** heavy, leather apron, right arm of cooling iron with glowing cracks, long war hammer with a hot core.
+  - **C, the fire dancer:** light and fast, eyes behind a brass band with one burning line, wide trousers, flying cloth and braid, two burning rings.
+- The figures are made in `art/ember2/` (Blender scripts on MetaHuman bodies, not committed). They are design pictures, not game models.
 
 **Goal:** bring one fighter, Ember (آتشبان), as close as we can to the quality of Mortal Kombat 11, Mortal Kombat 1 and God of War, and turn that work into a workflow every other fighter goes through.
 
