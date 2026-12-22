@@ -17,6 +17,7 @@ import { createContacts, createGrabFx, createImpacts, createSceneFx, grabCamera,
 import { azarKind, loadAzar } from './azar.js';
 import { kratosKind, loadKratos } from './kratos.js';
 import { dancerKind, loadDancer } from './dancer.js';
+import { kavehKind, loadKaveh } from './kaveh.js';
 import { frostKind, loadFrost } from './frost.js';
 import { loadShadow, shadowKind } from './shadow.js';
 
@@ -27,9 +28,9 @@ let MODELS = null;
 // the GPU, and a phone that runs out of memory throws the whole page away. Ember and Frost also hold clips and pictures
 // that every match uses, so those parts are always here.
 let BODIES = null;
-const LOADERS = { ember: loadAzar, frost: loadFrost, shadow: loadShadow, kratos: loadKratos, dancer: loadDancer };
+const LOADERS = { ember: loadAzar, frost: loadFrost, shadow: loadShadow, kratos: loadKratos, dancer: loadDancer, kaveh: loadKaveh };
 const PARTS = new Set(['ember', 'frost', 'shadow']);       // loaders that split clips and body
-const MAKE_KIND = { ember: (fire) => azarKind(fire), frost: (fire, ice) => frostKind(ice), shadow: (fire) => shadowKind(fire), kratos: (fire, ice, data) => kratosKind(fire, data), dancer: (fire) => dancerKind(fire) };
+const MAKE_KIND = { ember: (fire) => azarKind(fire), frost: (fire, ice) => frostKind(ice), shadow: (fire) => shadowKind(fire), kratos: (fire, ice, data) => kratosKind(fire, data), dancer: (fire) => dancerKind(fire), kaveh: (fire) => kavehKind(fire) };
 async function loadBodies(ids) {
   for (const id in BODIES) if (!ids.includes(id)) { delete BODIES[id].glb; delete BODIES[id].cloth; if (!PARTS.has(id)) delete BODIES[id]; }
   await Promise.all(ids.map(async (id) => {
@@ -103,6 +104,7 @@ const LOOK = {
   },
 };
 LOOK.dancer = { ...LOOK.ember, armor2: '#127a80', cloth: '#c98636', trim: '#d9a24a', rim: '#ff9a40' };
+LOOK.kaveh = { ...LOOK.ember, cloth: '#2c3f78', trim: '#b8643a', rim: '#ff8a4a' };
 LOOK.kratos = { ...LOOK.ember, rim: '#ff8055', aura: ['#a8eaff', '#ff5010'] };
 const PART_NODE = {
   torso: 'chest', waist: 'spine', pelvis: 'hips', neck: 'neck', head: 'head',
@@ -1471,7 +1473,7 @@ export function createView(canvas, opts = {}) {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   let stop = false;                                // صحنه بسته شد یا مسابقه‌ی واقعی شروع شد
   // A move that shows the fighter's own effects, and its frame
-  const WARM = { ember: ['lash', 20], frost: ['shot', 12], shadow: ['orb', 12], dancer: ['crown', 20], kratos: ['lash', 20] };
+  const WARM = { ember: ['lash', 20], frost: ['shot', 12], shadow: ['orb', 12], dancer: ['crown', 20], kaveh: ['mallet', 20], kratos: ['lash', 20] };
   let warming = 0;
   async function warmUp() {
     const me = ++warming, off = () => stop || me !== warming;

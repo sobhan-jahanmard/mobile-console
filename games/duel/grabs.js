@@ -92,6 +92,16 @@ export const GRABS = {
       { t: 60, dmg: 5, power: 0.8, heavy: true, fx: ['slam', 0, 0.1], say: [['fall', 'def']], shake: 0.7, stop: 4 },
     ],
   },
+  // Kaveh: lifted by the iron hand, carried round, and struck down like a bar on the anvil
+  kaveh: {
+    len: 96, release: 54, down: 14, swap: [24, 46], gap: [[10, 0.8], [23, 0.7], [47, 0.7], [54, 0.84], [78, 1.4], [96, 1.5]],
+    beats: [
+      { t: 28, dmg: 4, power: 0.6, el: 'fire', gain: true, fx: ['heavy', 0.1, 1.2], shake: 0.3, stop: 4 },
+      { t: 48, swing: 2 },
+      { t: 54, dmg: 11, power: 1, heavy: true, el: 'fire', echo: true, fx: ['heavy', -0.25, 0.25], say: [['fall', 'def']], shake: 0.9, zoom: 0.4, stop: 8 },
+      { t: 56, fx: ['dust', -0.25, 0.05] },
+    ],
+  },
   kratos: {
     len: 90, release: 56, down: 14, dmg: 16, swap: [12, 50], gap: [[10, .85], [56, .85], [80, 1.25], [90, 1.25]],
     beats: [

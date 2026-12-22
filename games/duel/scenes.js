@@ -102,6 +102,23 @@ export const SCENES = {
     ],
     blow: { dmg: 30, kd: 'launch', push: 1 },
   },
+  // Strike while hot: two blows of the iron fist, a third from below, and the hammer comes down
+  kaveh: {
+    name: { en: 'Strike while hot', fa: 'تا تنور داغ است' }, len: 170,
+    hits: [[24, 0.7, 5], [56, 0.8, 6], [88, 1, 8], [134, 1.5, 12]],
+    att: [[0, 24, 'kv11_iron', 0, 11, 5], [24, 44, 'kv11_iron', 11, 30, 0], [44, 56, 'kv13_fall', 2, 13, 6], [56, 72, 'kv13_fall', 13, 32, 0],
+      [72, 88, 'kv14_upper', 0, 12, 6], [88, 106, 'kv14_upper', 12, 32, 0], [106, 134, 'kv30_mallet', 0, 22, 8], [134, 170, 'kv30_mallet', 22, 52, 0]],
+    def: [[0, 134, STAGGER, 0, 'loop', 4], [134, 170, 'rx04_hit_overhead', 0, 32, 2]],
+    move: { att: [[0, -0.5, 0, 0], [170, -0.42, 0, 0]], def: [[0, 0.5, 0, 0], [88, 0.62, 0, 0], [170, 0.62, 0, 0]] },
+    hide: {}, turn: [],
+    shots: [
+      { t: 0, cut: true, from: { at: [0, 1.2], ang: 0.7, r: 2.6, h: 0.9 }, to: { at: [0.15, 1.2], ang: 0.35, r: 2.3, h: 1.1 } },
+      { t: 52, cut: true, from: { at: [0.2, 1.2], ang: -0.7, r: 2.4, h: 1.3, roll: 0.05 }, to: { at: [0.3, 1.25], ang: -0.4, r: 2.2, h: 1.1 } },
+      { t: 104, cut: true, from: { at: [0, 1.5], ang: 0.55, r: 3.2, h: 0.45 }, to: { at: [0.2, 1.25], ang: 0.3, r: 2.8, h: 0.6 } },
+      { t: 136, from: { at: [0.3, 0.9], ang: 0.1, r: 3.0, h: 0.9 }, to: { at: [0.2, 1.1], ang: -0.2, r: 3.5, h: 0.8 } },
+    ],
+    blow: { dmg: 30, kd: 'launch', push: 1 },
+  },
   // The Spartan's own clip and timing stay as supplied; he shares the camera, the light and the effects
   kratos: {
     name: { en: 'Spartan rage', fa: 'خشم اسپارت' }, len: 152,
