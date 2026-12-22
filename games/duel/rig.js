@@ -4,7 +4,8 @@
 // می‌شه و زمانش طوری کش میاد که لحظه‌ی برخورد کلیپ دقیقاً روی فریم‌های فعال sim بیفته.
 // جابه‌جایی مبارز فقط دست sim ـه؛ حرکت ریشه‌ی کلیپ‌ها کنار گذاشته می‌شه.
 
-import { moveData, GRAB, GETUP } from './sim.js';
+import { moveData, GETUP } from './sim.js';
+import { GRABS } from './grabs.js';
 import { asset } from './packs.js';
 import { SCENES, clipAt, within } from './scenes.js';
 import { EDGE, edgeLight } from './cinema.js';
@@ -205,7 +206,15 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
       }
       // کلیپ‌های پرتاب دور کمر می‌چرخن (۹۰ سانت بالاتر از پا)؛ نزدیک زمین کمر پایین میاد تا روی هوا نخوابه
       const inAir = () => ({ ...(t < 20 ? once('rx05_launch', 3, 1.1) : loop('rx06_tumble', 5, 1, -20)), drop: 0.72 * clamp(1 - s.y, 0, 1) * clamp((t - 8) / 12, 0, 1) });
-      const lying = () => (s.pn ? loop('rx21_prone_hold', 0) : loop('rx08_knockdown_hold', 7));
+      // The clip of a grab. An older content pack, or an online host with other rules, doesn't match the new clips:
+      // then the short clip from before runs, stretched to the length of that grab.
+      const grabClip = (K, ch, side, len) => {
+        const G = GRABS[ch], fits = !G?.path || (len === G.len && CLIPS[K[side]]);
+        if (fits) return { id: K[side], f: Math.max(side === 'throwing' && K.holdFrom || 0, t), b: side === 'thrown' ? 4 : 3, flip: !!G?.path && t > G.len - 12 };
+        const [id, n] = K.before[side];
+        return { id, f: t * n / (len || n), b: 3 };
+      };
+      const lying = () => (s.pn ? loop(opp?.ch === 'shadow' && CLIPS.sh33_prone_hold ? 'sh33_prone_hold' : 'rx21_prone_hold', 0) : loop('rx08_knockdown_hold', 7));
       // بلند شدن. pitch: چرخش کل بدن دور کمر به درجه (۹۰ = طاق‌باز، سر عقب؛ منفی = دمر) · rise: بالا رفتن
       // ۴ فریم اول، چرخش هم‌پای آمیختن از ژست خوابیده بالا میاد تا بدن نپره
       const getUp = () => {
@@ -246,12 +255,13 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
         case 'cin': return loop('rx15_stagger', 4);
         case 'portal': return t < 12 ? once('rx05_launch', 2) : loop('rx06_tumble', 2, 1.5, -18);
         case 'fly': return inAir();
-        case 'thrown': return { id: (KINDS[opp && opp.ch] || kind).thrown, f: t, b: 4 };
+        case 'thrown': return grabClip(KINDS[opp && opp.ch] || kind, opp?.ch, 'thrown', s.gl);
+        case 'twin': return { id: kind.twin, f: t, b: 0 };
         case 'ko': return s.y > 0.02 ? inAir() : lying();
         case 'down': return lying();
         // Each fighter rises his own way; all take GETUP frames, the same as the simulation (no weak spot)
         case 'getup': return getUp();
-        case 'throwing': return { id: kind.throwing, f: Math.max(kind.holdFrom, t), b: 3 };
+        case 'throwing': return grabClip(kind, s.ch, 'throwing', s.gl);
         case 'recoil': return once('fr42_slide_recoil', 2);
         case 'win': return loop(kind.win, 12);
         case 'atk': {
@@ -308,7 +318,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
             fresh = key && c.b && !(turned && s.f !== lastFace) ? (c.atk ? Math.min(Math.max(4, c.m.s - 1), 7) : c.b * 1.9 + 1) : -1;
             key = k;
           }
-          turned = c.id === 'rx20_grabbed' && c.f > 46;
+          turned = c.id === 'rx20_grabbed' && c.f > 46 || !!c.flip;
           lastFace = s.f; clip = c;
           sample('r', tgt.r, C, c.f, size.r); sample('t', tgt.t, C, c.f, size.t); sample('s', tgt.s, C, c.f, size.s);
           tgt.t[iRoot] = 0; tgt.t[iRoot + 2] = 0;
@@ -349,7 +359,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
             }
           }
           // گرفته شده: مهاجم می‌چرخوندش. sim جهتش رو وسط چرخش عوض می‌کنه، این‌جا نرم می‌شه
-          const [g0, g1] = GRAB.turn;
+          const [g0, g1] = GRABS.ember.turn;
           turn.rotation.y = c.turn ? PI : s.st === 'thrown' && c.id === 'rx20_grabbed' && s.t > g0 && s.t < g1 ? PI * Math.abs(smooth((s.t - g0) / (g1 - g0)) - (s.t < (g0 + g1) / 2 ? 0 : 1)) : 0;
           // ضربه‌ای که از فاصله‌ی دو نفر بلندتره: بدن کمی عقب‌تر نشون داده می‌شه تا از حریف رد نشه
           let want = 0;
@@ -371,8 +381,8 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
         // Offset the shoulders in depth through the close turn, not the feet in X.
         const hold = s.st === 'throwing' || s.st === 'thrown';
         const holder = (s.st === 'throwing' ? s : opp)?.ch;
-        const duration = holder === 'ember' ? GRAB.len : holder === 'kratos' ? 90 : 66;
-        const depth = hold ? Math.sin(PI * clamp(s.t/duration,0,1)) * (s.st === 'throwing' ? -.105 : .105) : 0;
+        const held = hold && GRABS[holder];
+        const depth = held && !(held.path && s.gl === held.len) ? Math.sin(PI * clamp(s.t / (s.gl || (held.path ? 66 : held.len)), 0, 1)) * (s.st === 'throwing' ? -.105 : .105) : 0;
         // The grab turns both bodies half a circle (sim: x, z, tw); the small depth offset turns with them
         const tw = s.tw || 0;
         outer.position.set(s.x + shift * s.f + depth * Math.sin(tw), s.y + (s.st === 'getup' && clip?.rise || 0), (s.z || 0) + depth * Math.cos(tw));

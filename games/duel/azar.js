@@ -217,7 +217,7 @@ function fireLook({ B, scene, N, outer, lib }, fire) {
     meshes: [link],
     update({ s, opp, dist, hidden, frozen, dtFrames }) {
       // یخ‌زده: آتش خاموش می‌شه؛ ناک‌اوت: کم‌کم می‌میره
-      heat = lerp(heat, frozen ? 0 : s.st === 'ko' ? 0.25 : 1, 1 - Math.pow(0.9, dtFrames));
+      heat = lerp(heat, frozen || s.st === 'thrown' && opp?.ch === 'frost' && s.t > 8 ? 0 : s.st === 'ko' ? 0.25 : 1, 1 - Math.pow(0.9, dtFrames));
       // زنجیر: نوکش همون‌جاست که sim حساب می‌کنه؛ بعد از گرفتن، روی حریف می‌مونه و با اون برمی‌گرده
       const lm = !hidden && !frozen && s.st === 'atk' && s.mv === 'lash' ? moveData(s.ch, s.mv) : null;
       chainOn = !!lm && s.t >= lm.s - 3;

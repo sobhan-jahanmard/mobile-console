@@ -4,7 +4,8 @@
 
 import { frameCodeRects } from '/shared/rtc.js';
 import { asset, prepareTextures } from './packs.js';
-import { CHARS, moveData, GRAB } from './sim.js';
+import { CHARS, moveData } from './sim.js';
+import { GRABS, middleOf, onPath } from './grabs.js';
 // صدای بازی هم از همین ماژول در دسترس میزبانه (host.js فقط view.js رو import می‌کنه)
 export { createAudio } from './audio.js';
 import { buildArena, ARENA_DIR } from './arena.js';
@@ -12,7 +13,7 @@ import { createFire, radialTexture } from './fire.js';
 import { createIce } from './ice.js';
 import { createElements } from './elements.js';
 import { clipLibrary, createFighters } from './rig.js';
-import { createContacts, createImpacts, createSceneFx, createTrails, sceneCamera, sceneLight, sceneName } from './cinema.js';
+import { createContacts, createGrabFx, createImpacts, createSceneFx, grabCamera, createTrails, sceneCamera, sceneLight, sceneName } from './cinema.js';
 import { azarKind, loadAzar } from './azar.js';
 import { kratosKind, loadKratos } from './kratos.js';
 import { frostKind, loadFrost } from './frost.js';
@@ -240,7 +241,7 @@ function targetPose(p, now) {
     case 'fly': return R.fly;
     case 'thrown': {
       // یقه‌اش رو گرفتن → چرخید → از پشت گیر افتاد → تیغ → زانو → با صورت زمین
-      const w = keyed(p.t, [[0, R.hitMid], [8, R.held], [36, R.held], [46, R.stumble], [58, R.held], [86, R.held], [97, R.stumble], [GRAB.stab - 1, R.slump], [GRAB.stab + 3, R.arch], [122, R.slump], [GRAB.burst + 2, R.arch], [140, R.slump], [156, R.kneel], [163, R.kneel], [174, R.prone]]);
+      const w = keyed(p.t, [[0, R.hitMid], [8, R.held], [36, R.held], [46, R.stumble], [58, R.held], [86, R.held], [97, R.stumble], [GRABS.ember.stab - 1, R.slump], [GRABS.ember.stab + 3, R.arch], [122, R.slump], [GRABS.ember.burst + 2, R.arch], [140, R.slump], [156, R.kneel], [163, R.kneel], [174, R.prone]]);
       if (p.t < 90) { const k = Math.sin(p.t * 0.55); w.lhX += k * 0.12; w.rhX -= k * 0.12; w.hdRy += k * 0.12; w.spRx += k * 0.04; }
       return w;
     }
@@ -248,7 +249,7 @@ function targetPose(p, now) {
     case 'getup': return p.pn ? keyed(p.t, [[0, R.prone], [9, R.kneel], [22, R.stance]]) : mix(R.down, R.stance, ease(p.t / 22));
     case 'dashF': return R.dashF;
     case 'dashB': return R.dashB;
-    case 'throwing': return keyed(p.t, [[0, R.grab], [34, R.grab], [46, R.toss2], [60, R.choke], [86, R.choke], [100, R.stabWind], [104, R.stabWind], [GRAB.stab, R.stab], [GRAB.burst - 3, R.stab], [GRAB.burst, R.palm], [138, R.stab], [150, R.stabWind], [178, R.stance]]);
+    case 'throwing': return keyed(p.t, [[0, R.grab], [34, R.grab], [46, R.toss2], [60, R.choke], [86, R.choke], [100, R.stabWind], [104, R.stabWind], [GRABS.ember.stab, R.stab], [GRABS.ember.burst - 3, R.stab], [GRABS.ember.burst, R.palm], [138, R.stab], [150, R.stabWind], [178, R.stance]]);
     case 'win': {
       const w = mix(R.stance, R.win, ease(p.t / 20));
       w.hy += Math.abs(Math.sin(now * 5)) * 0.06 * ease(p.t / 20);
@@ -492,7 +493,7 @@ function makeFighter(scene, B, ch, shadow, spark, skinNo = 0) {
         if (mv && s.t < mv.s) spinY = PI * 2 * ease(s.t / mv.s);
       }
       // گرفته شده: مهاجم می‌چرخوندش (sim جهت رو وسط چرخش عوض می‌کنه و مدل آینه می‌شه، پس زاویه از π برمی‌گرده)
-      const [g0, g1] = GRAB.turn;
+      const [g0, g1] = GRABS.ember.turn;
       if (s.st === 'thrown' && s.t > g0 && s.t < g1) spinY = PI * Math.abs(ease((s.t - g0) / (g1 - g0)) - (s.t < (g0 + g1) / 2 ? 0 : 1));
       // با صورت افتاده: پشتش به حریفه، موقع بلند شدن برمی‌گرده
       if (s.pn) spinY = s.st === 'getup' ? PI * (1 - ease((s.t - 8) / 13)) : PI;
@@ -805,7 +806,7 @@ export function createView(canvas, opts = {}) {
   }
   if (fire && arena) arena.reflect(fire.meshes);
   const trails = BODIES ? createTrails(B, scene) : null, impacts = createImpacts(B, scene, spark);
-  const sceneFx = ice && createSceneFx(B, scene, fire, ice, impacts);
+  const sceneFx = ice && createSceneFx(B, scene, fire, ice, impacts), grabFx = ice && createGrabFx(B, fire, ice, impacts);
 
   // ---- پله‌های کیفیت (برای GPU گوشی). میزبان وقتی استریم عقب می‌افته اول کیفیت رو کم می‌کنه، بعد نرخ فریم ----
   // 3: کامل (MSAA×4، bloom، بازتاب زمین) · 2: FXAA، بازتاب با تاری کمتر · 1: بدون بازتاب و bloom · 0: بدون پس‌پردازش
@@ -913,8 +914,8 @@ export function createView(canvas, opts = {}) {
     flame: { c1: C4(1, 0.8, 0.25), c2: C4(1, 0.2, 0.02), n: 90, size: 0.7, flash: new B.Color3(1, 0.45, 0.08), grav: 6 },
     dust: { c1: C4(0.55, 0.5, 0.45, 0.6), c2: C4(0.3, 0.27, 0.25, 0.4), n: 30, size: 0.01, flash: new B.Color3(0, 0, 0), grav: -2 },
   };
-  function spawnBurst(kind, x, y, heavy) {
-    if (ice && (kind === 'hitIce' || kind === 'heavyIce' || kind === 'shatter')) { impacts.hit(x, y, kind === 'hitIce' ? 0.35 : 0.95, [0.5, 0.95, 1.4]); return; }      // یخ خودش خرده‌یخ و بخار داره (ice.js)
+  function spawnBurst(kind, x, y, heavy, size = 1) {
+    if (ice && (kind === 'hitIce' || kind === 'heavyIce' || kind === 'shatter')) { impacts.hit(x, y, (kind === 'hitIce' ? 0.35 : 0.95) * size, [0.5, 0.95, 1.4]); return; }      // یخ خودش خرده‌یخ و بخار داره (ice.js)
     const k = KIND[kind] || KIND.hit;
     const b = bursts[burstIdx++ % bursts.length];
     b.ps.emitter = new B.Vector3(x, y, -0.1);
@@ -923,7 +924,7 @@ export function createView(canvas, opts = {}) {
     b.ps.maxSize = kind === 'shatter' ? 0.2 : 0.14;
     b.ps.manualEmitCount = k.n;
     const ring = { hit: 0.35, hitIce: 0.35, fire: 0.6, heavy: 0.95, heavyIce: 0.95, shatter: 0.9, hitShade: 0.4, heavyShade: 1, block: 0.3 }[kind];
-    if (ring) impacts.hit(x, y, kind === 'fire' && heavy ? 1 : ring, [k.c2.r + 0.25, k.c2.g + 0.25, k.c2.b + 0.25]);
+    if (ring) impacts.hit(x, y, (kind === 'fire' && heavy ? 1 : ring) * size, [k.c2.r + 0.25, k.c2.g + 0.25, k.c2.b + 0.25]);
     b.flash.position.set(x, y, -0.15);
     b.flash.scaling.setAll(k.size);
     b.fm.emissiveColor = k.flash;
@@ -984,6 +985,14 @@ export function createView(canvas, opts = {}) {
     if (pr) {
       const low = pr.k === 'cloneLow', owner = s.p[pr.o];
       return { o: pr.o, s: { ...owner, x: pr.x - pr.f * (low ? 0.35 : 0.5), y: 0, f: pr.f, st: 'atk', mv: low ? 'bootslide' : 'sneakkick', t: Math.min(pr.a + 6, 22), hd: 0, ghost: 1, ex: false }, z: 0 };
+    }
+    // His grab: the twin holds the opponent from behind
+    const g = s.p.findIndex((p) => p.ch === 'shadow' && p.st === 'throwing' && p.gl === GRABS.shadow.len);
+    if (g >= 0) {
+      const p = s.p[g], G = GRABS.shadow;
+      if (p.t < G.twin[0] || p.t >= G.twin[1] || !BODIES.shadow.anim.clips.sh34_twin) return null;
+      const [x, z] = onPath(G, 'twin', p.t);
+      return { o: g, grab: true, s: { ...p, x: middleOf(G, p) + p.f * x, y: 0, st: 'twin', hd: 0, ghost: 1 }, z };
     }
     const i = s.p.findIndex((p) => p.ch === 'shadow' && p.st === 'atk' && p.mv === 'twin');
     if (i < 0) return null;
@@ -1184,17 +1193,18 @@ export function createView(canvas, opts = {}) {
     });
     if (fire) fire.hue(0);
     const cs = clone && cloneState(s);
-    if (clone) clone.outer.setEnabled(!!cs);
+    if (clone) { clone.outer.setEnabled(!!cs); if (!cs) for (const m of clone.extra) m.setEnabled(false); }
     if (cs) {
       clone.update(cs.s, now, dtFrames, s.p[1 - cs.o], null, 2);
       clone.outer.position.z += cs.z;
       // دنباله‌ی دود سیاه پشت سایه
-      if (fire) for (let j = 0; j < 4; j++) fire.flame('shade', cs.s.x - cs.s.f * (0.2 + j * 0.22), 0.25 + j * 0.3, -0.1 + cs.z, -cs.s.f, 0.15, 0, 1.2 - j * 0.12, 0, 0.1, 0, fire.frame() + j * 11, 1.1, j & 1);
+      if (fire && !cs.grab) for (let j = 0; j < 4; j++) fire.flame('shade', cs.s.x - cs.s.f * (0.2 + j * 0.22), 0.25 + j * 0.3, -0.1 + cs.z, -cs.s.f, 0.15, 0, 1.2 - j * 0.12, 0, 0.1, 0, fire.frame() + j * 11, 1.1, j & 1);
     }
     elements?.(s);
     const red = s.p.find((p) => p.ch === 'shadow');
     if (fire) fire.hue(red && red.sk);
     sceneFx?.(s);
+    grabFx?.(s, fighters);
     if (trails) s.p.forEach((p, i) => trails.update(i, fighters[i], p, p.st === 'atk' ? moveData(p.ch, p.mv) : null, dtFrames, cam.position));
     impacts.update(dtFrames);
     if (contacts) s.p.forEach((p, i) => contacts(i, fighters[i], p));
@@ -1204,7 +1214,7 @@ export function createView(canvas, opts = {}) {
     if (maxN < lastFx) lastFx = 0;                 // بازی جدید شروع شده
     for (const f of s.fx) {
       if (f.n <= lastFx) continue;
-      const iceAtk = f.ch === 'frost', dark = f.ch === 'shadow';
+      const iceAtk = f.ch === 'frost', dark = f.ch === 'shadow', close = f.near ? 0.45 : 1;      // a grab is filmed from close by: smaller flashes keep the bodies visible
       if (fire && dark) {
         if (f.k === 'vanish' || f.k === 'appear') fire.smoke(f.x, f.y, 1.05, f.k === 'vanish' ? 1 : 2);
         else if (f.k === 'hit' || f.k === 'heavy' || f.k === 'slam') fire.smoke(f.x, f.k === 'slam' ? 0.25 : f.y, f.k === 'hit' ? 0.45 : f.k === 'heavy' ? 0.8 : 1.15);
@@ -1213,8 +1223,8 @@ export function createView(canvas, opts = {}) {
       if (fire && f.fire && (f.k === 'hit' || f.k === 'heavy')) fire.puff(f.x, f.y, f.k === 'heavy' ? 0.85 : 0.6);
       if (ice && !dark) {
         const dir = f.o === undefined ? Math.sign(f.x - s.p[iceAtk && s.p[0].ch === 'frost' ? 0 : 1].x) : 0;
-        if (iceAtk && (f.k === 'hit' || f.k === 'heavy')) ice.hit(f.x, f.y, dir, f.k === 'heavy' ? 1 : 0.4);
-        else if (f.k === 'chips') ice.hit(f.x, f.y, 0, 1.5);
+        if (iceAtk && (f.k === 'hit' || f.k === 'heavy')) ice.hit(f.x, f.y, dir, (f.k === 'heavy' ? 1 : 0.4) * close);
+        else if (f.k === 'chips') ice.hit(f.x, f.y, 0, 1.5 * close);
         else if (f.k === 'shatter') ice.shatter(f.x);
         else if (f.k === 'freeze') ice.cloud(f.x, 1, 0.4, 45, 0.25);
         else if (f.k === 'slam') {
@@ -1224,8 +1234,8 @@ export function createView(canvas, opts = {}) {
         }
       }
       switch (f.k) {
-        case 'hit': spawnBurst(f.fire ? 'fire' : iceAtk ? 'hitIce' : dark ? 'hitShade' : 'hit', f.x, f.y); break;
-        case 'heavy': spawnBurst(f.fire ? 'fire' : iceAtk ? 'heavyIce' : dark ? 'heavyShade' : 'heavy', f.x, f.y, true); punch(f, 1); break;
+        case 'hit': spawnBurst(f.fire ? 'fire' : iceAtk ? 'hitIce' : dark ? 'hitShade' : 'hit', f.x, f.y, false, close); break;
+        case 'heavy': spawnBurst(f.fire ? 'fire' : iceAtk ? 'heavyIce' : dark ? 'heavyShade' : 'heavy', f.x, f.y, true, close); punch(f, 1); break;
         case 'block': spawnBurst('block', f.x, f.y); break;
         case 'slam': impacts.slam(f.x, 0.8, dark ? [0.8, 0.3, 1.6] : iceAtk ? [0.5, 1, 1.6] : [1.4, 0.7, 0.3]); spawnBurst(dark ? 'dust' : 'shatter', f.x, f.y); punch(f, 1.2); break;
         case 'break': impacts.hit(f.x, f.y, 1.3, [0.5, 1.1, 1.5]); impacts.slam(f.x, 0.9, [0.4, 0.9, 1.4]); spawnBurst('block', f.x, f.y); punch(f, 1); break;
@@ -1328,6 +1338,8 @@ export function createView(canvas, opts = {}) {
       if (shot.cut !== lastCut && shot.cut >= 0) { cam.position.copyFrom(camPos); curTgt.copyFrom(camTgt); roll = shot.roll; }
       lastCut = shot.cut;
       kf = 1 - Math.pow(0.72, dtFrames);
+    } else if ([a, b].some((g) => g.st === 'throwing' && GRABS[g.ch].shots && g.gl === GRABS[g.ch].len)) {
+      shot = grabCamera(a.st === 'throwing' ? a : b, camPos, camTgt);
     } else if ([a, b].some((g) => g.st === 'throwing' && g.ch === 'ember')) {
       // گرفتن: نزدیک می‌شه و آروم دورشون می‌چرخه
       const g = a.st === 'throwing' ? a : b, v = g === a ? b : a, k = ease(g.t / 40), out = ease((g.t - 150) / 30);

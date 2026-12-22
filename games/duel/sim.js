@@ -12,6 +12,7 @@
 //   لیستی که بازیکن می‌بینه: controllers/duel/moves.js · تمرین: createSim({practice}) — کامپیوتر بی‌حرکت، جان تموم نمی‌شه
 
 import { SCENES, placeAt, within } from './scenes.js';
+import { GRABS, onPath, reach } from './grabs.js';
 
 const FPS = 60;
 export const BTN = { FP: 1, BP: 2, FK: 4, BK: 8, BLOCK: 16, THROW: 32, POWER: 64 };
@@ -46,19 +47,6 @@ const BREAK_COST = BAR;     // R2 + L1 while being hit: one bar throws the attac
 export const GETUP = 30;
 const DRAG = 0.86;          // کم شدن سرعت در هر فریم بعد از ضربه
 
-// «گرفتن»: ۳ ثانیه. یقه‌ی حریف رو می‌گیره، می‌چرخوندش، از پشت نگهش می‌داره، شمشیر رو تو پشتش فرو می‌کنه و حریف
-// با صورت می‌افته. فریم‌ها با کلیپ‌های th04_blade_grab و rx20_grabbed یکی‌اند. gap: فاصله‌ی دو بدن در طول صحنه
-export const GRAB = {
-  len: 180, down: 14, turn: [36, 56], swap: [60, 94], stab: 108, burst: 126, out: 144, fall: 172, dmg: 12, dmg2: 4,
-  gap: [[12, 0.78], [40, 0.79], [66, 0.70], [86, 0.70], [98, 0.77], [108, 0.84], [140, 0.9], [156, 1.05], [180, 1.24]],
-};
-
-// گرفتن یخ‌زاد: دو دستی می‌گیره، بلند می‌کنه، می‌چرخه و می‌کوبه زمین. فریم‌ها با fr31_throw_pair و fr32_thrown یکی‌اند.
-export const SLAM = {
-  len: 66, release: 38, dmg: 10, down: 6, swap: [8, 34],
-  gap: [[4, 0.78], [22, 0.72], [33, 0.78], [39, 1.03], [66, 1.12]],
-};
-
 // ---------------- حرکات ----------------
 // s: شروع ، a: فعال ، r: برگشت (فریم) · h: ارتفاع ضربه — high (از روی نشسته رد می‌شه) ، mid ،
 // low (باید نشسته دفاع کرد) ، over/air (باید ایستاده دفاع کرد) · hs/bs: گیجی بعد از خوردن/دفاع
@@ -86,7 +74,6 @@ const STREET = {
   jump: { pre: 4, vy: 10.4, vx: 3.5, g: 26.7, land: 6 },       // ۴ فریم خیز، ۴۷ فریم هوا، ۲ متر
   // ادامه‌ی هر رشته ۲ فریم بعد از برخورد باز می‌شه و ۱۰ فریم باز می‌مونه
   link: [2, 12], scale: [1, 0.8, 0.6],
-  grab: SLAM,
 };
 const STRIKES = {
   ult: FINISHER,
@@ -271,7 +258,6 @@ export const CHARS = {
 };
 const base = CHARS.ember.moves;
 CHARS.kratos = {
-  grab:{len:90,release:56,swap:[12,50],dmg:16,down:14,gap:[[10,.85],[56,.85],[80,1.25],[90,1.25]]},
   name: 'کریتوس', walkF: 2.35, walkB: 1.75, link: [2,12],
   normals: { ...CHARS.ember.normals,
     4: { [FP]:'gutcut', [BP]:'risesword', [FK]:'shin', [BK]:'sweep' },
@@ -297,6 +283,7 @@ CHARS.kratos = {
     ult:{...FINISHER,s:24,a:40,inv:[0,30]},
   },
 };
+for (const ch in CHARS) CHARS[ch].grab = GRABS[ch];
 export const ROSTER = ['frost', 'ember', 'shadow', 'kratos'];
 // دکمه‌ی هر ضربه وسط رشته: ضربه‌های ایستاده‌ی بی‌جهت، یا k خود حرکت
 for (const C of Object.values(CHARS)) {
@@ -591,7 +578,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       }
       f.vx = f.vy = d.vx = d.vy = 0; f.y = d.y = 0;
       d.face = -f.face; d.hidden = false;
-      f.grabGap = Math.abs(d.x - f.x);
+      f.grabGap = Math.abs(d.x - f.x); f.grabX = (f.x + d.x) / 2;
       popText(f, en ? 'Grab!' : 'گرفتن!', '#ffd166');
       events.push({ type: 'grab', id: f.id, ch: f.ch });
       events.push({ type: 'hit', ids: [d.id], power: 0.4 });
@@ -1020,72 +1007,70 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     }
   }
 
-  // صحنه‌ی گرفتن: f مهاجم ، d حریف
+  // The grab: f attacker, d victim. Everything about it is data (grabs.js)
   function stepGrab(f, d) {
-    const own = charOf(f).grab, T = own || GRAB, t = ++f.t, G = T.gap;
+    const G = charOf(f).grab, t = ++f.t;
     d.t = t;
     for (const g of [f,d]) {
       if (g.flash > 0) g.flash--;
       if (g.freezeImm > 0) g.freezeImm--;
     }
     if (d.st === 'thrown') {
-      let gap = G[G.length - 1][1];
-      for (let i = 0, t0 = 0, g0 = f.grabGap; i < G.length; i++) {
-        const [t1, g1] = G[i];
-        if (t <= t1) { const k = (t - t0) / (t1 - t0); gap = g0 + (g1 - g0) * k * k * (3 - 2 * k); break; }
-        t0 = t1; g0 = g1;
+      if (G.path) {
+        // Both follow the lines recorded with the clips. The first frames take up the real distance and,
+        // next to a wall, the whole scene slides away from it so that nobody leaves the arena.
+        const F_ = f.face, ends = reach(G).map((x) => F_ * x), want = f.grabX;
+        const c = Math.max(-WALL - Math.min(...ends), Math.min(WALL - Math.max(...ends), want));
+        const mix = (n) => { const u = Math.min(1, t / n); return u * u * (3 - 2 * u); };
+        const mid = want + (c - want) * mix(40), spare = (f.grabGap - (onPath(G, 'def', 0)[0] - onPath(G, 'att', 0)[0])) / 2 * (1 - mix(10));
+        for (const [g, who, side] of [[f, 'att', -1], [d, 'def', 1]]) {
+          const [x, z] = onPath(G, who, t);
+          g.x = Math.max(-WALL, Math.min(WALL, mid + F_ * (x + side * spare))); g.z = z;
+        }
+        f.hidden = within(G.hide, t);
+      } else {
+        const gaps = G.gap;
+        let gap = gaps[gaps.length - 1][1];
+        for (let i = 0, t0 = 0, g0 = f.grabGap; i < gaps.length; i++) {
+          const [t1, g1] = gaps[i];
+          if (t <= t1) { const k = (t - t0) / (t1 - t0); gap = g0 + (g1 - g0) * k * k * (3 - 2 * k); break; }
+          t0 = t1; g0 = g1;
+        }
+        // نزدیک دیوار جا نیست: به‌جای حریف، خودش عقب می‌ره
+        const center = Math.max(-WALL + gap/2, Math.min(WALL - gap/2, (f.x + d.x)/2));
+        // Half a turn around the middle: x and depth (z) follow a circle, the models turn with it (tw, see rig.js)
+        const [s0, s1] = G.swap, u = Math.max(0, Math.min(1, (t - s0) / (s1 - s0))), tw = Math.PI * u * u * (3 - 2 * u);
+        f.tw = d.tw = tw;
+        f.x = center - f.face * Math.cos(tw) * gap/2; d.x = center + f.face * Math.cos(tw) * gap/2;
+        f.z = f.face * Math.sin(tw) * gap/2; d.z = -f.z;
+        // بعد از چرخوندن، پشت حریف به مهاجمه
+        d.face = !G.turn || t < (G.turn[0] + G.turn[1]) / 2 ? -f.face : f.face;
       }
-      // نزدیک دیوار جا نیست: به‌جای حریف، خودش عقب می‌ره
-      const center = Math.max(-WALL + gap/2, Math.min(WALL - gap/2, (f.x + d.x)/2));
-      // Half a turn around the middle: x and depth (z) follow a circle, the models turn with it (tw, see rig.js)
-      const [s0, s1] = T.swap, u = Math.max(0, Math.min(1, (t - s0) / (s1 - s0))), tw = Math.PI * u * u * (3 - 2 * u);
-      f.tw = d.tw = tw;
-      f.x = center - f.face * Math.cos(tw) * gap/2; d.x = center + f.face * Math.cos(tw) * gap/2;
-      f.z = f.face * Math.sin(tw) * gap/2; d.z = -f.z;
-      // بعد از چرخوندن، پشت حریف به مهاجمه
-      d.face = own || t < (GRAB.turn[0] + GRAB.turn[1]) / 2 ? -f.face : f.face;
     }
-    const hurt = (n) => { d.hp = Math.max(floor, tenth(d.hp - n)); d.flash = 6; };
-    if (own) {
-      if (t === (f.ch === 'kratos' ? 47 : 24)) events.push({ type: 'swing', id: f.id, heavy: true, ch: f.ch });
-      if (t === T.release) {
-        hurt(T.dmg); gain(f, 14); gain(d, 6); f.combo = 1; f.comboShow = 0;
-        addFx('slam', d.x, 0.1, { ch: f.ch, dir: -f.face });
-        events.push({ type: 'hit', ids: [d.id], power: 1, heavy: true, ice: f.ch === 'frost', dark: f.ch === 'shadow' }, { type: 'hit', ids: [f.id], power: 0.3, echo: true }, { type: 'fall', id: d.id });
-        shake = 0.9; zoom = Math.max(zoom, 0.4); freeze = 8;
-      }
-    } else if (t === 92) events.push({ type: 'swing', id: f.id, heavy: true, ch: f.ch, fire: f.ch === 'ember' });
-    if (own && t < T.len) return;
-    if (!own && t === GRAB.stab) {
-      hurt(GRAB.dmg);
-      gain(f, 14); gain(d, 6);
-      f.combo = 1; f.comboShow = 0;
-      addFx('heavy', d.x + f.face * 0.12, 1.2, { ch: f.ch, fire: f.ch === 'ember' });
-      events.push({ type: 'hit', ids: [d.id], power: 1, heavy: true, fire: true });
-      events.push({ type: 'hit', ids: [f.id], power: 0.3, echo: true });
-      shake = 0.8; zoom = Math.max(zoom, 0.6); freeze = 10;
-    } else if (t === GRAB.burst) {
-      hurt(GRAB.dmg2);
-      addFx('heavy', d.x - f.face * 0.18, 1.2, { ch: f.ch, fire: true });
-      events.push({ type: 'hit', ids: [d.id], power: 0.7, heavy: true, fire: true });
-      shake = Math.min(1, shake + 0.4);
-    } else if (t === GRAB.out) {
-      events.push({ type: 'swing', id: f.id, heavy: false, ch: f.ch, fire: f.ch === 'ember' });
-    } else if (t === GRAB.fall) {
-      addFx('dust', d.x - f.face * 0.4, 0.05);
-      events.push({ type: 'fall', id: d.id });
-      shake = Math.min(1, shake + 0.25);
-    }
-    if (t < T.len) return;
+    for (const b of G.beats) if (b.t === t) beat(f, d, b);
+    if (t < G.len) return;
     // The half turn is over: from here on they simply stand on the other sides
     f.face = -f.face;
     for (const g of [f, d]) g.tw = g.z = 0;
-    // با صورت افتاده، پاهاش سمت مهاجم
+    f.hidden = false;
+    // پاهاش سمت مهاجم
     d.face = -f.face;
     setState(d, d.hp <= 0 ? 'ko' : 'down');
-    d.prone = !own; d.stun = T.down; d.vx = 0; d.y = 0;
+    d.prone = !!G.prone; d.stun = G.down; d.vx = 0; d.y = 0;
     setState(f, 'idle');
     if (d.st === 'ko') onKO(d);
+  }
+  function beat(f, d, b) {
+    if (b.swing) events.push({ type: 'swing', id: f.id, heavy: b.swing > 1, ch: f.ch, fire: f.ch === 'ember' });
+    if (b.dmg) { d.hp = Math.max(floor, tenth(d.hp - b.dmg)); d.flash = 6; f.combo = 1; f.comboShow = 0; }
+    if (b.gain) { gain(f, 14); gain(d, 6); }
+    if (b.fx) addFx(b.fx[0], d.x + f.face * b.fx[1], b.fx[2], { ch: f.ch, dir: -f.face, fire: b.el === 'fire', near: charOf(f).grab.shots ? 1 : 0 });
+    if (b.power) events.push({ type: 'hit', ids: [d.id], power: b.power, heavy: !!b.heavy, echo: !b.dmg, fire: b.el === 'fire', ice: b.el === 'ice', dark: b.el === 'dark' });
+    if (b.echo) events.push({ type: 'hit', ids: [f.id], power: 0.3, echo: true });
+    for (const [type, who] of b.say || []) events.push({ type, id: (who === 'att' ? f : d).id, ch: f.ch });
+    if (b.shake) shake = Math.min(1, shake + b.shake);
+    if (b.zoom) zoom = Math.max(zoom, b.zoom);
+    if (b.stop) freeze = b.stop;
   }
 
   // تله‌پورت: پشت سر حریف (اگه دیوار جا نداد، جلوش) و یه کم بالاتر، رو به حریف
@@ -1302,6 +1287,8 @@ export function createSim({ players, lang = 'fa', practice = false }) {
           id: f.id, n: f.name, c: f.color, ch: f.ch, sk: f.skin,
           x: f.x, y: f.y, f: f.face, hp: f.hp, st: f.st, mv: f.mv, t: f.t, ex: f.ex,
           s: f.wins, cb: f.comboShow, fl: f.flash, m: f.meter, fr: f.st === 'frozen' ? f.stun : 0, hh: !!f.hitHigh, hd: f.hidden ? 1 : 0, tw: f.tw, z: f.z, j: f.juggle, pn: f.prone ? 1 : 0,
+          // Length of the running grab. A phone with another version of the rules sees that its own clips don't fit (rig.js)
+          gl: f.st === 'throwing' ? charOf(f).grab.len : f.st === 'thrown' ? charOf(other(f)).grab.len : 0,
         })),
         pr: projs.map((p) => ({ x: p.x, y: p.y, f: p.face, o: F.indexOf(p.owner), k: p.type, a: p.age })),
         fx: fx.slice(),

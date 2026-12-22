@@ -28,7 +28,7 @@ Everything is built headless in Blender 5.2 (no GUI). The outputs are committed 
   - `createView().ready` resolves after both fighters and every shader are warmed up; the host waits for it on the loading screen (20 s at most).
   - Strikes at point-blank range: both fighters are drawn slightly further back so hands and feet stop on the opponent instead of inside them (`shift` in `rig.js` and `view.js`). The simulation does not change.
   - After changing only poses in `mv_*.py`: run `audit8.py` on `azar8.blend` (lists legs twisted the wrong way and arms going through the sword on the back), then `rebake8.py` on `azar8_phone.blend` and `pack_game.py`. Run `build_anims8.py` too, so `azar8.blend` stays the same.
-  - The grab is timed by `GRAB` in `sim.js`; both fighters follow the same frame counter.
+  - The grab is timed by `GRABS.ember` in `grabs.js`; both fighters follow the same frame counter.
   - Menu pictures (`games/duel/assets/images/`, waist up, transparent): `art/menu/render.sh` renders every fighter and outfit with `hero.py` / `hero_kratos.py`, which reuse the approved full-body scenes (`portrait8.py`, `portrait_frost.py`, `portrait_shadow.py`, `portrait_kratos.py`) with a closer camera and stronger back light. `art/menu/pack.py` writes the `.webp` files and the card faces.
 
 ## Ice fighter
@@ -38,7 +38,7 @@ Everything is built headless in Blender 5.2 (no GUI). The outputs are committed 
 - He has no ice on his hands. Cold vapour rises from the left palm like the fire fighter's flame and falls from the right fist; it is the `cold` flipbook in `games/duel/fire.js`, placed by `frost.js`. It grows at the start of a round, on victory, on punches and while the ice shot gathers.
 - He has clips only for his own moves (`fr..`). Walking, guarding, reactions and falls come from Azar's clips: `clipLibrary` in `rig.js` joins both files.
 - `games/duel/ice.js` draws all ice with one shader: the arena's env probe refracted through and reflected on flat facets, cracks read at three depths, and no tone mapping on the lowest quality level (`lin`). It covers the projectile, the shell and crystals of a frozen opponent (`encase`), splinters and ground spikes (one draw call), ice on the floor, mist and snow dust.
-- `fr31_throw_pair` and `fr32_thrown` are timed by `SLAM` in `sim.js`.
+- His grab is `fr31_winter_lock` with `fr32_locked` for the opponent (see [Grabs](#grabs)).
 - Getting up (`getUp()` in `rig.js`, `GETUP` = 30 frames for everyone as in `sim.js`): the fire fighter does a back flip inside a turning ring of fire, the ice fighter kips up off a burst of ice spikes, the shadow fighter rises lying flat on black smoke and turns upright in the air (effects in `elements.js`). The body turns around the hips with `pitch`.
 - Balance: `node scripts/duel-balance.mjs` lets two equal bots play both fighters; keep the ice fighter near 50%.
 
@@ -48,7 +48,17 @@ Everything is built headless in Blender 5.2 (no GUI). The outputs are committed 
 - Look (`shadow_look.py`): two blacks, matt cloth and graphite. The second outfit swaps them. Only the eyes, the clasp and the belt stone glow.
 - The cape has no bones and no clips. `games/duel/cape.js` simulates a 9 × 13 cloth at 60 steps a second, sewn to `spine_03` (`SEAM`, measured by `cape_anchor.py`), kept out of the body by eight capsules and drawn as a smooth 25 × 37 surface. A teleport or a long jump hangs it up again; a frozen fighter freezes it.
 - His smoke has no pictures of its own: the books `shade`, `shadeBall` and `shadeBurst` in `fire.js` draw the vapour and fire flipbooks with a dark shader. Keep it black; violet is only a thin edge.
-- He is thrown with `fr32_thrown` and throws with `sh31_throw_pair`, timed by `SLAM` in `sim.js`.
+- His grab is `sh31_two_of_me`, with `sh32_twinned` for the opponent and `sh34_twin` for his second body (see [Grabs](#grabs)).
+
+## Grabs
+
+- `games/duel/grabs.js` holds every grab as data: length, beats (damage, hit stop, shake, effect, sound), camera shots and where the bodies stand. `sim.js`, `rig.js`, `view.js`, `cinema.js` and `audio.js` read it; no length is written anywhere else.
+- The grabs of Frost ("Winter Lock") and Shadow ("Two of Me") are made as one scene for all bodies in `art/grabs/` (not committed). `lock.py` and `twin.py` hold the keys, `pairlib.py` the tools: planted feet, hands fixed to the other body, checks for bodies inside each other. All fighters share the skeleton, so one victim clip fits everyone.
+  - `sh pv.sh lock <picture.jpg> game 0 160 5` draws a sheet and prints the checks. `torsos.py` shows where the trunks come closest.
+  - `sh bake.sh` writes the clips into `frost_anim` and `shadow_anim` and the walked lines into `games/duel/grab-paths.js`. Always bake both together, and again after `pack_frost.py` or `pack_shadow.py`, because those write the files without the grabs.
+- The clips turn the bodies themselves. The last frame of each is the mirrored first frame of the next clip, so `rig.js` doesn't blend there.
+- `fr31_throw_pair`, `fr32_thrown` and `sh31_throw_pair` are the short grabs from before. Keep them in the files: installed apps up to 0.20.0 download the same content pack and play them. The new app also uses them when its content pack is old or when an online host runs other rules (`gl` in the snapshot is the length of the host's grab).
+- Pictures and films: `node scripts/duel-shots.mjs grab frost ember left --video 1`.
 
 ## Simple parts
 

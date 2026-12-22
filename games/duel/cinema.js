@@ -1,6 +1,7 @@
 // The look of a fight around the bodies: finisher camera and effects (script: scenes.js), swing trails, shock rings,
 // contact shadows, and the edge light of the fighters. Used by view.js only.
 import { SCENES, shotAt } from './scenes.js';
+import { GRABS, middleOf, onPath } from './grabs.js';
 import { withParents } from './rig.js';
 
 const PI = Math.PI;
@@ -205,6 +206,54 @@ export function sceneLight(cin) {
   const S = SCENES[cin.k] || SCENES.ember, u = cin.t;
   const near = S.hits.reduce((m, h) => (u >= h[0] && u < h[0] + 14 ? Math.max(m, (1 - (u - h[0]) / 14) * h[1]) : m), 0);
   return { dim: 0.22 + 0.5 * near, tint: { ember: [1, 0.62, 0.36], frost: [0.52, 0.8, 1], shadow: [0.68, 0.55, 1], kratos: [1, 0.72, 0.5] }[cin.k] || [1, 1, 1] };
+}
+
+/** The camera of a grab: shots from grabs.js, mirrored with the side of the attacker */
+export function grabCamera(p, pos, tgt) {
+  const G = GRABS[p.ch], c = shotAt(G, p.t), f = p.f, ang = c.ang * f;
+  tgt.set(middleOf(G, p) + f * c.x, c.y, 0);
+  pos.set(clamp(tgt.x + Math.sin(ang) * c.r, -5.6, 5.6), Math.max(0.28, c.h), -Math.cos(ang) * c.r);
+  return { roll: c.roll * f, cut: -1 };
+}
+
+/** Effects that run on during a grab (the blows themselves are beats in grabs.js) */
+export function createGrabFx(B, fire, ice, impacts) {
+  let last = -1;
+  const e = new B.Vector3(), h = new B.Vector3();
+  return (s, fighters) => {
+    const i = s.p.findIndex((p) => p.st === 'throwing' && GRABS[p.ch]?.path && p.gl === GRABS[p.ch].len);
+    if (i < 0) { last = -1; return; }
+    const p = s.p[i], v = s.p[1 - i], N = fighters[1 - i]?.N, G = GRABS[p.ch], f = p.f, t = p.t, T = fire.frame();
+    const at = (n) => t !== last && last < n && t >= n, span = (x, y) => clamp((t - x) / 6, 0, 1) * clamp((y - t) / 6, 0, 1);
+    if (p.ch === 'frost' && N) {
+      // Ice grows from the wrist up to the shoulder
+      const [a0, a1] = G.arm;
+      if (t >= a0 && t < 120) {
+        const grown = clamp((t - a0) / 26, 0, 1), left = 1 - 0.35 * clamp((t - a1) / 10, 0, 1);
+        const [hand, elbow, shoulder] = ['hand_l', 'lowerarm_l', 'upperarm_l'].map((n) => N[n].getAbsolutePosition());
+        ice.rind(hand, elbow, clamp(grown * 2, 0, 1), left); ice.rind(elbow, shoulder, clamp(grown * 2 - 1, 0, 1) * 0.8, 1.15 * left);
+        e.copyFrom(hand); ice.chill(e.x, e.y, e.z, 0.22, 5);
+        if (t < a1) ice.lamp(1, e.x, e.y, -0.6, 2 * grown, true);
+      }
+      // One foot is frozen to the floor
+      const [b0, b1] = G.foot, q = N.ball_r.getAbsolutePosition();
+      if (at(b0)) { ice.floe('grab', q.x - 0.4, q.x + 0.4, 0.45, 0.8, 0.7); ice.cloud(q.x, 0.15, 0.3, 24, 0.3); }
+      if (t !== last && t >= b0 && t < b0 + 12 && t % 2 === 0) { const w = t * 1.9; ice.spike(q.x + Math.cos(w) * 0.17, q.z + Math.sin(w) * 0.15, 0.2 + (t % 3) * 0.07, 0.1, -Math.cos(w) * 0.25, (b1 - t) / 60 + 0.25); }
+      if (t >= b0 && t < b1) ice.chill(q.x, 0.15, q.z, 0.35, 6);
+      if (at(120)) { h.copyFrom(N.spine_03.getAbsolutePosition()); ice.shards(h.x, h.y, 30, 3.4, -f * 0.8, 0.9, 0.12); ice.cloud(h.x, h.y, 0.3, 34, 0.16); ice.shards(q.x, 0.2, 16, 2.6, 0, 0.9, 0.1); }
+      if (at(132)) impacts.slam(v.x, 0.7, [0.5, 1.1, 1.7]);
+    } else if (p.ch === 'shadow') {
+      fire.hue(p.sk);
+      const [a0, a1] = G.twin, tx = middleOf(G, p) + f * onPath(G, 'twin', t)[0];
+      if (at(a0 + 5)) fire.smoke(tx, 0.7, 1.1, 1);
+      if (at(a1 - 11)) { fire.smoke(tx, 1.1, 1, 1); fire.smoke(tx, 0.4, 1, 1); }
+      const near = span(a0, a0 + 22) + span(a1 - 14, a1 + 4);
+      for (let j = 0; j < 6 && near > 0.02; j++) { const w = j * 1.05 + T * 0.05; fire.flame('shade', tx + Math.cos(w) * 0.35, 0.02, 0.1 + Math.sin(w) * 0.25, 0, 1, 0, 1.1 + 0.3 * Math.sin(j * 1.9), 0, 0.1, 0, T * 1.2 + j * 17, 1.1 * Math.min(1, near), j & 1); }
+      if (at(131)) impacts.slam(v.x, 0.8, [0.8, 0.3, 1.7]);
+      fire.hue(0);
+    }
+    last = t;
+  };
 }
 
 /** Effects of the scenes, on top of what the bodies carry themselves */

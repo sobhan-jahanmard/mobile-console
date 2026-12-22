@@ -52,7 +52,7 @@ const ATK = {
 };
 
 export const shadowKind = (fire) => defineKind('shadow', {
-  body: 'ShadowBody', dye: '#ff4a4a', atk: ATK, idle: 'sh00_idle', intro: 'sh01_intro', win: 'sh02_victory', throwing: 'sh31_throw_pair', holdFrom: 0, thrown: 'fr32_thrown', flips: false, airTime: 47,
+  body: 'ShadowBody', dye: '#ff4a4a', atk: ATK, idle: 'sh00_idle', intro: 'sh01_intro', win: 'sh02_victory', throwing: 'sh31_two_of_me', thrown: 'sh32_twinned', twin: 'sh34_twin', before: { throwing: ['sh31_throw_pair', 66], thrown: ['fr32_thrown', 66] }, flips: false, airTime: 47,
   look: (body) => darkLook(body, fire),
 });
 
@@ -75,7 +75,9 @@ function darkLook({ B, scene, N }, fire) {
     update({ s, hidden, frozen, dtFrames, index }) {
       for (const n of nodes) n.computeWorldMatrix(true);
       const dt = Math.max(0.001, dtFrames / 60), air = s.y > 0.05 || s.st === 'fly', run = s.st === 'walkF' ? 1.4 : s.st === 'walkB' ? 2.6 : 0;
-      cape.update(dt, s.f, { skin: s.sk ? 1 : 0, hidden, frozen, wind: 3.8 + run, lift: air ? 3.4 : 1.8 });
+      // Going through the floor the cloth would stay behind on top of it
+      const under = N.spine_03.getAbsolutePosition().y < 0.25 && (s.st === 'throwing' || s.st === 'twin' || s.y < 0);
+      cape.update(dt, s.f, { skin: s.sk ? 1 : 0, hidden: hidden || under, frozen, wind: 3.8 + run, lift: air ? 3.4 : 1.8 });
       if (hidden) return;
       fire.hue(s.sk);
       const a = s.st === 'atk' ? ATK[s.mv] : null, m = a ? moveData('shadow', s.mv) : null, f = fire.flame, T = fire.frame() * 1.35 + index * 29;

@@ -8,6 +8,8 @@
 //   node scripts/duel-shots.mjs play ember "6:F 2:FP 30:"        strip of any input: frames:keys (F B U D FP BP FK BK BL TH PW)
 //
 // Options: --out <folder> (default C:/Projects/KombatReview/now, never inside the repository) · --gfx low|medium|high · --every n
+//          --at 12,60,120 only these frames of a grab, large
+//          --pack <folder> files with the same name are taken from here: a new app with an older content pack
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
@@ -44,7 +46,10 @@ try {
   await page.route('**/games/duel/packs.js', (r) => r.fulfill({ contentType: 'text/javascript', body:
     'export const asset = (p) => fetch(p, { cache: "no-store" }); export const texture = (p) => p; export async function prepareTextures() {}' }));
   // Read assets from disk: a download manager on the PC can grab .bin files off the network and leave the page an empty one
-  await page.route('**/games/duel/assets/**', (r) => r.fulfill({ path: path.join(ROOT, decodeURIComponent(new URL(r.request().url()).pathname)) }));
+  await page.route('**/games/duel/assets/**', (r) => {
+    const name = decodeURIComponent(new URL(r.request().url()).pathname), old = opts.pack && path.join(opts.pack, path.basename(name));
+    return r.fulfill({ path: old && fs.existsSync(old) ? old : path.join(ROOT, name) });
+  });
   await page.addInitScript(() => {
     let clock = -1, seed = 1;
     const real = performance.now.bind(performance);
@@ -70,7 +75,7 @@ try {
     const foe = extra || (ch === 'ember' ? 'frost' : 'ember');
     for (const [tag, o] of [['left', {}], ['right', { index: 1 }], ['wall_left', { wall: -1 }], ['wall_right', { wall: 1 }]].filter(([t]) => !more || t === more)) {
       const every = +(opts.every || 6), main = tag === 'left';
-      const r = await page.evaluate((o) => window.shots.grab(o), { ch, foe, every, silhouette: main, frames: !!opts.video, ...o });
+      const r = await page.evaluate((o) => window.shots.grab(o), { ch, foe, every, at: opts.at ? opts.at.split(',').map(Number) : null, silhouette: main && !opts.at, frames: !!opts.video, ...o });
       const base = `${ch}_grab_${foe}_${tag}`;
       save(base + '.jpg', r.sheet);
       if (r.black) save(base + '_black.jpg', r.black);
@@ -132,14 +137,17 @@ async function boot({ gfx }) {
   const ink = new B.StandardMaterial('ink', scene);
   ink.disableLighting = true; ink.emissiveColor = B.Color3.Black(); ink.diffuseColor = B.Color3.Black(); ink.specularColor = B.Color3.Black(); ink.backFaceCulling = false; ink.fogEnabled = false;
   const isBody = (m) => { for (let n = m; n; n = n.parent) if (n.name === 'fighter') return true; return /cape/i.test(m.name); };
+  // The plain material has to be compiled for every body first, or nothing is drawn
+  const inked = () => Promise.all(scene.meshes.filter((m) => isBody(m) && m.getTotalVertices() > 0).map((m) => ink.forceCompilationAsync(m, { clipPlane: false }).catch(() => {})));
   function black(run) {
     const keep = [], sky = scene.clearColor, pipes = scene.postProcessRenderPipelineManager, parts = scene.particlesEnabled;
     for (const m of scene.meshes) { keep.push([m, m.material, m.isVisible, m.visibility, m.renderOverlay]); if (isBody(m) && m.isVisible && !/shell|ice/i.test(m.name)) { m.material = ink; m.renderOverlay = false; } else m.isVisible = false; }
-    scene.clearColor = new B.Color4(1, 1, 1, 1); scene.particlesEnabled = false; pipes.detachCamerasFromRenderPipeline('pp', cam);
+    const cleared = scene.autoClear;
+    scene.autoClear = true; scene.clearColor = new B.Color4(1, 1, 1, 1); scene.particlesEnabled = false; pipes.detachCamerasFromRenderPipeline('pp', cam);
     for (let i = 0; i < 3; i++) redraw();
     run();
     pipes.attachCamerasToRenderPipeline('pp', cam);
-    scene.clearColor = sky; scene.particlesEnabled = parts;
+    scene.autoClear = cleared; scene.clearColor = sky; scene.particlesEnabled = parts;
     for (const [m, mat, v, a, o] of keep) { m.material = mat; m.isVisible = v; m.visibility = a; m.renderOverlay = o; }
   }
 
@@ -157,7 +165,7 @@ async function boot({ gfx }) {
     gpu: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : 'unknown',
 
     // One fighter alone in the arena, his own idle pose
-    fighter({ ch, skin }) {
+    async fighter({ ch, skin }) {
       const out = {}, solo = (st, t, more) => ({ ph: 'fight', pt: 0, rd: 1, msg: '', sub: '', tm: 90, sk: 0, zm: 0, sl: 0, fz: 0, cin: null, pr: [], fx: [],
         p: [{ id: 'a', n: '', c: '#fff', ch, sk: skin, x: 0, y: 0, f: 1, hp: 100, st, mv: null, t, ex: false, s: 0, cb: 0, fl: 0, m: 0, fr: 0, hh: false, hd: 0, tw: 0, z: 0, j: 0, pn: 0, ...more },
           { id: 'b', n: '', c: '#fff', ch: ch === 'frost' ? 'ember' : 'frost', sk: 0, x: 4.4, y: 0, f: -1, hp: 100, st: 'idle', mv: null, t: 0, ex: false, s: 0, cb: 0, fl: 0, m: 0, fr: 0, hh: false, hd: 1, tw: 0, z: 0, j: 0, pn: 0 }] });
@@ -165,6 +173,7 @@ async function boot({ gfx }) {
       const look = (at, ang, r, h, fov) => { cam.position.set(at[0] + Math.sin(ang) * r, h, at[2] - Math.cos(ang) * r); cam.setTarget(new B.Vector3(...at)); cam.fov = fov || 0.55; redraw(); };
       const node = (n) => scene.transformNodes.concat(scene.bones || []).filter((x) => x.name === n && x.isEnabled(true)).map((x) => x.getAbsolutePosition())[0];
       for (let i = 0; i < 40; i++) draw(solo('idle', i));
+      await inked();
       const angles = sheet(4, 480, 720), grey = sheet(4, 320, 480);
       for (let i = 0; i < 8; i++) {
         const a = PI / 2 + i * PI / 4;
@@ -217,21 +226,22 @@ async function boot({ gfx }) {
       return strip.url();
     },
 
-    grab({ ch, foe, every, index = 0, wall = 0, silhouette, frames }) {
+    async grab({ ch, foe, every, at, index = 0, wall = 0, silhouette, frames }) {
       window.__seed();
       const sim = index ? fight(foe, ch) : fight(ch, foe), me = index ? 'b' : 'a';
       if (wall) for (let i = 0; i < 260; i++) sim.step(1 / 60, { a: move(wall), b: move(wall) });
       approach(sim, 0.86);
       showHud(false);
       for (let i = 0; i < 40; i++) { sim.step(1 / 60, {}); draw(sim.snapshot()); }
-      const strip = sheet(6, 426, 240), dark = sheet(8, 320, 180), film = [];
+      const strip = at ? sheet(3, 853, 480) : sheet(6, 426, 240), dark = sheet(8, 320, 180), film = [];
+      if (silhouette) await inked();
       let input = { [me]: { x: 0, y: 0, b: BTN.TH } }, shown = -1, after = 0;
       for (let i = 0; i < 420 && after < 50; i++) {
         sim.step(1 / 60, input); if (i > 1) input = {};
         const s = sim.snapshot(), p = s.p[index];
         draw(s);
         if (frames) film.push(canvas.toDataURL('image/jpeg', 0.86));
-        if (p.st === 'throwing') { if (p.t % every === 0 && p.t !== shown) { shown = p.t; strip.add(String(p.t)); if (silhouette) black(() => dark.add(String(p.t))); } } else if (shown >= 0) { if (after === 0 || after === 20 || after === 45) strip.add('after ' + after); after++; }
+        if (p.st === 'throwing') { if ((at ? at.includes(p.t) : p.t % every === 0) && p.t !== shown) { shown = p.t; strip.add(String(p.t)); if (silhouette) black(() => dark.add(String(p.t))); } } else if (shown >= 0) { if (at) break; if (after === 0 || after === 20 || after === 45) strip.add('after ' + after); after++; }
       }
       return { sheet: strip.url(), black: silhouette ? dark.url() : null, frames: film };
     },

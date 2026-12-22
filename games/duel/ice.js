@@ -262,6 +262,20 @@ export function createIce(B, scene, opts = {}) {
     h.material = hm; h.billboardMode = B.Mesh.BILLBOARDMODE_ALL; h.isPickable = false; h.setEnabled(false);
     return { m, halo: h, hm };
   });
+  // Ice grown over a limb (a grab): two sleeves of crystals, each laid from one joint towards the next
+  const rindShape = shape(), rr = random(57);
+  for (let i = 0; i < 26; i++) { const u = rr() * 0.9, a = i * 2.4 + rr() * 0.5, c = Math.cos(a), s = Math.sin(a); crystal(rindShape, rr, [u, c * 0.03, s * 0.03], [(rr() - 0.15) * 2.2, c, s], 0.07 + rr() * 0.09, 0.034 + rr() * 0.022, 0.1); }
+  const rind0 = mesh('iceRind', rindShape, dartMat), rinds = [rind0, rind0.clone('iceRind1')], along = new B.Vector3(), UNIT = new B.Vector3(1, 0, 0);
+  for (const m of rinds) { m.alwaysSelectAsActiveMesh = true; m.rotationQuaternion = new B.Quaternion(); m.setEnabled(false); }
+  let rindN = 0;
+  /** from, to: joints · k: how much of the way is frozen (0..1) · thick: 1 = as thick as a forearm */
+  function rind(from, to, k, thick = 1) {
+    if (k < 0.03 || rindN >= rinds.length) return;
+    const m = rinds[rindN++]; to.subtractToRef(from, along);
+    const l = along.length() || 1; along.scaleInPlace(1 / l);
+    m.setEnabled(true); m.position.copyFrom(from); B.Quaternion.FromUnitVectorsToRef(UNIT, along, m.rotationQuaternion);
+    m.scaling.set(l * k, thick * (0.5 + 0.5 * k), thick * (0.5 + 0.5 * k));
+  }
   // درخشش سرد کوتاه لحظه‌ی برخورد
   const glare = darts[0].halo.clone('iceGlare'); glare.material = darts[0].hm.clone('iceGlare'); glare.setEnabled(false);
   let dartN = 0;
@@ -306,7 +320,7 @@ export function createIce(B, scene, opts = {}) {
   }
 
   return {
-    flame: opts.flame, frame: opts.frame, lamp: opts.lamp, encase, shards, spike, floe, chill, cloud, dart,
+    flame: opts.flame, frame: opts.frame, lamp: opts.lamp, encase, shards, spike, floe, chill, cloud, dart, rind,
     // برخورد: خرده‌یخ، بخار و گرد برف
     hit(x, y, dir, power) { shards(x, y, Math.round(7 + 12 * power), 2.4 + 1.8 * power, dir * 0.8, 0.65 + 0.4 * power, 0.06); cloud(x, y, 0.12 + 0.1 * power, 22 * power, 0.12); flash = { x, y, k: 3 + 4 * power, t: 0.13, life: 0.13 }; },
     shatter(x, y = 0.95) {
@@ -315,7 +329,7 @@ export function createIce(B, scene, opts = {}) {
     },
     setLinear(on) { linear = on ? 1 : 0; for (const m of mats) m.setFloat('lin', linear); },
     begin(dt, eye) {
-      time += dt; dartN = 0; cold.length = 0; cold.sum = 0;
+      time += dt; dartN = rindN = 0; cold.length = 0; cold.sum = 0;
       const env = scene.environmentTexture;
       for (const m of mats) {
         m.setVector3('eye', eye);
@@ -331,6 +345,7 @@ export function createIce(B, scene, opts = {}) {
         if (opts.lamp) opts.lamp(1, flash.x, flash.y, -0.5, flash.k * k, true);
       }
       for (let i = dartN; i < darts.length; i++) if (darts[i].m.isEnabled()) { darts[i].m.setEnabled(false); darts[i].halo.setEnabled(false); }
+      for (let i = rindN; i < rinds.length; i++) if (rinds[i].isEnabled()) rinds[i].setEnabled(false);
       moveBits(dt); moveFloes(dt);
       mist.emitRate = cold.sum * (linear ? 7 : 1.6);      // بدون تون‌مپ، بخار روی هم زود سفید می‌شه
       snow.emitRate = cold.sum * 9;

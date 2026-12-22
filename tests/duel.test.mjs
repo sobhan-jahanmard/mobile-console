@@ -459,8 +459,9 @@ test('grab contacts use one timer and maintain torso clearance in both direction
       if (a[index].st !== 'throwing') continue;
       paired++;
       assert.equal(a[0].t,a[1].t);
-      // They turn around each other, so the clearance is measured in x and depth
-      assert.ok(Math.hypot(a[1].x-a[0].x, a[1].z-a[0].z) >= .69);
+      // They turn around each other, so the clearance is measured in x and depth. In a grab with a recorded path the
+      // bodies lean, kneel and fly over each other: there the real torsos were measured (see the test of the paths).
+      if (!CHARS[ch].grab.path) assert.ok(Math.hypot(a[1].x-a[0].x, a[1].z-a[0].z) >= .69);
     }
     assert.ok(paired>=66);
   }
@@ -571,15 +572,76 @@ test('ice fighter: icicle barrage fires three, creeping ice is low and launches'
   assert.equal(lost(sim), 0, 'a low guard stops it');
 });
 
-test('ice fighter: his throw is short, beats the guard and leaves the opponent on the back', () => {
-  for (const guard of [N, GUARD, LOW]) {
-    const sim = iceFight(0.8); run(sim, [[btn(N, BTN.THROW), 2], [N, 12]], guard);
-    assert.equal(sim.snapshot().p[0].st, 'throwing');
-    let n = 0;
-    while (sim.snapshot().p[0].st === 'throwing' && n < 200) { sim.step(1 / 60, {}); n++; }
-    const v = sim.snapshot().p[1];
-    assert.ok(n > 50 && n < 90, n + ' frames'); assert.equal(v.st, 'down'); assert.equal(v.pn, 0); assert.equal(v.hp, 90);
+// Runs a grab to its end → every snapshot while it lasted
+const grabRun = (a, b, { index = 0, wall = 0, guard = N, gap = 0.85 } = {}) => {
+  const sim = near(fight(a, b), gap);
+  if (wall) { for (let i = 0; i < 260; i++) sim.step(1 / 60, { a: { x: wall, y: 0, b: 0 }, b: { x: wall, y: 0, b: 0 } }); near(sim, gap); }
+  const me = index ? 'b' : 'a', foe = index ? 'a' : 'b', shots = [];
+  for (let i = 0; i < 14 && sim.snapshot().p[index].st !== 'throwing'; i++) sim.step(1 / 60, { [me]: i < 2 ? btn(N, BTN.THROW) : N, [foe]: guard });
+  while (sim.snapshot().p[index].st === 'throwing') { shots.push(structuredClone(sim.snapshot())); sim.step(1 / 60, {}); }
+  return { sim, shots, end: sim.snapshot() };
+};
+
+test('grabs of the ice fighter and the shadow: several blows that add up to 10, through every guard', () => {
+  for (const [ch, prone] of [['frost', 0], ['shadow', 1]]) {
+    const G = CHARS[ch].grab, blows = G.beats.filter(b => b.dmg);
+    assert.ok(G.len >= 130 && G.len <= 170, ch + ' ' + G.len);
+    assert.ok(G.beats.length >= 4 && blows.length >= 3, ch);
+    assert.equal(blows.reduce((n, b) => n + b.dmg, 0), 10, ch);
+    assert.deepEqual(G.beats.map(b => b.t), G.beats.map(b => b.t).sort((a, b) => a - b));
+    for (const guard of [N, GUARD, LOW]) {
+      const { shots, end } = grabRun(ch, 'ember', { guard }), v = end.p[1];
+      let hp = 100;
+      for (const s of shots) {
+        const due = 100 - blows.filter(b => b.t <= s.p[0].t).reduce((n, b) => n + b.dmg, 0);
+        assert.equal(s.p[1].hp, due, `${ch} frame ${s.p[0].t}`);
+        assert.ok(s.p[1].hp <= hp); hp = s.p[1].hp;
+        assert.equal(s.tm, shots[0].tm, 'the clock stands still');
+      }
+      assert.equal(v.st, 'down'); assert.equal(v.pn, prone); assert.equal(v.hp, 90);
+    }
   }
+});
+
+test('grabs on a path are a mirror image from the other side, never jump, and stay in the arena next to a wall', () => {
+  for (const ch of ['frost', 'shadow']) {
+    const right = grabRun(ch, ch).shots, left = grabRun(ch, ch, { index: 1 }).shots;
+    assert.equal(right.length, left.length);
+    const mid = (r) => (r[0].p[0].x + r[0].p[1].x) / 2, m0 = mid(right), m1 = mid(left);
+    right.forEach((s, i) => {
+      const o = left[i];
+      assert.ok(Math.abs((s.p[0].x - m0) + (o.p[1].x - m1)) < 1e-6 && Math.abs((s.p[1].x - m0) + (o.p[0].x - m1)) < 1e-6, ch + ' frame ' + s.p[0].t);
+      assert.equal(s.p[0].z, o.p[1].z);
+    });
+    for (const index of [0, 1]) for (const wall of [0, 1, -1]) {
+      const { shots, end } = grabRun(ch, 'ember', index ? { index, wall } : { wall });
+      if (index) continue;
+      for (let i = 0; i < shots.length; i++) for (const k of [0, 1]) {
+        const p = shots[i].p[k];
+        assert.ok(Math.abs(p.x) <= 4.6 + 1e-9, `${ch} ${wall}: ${p.x}`);
+        // Nobody slides: a step of the body is never longer than a fast run. Under the floor Shadow may change place.
+        if (i && !p.hd && !shots[i - 1].p[k].hd) assert.ok(Math.hypot(p.x - shots[i - 1].p[k].x, p.z - shots[i - 1].p[k].z) < 0.14, `${ch} ${wall} frame ${p.t}`);
+      }
+      const last = shots.at(-1).p;
+      for (const k of [0, 1]) assert.ok(Math.abs(end.p[k].x - last[k].x) < 0.05, 'no jump when it ends');
+    }
+  }
+});
+
+test('the paths of the grabs fit the clips: same length, bodies never inside each other', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { PATHS } = await import('../games/duel/grab-paths.js');
+  const clips = async (ch) => JSON.parse(await readFile(new URL(`../games/duel/assets/models/${ch}/${ch}_anim.json`, import.meta.url), 'utf8')).clips;
+  const names = { frost: ['fr31_winter_lock', 'fr32_locked'], shadow: ['sh31_two_of_me', 'sh32_twinned', 'sh34_twin'] };
+  for (const ch in names) {
+    const own = await clips(ch), G = CHARS[ch].grab;
+    for (const id of names[ch]) assert.equal(own[id].len, G.len, id);
+    for (const line of [PATHS[ch].att, PATHS[ch].def]) assert.equal(line.length, G.len / 2 + 1);
+    assert.ok(PATHS[ch].torsos > -0.02, ch + ' torsos ' + PATHS[ch].torsos);
+    for (const s of G.shots) assert.ok(s.t < G.len);
+  }
+  // Phones with the app from before download the same pack: the clips they play must stay in it
+  assert.ok((await clips('frost')).fr31_throw_pair && (await clips('frost')).fr32_thrown && (await clips('shadow')).sh31_throw_pair);
 });
 
 test('ice fighter: jump is 4 frames of take-off, 2 m high, one attack per jump', () => {

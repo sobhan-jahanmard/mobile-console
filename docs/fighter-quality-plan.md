@@ -95,7 +95,9 @@ One stage at a time. A stage is finished only when it passes its gate. A failed 
 
 ## No simple moves: the grabs of Frost and Shadow
 
-Today both share one 66-frame rule with a single hit, and even the same victim animation: lift, turn, slam. They are replaced first, on the current bodies, because the skeleton stays the same.
+Status 2026-12-22: both are made and in the game ([art.md](art.md#grabs)); the owner still has to approve them.
+
+Before, both shared one 66-frame rule with a single hit, and even the same victim animation: lift, turn, slam. They were replaced first, on the current bodies, because the skeleton stays the same.
 
 - Each gets its own scene of 130 to 170 frames with at least four beats, its own victim animation and its own camera.
 - **Frost, "Winter Lock":** ice climbs the caught arm, he turns the opponent by it, a knee folds them, one foot freezes to the floor, a turning elbow breaks the ice and throws them.

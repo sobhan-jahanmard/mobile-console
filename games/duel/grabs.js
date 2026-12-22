@@ -1,0 +1,104 @@
+// The grabs as plain data. sim.js plays the beats, rig.js the clips, view.js the camera, cinema.js the effects;
+// every length and frame comes from here.
+//   len        frames until both are free again (hit stop not counted)
+//   down       frames the victim stays on the floor before getting up · prone: lies on the face
+//   beats      [{ t, …}] in order:
+//                dmg, power (vibration and sound of the hit), heavy, el (fire, ice, dark), echo (the attacker feels it too), gain (meter)
+//                stop (hit stop), shake, zoom
+//                fx: [kind, x, y], x measured in front of the attacker from the victim · swing: 1 light, 2 heavy
+//                say: sounds, [event, 'att' or 'def']
+//   Where the bodies stand, one of the two:
+//   path       both walk along recorded lines, all turning is in the clips (grab-paths.js, made together with the clips)
+//   gap, swap  a distance that changes over time and half a turn around the middle between the two frames of swap
+//   hide       attacker not there: [from, to, …] · twin: Shadow's second body is there: [from, to]
+//   shots      the camera, as in scenes.js; x is counted from the middle between the two at the start, towards the victim
+import { PATHS } from './grab-paths.js';
+
+export const GRABS = {
+  // Holds the opponent by the collar, turns them, runs the blade through the back; they fall on the face
+  ember: {
+    len: 180, down: 14, prone: true, turn: [36, 56], swap: [60, 94], stab: 108, burst: 126,
+    gap: [[12, 0.78], [40, 0.79], [66, 0.70], [86, 0.70], [98, 0.77], [108, 0.84], [140, 0.9], [156, 1.05], [180, 1.24]],
+    beats: [
+      { t: 92, swing: 2 },
+      { t: 108, dmg: 12, power: 1, heavy: true, el: 'fire', echo: true, gain: true, fx: ['heavy', 0.12, 1.2], shake: 0.8, zoom: 0.6, stop: 10 },
+      { t: 126, dmg: 4, power: 0.7, heavy: true, el: 'fire', fx: ['heavy', -0.18, 1.2], shake: 0.4 },
+      { t: 144, swing: 1 },
+      { t: 172, fx: ['dust', -0.4, 0.05], say: [['fall', 'def']], shake: 0.25 },
+    ],
+  },
+
+  // Winter Lock: catches the wrist and the ice climbs the arm; drags the frozen arm across; a knee to the ribs;
+  // passes behind and freezes one foot to the floor; a turning elbow breaks the ice and throws them down
+  frost: {
+    len: PATHS.frost.len, down: 6, path: PATHS.frost,
+    arm: [8, 62], foot: [92, 120],
+    beats: [
+      { t: 8, power: 0.3, fx: ['freeze', -0.35, 1.3], say: [['freeze', 'def']], shake: 0.12 },
+      { t: 38, swing: 1 },
+      { t: 60, dmg: 3, power: 0.8, heavy: true, echo: true, fx: ['heavy', -0.12, 1.1], shake: 0.5, zoom: 0.3, stop: 7 },
+      { t: 95, dmg: 2, power: 0.4, el: 'ice', fx: ['chips', 0.2, 0.15], say: [['freeze', 'def']], shake: 0.2, stop: 3 },
+      { t: 112, swing: 2 },
+      { t: 120, dmg: 5, power: 1, heavy: true, el: 'ice', echo: true, gain: true, fx: ['heavy', 0.16, 1.45], say: [['shatter', 'def']], shake: 0.8, zoom: 0.5, stop: 10 },
+      { t: 132, power: 0.5, fx: ['dust', 0, 0.05], say: [['fall', 'def']], shake: 0.5 },
+    ],
+    shots: [
+      { t: 0, from: { at: [0, 1.2], ang: 0, r: 4.4, h: 1.5 }, to: { at: [0.05, 1.25], ang: -0.42, r: 2.7, h: 1.35 } },
+      { t: 36, from: { at: [0.05, 1.25], ang: -0.42, r: 2.7, h: 1.35 }, to: { at: [0.15, 1.1], ang: -0.3, r: 2.75, h: 1.0 } },
+      { t: 64, from: { at: [0.15, 1.1], ang: -0.3, r: 2.75, h: 1.0 }, to: { at: [0.6, 0.8], ang: 0.55, r: 3.0, h: 0.85 } },
+      { t: 100, from: { at: [0.6, 0.8], ang: 0.55, r: 3.0, h: 0.85 }, to: { at: [0.5, 1.15], ang: 0.42, r: 3.0, h: 0.9 } },
+      { t: 122, from: { at: [0.5, 1.15], ang: 0.42, r: 3.0, h: 0.9 }, to: { at: [0.2, 1.05], ang: 0, r: 4.6, h: 1.6 } },
+    ],
+  },
+
+  // Two of Me: a palm pushes the opponent back into Shadow's twin, who locks both arms; a low blow, a high blow;
+  // the twin melts, Shadow sinks into the floor, rises behind the falling opponent and drives them down with a knee
+  shadow: {
+    len: PATHS.shadow.len, down: 6, prone: true, path: PATHS.shadow,
+    hide: [99, 104], twin: [13, 97], sink: [84, 99], rise: [102, 116],
+    beats: [
+      { t: 12, swing: 1 },
+      { t: 17, dmg: 1, power: 0.5, fx: ['hit', -0.22, 1.35], shake: 0.25, stop: 4 },
+      { t: 20, say: [['appear', 'att']] },
+      { t: 34, power: 0.35, fx: ['chips', 0.1, 1.3], say: [['grab', 'att']], shake: 0.15 },
+      { t: 50, swing: 1 },
+      { t: 56, dmg: 2, power: 0.7, heavy: true, el: 'dark', echo: true, fx: ['heavy', -0.26, 1.08], shake: 0.4, stop: 6 },
+      { t: 72, swing: 1 },
+      { t: 77, dmg: 3, power: 0.8, heavy: true, echo: true, fx: ['heavy', -0.2, 1.62], shake: 0.5, zoom: 0.3, stop: 7 },
+      { t: 88, say: [['tele', 'att']] },
+      { t: 106, say: [['appear', 'att']] },
+      { t: 124, dmg: 4, power: 1, heavy: true, el: 'dark', echo: true, gain: true, fx: ['heavy', 0.1, 0.8], shake: 0.7, zoom: 0.4, stop: 9 },
+      { t: 131, power: 0.6, fx: ['slam', -0.4, 0.1], say: [['fall', 'def']], shake: 0.5 },
+    ],
+    shots: [
+      { t: 0, from: { at: [0, 1.2], ang: 0, r: 4.4, h: 1.5 }, to: { at: [0.45, 1.15], ang: -0.4, r: 3.2, h: 1.2 } },
+      { t: 34, from: { at: [0.45, 1.15], ang: -0.4, r: 3.2, h: 1.2 }, to: { at: [0.75, 1.15], ang: -0.25, r: 2.7, h: 0.95 } },
+      { t: 78, from: { at: [0.75, 1.15], ang: -0.25, r: 2.7, h: 0.95 }, to: { at: [0.75, 1.15], ang: 0.2, r: 3.6, h: 0.8 } },
+      { t: 100, from: { at: [0.75, 1.15], ang: 0.2, r: 3.6, h: 0.8 }, to: { at: [0.55, 1.5], ang: 0.3, r: 4.1, h: 0.9 } },
+      { t: 115, from: { at: [0.55, 1.5], ang: 0.3, r: 4.1, h: 0.9 }, to: { at: [0.25, 0.85], ang: 0.35, r: 3.1, h: 0.8 } },
+      { t: 134, from: { at: [0.25, 0.85], ang: 0.35, r: 3.1, h: 0.8 }, to: { at: [0.35, 1.05], ang: 0, r: 4.6, h: 1.6 } },
+    ],
+  },
+
+  // An axe blow out of a short hold
+  kratos: {
+    len: 90, release: 56, down: 14, dmg: 16, swap: [12, 50], gap: [[10, .85], [56, .85], [80, 1.25], [90, 1.25]],
+    beats: [
+      { t: 47, swing: 2 },
+      { t: 56, dmg: 16, power: 1, heavy: true, echo: true, gain: true, fx: ['slam', 0, 0.1], say: [['fall', 'def']], shake: 0.9, zoom: 0.4, stop: 8 },
+    ],
+  },
+};
+
+/** Place of a body on its path at frame t → [x towards the victim, depth] */
+export function onPath(G, who, t) {
+  const P = G.path[who], u = Math.max(0, Math.min(P.length - 1, t / 2)), i = Math.min(P.length - 2, Math.floor(u)), k = u - i;
+  return [P[i][0] + (P[i + 1][0] - P[i][0]) * k, P[i][1] + (P[i + 1][1] - P[i][1]) * k];
+}
+/** The x where a grab with a path has its middle, read back from the attacker's place */
+export const middleOf = (G, p) => p.x - p.f * onPath(G, 'att', p.t)[0];
+/** How far the bodies reach from the middle: [behind the attacker, behind the victim] */
+export function reach(G) {
+  const xs = [...G.path.att, ...G.path.def].map((q) => q[0]);
+  return [Math.min(...xs), Math.max(...xs)];
+}
