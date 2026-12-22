@@ -1,12 +1,13 @@
-import { gameDownloads, installed, label, menuItems, named, title, transferSize, tr } from './labels.js';
+import { gameDownloads, installed, label, menuItems, named, packOf, title, transferSize, tr } from './labels.js';
 import { FIGHTER_MOVES, splitMoves } from '../../controllers/duel/moves.js';
+import { PAGES as FOOTBALL } from '../../controllers/football/moves.js';
 const GUIDE = ['ember', 'frost', 'shadow', 'kratos', 'dancer'];
 
 export function esc(s) {
   return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 }
 const img = (name, cls = '') => `<img class="${cls}" src="/shared/${name}.webp" alt="">`;
-const art = (name, cls = '') => `<img class="${cls}" src="/games/duel/assets/images/${name}.webp" alt="">`;
+const art = (s, name, cls = '') => `<img class="${cls}" src="/games/${s.game.id}/assets/images/${name}.webp" alt="">`;
 const mb = n => (n / 1048576).toFixed(1) + ' MB';
 const mark = (s, i) => s.cursor === i && !(s.category >= 0) ? 'selected' : '';
 // data-tap: what a finger on this item means (touch() in web/host/menu.js) · data-key: the same as that button of the pad
@@ -20,7 +21,8 @@ const badge = (s, id) => {
   const { update, total, done } = s.packs[id];
   return `<em>${update ? label(s, 'update') : '⇩'} <bdi dir="ltr">${mb(total - done)}</bdi></em>`;
 };
-const cover = s => `<div class="coverTile">${art('temple')}${art('frost')}${art('ember')}<strong>${named(s, s.game)}</strong></div>`;
+// The arena with the first two fighters or teams in front of it
+const cover = s => `<div class="coverTile">${art(s, s.game.arenas[0].id)}${s.game.characters.slice(0, 2).map(c => art(s, c.id)).join('')}<strong>${named(s, s.game)}</strong></div>`;
 
 function home(s) {
   const genres = tr(s, ['Fighting', 'Racing', 'Football', 'Adventure'], ['مبارزه‌ای', 'مسابقه‌ای', 'فوتبال', 'ماجراجویی']);
@@ -77,7 +79,7 @@ function fighters(s) {
   const cards = list.map((c, i) => {
     const picks = pair.map(p => p.character === i ? p : null);
     return `<div class="portrait ${picks[0] ? 'blue' : ''} ${picks[1] ? 'gold' : ''}" style="--c:${c.color}" data-tap="${i}">
-      ${art(c.id + '-face')}<strong>${named(s, c)}</strong>${tags(picks, p => p.locked)}${installed(s, c) ? '' : badge(s, c.pack)}</div>`;
+      ${art(s, c.id + '-face')}<strong>${named(s, c)}</strong>${tags(picks, p => p.locked)}${installed(s, c) ? '' : badge(s, c.pack)}</div>`;
   }).join('');
   // The second colours show while still choosing: whoever locks a fighter first keeps the first outfit
   const look = pair.map((p, i) => { const o = pair[1 - i]; return { ...p, skin: p.locked ? p.skin : +!!(o?.locked && o.character === p.character) }; });
@@ -88,9 +90,9 @@ function fighters(s) {
 function arenas(s) {
   const pair = seats(s), list = s.game.characters;
   const solo = pair[1].cpu;
-  return pair.map((p, i) => hero(list[p.character], i, p.skin, 'far')).join('') + `<div class="middle"><h1>${solo ? tr(s, 'Choose an arena', 'انتخاب میدان') : title(s)}</h1>
+  return pair.map((p, i) => hero(list[p.character], i, p.skin, 'far')).join('') + `<div class="middle"><h1>${solo && s.game.id === 'duel' ? tr(s, 'Choose an arena', 'انتخاب میدان') : title(s)}</h1>
     ${solo || s.game.arenas.length < 2 ? '' : `<p>${tr(s, 'One vote each. One pick wins at random.', 'هر نفر یک رأی؛ یکی از دو رأی به قید قرعه انتخاب می‌شود.')}</p>`}
-    <div class="arenaList">${s.game.arenas.map((a, i) => `<div data-tap="${i}" class="${pair.some(p => !p.cpu && p.vote === i) ? 'selected' : ''}">${art(a.id)}<strong>${named(s, a)}</strong>
+    <div class="arenaList">${s.game.arenas.map((a, i) => `<div data-tap="${i}" class="${pair.some(p => !p.cpu && p.vote === i) ? 'selected' : ''}">${art(s, a.id)}<strong>${named(s, a)}</strong>
       ${installed(s, a) ? '' : badge(s, a.pack)}
       ${tags(pair.map(p => !p.cpu && p.vote === i ? p : null), p => p.ready)}</div>`).join('')}</div></div>`;
 }
@@ -117,7 +119,7 @@ function backdrop(s) {
   const pair = ['characters', 'arenas', 'loading'].includes(s.screen) ? seats(s) : [];
   const w = s.screen === 'results' && s.players.find(p => p.number === s.results?.winner?.number);
   const [a, b] = w ? [colorOf(s, w), '#1a2130'] : pair[0] && pair[1] ? pair.map(p => colorOf(s, p)) : s.game.characters.slice(0, 2).map(c => c.color);
-  return `<div class="backdrop" style="--a:${a};--b:${b}">${art('temple')}</div>`;
+  return `<div class="backdrop" style="--a:${a};--b:${b}">${art(s, s.game.arenas[0].id)}</div>`;
 }
 
 function content(s) {
@@ -130,10 +132,11 @@ function content(s) {
     case 'hub': return hub(s);
     case 'catalog': return home(s);
     case 'library': case 'installed': case 'recent': {
-      const pack = s.packs[g.id];
+      const pack = packOf(s, g);
       if (s.screen === 'installed' && !pack.installed && !pack.present || s.screen === 'recent' && !s.recent) return heading + `<p>${label(s, 'empty')}</p>`;
       const ids = gameDownloads(s, g), { total, done } = transferSize(s, ids);
-      return `${heading}${cover(s)}
+      const more = s.count > 1 ? `<b class="pages" dir="ltr"><i data-key="left">‹</i>${named(s, g)}<i data-key="right">›</i></b>` : '';
+      return `${heading}${cover(s)}${more}
         ${choices(s, [ids.length ? `${label(s, pack.update ? 'update' : done ? 'resume' : 'download')} · ${mb(total - done)}` : label(s, 'play')])}`;
     }
     case 'downloads': {
@@ -157,10 +160,11 @@ function content(s) {
     }
     case 'guide': {
       // هر صفحه حرکات یک مبارز، در دو ستون (هر گروه کامل در یک ستون)
-      const id = GUIDE[s.cursor], list = FIGHTER_MOVES[id];
+      const football = g.id === 'football' && FOOTBALL[s.cursor], pages = football ? FOOTBALL.length : GUIDE.length;
+      const id = GUIDE[s.cursor], list = football ? football.list : FIGHTER_MOVES[id];
       const col = (part) => `<dl>${part.map(m => m.g ? `<dt class="g">${m[s.lang]}</dt>` : `<dt>${m[s.lang]}</dt><dd dir="ltr">${m.i}</dd>`).join('')}</dl>`;
-      return `<h1>${named(s, g.characters.find(c => c.id === id))}</h1><p>${t('Win two rounds. Arrows flip when facing left. L1 needs a full meter. Strings go on only when they hit.', 'دو راند ببرید. رو به چپ، جهت‌ها برعکس می‌شوند. برای L1 نوار باید پر باشد. رشته‌ها فقط با برخورد ادامه پیدا می‌کنند.')}</p>
-        <div class="moveCols">${splitMoves(list).map(col).join('')}</div><b class="pages" dir="ltr"><i data-key="left">‹</i>${s.cursor + 1} / ${GUIDE.length}<i data-key="right">›</i></b>`;
+      return `<h1>${football ? football[s.lang] : named(s, g.characters.find(c => c.id === id))}</h1><p>${football ? t('Two halves. The stick aims every pass and shot.', 'دو نیمه. جهت دسته، جهت پاس و شوت است.') : t('Win two rounds. Arrows flip when facing left. L1 needs a full meter. Strings go on only when they hit.', 'دو راند ببرید. رو به چپ، جهت‌ها برعکس می‌شوند. برای L1 نوار باید پر باشد. رشته‌ها فقط با برخورد ادامه پیدا می‌کنند.')}</p>
+        <div class="moveCols">${splitMoves(list).map(col).join('')}</div><b class="pages" dir="ltr"><i data-key="left">‹</i>${s.cursor + 1} / ${pages}<i data-key="right">›</i></b>`;
     }
     case 'gamepads': return heading + img('pad', 'smallPad') + `<p>${t('Pair in the host’s Bluetooth settings. Press a button to join.', 'دسته را در تنظیمات بلوتوث میزبان وصل کنید و یک دکمه بزنید.')}</p>
       <p>${t('Bottom: OK · Right: Back · Start: Pause', 'پایین: تأیید · راست: بازگشت · شروع: توقف')}</p>
@@ -206,7 +210,7 @@ function pauseMoves(s, p, right) {
   const col = part => '<dl>' + part.map(m => m.g ? `<dt class="g">${m[s.lang] || m.en}</dt>` :
     `<dt>${m[s.lang] || m.en}</dt><dd dir="ltr">${facing(m.i, right)}</dd>`).join('') + '</dl>';
   return `<div class="side ${right ? 'right' : 'left'}" style="--c:${p.color}"><h3><b>${tag}</b>${esc(named(s, c))}${p.skin ? ' II' : ''}</h3>
-    <div class="cols">${splitMoves(FIGHTER_MOVES[c.id] || []).map(col).join('')}</div></div>`;
+    <div class="cols">${(s.game.id === 'football' ? [FOOTBALL[+right].list] : splitMoves(FIGHTER_MOVES[c.id] || [])).map(col).join('')}</div></div>`;
 }
 
 export function layout(s) {
