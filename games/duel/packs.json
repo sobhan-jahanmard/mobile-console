@@ -1,7 +1,7 @@
 {
   "format": 1,
-  "version": 4,
-  "revision": "57cfde0ac3c5f2c0fc5738fa12350bee8b8b6ea0",
+  "version": 5,
+  "revision": "9c24bbad455416c4ef64060f07af632cdb1b73d5",
   "packs": {
     "duel": {
       "version": 2,
@@ -214,12 +214,12 @@
       ]
     },
     "ember": {
-      "version": 1,
+      "version": 2,
       "files": [
         [
           "models/azar/azar.glb",
-          5399460,
-          "a1e4876b3d82b6ff8b820977089ba1c593b388c7696813bfcf8c92f5c9f6f890"
+          8449084,
+          "f862a4b34da3709e4d155d622c36e5e383181a501f45c9896894b91ac05f913f"
         ],
         [
           "models/azar/azar_anim.bin",
@@ -233,8 +233,8 @@
         ],
         [
           "models/azar/azar_red.jpg",
-          702157,
-          "9e9e839431b2612fd2ed6eaf4ed8132ad5d367c6f2795bc033dbad04b0f3b177"
+          911841,
+          "091e5711b10e7ad2cc6f6de13cf9792f063c1f4e376bf7be90d211377ed65e83"
         ],
         [
           "models/azar/fire.json",
@@ -279,7 +279,7 @@
       ]
     },
     "frost": {
-      "version": 2,
+      "version": 3,
       "files": [
         [
           "models/frost/cold.jpg",
@@ -293,13 +293,13 @@
         ],
         [
           "models/frost/frost.glb",
-          4653364,
-          "6aaaeb6e1683d5be7006a54b8726b2d7df0e93a98f0b0fe5dd1f362817a9d3fb"
+          8450928,
+          "3e8208f7678228ad3cd140cfb7b141ad14439658eda8927763f347f022138f28"
         ],
         [
           "models/frost/frost_anim.bin",
           600474,
-          "126699d8418fa6254c3994721794ebca473bababec6c3af2eded3844dcb339ef"
+          "911f10560fabdb1128e965021ea36a97f5d938895b2a4c37148fb809598c0dc1"
         ],
         [
           "models/frost/frost_anim.json",
@@ -308,8 +308,8 @@
         ],
         [
           "models/frost/frost_light.jpg",
-          610532,
-          "89c4d9a01d9105b90995c34edeb12d822683b1879f832ba316a97410fcb6fbcf"
+          789930,
+          "441eefbf0a4c45f6fa323cc6b99f4505873da2a6b6596d886be7f9a5c84fd0d5"
         ],
         [
           "models/frost/ice.jpg",
@@ -324,17 +324,17 @@
       ]
     },
     "shadow": {
-      "version": 2,
+      "version": 3,
       "files": [
         [
           "models/shadow/shadow.glb",
-          4579860,
-          "718963dd6ee2003d04e662171626544deb8bff5b5e3759a8b5af8311a44aadbd"
+          6938380,
+          "8e45440998a801156acdd456db87bcfc1dbb4970edb0335ec90e2f63ca5408bc"
         ],
         [
           "models/shadow/shadow_anim.bin",
           677382,
-          "caa692785282ee4508f3b54d1ace48dab30d60ed81b173a670fe0ca1e9147ca7"
+          "9bfe0cf180836b101e2385b2923891ea74634b9e1d4c76bea0ec40c3cd818ed9"
         ],
         [
           "models/shadow/shadow_anim.json",
@@ -343,8 +343,8 @@
         ],
         [
           "models/shadow/shadow_grey.jpg",
-          350738,
-          "98137985fd582d7bbca4c6ffaf9335635cecd4dcb570fedb536f7e689e007d94"
+          469450,
+          "13b1c2f21cc22f491eb9550d87df9d4c9106914e85b616868214fb4cdad7b205"
         ]
       ]
     },
