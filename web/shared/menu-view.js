@@ -211,7 +211,7 @@ function pauseMoves(s, p, right) {
   const col = part => '<dl>' + part.map(m => m.g ? `<dt class="g">${m[s.lang] || m.en}</dt>` :
     `<dt>${m[s.lang] || m.en}</dt><dd dir="ltr">${s.lang === 'fa' && m.ifa || facing(m.i, right)}</dd>`).join('') + '</dl>';
   return `<div class="side ${right ? 'right' : 'left'}" style="--c:${p.color}"><h3><b>${tag}</b>${esc(named(s, c))}${p.skin ? ' II' : ''}</h3>
-    <div class="cols">${(s.game.id === 'football' ? [FOOTBALL[+right].list] : splitMoves(FIGHTER_MOVES[c.id] || [])).map(col).join('')}</div></div>`;
+    <div class="cols">${(s.game.id === 'football' ? [FOOTBALL[right ? 2 : 0].list] : splitMoves(FIGHTER_MOVES[c.id] || [])).map(col).join('')}</div></div>`;
 }
 
 export function layout(s) {
