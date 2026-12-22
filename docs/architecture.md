@@ -14,7 +14,7 @@ The host phone runs the server and the simulation in one app. Its WebView opens 
 | `web/host/menu.js` | Host-owned navigation, seat locks, ready checks, pause and rematch transitions |
 | `web/host/host.js` | Player connections, authoritative state, input validation, fixed 60 Hz simulation, adaptive capture and WebRTC senders |
 | `controllers/` | One folder per controller, used by both the host and guests. `index.js` swaps them. See [its guide](../controllers/README.md) |
-| `controllers/menu/` | Menu pad, the same with and without a TV: the menu itself (`web/shared/menu-view.js`) on the phone, chosen by touch, with Back under the left thumb and Enter under the right one, plus the player name editor and fullscreen. An item with `data-tap` sends `tap:<id>`, which `touch()` in `web/host/menu.js` turns into a selection. Keyboard and Bluetooth pads still send directions |
+| `controllers/menu/` | Menu pad, the same with and without a TV: the menu itself (`web/shared/menu-view.js`) on the phone, chosen by touch, with Back right next to Enter, plus the player name editor and fullscreen. An item with `data-tap` sends `tap:<id>`, which `touch()` in `web/host/menu.js` turns into a selection. Keyboard and Bluetooth pads still send directions |
 | `controllers/duel/` | Clash of Elements pad: `pad.js` (multitouch stick and buttons, keyboard), `keys.js` (the four triangles: shape and hit areas), `buttons.js` (labels, places and bit order), `moves.js` (move list shown while paused), `phones.css` (the see-through pad over the game when there is no TV) |
 | `controllers/football/` | Football pad: its own `buttons.js`, `haptics.js`, `moves.js` (controls for the guide and the pause page) and styles on top of the duel pad |
 | `web/shared/labels.js`, `menu-view.js`, `qr.js` | Menu text, the menu screens as HTML and the join QR code, shared by the phones and the TV |
@@ -23,6 +23,7 @@ The host phone runs the server and the simulation in one app. Its WebView opens 
 | `web/shared/net.js`, `rtc.js`, `video.js` | Reconnecting WebSocket transport, WebRTC, and the receiver with its live timing (TV and guests' phones) |
 | `games/index.json`, `games/duel/` | Active game list, manifest, simulation (`sim.js`), grabs and finishers as data (`grabs.js`, `scenes.js`), Babylon renderer (`view.js`), sound and assets. See [its guide](../games/README.md) |
 | `games/football/` | Football, five against five: match and computer players (`sim.js`), ball flight (`ball.js`), renderer (`view.js`, `body.js`, `stadium.js`). No packs: `builtIn` in its manifest |
+| `web/host/ticker.js`, `recover.js` | The match clock (one simulation step for each 60 Hz frame), and the way back to a running match after the phone ended the page |
 | `scripts/dev-host.mjs` | Development HTTP server and relay. The Android and Swift hosts implement the same envelope |
 
 ## State and messages
@@ -36,6 +37,9 @@ guide, gamepads, invite (no TV)               paused     └→ sides or catalog
 
 - The host receives relay joins and sends `state` to TVs and a personalized `ui` to each guest. The local controller calls the same navigation function directly. Player names are untrusted text. Use textContent or escape them.
 - Menu commands use `{t:'nav', key, phase}`. The shared cursor controls the catalog, guide, quality, pause menu and results. Side aim and fighter selection belong to individual players. The first confirmation claims a side. A neutral confirmation takes the first free side.
+- The fighters are a grid of small faces (`web/shared/menu-view.js`, `menu.css`) with room for twenty. A match loads the bodies of its own two fighters only.
+- When the phone ends the page to save memory, both apps open it again with `?recovered`, and `recover.js` puts the players back into their match. A short disconnect while choosing or loading does not leave the screen.
+- `/tv` checks the line itself, goes to the right port and says what is wrong on a browser older than 2019. The iPhone app checks its servers when it comes back from the background and opens them again if needed.
 - The two occupied seats lock characters individually, then confirm readiness separately. Back unlocks or moves to the prior step. A new screen increments `phase`, invalidating delayed commands and asynchronous starts from a prior screen.
 - `roster()` returns left then right. Controller numbers are independent of seats. The host passes each character ID as `ch` to `createSim`. Both players may choose the same fighter; the right side then wears the second outfit (`sk` in the snapshot, set by `sim.js`; the TV menu follows the same rule and shows `image2` from `manifest.json`). The current setup, TV guide and layout assume two seats and the duel controls. Extend those deliberately when adding another game type.
 - Gameplay messages use `{t:'in', x, y, b, phase}`. The button bits from low to high are 1 to 4 (front punch, back punch, front kick, back kick), guard, grab (R1 on the pad, `THROW` in the code) and power (L1); the order is in `controllers/duel/buttons.js`. Pause is a menu command, separate from the combat bitmask.

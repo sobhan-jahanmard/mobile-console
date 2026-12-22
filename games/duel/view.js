@@ -827,7 +827,7 @@ export function createView(canvas, opts = {}) {
       if (kept[id] || !BODIES[id].glb || cast && !cast.includes(id)) continue;
       lib.add(BODIES[id]);
       if (BODIES[id].moves) lib.add(BODIES[id].moves);
-      bodies[id] = createFighters(B, scene, lib, BODIES[id], MAKE_KIND[id](fire, ice, BODIES[id]), { shadow: ARENA ? null : shadow, encase: ice.encase, second });
+      bodies[id] = createFighters(B, scene, lib, BODIES[id], MAKE_KIND[id](fire, ice, BODIES[id]), { shadow: ARENA ? null : shadow, mirror: !!ARENA, encase: ice.encase, second });
       bodies[id].second = second;
     }
   }
@@ -995,7 +995,7 @@ export function createView(canvas, opts = {}) {
   const fighters = [];
   let chars = '';
   const makeOne = (ch, sk) => (bodies[ch] && bodies[ch].loaded() ? bodies[ch].get() : makeFighter(scene, B, ch, shadow, spark, sk));
-  const reflected = (f) => f.outer.getChildMeshes().concat(f.extra || []);
+  const reflected = (f) => f.outer.getChildMeshes().filter((m) => !f.light?.has(m)).concat(f.extra || []);      // the light copies instead of the full bodies
   // سایه‌ی شبگرد: یک نسخه‌ی دیگه از همون مدل، سیاه و نیمه‌شفاف (فقط وقتی شبگرد تو مسابقه‌ست)
   let clone = null;
   function setFighters(list) {

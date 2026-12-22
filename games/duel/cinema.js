@@ -39,7 +39,7 @@ export function edgeLight(B, material) {
       // Strongest on the side turned to the moon behind the fighters and from above; a faint fill lifts the darkest cloth
       return type !== 'fragment' ? null : { CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `
         vec3 edgeW = normalize(mix(normalW, geometricNormalW, .75));
-        float edgeN = clamp(dot(edgeW, viewDirectionW), 0., 1.);
+        float edgeN = min(abs(dot(edgeW, viewDirectionW)), 1.);      // abs: the inside of a cloth is not an edge
         float edgeR = pow(1. - edgeN, 3.6) * .62;
         float edgeS = .30 + .70 * clamp(edgeW.y * .55 + edgeW.z * .75 + .15, 0., 1.);
         finalEmissive += edgeColor.rgb * edgeColor.a * edgeR * edgeS;

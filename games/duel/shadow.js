@@ -25,7 +25,7 @@ const ATK = {
 };
 
 export const shadowKind = (fire) => defineKind('shadow', {
-  body: 'ShadowBody', dye: '#ff4a4a', atk: ATK, own: 'sd_', idle: 'sd_idle', intro: 'sd_intro', win: 'sd_win', throwing: 'sh31_two_of_me', thrown: 'sh32_twinned', twin: 'sh34_twin', before: { throwing: ['sh31_throw_pair', 66], thrown: ['fr32_thrown', 66] }, flips: false, airTime: 47,
+  body: 'ShadowBody', drape: { f: 0.05, b: 0.13 }, edge: 0.35, atk: ATK, own: 'sd_', idle: 'sd_idle', intro: 'sd_intro', win: 'sd_win', throwing: 'sh31_two_of_me', thrown: 'sh32_twinned', twin: 'sh34_twin', before: { throwing: ['sh31_throw_pair', 66], thrown: ['fr32_thrown', 66] }, flips: false, airTime: 47,
   look: (body) => darkLook(body, fire),
 });
 

@@ -30,7 +30,7 @@ const LINKS = 150, LINK_GAP = 0.062;                // زنجیر: تعداد ح
 const EDGE = [0.71, -0.704];                       // لبه‌ی تیغ در فضای weapon_r (x ، z)
 
 export const azarKind = (fire) => defineKind('ember', {
-  body: 'AzarBody', atk: ATK, own: 'em_', idle: 'em_idle', intro: 'em_intro', win: 'em_win', throwing: 'th04_blade_grab', holdFrom: 8, thrown: 'rx20_grabbed', flips: true, airTime: 50,
+  body: 'AzarBody', edge: 0.7, drape: { f: 0.07, b: 0.13 }, atk: ATK, own: 'em_', idle: 'em_idle', intro: 'em_intro', win: 'em_win', throwing: 'th04_blade_grab', holdFrom: 8, thrown: 'rx20_grabbed', flips: true, airTime: 50,
   look: (body) => fireLook(body, fire),
 });
 

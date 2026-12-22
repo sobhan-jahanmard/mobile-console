@@ -9,6 +9,8 @@ import { GRABS } from './grabs.js';
 import { asset } from './packs.js';
 import { SCENES, clipAt, within } from './scenes.js';
 import { EDGE, edgeLight } from './cinema.js';
+import { createDrape } from './drape.js';
+import { coarseCopy } from './coarse.js';
 
 const PI = Math.PI;
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -116,7 +118,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
     const tone = EDGE[Object.keys(KINDS).find((k) => KINDS[k] === kind)] || EDGE.ember;
     for (const [a, b] of dyed) for (const [m, i] of [[a, 0], [b, 1]]) {
       m.maxSimultaneousLights = 7;
-      try { const e = edgeLight(B, m); e.edge(tone[i], 1); edges.set(m, e); } catch (err) { console.warn('edge light', err); }
+      try { const e = edgeLight(B, m); e.edge(tone[i], kind.edge ?? 1); edges.set(m, e); } catch (err) { console.warn('edge light', err); }
     }
   }
 
@@ -143,7 +145,9 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
       m.isPickable = false; m.alwaysSelectAsActiveMesh = true; m.doNotSyncBoundingInfo = true; m.overlayAlpha = 0.14;
       if (opts.shadow) opts.shadow.addShadowCaster(m);
     }
-    const outfits = meshes.map((m) => ({ m, a: m.material, b: dyed.get(m.material) || m.material }));
+    const light = opts.mirror ? meshes.map((m) => [m, coarseCopy(B, m)]).filter((p) => p[1]) : [];      // what the wet floor shows
+    const both = [...meshes, ...light.map((p) => p[1])];
+    const outfits = both.map((m) => ({ m, a: m.material, b: dyed.get(m.material) || m.material }));
     const nr = lib.r.map((n) => N[n]), nt = lib.t.map((n) => N[n]), ns = lib.s.map((n) => N[n]);
     for (const n of nr) if (!n.rotationQuaternion) n.rotationQuaternion = B.Quaternion.Identity();
     const jHip = lib.r.indexOf('pelvis') * 4, iHip = lib.t.indexOf('pelvis') * 3, iRoot = lib.t.indexOf('root') * 3, iHipUp = lib.t.indexOf('pelvis') * 3 + 2;
@@ -153,6 +157,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
     const TIPS = [['hand_l', 0.09], ['hand_r', 0.09], ['ball_l', 0.07], ['ball_r', 0.07], ['lowerleg_l', 0.05], ['lowerleg_r', 0.05], ...(kind.tips || [])].filter(([n]) => N[n]);
     const limbs = withParents(N, TIPS.map((t) => t[0]));
     const look = kind.look({ B, scene, N, outer, lib });       // بعد از limbs: بلورهای یخ نباید جزو گره‌های بدن بیان
+    const drape = kind.drape ? createDrape(B, N, kind.drape) : null;      // the cloths that hang from the belt
     const shell = opts.encase ? opts.encase(outer, meshes) : null;
 
     const size = { r: nr.length * 4, t: nt.length * 3, s: ns.length * 3 };
@@ -330,7 +335,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
     const off = (i) => { for (let j = 0; j < 3; j++) tgt.s[i + j] = 0.001; };
 
     const self = {
-      outer, meshes, N, extra: look.meshes || [],
+      outer, meshes, N, extra: look.meshes || [], light: new Map(light),
       clip: () => (clip ? `${clip.id}@${clip.f.toFixed(1)}` : ''),
       update(s, now, dtFrames, opp, cin, index, pr) {
         const iced = !!cin && cin.a !== index && within(SCENES[cin.k]?.ice, cin.t);
@@ -447,10 +452,11 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
         const tint = frozen ? 'ice' : s.ghost ? 'ghost' : s.ex ? 'ex' : '';
         if (tint !== tinted) {
           tinted = tint;
-          for (const m of meshes) { m.renderOverlay = !!tint; if (tint) m.overlayColor = OVERLAY[tint]; m.overlayAlpha = tint === 'ghost' ? 0.9 : 0.14; }
-          for (const m of [...meshes, ...self.extra]) m.visibility = tint === 'ghost' ? 0.55 : 1;
+          for (const m of both) { m.renderOverlay = !!tint; if (tint) m.overlayColor = OVERLAY[tint]; m.overlayAlpha = tint === 'ghost' ? 0.9 : 0.14; }
+          for (const m of [...both, ...self.extra]) m.visibility = tint === 'ghost' ? 0.55 : 1;
         }
         if (shell) shell.set(frozen && !hidden, iced ? (cin.t - SCENES[cin.k].ice[0]) / 60 : s.t / 60, iced ? 9 : (s.fr || 0) / 60);
+        drape?.update(dtFrames / 60, frozen);
         look.update({ s, opp, dist, hidden, frozen, dtFrames, now, clip, index, pr });
       },
       // برگشت به انبار برای مسابقه‌ی بعد (ساختن دوباره کنده)
@@ -459,10 +465,11 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
         key = ''; blendLen = 0; tinted = ''; shift = 0; pitch = 0; sway = swayV = twist = wasHit = flashed = 0;
         outer.rotation.y = 0;
         turn.rotation.z = 0; turn.position.set(0, 0, 0);
-        for (const m of meshes) { m.renderOverlay = false; m.overlayAlpha = 0.14; }
-        for (const m of [...meshes, ...self.extra]) m.visibility = 1;
+        for (const m of both) { m.renderOverlay = false; m.overlayAlpha = 0.14; }
+        for (const m of [...both, ...self.extra]) m.visibility = 1;
         if (shell) shell.set(false);
         look.release();
+        drape?.reset();
         free.push(self);
       },
     };

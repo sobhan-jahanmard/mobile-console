@@ -10,8 +10,14 @@ Written 2026-12-22. The prompt that starts the work is in [ember-quality-prompt.
 - Ember Dancer is in the game: about 96,000 triangles with the rings, two 2K texture sets, two outfits, moving cloth and braid, his own strings, seven specials, grab (Round about) and finisher (Last dance). Look: `games/duel/dancer.js` and `ribbon.js`. Rules: `CHARS.dancer` in `sim.js`.
 - Frame time on this PC (High, median): 5.8 to 6.6 ms, the same as Kratos.
 - Against bots he wins 24% against Ember, 76% against Frost and 64% against Shadow. Ember was already the strongest of the old three.
-- Still open: he uses the shared clips (no clips of his own yet), has no face shapes, and there are no separate detail levels of the model. Known faults of the approved grabs: Frost's bodies merge in the silhouette at frames 80 to 88 and his hand is up to 10 cm from the ankle near frame 92; Shadow's fist goes 11 to 13 cm into the belly near frame 60.
-- Whether Ember, Frost and Shadow get the same treatment is decided after the owner has seen Ember Dancer.
+- The owner tested the build on an iPhone 17 Pro Max and asked for the same treatment for the others, with completely new moves.
+
+**Status 2026-12-22, night:**
+
+- **Moves:** every blow, step, guard, special, entrance and victory of Ember, Frost, Shadow and Ember Dancer is new and his own (222 clips). Timing, damage and balance did not change.
+- **Bodies:** Ember, Frost and Shadow each have their own new body and outfits, about 60,000 triangles each with two 2K texture sets, and cloth from the belt that swings (`drape.js`). How they are made: [art.md](art.md#bodies-and-moves-since-2026-12-22).
+- **Grabs:** Frost leans to the side now, so both bodies can be told apart, and Shadow's fist stops at the belly.
+- Still open: hit reactions, falls, grabs and finishers use the older shared clips. No fighter has face shapes, and there is one detail level per model. The frame rate on a phone has not been measured since these bodies went in.
 
 **Goal:** bring one fighter, Ember (آتشبان), as close as we can to the quality of Mortal Kombat 11, Mortal Kombat 1 and God of War, and turn that work into a workflow every other fighter goes through.
 
@@ -118,7 +124,7 @@ Before, both shared one 66-frame rule with a single hit, and even the same victi
 
 ## Then the others
 
-- **Frost, then Shadow:** they get their own bodies and outfits instead of sharing Ember's. The rig, review shots, shader set, light and basic movement are reused, so most of the new work is stages 1 to 3 and the special moves.
+- **Frost, then Shadow:** done on 2026-12-22, they have their own bodies and outfits instead of sharing Ember's. The rig, review shots, shader set, light and basic movement are reused, so most of the new work is stages 1 to 3 and the special moves.
 - **Fourth fighter:** Kratos stays as he is, from your own files. For a store release I recommend an original fourth fighter with his own name and look, made with this workflow.
   - Status 2026-12-22: that original fighter exists, Kaveh the blacksmith (`kaveh`), made with this workflow. 92,607 triangles against 179,193 for Kratos, 4.4 ms a frame against 5.5 on this PC (two of the same fighter, High). Kratos is still in the game; whether Kaveh takes his place is the owner's choice.
 - **Arena:** after two fighters pass, so the light is judged against the new materials.

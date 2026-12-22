@@ -5,11 +5,13 @@ import { writeVertices } from './buffers.js';
 
 const NX = 8, NY = 12, UP = 3;                     // خانه‌های شبکه‌ی محاسبه؛ هر خانه موقع کشیدن UP تکه می‌شه
 const LENGTH = 1.12, HEM = 1.02;                   // بلندی و پهنای پایین (متر)
-// جای دوخت پشت شونه‌ها در فضای استخوان spine_03 (art/shadow/cape_anchor.py)
-const SEAM = [[-0.17, 0.178, -0.102], [-0.127, 0.189, -0.104], [-0.085, 0.198, -0.107], [-0.042, 0.204, -0.124], [0, 0.206, -0.132], [0.043, 0.204, -0.122], [0.085, 0.197, -0.105], [0.128, 0.189, -0.105], [0.17, 0.178, -0.105]];
+// جای دوخت پشت شونه‌ها در فضای استخوان spine_03 (art/heroes/capeseam.py)
+const SEAM = [[-0.17, 0.184, -0.140], [-0.127, 0.196, -0.158], [-0.085, 0.206, -0.166], [-0.042, 0.212, -0.166], [0, 0.214, -0.164], [0.043, 0.212, -0.166], [0.085, 0.206, -0.166], [0.128, 0.196, -0.158], [0.17, 0.184, -0.140]];
 // بدن برای برخورد: [از گره، تا گره، شعاع]
 export const BODY = [['pelvis', 'spine_02', 0.135], ['spine_02', 'spine_03', 0.115], ['thigh_l', 'calf_l', 0.105], ['thigh_r', 'calf_r', 0.105], ['calf_l', 'foot_l', 0.085], ['calf_r', 'foot_r', 0.085], ['upperarm_l', 'lowerarm_l', 0.09], ['upperarm_r', 'lowerarm_r', 0.09]];
-export const CAPE_NODES = [...new Set(BODY.flatMap((b) => b.slice(0, 2)))];
+// The cape lies over the leather back plate, the belt and the rear cloth of Shadow's armour
+const ARMOUR = [['pelvis', 'spine_02', 0.176], ['spine_02', 'spine_03', 0.175], ['spine_03', 'neck_01', 0.172], ...BODY.slice(2)];
+export const CAPE_NODES = [...new Set(ARMOUR.flatMap((b) => b.slice(0, 2)))];
 
 const COLS = NX + 1, ROWS = NY + 1, N = COLS * ROWS, RC = NX * UP + 1, RR = NY * UP + 1;
 const id = (i, j) => j * COLS + i;
@@ -72,7 +74,7 @@ export function createCape(B, scene, nodes) {
   }
   mesh.setVerticesData('position', V, true); mesh.setVerticesData('normal', M, true); mesh.setVerticesData('uv', uv); mesh.setIndices(idx);
   mesh.material = skins[0]; mesh.isPickable = false; mesh.alwaysSelectAsActiveMesh = true; mesh.doNotSyncBoundingInfo = true; mesh.setEnabled(false);
-  const ice = new B.Color3(0.15, 0.35, 0.55), p = new B.Vector3(), q = new B.Vector3(), seam = new Float32Array(COLS * 3), caps = BODY.map(([a, b, r]) => ({ a: nodes[a], b: nodes[b], r, v: new Float32Array(6) }));
+  const ice = new B.Color3(0.15, 0.35, 0.55), p = new B.Vector3(), q = new B.Vector3(), seam = new Float32Array(COLS * 3), caps = ARMOUR.map(([a, b, r]) => ({ a: nodes[a], b: nodes[b], r, v: new Float32Array(6) }));
   let ready = false, face = 0, time = Math.random() * 20, left = 0, stray = 0;
 
   // تازه از انبار یا بعد از یه پرش بزرگ: آویزون از شونه‌ها، کمی به عقب

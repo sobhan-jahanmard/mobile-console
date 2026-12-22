@@ -195,6 +195,9 @@ async function boot({ gfx }) {
       near('chest', at('spine_03'), PI / 3, 1.3, 0.1);
       near('feet', at('ball_l', [-0.25, 0.08, 0]), PI / 5, 1.5, 0.35);
       near('hips', at('pelvis'), PI / 4, 1.3, 0.05);
+      near('back of the head', at('head', [0, 0.05, 0]), -PI / 2.4, 1.1);
+      near('knees', at('calf_l', [-0.15, 0.05, 0]), PI / 3, 1.5, 0.1);
+      near('calves', at('calf_r', [0.1, -0.05, 0]), -PI / 2.6, 1.5, 0.1);
       out.close = close.url();
       // The closest camera of his own finisher
       const S = scenes$.SCENES[ch], shots = sheet(3, 853, 480), [p0, p1] = solo('atk', 0).p;

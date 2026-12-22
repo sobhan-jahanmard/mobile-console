@@ -19,6 +19,22 @@ Everything is built headless in Blender 5.2 (no GUI). The outputs are committed 
 - Clip changes blend by inertia (`startBlend()` in `rig.js`): the new clip plays at once at full speed, and the distance to the old pose fades out on top of it.
 - `view.js` levels: 1 Low (FXAA, no bloom, no floor mirror), 2 Medium (bloom, blurred mirror, mist), 3 High = cinematic (MSAA, full mirror, colour grade, film grain, sharpen, and a lens kick of colour split and push-in on heavy hits and the finisher). A fixed level never changes during a match; Auto can drop to 0 (no post-processing).
 
+## Bodies and moves since 2026-12-22
+
+- **Ember, Frost and Shadow each have their own body** (before, all three were Azar's). They are made in `art/heroes/` (not committed, only on the main PC) with `sh art/heroes/make.sh ember|frost|shadow [from step 1-4]`, about 4 minutes each:
+  1. `ember.py`, `frost.py`, `shadow.py` are the designs: every piece of armour and cloth is a distance field over the body (`wear.py`). `g1.py` fits it to the shared 98-bone skeleton.
+  2. `g2.py` makes the light mesh (about 60,000 triangles, budget per piece in `cfg.py`), removes what nobody can see, keeps the layers a few millimetres apart and lays out the texture.
+  3. `g3.py` bakes two 2K pictures: skin with the head, and gear.
+  4. `g4.py` writes `games/duel/assets/models/<azar|frost|shadow>/*.glb` and the second outfit's `.jpg`. The old models are in `art/heroes/old/`.
+- `sh look.sh <name> hero,face,back` draws quick studio pictures; `sh menu.sh <name>` the menu pictures (`hero.py`, `pack_hero.py`).
+- **Cloth from the belt** has no clips. `games/duel/drape.js` swings the bone chains `skirt_f` and `skirt_b` and keeps them off the legs; `drape: { f, b }` in the fighter's kind says how far they lie from the bone. The sides follow the thighs.
+- **Moves:** every blow, step, guard, entrance and victory of Ember, Frost, Shadow and the Ember Dancer is his own clip in `games/duel/assets/moves/<fighter>.bin` + `.json`, written by `sh art/moves11/bake.sh` from the key poses in `art/moves11/<fighter>.py`. `games/duel/moves.js` loads them, `kind.own` is the prefix of the names. A clip is as long as the move in `sim.js` and hits on the same frame, so rules and balance do not depend on it. Hit reactions, falls, grabs and finishers still use the shared clips.
+- Frost's ice axe and Shadow's sickle are drawn by `games/duel/props.js`; they appear for the blow and break up afterwards.
+- **The wet floor** shows a light copy of each fighter with a fifth of the triangles (`games/duel/coarse.js`, made while the model loads). The camera never sees it. What changes on a body (material, visibility, overlay) must also change on its copy: use `both` in `rig.js`.
+- After new models: commit them, run `node scripts/game-packs.mjs`, commit `games/duel/packs.json`.
+
+The sections below describe the older pipeline. The shared clips, the effects and the grabs still come from it.
+
 ## Azar (fire fighter)
 
 - **Azar** (the fire fighter `ember`, since 0.9.0): model, 98-bone skeleton, 99 moves and simulated fire made in `art/azar/` (not committed, only on the main PC). Steps: `build8.py` on `azar4_hoodie.blend` (model) → `build_anims8.py` (moves from `moves8.py`; the scene must run at 60 fps) → `build_phone8.py` + `pack_glb.py` (`phone/azar.glb` and both cloth textures) → `fire8.sh` (about 25 min, writes `fire/v8/`) + `fire_book8.py` (fire flipbooks); then `<blender>/5.2/python/bin/python art/azar/pack_game.py` writes `games/duel/assets/models/azar/`:
@@ -37,7 +53,7 @@ Everything is built headless in Blender 5.2 (no GUI). The outputs are committed 
 ## Ice fighter
 
 - The ice fighter `frost` is Azar's body and skeleton without sword and chain, made in `art/frost/` (not committed, only on the main PC). It reads `art/azar/azar8.blend` and never changes it. Steps: `build_frost.py` (model, both outfits) → `build_moves.py -- pack` (17 clips from `moves_frost.py`, one clip frame = one `sim.js` frame) → `ice_tex.py` (`ice.jpg`: cracks, clouds and height in R, G, B; `mist.jpg`) → `vapour.py` (a looping gas simulation: `cold.jpg` with cover in R and light in G, `cold.json`) → `pack_frost.py` with Blender's python, which writes `games/duel/assets/models/frost/`. `sheet_frost.py` draws a pose sheet, `concept3.py` the approved picture.
-- Look (`frost_look.py`): each outfit is one blue with black. Outfit 1 is deep blue, outfit 2 light blue; armour, boots, gloves, trousers and prints are black in both, and only the hoodie changes.
+- Look (`art/heroes/frost.py`): a steel face under a ribbed helmet with horns of ice, grey fur, pale steel scales and a deep blue coat. The second outfit turns the blue cloth silver.
 - He has no ice on his hands. Cold vapour rises from the left palm like the fire fighter's flame and falls from the right fist; it is the `cold` flipbook in `games/duel/fire.js`, placed by `frost.js`. It grows at the start of a round, on victory, on punches and while the ice shot gathers.
 - He has clips only for his own moves (`fr..`). Walking, guarding, reactions and falls come from Azar's clips: `clipLibrary` in `rig.js` joins both files.
 - `games/duel/ice.js` draws all ice with one shader: the arena's env probe refracted through and reflected on flat facets, cracks read at three depths, and no tone mapping on the lowest quality level (`lin`). It covers the projectile, the shell and crystals of a frozen opponent (`encase`), splinters and ground spikes (one draw call), ice on the floor, mist and snow dust.
@@ -48,8 +64,8 @@ Everything is built headless in Blender 5.2 (no GUI). The outputs are committed 
 ## Shadow fighter
 
 - The shadow ninja `shadow` is Azar's body and skeleton without sword, chain and hair, made in `art/shadow/` (not committed). Steps: `build_shadow.py` (model, both outfits) → `build_moves.py -- pack` (15 clips from `moves_shadow.py`) → `pack_shadow.py` with Blender's python, which writes `games/duel/assets/models/shadow/`. `sheet_shadow.py` draws a pose sheet, `concept1.py` the approved picture, `portrait_shadow.py` the menu pictures.
-- Look (`shadow_look.py`): two blacks, matt cloth and graphite. The second outfit swaps them. Only the eyes, the clasp and the belt stone glow.
-- The cape has no bones and no clips. `games/duel/cape.js` simulates a 9 × 13 cloth at 60 steps a second, sewn to `spine_03` (`SEAM`, measured by `cape_anchor.py`), kept out of the body by eight capsules and drawn as a smooth 25 × 37 surface. A teleport or a long jump hangs it up again; a frozen fighter freezes it.
+- Look (`art/heroes/shadow.py`): a cowl, a blank black mask with a waning moon, raven feathers, wound limbs and silver claws. Violet is the accent, red in the second outfit. Only the eyes and the moon glow.
+- The cape has no bones and no clips. `games/duel/cape.js` simulates a 9 × 13 cloth at 60 steps a second, sewn to `spine_03` (`SEAM`, measured by `cape_anchor.py`), kept out of the body by capsules (`ARMOUR`) and drawn as a smooth 25 × 37 surface. A teleport or a long jump hangs it up again; a frozen fighter freezes it.
 - His smoke has no pictures of its own: the books `shade`, `shadeBall` and `shadeBurst` in `fire.js` draw the vapour and fire flipbooks with a dark shader. Keep it black; violet is only a thin edge.
 - His grab is `sh31_two_of_me`, with `sh32_twinned` for the opponent and `sh34_twin` for his second body (see [Grabs](#grabs)).
 
