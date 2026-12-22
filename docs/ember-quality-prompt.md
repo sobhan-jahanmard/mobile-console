@@ -1,6 +1,6 @@
 # Prompt for the new session
 
-Paste everything below the line into a new Claude Code session opened in `C:\Projects\consolak`.
+Everything below the line is the job for a new Claude Code session in `C:\Projects\consolak`.
 
 ---
 
@@ -28,7 +28,7 @@ You are raising the quality of the fighters in **Kombat** (`games/duel`, Babylon
 |---|---|---|
 | Sculpt, cloth, retopology, bake, rig, animation, offline render | Blender 5.2 | Installed; a Blender connection may be available |
 | Head, skin, hands, face shapes | MetaHuman in Unreal 5.8 | Installed at `D:\Epic Games\UE_5.8` |
-| Body motion from a phone video | MetaHuman Animator Markerless Motion Capture, free on Fab, experimental, Windows only | **Not installed.** I add it with my own Epic account |
+| Body motion from a phone video | MetaHuman Animator Markerless Motion Capture, free on Fab, experimental, Windows only | I installed it from Fab for Unreal 5.8 on 2026-12-22. Check that it is there and enable it in the project |
 | Extra martial-arts motion | ACCAD Open Motion Project, CC BY 3.0, needs a credit | Free download |
 | Tiling cloth, leather and metal textures | Made in Blender, or CC0 libraries | Check the licence of each file |
 
@@ -39,16 +39,16 @@ What is known about the PC:
 - Make a new Unreal project for this job at `C:\Projects\KombatAssets`, outside the game repository.
 - If MetaHuman or the capture plugin does not work here, say so, use Blender and hand animation instead, and go on.
 
-### Licence rules (strict)
+### Licences
 
-The game does not run in Unreal, and its GitHub repository is **public**: every file we push can be downloaded on its own.
+On 2026-12-22 I checked the licences of **MetaHuman** and the **markerless capture plugin** and told the previous session they are fine for this job. Don't ask me about those two again: use both, and run the capture and the clean-up yourself where you can.
 
-1. Before an outside asset enters the game, write one line in `docs/asset-licences.md`: name, link, licence, date, whether use outside Unreal is allowed, and what credit is needed.
-2. **Never use anything marked UE-Only**, and treat it as UE-Only while its licence is unclear. This includes the Unreal template animations, Paragon and the Game Animation Sample until I confirm their terms.
-3. Fab's own summary says Standard License assets may be used outside Unreal, but may not be passed on as standalone files. Never commit an original Fab or Epic file. Before committing even a converted one, **ASK ME**, because of the public repository.
-4. News sites report that MetaHumans may be used in other engines since Unreal 5.6. Epic's own licence page could not be opened by the previous session. **ASK ME** to open it while signed in and confirm before a MetaHuman-based head is committed.
-5. The Fab pages of the capture plugin and the Game Animation Sample say "Allows usage with AI: No". What that covers is unclear. **ASK ME** to check the terms before you process either one with AI tools or operate the plugin for me. Until then I run the capture myself, or you use ACCAD data and hand animation.
-6. Signing in, accepting terms, adding items on Fab and installing plugins are my steps. Tell me exactly what to click.
+That approval covers these two only. For everything else:
+
+1. Write one line in `docs/asset-licences.md` before an outside asset enters the game: name, link, licence, date, whether use outside Unreal is allowed, what credit is needed. List MetaHuman and the plugin there as "approved by the owner, 2026-12-22".
+2. **Never use anything marked UE-Only.** The game does not run in Unreal. Leave out the Unreal template animations, Paragon and the Game Animation Sample: their terms are not confirmed.
+3. The GitHub repository is **public**, so every file we push can be downloaded on its own. Never commit original Unreal, MetaHuman or Fab files (`.uasset`, source meshes, source textures). Only our own finished, converted game model goes in. For any other Fab asset, **ASK ME** before committing even a converted copy.
+4. Signing in, accepting terms and adding items on Fab are my steps. Tell me exactly what to click.
 
 ## 4. How the game works today
 
@@ -67,7 +67,9 @@ Do the phases in order. While you wait for my answer at a gate, continue with an
 
 1. Write a script that takes the same review pictures every time: 8 angles, face, hands, weapon, feet, a finisher close-up, and a slow-motion strip of any clip. Save the pictures outside the repository.
 2. Save today's Ember, and today's grabs of Frost and Shadow, as the "before" set.
-3. Test the tools of section 3 and report what works on this PC.
+3. Test the tools of section 3 and report what works on this PC:
+   - MetaHuman: one head from Unreal into Blender.
+   - Capture plugin: enable it in the new project and check that it loads. A real test needs a short video, so tell me how to film 10 seconds of idle, walk, one jab and one kick with a phone, and where to put the file. Don't wait for it; go on with phase 1.
 4. Prepare Ember-sized test meshes of 80k, 120k and 160k triangles with 2K and 4K textures. **ASK ME** which phone to use first, iPhone or Android, then measure frame time and heat there. Write the budget into the plan.
 
 ### Phase 1: new grabs for Frost and Shadow
@@ -117,7 +119,7 @@ Make three original directions and show them as pictures: front, side, back, fac
 
 ### Phase 5: movement and fighting
 
-1. Prove the route with four clips all the way into the game: idle, walk, jab, one kick. If I film myself, tell me how: camera place, light, clothes, frame rate, and each move to perform.
+1. Prove the route with four clips all the way into the game: idle, walk, jab, one kick. Use my test video from phase 0 if it is good enough. Otherwise tell me what to film again: camera place, light, clothes, frame rate, and each move. The plugin was only shown with one person, so film the two sides of a paired move separately and join them by hand.
 2. Then the rest: movement first, strikes second, reactions third. A quick jab stays quick: richness comes from hips, shoulders, follow-through and recovery, not from extra frames.
 3. Hit frames and control speed in `sim.js` stay as they are. Fit the clip to the rule, not the rule to the clip.
 4. Remake Ember's own grab to the standard of phase 1.

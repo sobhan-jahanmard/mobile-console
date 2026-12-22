@@ -34,7 +34,7 @@ Decided on 2026-12-22: **free tools only**. Unreal Engine 5.8 is already install
 |---|---|---|
 | Sculpt, cloth, bake, rig, polish, offline render | Blender 5.2 (installed) | The centre of the pipeline |
 | Head, skin, hands, face shapes | MetaHuman, inside Unreal 5.8 (installed) | Reported as free under $1M a year and allowed in any engine since 5.6. This PC's RX 580 is below Epic's recommended card, so it is tested first |
-| Body motion from one phone video | MetaHuman Animator Markerless Motion Capture | Free on Fab, Windows only, experimental. Not installed yet. We found it shown with one person only, so grabs are filmed in two parts and joined by hand |
+| Body motion from one phone video | MetaHuman Animator Markerless Motion Capture | Free on Fab, Windows only, experimental. Installed from Fab on 2026-12-22. We found it shown with one person only, so grabs are filmed in two parts and joined by hand |
 | Extra martial-arts motion | ACCAD Open Motion Project | CC BY 3.0: free, with a credit |
 | Tiling textures | Made in Blender, or CC0 libraries | Checked file by file |
 
@@ -42,13 +42,13 @@ Decided on 2026-12-22: **free tools only**. Unreal Engine 5.8 is already install
 
 | Asset | Answer |
 |---|---|
-| MetaHuman | Yes, as reported by CG Channel. Epic's own licence page still has to be read by someone signed in |
+| MetaHuman and the capture plugin | Yes. The owner checked their licences on 2026-12-22 and approved both for this job |
 | Fab assets with the Standard License | Yes outside Unreal, says Fab's own summary, but not passed on as standalone files |
 | Anything marked UE-Only | No. Our game does not run in Unreal |
 | Unreal template animations, Paragon, Game Animation Sample | Not until their terms are confirmed. The Fab page of the Animation Sample names no licence |
 
 - **Our GitHub repository is public**, and the phones download the fighters from it. A converted Fab asset there could count as passing it on. Either we keep such assets out, or the packs move to another host.
-- The Fab pages of the capture plugin and the Animation Sample say "Allows usage with AI: No". What that covers must be checked before Claude works with them.
+- The Fab page of the Animation Sample also says "Allows usage with AI: No", so Claude leaves it out.
 
 ### What free means for quality
 
@@ -121,7 +121,7 @@ Today both share one 66-frame rule with a single hit, and even the same victim a
 
 ## Sources
 
-- MetaHuman in any engine: [CG Channel](https://www.cgchannel.com/2025/06/you-can-now-sell-metahumans-or-use-them-in-unity-or-godot/), [Epic, State of Unreal 2025](https://www.unrealengine.com/news/all-the-big-news-and-announcements-from-the-state-of-unreal-2025). Epic's licence page itself could not be opened; read it before release.
+- MetaHuman in any engine: [CG Channel](https://www.cgchannel.com/2025/06/you-can-now-sell-metahumans-or-use-them-in-unity-or-godot/), [Epic, State of Unreal 2025](https://www.unrealengine.com/news/all-the-big-news-and-announcements-from-the-state-of-unreal-2025). Claude could not open Epic's licence page itself; the owner checked it.
 - Fab licence summary: [Fab](https://www.fab.com/eula). Only the summary was read, not the full legal text.
 - Motion capture plugin: [Fab](https://www.fab.com/listings/4095b8e0-3eff-44f1-acb4-cb40b99228b9), [CG Channel](https://www.cgchannel.com/2026/06/get-the-free-metahuman-animator-markerless-mocap-plugin/), [how it is used](https://anim.works/unreal-engine-5-8-markerless-motion-capture/) (sponsored by Epic)
 - MetaHuman hardware: [Epic](https://dev.epicgames.com/documentation/metahuman/metahuman-hardware-requirements-in-unreal-engine)
