@@ -85,7 +85,7 @@ let pressedAt = null;   // زمان آخرین تغییر ورودی (ساعت �
 const pad = createController({
   navigate: key => net.send({ t: 'nav', key, phase }),
   input(value) {
-    const buttonsChanged = value.b !== latest.b;
+    const buttonsChanged = value.b !== latest.b || value.g !== latest.g;
     latest = value;
     pressedAt = performance.now();
     // Only stick motion can be coalesced. Both edges of even a sub-frame tap must reach the host.
@@ -128,6 +128,7 @@ const net = connect({
       case 'sync': clock.onSync(m); break;
       case 'buzz': pad.feel(m); break;
       case 'finisher': if (m.phase === phase) pad.finisher(m.on); break;
+      case 'pad': if (m.phase === phase) pad.hint(m.v); break;
       case 'vf': video.onFrame(m); break;
       case 'rtc-offer': case 'rtc-ice': case 'rtc-stop': video.onRtc(m); break;
     }

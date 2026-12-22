@@ -6,8 +6,8 @@ import { createSetup } from './setup.js';
 import { GRAPHICS, packOf, viewKey, viewOptions, tr } from '../shared/labels.js';
 import { checkForUpdates, needsUpdateCheck, inventory, download, discard } from '/games/duel/packs.js';
 import { createMenuAudio } from '../shared/menu-audio.js';
-import { createGamepads, gameButtons, rumble, watchGamepads } from './gamepads.js';
-import { queueInput, nextInputs } from './inputs.js';
+import { createGamepads, createGestureInputs, gameButtons, rumble, watchGamepads } from './gamepads.js';
+import { cleanInput, queueInput, nextInputs } from './inputs.js';
 import { createSender, drawFrameCode, RESOLUTIONS } from '/shared/rtc.js';
 import { createLobby, createDataPeer, onlineUrls } from '/shared/online.js';
 import { createGuestStage } from './online-stage.js';
@@ -580,11 +580,29 @@ const gamepads = createGamepads({
   navigate: (p, key) => command(p, key),
   input(p, value) {
     if (p.side === null || !padGame) return;
+    if (padGame.createGamepadInput) { padGestures.read(p, value, padGame.createGamepadInput, performance.now()); return; }
     const b = gameButtons(padGame.BUTTONS, value.b);
     receiveInput(p, { x: value.x, y: value.y, b }, performance.now());
   },
   playing: () => S.screen === 'game',
 });
+
+// Gestures of a gamepad (hold, double tap, skill stick) for a game that has them
+const padGestures = createGestureInputs((p, value) => { if (p.side !== null && S.screen === 'game') receiveInput(p, value, performance.now()); });
+setInterval(() => { if (S.screen === 'game') padGestures.tick(performance.now()); }, 8);
+// What a player's pad should know about the match (sim.pad): football's words and modes. Only sent when it changed
+function tellPads() {
+  if (!sim?.pad) return;
+  for (const p of S.players) {
+    if (p.side === null) continue;
+    const v = sim.pad(p.key), text = JSON.stringify(v);
+    if (!v || p.hint === text) continue;
+    p.hint = text;
+    if (p.local) controller.hint(v);
+    else if (p.pad) padGestures.hint(p, v, padGame.createGamepadInput);
+    else if (p.connId) to(p.connId, { t: 'pad', phase: S.phase, v });
+  }
+}
 
 // A blocked browser must never leave the match silent or lock every controller.
 const phoneOutput = () => handheld() || [...S.tvs].every(id => wired.has(id) ? !cableSound() : !hasStreamTv() || mutedTvs.has(id));
@@ -646,10 +664,10 @@ function onFrom(connId, msg) {
   if (!p || p.local || (!p.online && S.mode?.[1] === 2)) return;
   if (!p.online && handheld() && onVideo(connId, msg)) return;
   if (msg.t === 'in' && msg.phase === S.phase && S.screen === 'game' && p.side !== null) {
-    const b = (+msg.b || 0) & 0xff;
+    const value = cleanInput(msg);
     // ts = زمان ارسال، at = زمان فشار دادن دکمه؛ هر دو به ساعت میزبان (اگه دسته هنوز هم‌گام نشده، نیستن)
     if (typeof msg.ts === 'number') noteUplink(p, performance.now() - msg.ts);
-    receiveInput(p, { x: +msg.x || 0, y: +msg.y || 0, b }, typeof msg.at === 'number' ? msg.at : null);
+    receiveInput(p, value, typeof msg.at === 'number' ? msg.at : null);
   } else if (msg.t === 'nav' && msg.phase === S.phase) {
     command(p, msg.key);
   } else if (msg.t === 'pong') {
@@ -700,6 +718,8 @@ function refresh() {
     for (const p of S.players) p.charged = false;
     for (const k of Object.keys(inputs)) delete inputs[k];
     pressQueue.length = wiredPresses.length = 0;
+    padGestures.clear();
+    for (const p of S.players) p.hint = '';
     prune();
     gamepads.screenChanged();
   }
@@ -709,7 +729,7 @@ function refresh() {
   for (const p of S.players) {
     if (p.online) {
       const { screen, phase, cursor, players, arena, notice, packs, transfer, results, flip } = ui;
-      to(ONLINE, { t: 'ui', gameId: S.game?.id, screen, phase, cursor, arena, notice, packs, transfer, results, flip,
+      to(ONLINE, { t: 'ui', gameId: S.game?.id, rules: rulesOf(S.game), screen, phase, cursor, arena, notice, packs, transfer, results, flip,
         players: players.filter(x => x.local || x.number === p.number), number: p.number });
     } else if (p.local) controller.update({ ...ui, number: p.number });
     else if (p.connId) to(p.connId, ui.offline ? { t: 'ui', screen: 'offline', lang: S.lang } : { t: 'ui', ...ui, number: p.number });
@@ -903,6 +923,7 @@ async function startGame() {
         else if (p.connId) to(p.connId, { t: 'finisher', phase: S.phase, on });
         else if (p.pad && on) rumble(gamepads.idOf(p), [[0, 65, .65, .7], [145, 85, .8, .7]]);
       }
+      tellPads();
       lastSnap = snap;
       sendWired(snap, all);
       if (phoneAudio && phoneAudioNew) { phoneAudioNew = false; phoneAudio.join(snap); }
@@ -1148,7 +1169,10 @@ function startOnlinePeer(ctl, id, name, initiator) {
     onMessage(msg) {
       if (onlineCtl !== ctl) return;
       if (ctl.peer !== peer || !msg) return;
-      if (initiator && msg.t === 'ready' && msg.phase === S.phase) ctl.ready = msg.phase;
+      if (initiator && msg.t === 'ready' && msg.phase === S.phase) {
+        if (rulesOf(S.game) === (msg.rules || 1)) ctl.ready = msg.phase;
+        else { onlineHostLost(ctl); S.notice = 'otherVersion'; refresh(); }
+      }
       else if (initiator && ['in','nav'].includes(msg.t)) onFrom(ONLINE, msg);
       else if (!initiator) onGuestMessage(msg);
     },
@@ -1290,6 +1314,8 @@ function onlineGuestLost(ctl) {
   S.notice = 'onlineLost';
   refresh();
 }
+// Two apps of different age: a game whose rules or input changed counts "rules" up in its manifest, and only equal ones play
+const rulesOf = game => game?.rules || 1;
 // ---------- Invited phone: guest over the data channel ----------
 function enterGuestMode() {
   if (guestMode) return;
@@ -1307,6 +1333,13 @@ function onGuestMessage(msg) {
     if (!['sides','characters','arenas','transfer','loading','game','paused','results'].includes(msg.screen)
         || !Array.isArray(msg.players) || !msg.players.some(p => p.number === msg.number)
         || msg.players.some(p => !Number.isInteger(p.number) || !PALETTE.includes(p.color))) return;
+    const mine = S.games.find(g => g.id === msg.gameId);
+    if (!mine || rulesOf(mine) !== (msg.rules || 1)) {
+      const ctl = onlineCtl;
+      ctl?.peer?.send({ t: 'ready', phase: msg.phase, rules: rulesOf(mine) });      // so the host can say why
+      setTimeout(() => { if (onlineCtl !== ctl) return; onlineGuestLost(ctl); S.notice = 'otherVersion'; refresh(); }, 250);
+      return;
+    }
     if (!guestMode) enterGuestMode();
     if (guestUi && guestUi.phase !== msg.phase) guestLatest = { x: 0, y: 0, b: 0 };
     guestUi = msg;
@@ -1314,13 +1347,15 @@ function onGuestMessage(msg) {
     controller.update(ui);
     const ctl = onlineCtl;
     guestStage?.onState(ui).then(() => {
-      if (ui.screen === 'loading' && onlineCtl === ctl) ctl.peer?.send({ t: 'ready', phase: ui.phase });
+      if (ui.screen === 'loading' && onlineCtl === ctl) ctl.peer?.send({ t: 'ready', phase: ui.phase, rules: rulesOf(ui.game) });
     }).catch(error => {
       console.error(error);
       if (onlineCtl === ctl) onlineGuestLost(ctl);
     });
   } else if (msg.t === 'snap') {
     guestStage?.onSnap(msg);
+  } else if (msg.t === 'pad') {
+    if (msg.phase === guestUi?.phase) controller.hint(msg.v);
   } else if (msg.t === 'finisher') {
     controller.finisher?.(msg.on);
   } else if (msg.t === 'buzz') {
@@ -1349,7 +1384,7 @@ function guestQueue() {
 }
 function guestInput(value) {
   if (!guestMode) return;
-  const changed = value.b !== guestLatest.b;
+  const changed = value.b !== guestLatest.b || value.g !== guestLatest.g;
   guestLatest = value;
   if (changed) guestFlush();
   else guestQueue();

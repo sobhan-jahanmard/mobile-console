@@ -80,10 +80,12 @@ final class Gamepads: NSObject {
 
     private func state(_ pad: Pad) -> [String: Any] {
         let name = pad.controller.vendorName ?? "Gamepad"
-        var x = 0.0, y = 0.0, bits = 0
+        var x = 0.0, y = 0.0, u = 0.0, v = 0.0, bits = 0
         if active, let g = pad.controller.extendedGamepad {
             x = Self.step(g.leftThumbstick.xAxis.value)
             y = -Self.step(g.leftThumbstick.yAxis.value)
+            u = Self.step(g.rightThumbstick.xAxis.value)
+            v = -Self.step(g.rightThumbstick.yAxis.value)
             var triggers = 0
             if g.leftTrigger.value > (pad.triggers & 1 << 6 != 0 ? 0.2 : 0.4) { triggers |= 1 << 6 }
             if g.rightTrigger.value > (pad.triggers & 1 << 7 != 0 ? 0.2 : 0.4) { triggers |= 1 << 7 }
@@ -97,7 +99,7 @@ final class Gamepads: NSObject {
             ]
             for (i, button) in buttons where button?.isPressed == true { bits |= 1 << i }
         }
-        return ["id": pad.id, "uid": name, "name": name, "x": x, "y": y, "b": bits]
+        return ["id": pad.id, "uid": name, "name": name, "x": x, "y": y, "u": u, "v": v, "b": bits]
     }
 
     /// Tenths are enough for the games, and the small noise of a stick sends nothing

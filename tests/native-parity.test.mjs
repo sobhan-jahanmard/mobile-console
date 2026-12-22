@@ -85,7 +85,10 @@ test('both hosts pass gamepads to the page in the same form', () => {
   }
   const j = matches(java.slice(java.indexOf('class Gamepads')), /\.put\("([a-z]+)",/g);
   const s = matches(swift.match(/return \["id": pad\.id.*\]/)[0], /"([a-z]+)":/g);
-  for (const key of ['id', 'uid', 'name', 'x', 'y', 'b']) assert.ok(j.has(key) && s.has(key), key);
+  for (const key of ['id', 'uid', 'name', 'x', 'y', 'u', 'v', 'b']) assert.ok(j.has(key) && s.has(key), key);
+  // u and v are the right stick, down is positive like on the left one
+  assert.match(java, /p\.u = e\.getAxisValue\([^;]*AXIS_Z/); assert.match(java, /p\.v = e\.getAxisValue\([^;]*AXIS_RZ/);
+  assert.match(swift, /u = Self\.step\(g\.rightThumbstick\.xAxis/); assert.match(swift, /v = -Self\.step\(g\.rightThumbstick\.yAxis/);
   assert.match(java, /@JavascriptInterface\s+public void rumble\(int id, String/);
   assert.match(swift, /name: "rumble"/);
 });

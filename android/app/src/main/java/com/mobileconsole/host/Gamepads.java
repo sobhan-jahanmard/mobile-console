@@ -27,7 +27,7 @@ final class Gamepads implements InputManager.InputDeviceListener {
         InputDevice device;
         Haptics haptics;
         int keys, axes;
-        float x, y;
+        float x, y, u, v;
     }
 
     private final WebView web;
@@ -114,6 +114,10 @@ final class Gamepads implements InputManager.InputDeviceListener {
         if (p == null || !e.isFromSource(InputDevice.SOURCE_JOYSTICK) || e.getAction() != MotionEvent.ACTION_MOVE) return false;
         p.x = e.getAxisValue(MotionEvent.AXIS_X);
         p.y = e.getAxisValue(MotionEvent.AXIS_Y);
+        // The right stick: most pads call it Z and RZ, a few RX and RY
+        boolean z = p.device.getMotionRange(MotionEvent.AXIS_Z) != null && p.device.getMotionRange(MotionEvent.AXIS_RZ) != null;
+        p.u = e.getAxisValue(z ? MotionEvent.AXIS_Z : MotionEvent.AXIS_RX);
+        p.v = e.getAxisValue(z ? MotionEvent.AXIS_RZ : MotionEvent.AXIS_RY);
         float hx = e.getAxisValue(MotionEvent.AXIS_HAT_X), hy = e.getAxisValue(MotionEvent.AXIS_HAT_Y);
         float l2 = Math.max(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE));
         float r2 = Math.max(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS));
@@ -133,7 +137,7 @@ final class Gamepads implements InputManager.InputDeviceListener {
     void release() {
         for (Pad p : pads.values()) {
             p.keys = p.axes = 0;
-            p.x = p.y = 0;
+            p.x = p.y = p.u = p.v = 0;
         }
         tell(false);
     }
@@ -145,7 +149,7 @@ final class Gamepads implements InputManager.InputDeviceListener {
             for (Map.Entry<Integer, Pad> e : pads.entrySet()) {
                 Pad p = e.getValue();
                 list.put(new JSONObject().put("id", e.getKey()).put("uid", p.device.getDescriptor()).put("name", p.device.getName())
-                        .put("x", step(p.x)).put("y", step(p.y)).put("b", p.keys | p.axes));
+                        .put("x", step(p.x)).put("y", step(p.y)).put("u", step(p.u)).put("v", step(p.v)).put("b", p.keys | p.axes));
             }
         } catch (JSONException e) {
             return;

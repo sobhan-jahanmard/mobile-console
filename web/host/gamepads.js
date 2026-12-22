@@ -1,8 +1,8 @@
 // Bluetooth (or USB) gamepads connected to the host phone. Each one is a player of its own, like a guest's phone.
 //
 // The apps read them natively (Gamepads.java, Gamepads.swift), because a WebView does not pass them on reliably,
-// and set window.__gamepads = [{id, uid, name, x, y, b}] with a 'gamepads' event on every change:
-//   id   this connection · uid   the same again after a reconnect · x, y   left stick, down is positive
+// and set window.__gamepads = [{id, uid, name, x, y, u, v, b}] with a 'gamepads' event on every change:
+//   id   this connection · uid   the same again after a reconnect · x, y   left stick, down is positive · u, v   right stick
 //   b    bit i is button i of the web's "standard" gamepad: 0-3 bottom, right, left, top · 4-7 L1 R1 L2 R2 ·
 //        8 select, 9 start · 12-15 d-pad up, down, left, right
 // In a desktop browser (npm run dev) the browser's own gamepads are used in the same form.
@@ -41,7 +41,7 @@ export function createGamepads({ join, leave, navigate, input, playing }) {
   const known = new Map();                          // id -> {pad, player, b, held, stick, sent}
   function send(r) {
     const d = direction(r.pad), q = v => Math.round(v * 100) / 100;
-    const value = { x: q(d.x), y: q(d.y), b: r.b & ~r.held }, key = `${value.x},${value.y},${value.b}`;
+    const value = { x: q(d.x), y: q(d.y), b: r.b & ~r.held, u: r.pad.u || 0, v: r.pad.v || 0 }, key = `${value.x},${value.y},${value.b},${value.u},${value.v}`;
     if (key === r.sent) return;
     r.sent = key;
     input(r.player, value);
@@ -95,13 +95,27 @@ export function watchGamepads(fn) {
   let last = '[]';
   const read = () => {
     const list = [...navigator.getGamepads?.() || []].filter(g => g?.connected && g.mapping === 'standard').map(g => ({
-      id: g.index, uid: g.id, name: g.id, x: +g.axes[0].toFixed(1), y: +g.axes[1].toFixed(1),
+      id: g.index, uid: g.id, name: g.id, x: +g.axes[0].toFixed(1), y: +g.axes[1].toFixed(1), u: +(g.axes[2] || 0).toFixed(1), v: +(g.axes[3] || 0).toFixed(1),
       b: g.buttons.reduce((b, x, i) => i < 16 && (x.pressed || x.value > 0.4) ? b | 1 << i : b, 0),
     }));
     const key = JSON.stringify(list);
     if (key !== last) { last = key; fn(list); }
   };
   setInterval(read, 8);
+}
+
+// A game whose pad recognises gestures (createGamepadInput in its buttons.js) gets them from a gamepad too: one recogniser
+// for each player, with a clock of its own, because a hold is only time that passes.
+export function createGestureInputs(play) {
+  const all = new Map();
+  const of = (player, create) => { if (!all.has(player)) all.set(player, create({ first: 1, onInput: value => play(player, value) })); return all.get(player); };
+  return {
+    read(player, value, create, t) { of(player, create).read(value, t); },
+    hint(player, v, create) { const g = of(player, create).gestures; g.setMode(v.m); if (g.stop !== v.z) { g.stop = v.z; g.calm(); } },
+    tick(t) { for (const one of all.values()) one.tick(t); },
+    /** Another screen: nothing that is held goes on, and the match counts from the first gesture again */
+    clear() { all.clear(); },
+  };
 }
 
 // pattern: see haptic() in controllers/kit.js

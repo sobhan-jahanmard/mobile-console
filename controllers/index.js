@@ -26,7 +26,7 @@ export function createController(actions) {
   stage.className = 'off';
   root.before(stage);
   const loaded = Object.create(null), loading = Object.create(null);
-  let ui = null, face = null, faceId = null;
+  let ui = null, face = null, faceId = null, hint = null;
 
   function load(id) {
     if (loaded[id] || loading[id]) return;
@@ -43,13 +43,14 @@ export function createController(actions) {
     face = faceId = null;
   }
   function reset() {
-    ui = null;
+    ui = hint = null;
     stage.className = 'off';
     unmount();
   }
   function update(s) {
     ui = s;
     const game = s.game?.id, phones = s.tv === false;
+    if (s.screen !== 'game') hint = null;
     stage.classList.toggle('off', !(phones && ['game', 'paused', 'results'].includes(s.screen)));
     load('menu');
     if (game) load(game);               // از همون منو آماده می‌شه تا شروع بازی معطل نمونه
@@ -69,7 +70,8 @@ export function createController(actions) {
     // در توقف، دسته‌ی بازی می‌تونه یه صفحه‌ی راهنما به دسته‌ی منو بده
     const help = s.screen === 'paused' && me.side !== null && loaded[game]?.pauseHelp?.(s, me) || '';
     face.update(s, me, help);
+    if (hint) face.hint?.(hint);        // it may have come before the pad was there
   }
   load('menu');
-  return { update, reset, stage, finisher(on) { face?.finisher?.(on); }, feel(e) { face?.feel?.(e); }, stats(text) { face?.stats?.(text); } };
+  return { update, reset, stage, finisher(on) { face?.finisher?.(on); }, hint(v) { hint = v; if (ui?.screen === 'game') face?.hint?.(v); }, feel(e) { face?.feel?.(e); }, stats(text) { face?.stats?.(text); } };
 }
