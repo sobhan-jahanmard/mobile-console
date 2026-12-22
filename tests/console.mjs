@@ -150,7 +150,7 @@ async function phonesOnly(host, guest, lastScreen, tap) {
   await press(x, y - size * .35, 2);
   await press(x, y + size * .35, 4);
   await press(x + size * .35, y, 8);
-  for (const [sel, want] of [['.edge', 16], ['.r1', 32], ['.l1', 64]]) { const [a, b] = await middle(sel); await press(a, b, want); }
+  for (const [sel, want] of [['.hub', 16], ['.r1', 32], ['.l1', 64]]) { const [a, b] = await middle(sel); await press(a, b, want); }
 
   // Force both edges of each tap into one JS task while another finger moves the stick.
   await host.evaluate(() => {
@@ -228,7 +228,14 @@ try {
   const a = host || await open('/', 800, 360);
   const b = await open('/', 844, 390);
   const menu = screen => tv.waitForSelector('#menu.on[data-screen="' + screen + '"]');
-  const tap = (page, key) => page.tap('[data-key="' + key + '"]');
+  // The menu pad has only OK and Back; directions still come from a keyboard or a Bluetooth pad
+  const ARROW = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown' };
+  // A key arrives faster than any finger: let the phone receive the new page first, or its key belongs to the old one
+  const tap = async (page, key) => {
+    if (!ARROW[key]) return page.tap('#nav [data-key="' + key + '"],.c-duel [data-key="' + key + '"]');
+    await page.waitForTimeout(150);
+    await page.keyboard.press(ARROW[key]);
+  };
   const selected = index => tv.waitForSelector('.choices div.selected:nth-child(' + index + ')');
   if (host) {
     await host.tap('[data-option="0"]');
@@ -278,23 +285,25 @@ try {
   }
   await menu('hub');
   assert.deepEqual(await tv.locator('.hub .choices > div').allTextContents(), ['Multiplayer','Single Player','Practice','How to play']);
-  await tap(b, 'ok');
+  await b.tap('#view .choices > div:nth-child(1)');
   await menu('sides');
   assert.equal(await tv.locator('.queue .device').count(), 2);
   await tap(a, 'right');
   await tap(a, 'ok');
   await tv.waitForSelector('.slot:last-child.fixed');
-  assert.equal(await a.locator('.center').isVisible(), false);
+  assert.equal(await a.locator('#view .slot').count(), 2, 'the menu itself is on the phone, also with a TV');
   await tap(b, 'left');
   await tap(b, 'ok');
   await menu('characters');
   if (host) {
-    await tap(b, 'left');
+    await tap(b, 'right');
+    await tap(b, 'right');
     await tap(b, 'ok');
     await menu('transfer');
     await tv.getByText('Download Shadow?').waitFor();
     await tap(b, 'back');
     await menu('characters');
+    await tap(b, 'right');
     await tap(b, 'right');
   }
   await tap(a, 'left');
@@ -342,7 +351,7 @@ try {
       await press(...at(150, 25), 64);                    // L1 = power
       await press(...at(cx, 25), 32);                     // R1 = throw
       await press(...at(cx - q.s * .33, cy + q.s * .33), 5);
-      await press(...at(840, 195), 16);
+      await press(...at(cx, cy), 16);                     // R2 = guard, in the middle
       await b.mouse.move(...at(120, 200)); await b.mouse.down(); await b.mouse.move(...at(125, 200)); await b.waitForTimeout(150);
       assert.equal((await bits()).x, 0, 'a small shake of the thumb moves nothing');
       await b.mouse.move(...at(150, 200)); await b.waitForTimeout(150);
@@ -396,6 +405,10 @@ try {
   assert.deepEqual(errors, []);
   console.log('Passed: sound permission, join, shared navigation, side and fighter picks, ready, live video, pause, reconnect, resume, exit'
     + (host ? ', wired screen, phones without a TV.' : '.'));
+} catch (error) {
+  const host = browser?.contexts().flatMap(c => c.pages()).find(p => p.url().endsWith('/host'));
+  console.error('Host:', await host?.evaluate(() => { const { S } = window.__mc; return JSON.stringify([S.screen, S.notice, S.cursor, S.transfer, S.players]); }).catch(String));
+  throw error;
 } finally {
   await browser?.close();
   server?.kill();

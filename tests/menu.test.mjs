@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { changeScreen, dropPlayer, navigate, resetPlayer, roster, screensChanged, returnFromTransfer } from '../web/host/menu.js';
+import { changeScreen, dropPlayer, navigate, resetPlayer, roster, screensChanged, returnFromTransfer, touch } from '../web/host/menu.js';
+import { layout } from '../web/shared/menu-view.js';
+import { RESOLUTIONS } from '../web/shared/rtc.js';
 import { BTN, createSim, ROSTER } from '../games/duel/sim.js';
 import { BUTTONS } from '../controllers/duel/buttons.js';
 import { hitKeys } from '../controllers/duel/keys.js';
@@ -58,6 +60,54 @@ test('invite closes on TV connection, settings allow a host to change quality an
   host('up'); host(); host('down');
   assert.equal(host(), 'language');
   assert.equal(s.lang, 'fa');
+});
+
+// A finger on the menu itself: the id is the data-tap of an item, exactly as the host receives it.
+const tapper = s => (p, id) => { const key = touch(s, p, id); return key ? navigate(s, p, key) : null; };
+
+test('touch opens menu items, picks sides, fighters and arenas, and respects who may do what', () => {
+  const [s] = room(), [host, a, b] = s.players, tap = tapper(s);
+  tap(host, 'game'); assert.equal(s.screen, 'library');
+  tap(host, '0'); assert.equal(s.screen, 'hub');
+  tap(a, '0'); assert.equal(s.screen, 'sides');
+  tap(a, '1'); assert.deepEqual([a.aim, a.side], [1, null]);        // first touch: selected, not confirmed
+  tap(b, '1'); assert.equal(s.notice, 'taken');
+  tap(a, '1'); assert.equal(a.side, 1);                             // second touch confirms
+  tap(b, '0'); navigate(s, b, 'ok'); assert.equal(s.screen, 'characters');
+  tap(host, '2'); assert.equal(host.character, 0, 'a spectator picks nothing');
+  tap(b, '2'); assert.deepEqual([b.character, b.locked], [2, false]);
+  tap(b, '2'); assert.equal(b.locked, true);
+  tap(b, '0'); assert.equal(b.character, 2, 'a locked pick stays');
+  tap(a, '9'); tap(a, 'x'); assert.equal(a.character, 1);
+  navigate(s, a, 'ok'); assert.equal(s.screen, 'arenas');
+  tap(b, '0'); assert.equal(tap(a, '0'), 'start');
+  changeScreen(s, 'paused');
+  assert.equal(tap(b, '1'), 'stop');
+});
+
+test('every item that can be touched is on the page', () => {
+  const [s] = room(), tap = tapper(s), host = s.players[0];
+  Object.assign(s, { lang: 'en', res: '480p', gfx: 'auto', tv: true, game, joinUrl: 'http://10.0.0.2/' });
+  s.players.forEach((p, i) => Object.assign(p, { name: 'P' + i, color: '#fff' }));
+  assert.match(layout(s), /data-tap="invite"[\s\S]*data-tap="5"[\s\S]*data-tap="genre3"[\s\S]*data-tap="game"/);
+  tap(host, 'invite'); assert.equal(s.screen, 'invite');
+});
+
+test('a second player on the same fighter sees the second colours before locking in', () => {
+  const [s] = room(), [host, a] = s.players;
+  Object.assign(s, { lang: 'en', res: '480p', gfx: 'auto', tv: true, game, screen: 'characters' });
+  s.players.forEach((p, i) => Object.assign(p, { name: 'P' + i, color: '#fff', side: i < 2 ? i : null, character: 1 }));
+  assert.doesNotMatch(layout(s), / II</);
+  host.locked = true;
+  assert.match(layout(s), /class="plate p1">.*? II</);
+  a.character = 0;
+  assert.doesNotMatch(layout(s), / II</);
+});
+
+test('picture sizes go up from 480p in shapes a video encoder takes, each with a higher bitrate', () => {
+  const sizes = Object.values(RESOLUTIONS);
+  assert.deepEqual(Object.keys(RESOLUTIONS), ['480p', '720p', '1080p']);
+  sizes.forEach((r, i) => { assert.equal(r.w % 16, 0); assert.ok(!i || r.bitrate > sizes[i - 1].bitrate); });
 });
 
 test('graphics setting is host-only, shows its level and rebuilds the game view', () => {
@@ -268,7 +318,7 @@ test('the menu and every game have their own controller folder with scoped style
 
 test('duel buttons match the bits the simulation reads, and every fighter has a move list', () => {
   const bits = Object.fromEntries(BUTTONS.map((b, i) => [b.at, 1 << i]));
-  assert.deepEqual(bits, { left: BTN.FP, top: BTN.BP, bottom: BTN.FK, right: BTN.BK, edge: BTN.BLOCK, l1: BTN.POWER, r1: BTN.THROW });
+  assert.deepEqual(bits, { left: BTN.FP, top: BTN.BP, bottom: BTN.FK, right: BTN.BK, hub: BTN.BLOCK, l1: BTN.POWER, r1: BTN.THROW });
   for (const c of game.characters) assert.ok(FIGHTER_MOVES[c.id]?.length, c.id);
 });
 
@@ -279,7 +329,9 @@ test('the split square gives one button, and two on a shared edge', () => {
   assert.deepEqual(hit(0, 120), ['bottom']);
   assert.deepEqual(hit(120, 0), ['right']);
   assert.deepEqual(hit(-110, 110), ['bottom', 'left']);   // 1+3 = throw
-  assert.equal(hit(-5, 4).length, 1);                     // near the centre: never two by accident
+  assert.deepEqual(hit(-5, 4), ['hub']);                  // R2 (guard) fills the middle, and never fires a strike with it
+  assert.deepEqual(hit(40, 40), ['hub']);
+  assert.deepEqual(hit(0, -72), ['top']);
   assert.deepEqual(hit(-200, 0), []);
 });
 

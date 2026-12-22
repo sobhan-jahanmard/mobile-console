@@ -26,6 +26,11 @@ const ATK = {
   hammer: { clip: 'sp09b_heavy_cut', limb: 'hand_r' },
   pushkick: { clip: 'n09_advancing_kick', limb: 'ball_r' },
   dashatk: { clip:'fr11_straight', limb:'hand_r' },
+  axewheel: { clip: 'sp09d_blade_sweep', limb: 'hand_r' },
+  heelturn: { clip: 'ar05_hop_spin_kick', limb: 'ball_r' },
+  icerise: { clip: 'n05_rising_cut', limb: 'hand_r' },
+  dashknee: { clip: 'n09_advancing_kick', limb: 'ball_r' },
+  dashspin: { clip: 'ar05_hop_spin_kick', limb: 'ball_r' },
   apunch: { clip: 'fr20_jump_punch', limb: 'hand_l', map: same(40) },
   astraight: { clip: 'ar02_air_stab', limb: 'hand_r' },
   akick: { clip: 'fr21_jump_kick', limb: 'ball_r', map: same(40) },
@@ -46,7 +51,7 @@ const ATK = {
 };
 
 export const frostKind = (ice) => defineKind('frost', {
-  body: 'FrostBody', atk: ATK, idle: 'fr00_idle', intro: 'fr01_intro', win: 'fr02_victory', throwing: 'fr31_throw_pair', holdFrom: 0, thrown: 'fr32_thrown', flips: false, airTime: 36,
+  body: 'FrostBody', atk: ATK, idle: 'fr00_idle', intro: 'fr01_intro', win: 'fr02_victory', throwing: 'fr31_throw_pair', holdFrom: 0, thrown: 'fr32_thrown', flips: false, airTime: 47,
   look: (body) => iceLook(body, ice),
 });
 

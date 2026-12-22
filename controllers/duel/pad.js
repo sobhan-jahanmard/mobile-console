@@ -8,7 +8,7 @@ import { drawKeys, hitKeys } from './keys.js';
 
 const KEYS = {
   left: ['KeyU'], top: ['KeyI'], bottom: ['KeyJ', 'Space'], right: ['KeyK'],
-  edge: ['KeyL', 'ShiftLeft', 'ShiftRight'], l1: ['KeyQ'], r1: ['KeyE'],
+  hub: ['KeyL', 'ShiftLeft', 'ShiftRight'], l1: ['KeyQ'], r1: ['KeyE'],
 };
 
 export function mountPad(root, { buttons, onInput, onPress }) {
@@ -19,8 +19,7 @@ export function mountPad(root, { buttons, onInput, onPress }) {
     <div class="pad" dir="ltr">
       <div class="stick-zone"><div class="stick"><div class="knob"></div></div></div>
       ${shoulder('l1')}${shoulder('r1')}
-      <div class="square">${drawKeys(['left', 'top', 'right', 'bottom'].map((at) => [button(at), bit[at]]))}</div>
-      <div class="edge" data-i="${bit.edge}" style="--bc:${button('edge').color}"><div class="cap"><span>${button('edge').label}</span></div></div>
+      <div class="square">${drawKeys(['left', 'top', 'right', 'bottom'].map((at) => [button(at), bit[at]]), [button('hub'), bit.hub])}</div>
     </div>`;
   const pad = root.querySelector('.pad');
   const zone = root.querySelector('.stick-zone');
@@ -61,13 +60,12 @@ export function mountPad(root, { buttons, onInput, onPress }) {
 
   // ---------- تشخیص دکمه‌ی زیر انگشت ----------
   // جای دکمه‌ها هر بار که لمسی شروع می‌شه دوباره خونده می‌شه (چرخش صفحه، تغییر اندازه)
-  let square, l1, r1, edge;
+  let square, l1, r1;
   function measure() {
-    [square, l1, r1, edge] = ['.square', '.l1', '.r1', '.edge'].map((s) => box(root.querySelector(s)));
+    [square, l1, r1] = ['.square', '.l1', '.r1'].map((s) => box(root.querySelector(s)));
   }
   const onShoulder = (r, x, y) => y < r.top + r.height + 3 && x > r.left - 8 && x < r.left + r.width + 8;
   function hitMask(x, y) {
-    if (x >= edge.left - 4) return 1 << bit.edge;
     if (onShoulder(l1, x, y)) return 1 << bit.l1;
     if (onShoulder(r1, x, y)) return 1 << bit.r1;
     let m = 0;

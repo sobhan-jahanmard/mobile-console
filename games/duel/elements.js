@@ -11,7 +11,7 @@ export function createElements(B, scene, fire, ice) {
       const mat = m.material = new B.StandardMaterial(m.name, scene);
       mat.disableLighting = true;
       mat.backFaceCulling = false;
-      mat.emissiveColor = m === rim ? new B.Color3(1.65,.35,3) : new B.Color3(.012,.003,.026);
+      mat.emissiveColor = m === rim ? new B.Color3(.62,.2,1.7) : new B.Color3(.012,.003,.026);
     }
     root.setEnabled(false);
     return root;
@@ -93,6 +93,7 @@ export function createElements(B, scene, fire, ice) {
       const other = s.p[1-i], t = p.t, d = p.f, x = p.x, age = fire.frame();
       const key = `${p.st}:${p.mv}:${t}`, fresh = key !== last[i];
       last[i] = key;
+      fire.hue(p.ch === 'shadow' ? p.sk : other.ch === 'shadow' && p.st === 'portal' && other.sk);
       if (p.st === 'portal') {
         rift(0,x,.055,Math.min(1,(34-t)/7),age);
         if (t > 6 && t < 23) rift(1,x,3.2,Math.sin(Math.PI*(t-6)/17),age);
@@ -139,20 +140,14 @@ export function createElements(B, scene, fire, ice) {
             if(magic) fire.lamp(i,mesh.position.x,.24,0,.35*k,true);
           }
         }
-        if (s.cin?.a === i && fresh && s.cin.t >= 140) fire.puff(other.x, 1.5, .55);
         return;
       }
       const frost = p.ch === 'frost';
       const target = x + d * Math.min(6.2, Math.abs(x - other.x));
-      if (s.cin?.a === i) {
+      if (s.cin?.a === i) {                        // finisher: effects in cinema.js, here only Shadow's rifts
         const u = s.cin.t;
-        if (frost) {
-          if (fresh && u % 4 === 0) ice.spike(other.x + Math.cos(u)*.47, Math.sin(u)*.35, .45+u/64, .21, .35*Math.cos(u), .5);
-          ice.chill(other.x,1,0,.6,15);
-        } else {
-          rift(0,other.x,.055,1,age);
-          fire.darkbolt(other.x + Math.cos(u*.14)*.55,.4 + (u%32)/20, Math.sin(u*.14)*.45,d,u,.65,1);
-        }
+        if (!frost && u > 32 && u < 72) rift(0,other.x,.055,Math.min(1,(u-32)/10,(72-u)/8),age);
+        if (!frost && u > 54 && u < 86) rift(1,other.x,3.5,Math.min(1,(u-54)/7,(86-u)/8),age);
         return;
       }
       if (p.mv === 'portal' && t < 35 && other.st !== 'portal') rift(0,target,.055,Math.min(1,t/21),age);

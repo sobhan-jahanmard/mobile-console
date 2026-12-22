@@ -31,11 +31,12 @@
 .phones .c-duel .keys .line.dark { stroke:var(--dark); stroke-width:6.5; }
 .phones .c-duel .keys .cap, .phones .c-duel .key.down .cap { transform:translateY(7px); }
 .phones .c-duel .keys .num { font-size:54px; stroke:#05070ce0; stroke-width:6; paint-order:stroke; stroke-linejoin:round; }
+.phones .c-duel .hub .num { font-size:40px; }
 /* زیر انگشت: فقط همون لحظه کمی رنگ می‌گیره تا معلوم باشه فشار ثبت شده */
 .phones .c-duel .key.down .line:not(.dark) { stroke:#fff; stroke-width:4; fill:var(--bc); fill-opacity:.42; }
 
-/* ---------- L1 و R1 (در گوشی‌های باریک‌تر کوتاه می‌شن تا به نوار جون نرسن) و دفاع ---------- */
-.phones .c-duel .shoulder, .phones .c-duel .edge { background:none; box-shadow:none; overflow:visible; }
+/* ---------- L1 و R1 (در گوشی‌های باریک‌تر کوتاه می‌شن تا به نوار جون نرسن) ---------- */
+.phones .c-duel .shoulder { background:none; box-shadow:none; overflow:visible; }
 .phones .c-duel .l1 { width:min(calc(var(--u)*116),calc(var(--w1)*50 - var(--h1)*60 - var(--edge) - var(--u)*8)); }
 .phones .c-duel .r1 { width:min(calc(var(--u)*116),calc(var(--w1)*50 - var(--h1)*60 - var(--guard) - var(--u)*12)); }
 .phones .c-duel .shoulder .cap, .phones .c-duel .shoulder.down .cap {
@@ -45,12 +46,6 @@
 .phones .c-duel .shoulder b { font-size:calc(var(--u)*21); text-shadow:0 0 4px #000,0 0 2px #000; }
 .phones .c-duel .shoulder span { display:none; }
 .phones .c-duel .shoulder.down .cap { border-color:#fff; background:color-mix(in srgb,var(--bc) 42%,transparent); }
-.phones .c-duel .edge .cap, .phones .c-duel .edge.down .cap {
-  inset:0; transform:none; background:none; border:solid var(--line); border-width:0 0 0 1.5px; border-radius:calc(var(--u)*14) 0 0 calc(var(--u)*14); box-shadow:-1px 0 0 var(--dark);
-}
-.phones .c-duel .edge .cap:before { left:calc(var(--u)*7); box-shadow:0 0 2px #000; }
-.phones .c-duel .edge span { text-shadow:0 0 4px #000,0 0 2px #000; }
-.phones .c-duel .edge.down .cap { background:color-mix(in srgb,var(--bc) 38%,transparent); }
 @keyframes finisher-ring {
   from { opacity:1; transform:scale(1); }
   to { opacity:0; transform:scale(1.12,1.4); }

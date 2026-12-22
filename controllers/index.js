@@ -50,11 +50,11 @@ export function createController(actions) {
   function update(s) {
     ui = s;
     const game = s.game?.id, phones = s.tv === false;
-    root.classList.toggle('phones', phones);
     stage.classList.toggle('off', !(phones && ['game', 'paused', 'results'].includes(s.screen)));
     load('menu');
     if (game) load(game);               // از همون منو آماده می‌شه تا شروع بازی معطل نمونه
     const id = s.screen === 'game' ? game : 'menu';
+    root.classList.toggle('phones', phones || id === 'menu');       // the menu looks the same with and without a TV
     if (!loaded[id]) return;
     const me = s.players.find(p => p.number === s.number);
     if (faceId !== id) {

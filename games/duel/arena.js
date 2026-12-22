@@ -19,6 +19,7 @@ export function buildArena(scene, B, data, fx) {
   const { meta, glb } = data;
   const level = gammaLevel(meta.lmScale || 4);
   const leveled = [];            // بافت‌هایی که شدتشون موقع ضربه‌ی نهایی کم می‌شه
+  const wetMeshes = [];          // سنگ خیسی که کف نیست
   const mirrorMeshes = [];       // هر چیزی که توی زمین خیس بازتاب داره
   const texCache = {};
   const tex = (file, srgb = true) => {
@@ -122,14 +123,15 @@ export function buildArena(scene, B, data, fx) {
       if (old && old !== mesh.material) old.dispose();
       mesh.isPickable = false;
       mesh.alwaysSelectAsActiveMesh = group === 'floor';
-      if (group !== 'floor') mirrorMeshes.push(mesh);
+      // Wet stone shows the mirror itself, so it can't be drawn into it (reading and writing one texture at once)
+      if (group !== 'floor') (wetMats.includes(mesh.material) ? wetMeshes : mirrorMeshes).push(mesh);
       mesh.computeWorldMatrix(true); mesh.freezeWorldMatrix();
       mesh.doNotSyncBoundingInfo = true;
     }
     // نقشه‌ی محیط برای فلز زره‌ها (PBR): یک بار از وسط میدان گرفته می‌شه
     const probe = new B.ReflectionProbe('arenaEnv', 128, scene, true, true);
     probe.position = new B.Vector3(0, 1.4, -1);
-    for (const m of mirrorMeshes) probe.renderList.push(m);
+    for (const m of [...mirrorMeshes, ...wetMeshes]) probe.renderList.push(m);
     probe.refreshRate = B.RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
     scene.environmentTexture = probe.cubeTexture;
   });

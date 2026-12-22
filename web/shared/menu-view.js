@@ -9,8 +9,9 @@ const img = (name, cls = '') => `<img class="${cls}" src="/shared/${name}.webp" 
 const art = (name, cls = '') => `<img class="${cls}" src="/games/duel/assets/images/${name}.webp" alt="">`;
 const mb = n => (n / 1048576).toFixed(1) + ' MB';
 const mark = (s, i) => s.cursor === i && !(s.category >= 0) ? 'selected' : '';
-const choices = (s, items = menuItems(s)) => `<div class="choices">${items.map((t, i) =>
-  `<div class="${mark(s, i)}">${t}</div>`).join('')}</div>`;
+// data-tap: what a finger on this item means (touch() in web/host/menu.js) · data-key: the same as that button of the pad
+const choices = (s, items = menuItems(s), tap = '') => `<div class="choices">${items.map((t, i) =>
+  `<div class="${mark(s, i)}" data-tap="${tap}${i}">${t}</div>`).join('')}</div>`;
 const seats = s => [0, 1].map(side => s.players.find(p => p.side === side));
 const tags = (which, ready) => which.map((p, i) => p ? `<b class="tag p${i}">${p.cpu ? 'CPU' : 'P' + (i + 1)}${ready(p) ? ' ✓' : ''}</b>` : '').join('');
 const networkHint = s => tr(s, 'Connect to Wi-Fi or start a hotspot', 'وای‌فای یا هات‌اسپات را روشن کنید');
@@ -29,18 +30,18 @@ function home(s) {
   const clock = new Date().toLocaleTimeString(s.lang, { hour: '2-digit', minute: '2-digit' });
   const connect = !s.joinUrl || s.offline ? `<div class="networkHint">${networkHint(s)}</div>` :
     `<div class="tvLink"><b>${tr(s, 'Connect to TV at:', 'اتصال تلویزیون:')}</b><code dir="ltr">${esc(s.joinUrl)}tv</code></div>
-     <div class="joinTile"><div class="qr"></div><span>${tr(s, 'Scan to join <br>as a controller', 'اسکن برای اتصال دسته')}</span></div>`;
+     <div class="joinTile" data-tap="invite"><div class="qr"></div><span>${tr(s, 'Scan to join <br>as a controller', 'اسکن برای اتصال دسته')}</span></div>`;
   const focus = s.category >= 0 ? s.category : s.cursor === 0 ? 0 : -1;
   return `<div class="dashboard">
     ${img('wordmark','wordmark')}
     <div class="profile">${img('tools')}${img('avatar')}<bdi>${esc(s.players[0].name)}</bdi>⌄<time>${clock}</time>${img('wifi')}</div>
     <div class="rail">${connect}${choices(s, names.map((text, i) => `<i style="--icon:${i}"></i>${text}`))}</div>
     <div class="shelves">
-      <div class="genres">${genres.map((text, i) => `<div class="${focus === i ? 'selected' : ''}">
+      <div class="genres">${genres.map((text, i) => `<div class="${focus === i ? 'selected' : ''}" data-tap="genre${i}">
         ${img('genre' + i)}${s.lang === 'fa' ? `<strong>${text}</strong>` : ''}</div>`).join('')}</div>
       <div class="collection">
         <h2>${label(s, recent ? 'recent' : 'library')}<small>${tr(s,'View All','همه بازی‌ها')} ›</small></h2>
-        <div class="cards"><div class="${s.category === 4 ? 'selected' : ''}">${cover(s)}</div>
+        <div class="cards"><div class="${s.category === 4 ? 'selected' : ''}" data-tap="game">${cover(s)}</div>
         ${recent ? '' : [1,2,3].map(i => `<div>${img('preview' + i)}<small>${label(s,'soon')}</small></div>`).join('')}</div>
       </div>
     </div>
@@ -48,41 +49,75 @@ function home(s) {
     </div>`;
 }
 
+// ---------------- Kombat: the pages between the game's own menu and the fight ----------------
+const colorOf = (s, p) => s.game.characters[p?.character ?? 0].color;
+// A fighter as large as the page, fading out at the inner side and at the floor. i: which side of the picture
+const hero = (c, i, skin = 0, cls = '') => `<div class="hero p${i} ${cls}" style="--c:${c.color}"><img src="${skin ? c.image2 : c.image}" alt=""></div>`;
+const plate = (s, c, p, i) => `<div class="plate p${i}"><b>${p.cpu ? 'CPU' : 'P' + p.number}</b><strong>${named(s, c)}${p.skin ? ' II' : ''}</strong></div>`;
+
+function hub(s) {
+  const [a, b] = s.game.characters;
+  return `${hero(a, 0)}${hero(b, 1)}<div class="middle"><h1 class="logo">${named(s, s.game)}</h1>${choices(s)}</div>`;
+}
+
 function lobby(s) {
   const device = p => `<div class="device">${img(p.pad ? 'pad' : 'phone')}<bdi>${esc(p.name)}</bdi></div>`;
   const waiting = s.players.filter(p => p.connected && p.aim === null);
   const slot = i => {
     const p = s.players.find(p => p.aim === i);
-    return `<div class="slot p${i} ${p?.ready ? 'fixed' : ''}"><strong>P${i + 1}</strong>
+    return `<div class="slot p${i} ${p?.ready ? 'fixed' : ''}" data-tap="${i}"><strong>P${i + 1}</strong>
       ${p ? device(p) : '<span>＋</span>'}<small>${p ? label(s, p.ready ? 'ready' : 'ok') : tr(s, 'Open', 'خالی')}</small></div>`;
   };
-  return `<h1>${title(s)}</h1><p>${tr(s, 'Choose a side with the D-pad, then press A.', 'با جهت‌ها سمت خود را انتخاب کنید، سپس تأیید را بزنید.')}</p>
+  return `<h1>${title(s)}</h1><p>${tr(s, 'Choose a side, then press Ready.', 'سمت خود را انتخاب کنید، سپس آماده را بزنید.')}</p>
     <div class="lobby">${slot(0)}<div class="queue">${waiting.map(device).join('')}</div>${slot(1)}</div>`;
 }
 
 function fighters(s) {
   const pair = seats(s), list = s.game.characters;
-  const model = i => {
-    const p = pair[i], c = list[p.character];
-    return `<div class="model p${i}"><img src="${p.skin ? c.image2 : c.image}" alt="">
-      <strong>${named(s, c)}${p.skin ? ' II' : ''}${p.locked ? ' ✓' : ''}</strong></div>`;
-  };
-  const grid = list.map((c, i) => {
+  const cards = list.map((c, i) => {
     const picks = pair.map(p => p.character === i ? p : null);
-    return `<div class="portrait ${picks[0] ? 'blue' : ''} ${picks[1] ? 'gold' : ''}">
-      ${art(c.id + '-face')}${tags(picks, p => p.locked)}${installed(s, c) ? '' : badge(s, c.pack)}</div>`;
+    return `<div class="portrait ${picks[0] ? 'blue' : ''} ${picks[1] ? 'gold' : ''}" style="--c:${c.color}" data-tap="${i}">
+      ${art(c.id + '-face')}<strong>${named(s, c)}</strong>${tags(picks, p => p.locked)}${installed(s, c) ? '' : badge(s, c.pack)}</div>`;
   }).join('');
-  return `<h1>${title(s)}</h1><div class="selectGrid">${model(0)}<div class="tiles">${grid}</div>${model(1)}</div>`;
+  // The second colours show while still choosing: whoever locks a fighter first keeps the first outfit
+  const look = pair.map((p, i) => { const o = pair[1 - i]; return { ...p, skin: p.locked ? p.skin : +!!(o?.locked && o.character === p.character) }; });
+  return look.map((p, i) => hero(list[p.character], i, p.skin, p.locked ? 'locked' : '') + plate(s, list[p.character], p, i)).join('') +
+    `<div class="middle"><h1>${title(s)}</h1><div class="tiles">${cards}</div></div>`;
 }
 
 function arenas(s) {
-  const pair = seats(s);
+  const pair = seats(s), list = s.game.characters;
   const solo = pair[1].cpu;
-  return `<h1>${solo ? tr(s, 'Choose an arena', 'انتخاب میدان') : title(s)}</h1>
+  return pair.map((p, i) => hero(list[p.character], i, p.skin, 'far')).join('') + `<div class="middle"><h1>${solo ? tr(s, 'Choose an arena', 'انتخاب میدان') : title(s)}</h1>
     ${solo || s.game.arenas.length < 2 ? '' : `<p>${tr(s, 'One vote each. One pick wins at random.', 'هر نفر یک رأی؛ یکی از دو رأی به قید قرعه انتخاب می‌شود.')}</p>`}
-    <div class="arenaList">${s.game.arenas.map((a, i) => `<div>${art(a.id)}<strong>${named(s, a)}</strong>
+    <div class="arenaList">${s.game.arenas.map((a, i) => `<div data-tap="${i}" class="${pair.some(p => !p.cpu && p.vote === i) ? 'selected' : ''}">${art(a.id)}<strong>${named(s, a)}</strong>
       ${installed(s, a) ? '' : badge(s, a.pack)}
-      ${tags(pair.map(p => !p.cpu && p.vote === i ? p : null), p => p.ready)}</div>`).join('')}</div>`;
+      ${tags(pair.map(p => !p.cpu && p.vote === i ? p : null), p => p.ready)}</div>`).join('')}</div></div>`;
+}
+
+// The two fighters face each other while the match loads
+function versus(s) {
+  const pair = seats(s), list = s.game.characters, arena = s.game.arenas.find(a => a.id === s.arena);
+  return pair.map((p, i) => p ? hero(list[p.character], i, p.skin) + plate(s, list[p.character], p, i) : '').join('') +
+    `<div class="middle"><b class="vs" dir="ltr">VS</b><h2>${named(s, arena)}</h2><p>${title(s)}</p></div>`;
+}
+
+function winner(s) {
+  const w = s.results.winner, p = s.players.find(p => p.number === w?.number);
+  const ch = p && s.game.characters[p.character];
+  return `${ch ? hero(ch, 0, p.skin) : ''}<div class="middle"><h1>${w ? esc(w.name) + tr(s, ' wins!', ' برنده شد!') : tr(s, 'Draw', 'مساوی')}</h1>
+    ${ch ? `<p>${named(s, ch)}${p.skin ? ' II' : ''}</p>` : ''}
+    <h2 class="score" dir="ltr">${s.results.scores.map(x => esc(x.score)).join('　:　')}</h2>${choices(s)}</div>`;
+}
+
+// Behind those pages: the arena in the dark, lit by the two fighters' colours
+const KOMBAT = ['hub', 'sides', 'characters', 'arenas', 'loading', 'results', 'guide'];
+function backdrop(s) {
+  if (!KOMBAT.includes(s.screen) || !s.game?.characters) return '';
+  const pair = ['characters', 'arenas', 'loading'].includes(s.screen) ? seats(s) : [];
+  const w = s.screen === 'results' && s.players.find(p => p.number === s.results?.winner?.number);
+  const [a, b] = w ? [colorOf(s, w), '#1a2130'] : pair[0] && pair[1] ? pair.map(p => colorOf(s, p)) : s.game.characters.slice(0, 2).map(c => c.color);
+  return `<div class="backdrop" style="--a:${a};--b:${b}">${art('temple')}</div>`;
 }
 
 function content(s) {
@@ -92,6 +127,7 @@ function content(s) {
   const packName = id => named(s, [g, ...g.characters, ...g.arenas].find(x => x.id === id));
   switch (s.screen) {
     case 'setup': return '';
+    case 'hub': return hub(s);
     case 'catalog': return home(s);
     case 'library': case 'installed': case 'recent': {
       const pack = s.packs[g.id];
@@ -124,7 +160,7 @@ function content(s) {
       const id = GUIDE[s.cursor], list = FIGHTER_MOVES[id];
       const col = (part) => `<dl>${part.map(m => m.g ? `<dt class="g">${m[s.lang]}</dt>` : `<dt>${m[s.lang]}</dt><dd dir="ltr">${m.i}</dd>`).join('')}</dl>`;
       return `<h1>${named(s, g.characters.find(c => c.id === id))}</h1><p>${t('Win two rounds. Arrows flip when facing left. L1 needs a full meter. Strings go on only when they hit.', 'دو راند ببرید. رو به چپ، جهت‌ها برعکس می‌شوند. برای L1 نوار باید پر باشد. رشته‌ها فقط با برخورد ادامه پیدا می‌کنند.')}</p>
-        <div class="moveCols">${splitMoves(list).map(col).join('')}</div><b dir="ltr">‹　${s.cursor + 1} / ${GUIDE.length}　›</b>`;
+        <div class="moveCols">${splitMoves(list).map(col).join('')}</div><b class="pages" dir="ltr"><i data-key="left">‹</i>${s.cursor + 1} / ${GUIDE.length}<i data-key="right">›</i></b>`;
     }
     case 'gamepads': return heading + img('pad', 'smallPad') + `<p>${t('Pair in the host’s Bluetooth settings. Press a button to join.', 'دسته را در تنظیمات بلوتوث میزبان وصل کنید و یک دکمه بزنید.')}</p>
       <p>${t('Bottom: OK · Right: Back · Start: Pause', 'پایین: تأیید · راست: بازگشت · شروع: توقف')}</p>
@@ -133,19 +169,13 @@ function content(s) {
     case 'sides': return lobby(s);
     case 'characters': return fighters(s);
     case 'arenas': return arenas(s);
-    case 'loading': return `<div class="arenaSplash">${art(s.arena)}</div><h1>${named(s, g.arenas.find(a => a.id === s.arena))}</h1><p>${title(s)}</p>`;
+    case 'loading': return versus(s);
     case 'paused': {
       const middle = heading + (seats(s).some(p => !p?.connected) ? `<p>${t('Reconnect the missing controller to resume.', 'برای ادامه، دسته قطع‌شده را وصل کنید.')}</p>` : '') + choices(s);
       const pair = seats(s), order = s.flip ? [1, 0] : [0, 1];
       return `<div class="pauseGuide">${pauseMoves(s, pair[order[0]], false)}<div class="pauseMid">${middle}</div>${pauseMoves(s, pair[order[1]], true)}</div>`;
     }
-    case 'results': {
-      const w = s.results.winner, p = s.players.find(p => p.number === w?.number);
-      const ch = p && g.characters[p.character];
-      return `<div class="end">${ch ? `<img src="${p.skin ? ch.image2 : ch.image}" alt="">` : ''}
-        <div><h1>${w ? esc(w.name) + t(' wins!', ' برنده شد!') : t('Draw', 'مساوی')}</h1>
-        <h2 dir="ltr">${s.results.scores.map(x => x.score).join('　:　')}</h2>${choices(s)}</div></div>`;
-    }
+    case 'results': return winner(s);
     default: return heading + choices(s);
   }
 }
@@ -164,7 +194,7 @@ function pauseMoves(s, p, right) {
 }
 
 export function layout(s) {
-  return `<section class="scene ${s.screen}" dir="${s.lang === 'en' ? 'ltr' : 'rtl'}">${content(s)}
+  return `${backdrop(s)}<section class="scene ${s.screen}" dir="${s.lang === 'en' ? 'ltr' : 'rtl'}">${content(s)}
     ${s.notice ? `<div class="notice">${label(s, s.notice)}</div>` : ''}</section>`;
 }
 export const players = s => s.screen === 'sides' ? '' : s.players.filter(p => !p.cpu).map(p =>

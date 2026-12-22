@@ -1,6 +1,6 @@
-// شکل چهار دکمه‌ی مثلثی: یه مربع که دو قطرش کشیده شده.
+// شکل چهار دکمه‌ی مثلثی: یه مربع که دو قطرش کشیده شده، با یه دایره (R2، دفاع) وسطش.
 // هر دکمه داخل یه گودی توی بدنه نشسته: گودی ثابته و خود دکمه موقع فشار می‌ره توش.
-export const SIZE = 344, HUB = 3;           // ضلع مربع و جای خالی کوچیک محل برخورد قطرها (همون واحد --u در style.css)
+export const SIZE = 344, HUB = 60;          // ضلع مربع و شعاع دکمه‌ی گرد وسط (همون واحد --u در style.css)
 const M = SIZE / 2;
 const TURN = { left: 0, top: 1, right: 2, bottom: 3 };
 
@@ -28,10 +28,12 @@ export function mix(a, b, t) {
   return '#' + [0, 1, 2].map((i) => Math.round(v(a, i) * t + v(b, i) * (1 - t)).toString(16).padStart(2, '0')).join('');
 }
 
-const TEXT = { left: [82, M], top: [M, 70], right: [SIZE - 82, M], bottom: [M, SIZE - 80] };
+const TEXT = { left: [54, M - 4], top: [M, 44], right: [SIZE - 54, M - 4], bottom: [M, SIZE - 62] };
 const DARK = '#1b212c';
 
-export function drawKeys(keys) {
+const circle = (r) => `M${M - r} ${M}a${r} ${r} 0 1 1 ${2 * r} 0a${r} ${r} 0 1 1 ${-2 * r} 0Z`;
+
+export function drawKeys(keys, [hub, h]) {
   const grad = (id, a, b) => `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${M * 0.6}" y1="0" x2="${M * 1.4}" y2="${SIZE}"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
   return `<svg class="keys" viewBox="0 0 ${SIZE} ${SIZE}"><defs>
     ${grad('kEdge', '#8a96ac', '#2b3240')}
@@ -41,6 +43,10 @@ export function drawKeys(keys) {
       ${grad('kLit' + i, mix(b.color, '#12161e', 0.30), mix(b.color, '#12161e', 0.66))}
       <clipPath id="kWell${i}"><path d="${outline(b.at, -2)}"/></clipPath>
       <clipPath id="kCap${i}"><path d="${outline(b.at, -2)}"/><path d="${outline(b.at, -2)}" transform="translate(0 -9)"/></clipPath>`).join('')}
+      ${grad('kFace' + h, mix(hub.color, '#313946', 0.24), mix(hub.color, '#171c25', 0.14))}
+      ${grad('kLit' + h, mix(hub.color, '#12161e', 0.45), mix(hub.color, '#12161e', 0.8))}
+      <clipPath id="kWell${h}"><path d="${circle(HUB + 2)}"/></clipPath>
+      <clipPath id="kCap${h}"><path d="${circle(HUB + 2)}"/><path d="${circle(HUB + 2)}" transform="translate(0 -9)"/></clipPath>
     </defs>
     ${keys.map(([b, i]) => {
       const [x, y] = TEXT[b.at], body = outline(b.at), dish = outline(b.at, 7);
@@ -57,15 +63,27 @@ export function drawKeys(keys) {
           </g>
         </g>
         <g clip-path="url(#kWell${i})"><path class="shade" d="M-40-40H${SIZE + 40}V${SIZE + 40}H-40Z${outline(b.at, -2)}" transform="translate(0 15)" fill-rule="evenodd" filter="url(#kSoft)"/></g></g>`;
-    }).join('')}</svg>`;
+    }).join('')}
+      <g class="key hub" data-i="${h}" style="--bc:${hub.color}">
+        <path class="line dark" d="${circle(HUB - 2)}"/><path class="line" d="${circle(HUB - 2)}"/>
+        <path class="lip" d="${circle(HUB + 3)}"/><path class="well" d="${circle(HUB + 2)}"/>
+        <g clip-path="url(#kCap${h})"><g class="cap">
+          <path d="${circle(HUB)}" transform="translate(0 7)" fill="${mix(hub.color, '#0b0e14', 0.2)}"/>
+          <path d="${circle(HUB)}" fill="url(#kEdge)"/><path d="${circle(HUB - 1.6)}" fill="url(#kFace${h})"/>
+          <path class="lit" d="${circle(HUB - 1.6)}" fill="url(#kLit${h})"/>
+          <path class="ring" d="${circle(HUB - 9)}"/>
+          <text class="num" x="${M}" y="${M + 9}">${hub.label}</text><text class="sub" x="${M}" y="${M + 30}">${hub.sub}</text>
+        </g></g>
+        <g clip-path="url(#kWell${h})"><path class="shade" d="M-40-40H${SIZE + 40}V${SIZE + 40}H-40Z${circle(HUB + 2)}" transform="translate(0 12)" fill-rule="evenodd" filter="url(#kSoft)"/></g></g></svg>`;
 }
 
 // کدوم بخش مربع زیر انگشته؟ x و y نسبت به مرکز، half = نصف ضلع.
 export function hitKeys(x, y, half) {
   const ax = Math.abs(x), ay = Math.abs(y), unit = half / M;
   if (Math.max(ax, ay) > half + 8 * unit) return [];
+  if (Math.hypot(x, y) < (HUB + 4) * unit) return ['hub'];
   const h = x < 0 ? 'left' : 'right', v = y < 0 ? 'top' : 'bottom';
-  // روی خط بین دو مثلث: هر دو با هم (مثلاً ۱+۳ = گرفتن). نزدیک مرکز فقط یکی، وگرنه اونجا همیشه دوتایی می‌شد.
-  if (Math.abs(ax - ay) < 15 * unit && Math.max(ax, ay) > 45 * unit) return [h, v];
+  // روی خط بین دو مثلث: هر دو با هم (مثلاً ۱+۳ = گرفتن)
+  if (Math.abs(ax - ay) < 15 * unit) return [h, v];
   return [ax > ay ? h : v];
 }

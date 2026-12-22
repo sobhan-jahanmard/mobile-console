@@ -6,6 +6,8 @@
 
 import { moveData, GRAB, GETUP } from './sim.js';
 import { asset } from './packs.js';
+import { SCENES, clipAt, within } from './scenes.js';
+import { EDGE, edgeLight } from './cinema.js';
 
 const PI = Math.PI;
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -67,11 +69,13 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
   const isLash = (n) => n.startsWith('lash_');
   const free = [];
   let container = null, second = null;
+  const dyed = new Map();        // material → the same one for the second outfit
+  const edges = new Map();       // material → its edge light (cinema.js)
 
   const ready = B.SceneLoader.LoadAssetContainerAsync('', new Uint8Array(data.glb), scene, undefined, '.glb').then((c) => {
     for (const m of c.materials) {
       m.maxSimultaneousLights = 7;                 // پنج نور میدان + دو نور آتش و یخ
-      m.environmentIntensity = 0.7;
+      m.environmentIntensity = 1.05;
     }
     container = c;
     const body = c.materials.find((m) => m.name === kind.body);
@@ -83,6 +87,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
         m.directIntensity = 1.45;
       }
       second.albedoColor = B.Color3.FromHexString(kind.tint);
+      light();
       return;
     }
     const t = body.albedoTexture, u = URL.createObjectURL(new Blob([data.cloth], { type: 'image/jpeg' }));
@@ -90,7 +95,20 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
     const n = new B.Texture(u, scene, { invertY: false, samplingMode: t.samplingMode, useSRGBBuffer: !t.gammaSpace, onLoad: () => URL.revokeObjectURL(u) });
     n.wrapU = t.wrapU; n.wrapV = t.wrapV; n.coordinatesIndex = t.coordinatesIndex; n.anisotropicFilteringLevel = t.anisotropicFilteringLevel;
     second.albedoTexture = n;
+    if (kind.dye) second.albedoColor = B.Color3.FromHexString(kind.dye).toLinearSpace();
+    light();
   });
+  // Every material gets the edge light. The second outfit has its own copies, so two equal fighters differ all over.
+  function light() {
+    const body = container.materials.find((m) => m.name === kind.body);
+    dyed.set(body, second);
+    for (const m of container.materials) if (m !== body && m !== second && m.getClassName() === 'PBRMaterial') dyed.set(m, m.clone(m.name + '2'));
+    const tone = EDGE[Object.keys(KINDS).find((k) => KINDS[k] === kind)] || EDGE.ember;
+    for (const [a, b] of dyed) for (const [m, i] of [[a, 0], [b, 1]]) {
+      m.maxSimultaneousLights = 7;
+      try { const e = edgeLight(B, m); e.edge(tone[i], 1); edges.set(m, e); } catch (err) { console.warn('edge light', err); }
+    }
+  }
 
   // یک نسخه از مدل (وقتی هر دو بازیکن یک مبارز رو بردارن، دو نسخه با هندسه و بافت مشترک)
   function build() {
@@ -109,7 +127,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
       m.isPickable = false; m.alwaysSelectAsActiveMesh = true; m.doNotSyncBoundingInfo = true; m.overlayAlpha = 0.14;
       if (opts.shadow) opts.shadow.addShadowCaster(m);
     }
-    const bodyMeshes = meshes.filter((m) => m.material && m.material.name === kind.body), first = bodyMeshes[0].material;
+    const outfits = meshes.map((m) => ({ m, a: m.material, b: dyed.get(m.material) || m.material }));
     const nr = lib.r.map((n) => N[n]), nt = lib.t.map((n) => N[n]), ns = lib.s.map((n) => N[n]);
     for (const n of nr) if (!n.rotationQuaternion) n.rotationQuaternion = B.Quaternion.Identity();
     const iRoot = lib.t.indexOf('root') * 3, iHipUp = lib.t.indexOf('pelvis') * 3 + 2;
@@ -124,8 +142,41 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
     const size = { r: nr.length * 4, t: nt.length * 3, s: ns.length * 3 };
     const pose = () => ({ r: new Float32Array(size.r), t: new Float32Array(size.t), s: new Float32Array(size.s) });
     const cur = pose(), from = pose(), tgt = pose();
-    let key = '', clip = null, blend = 0, blendLen = 1;
+    // Blending by inertia: when the clip changes, the new one plays at full speed from its first frame, and the distance
+    // to the old pose fades out on top of it, starting with the speed the limb had. One quintic curve per bone.
+    const past = pose(), offR = new Float32Array(nr.length * 10), offT = new Float32Array(size.t * 7);
+    let blendT = 0, pastDt = 1, sway = 0, swayV = 0, twist = 0, flashed = 0, wasHit = 0;
+    let key = '', clip = null, blendLen = 0;
     let lastX = 0, lastFace = 0, turned = false, shift = 0, jumpDir = 0, aim = 'mid', tinted = '', skin = 0, pitch = 0;
+
+    // Fills o[i..] with the curve from distance x0 and speed v0 to rest: [frames, A, B, C, D/2, v0, x0]
+    function decay(o, i, x0, v0, len) {
+      if (x0 < 0 ? v0 > 0 : v0 < 0) { const T = -5 * x0 / v0; if (T < len) len = Math.max(1, T); } else v0 = 0;
+      const a = Math.abs(x0) < 1e-6 ? 0 : (-8 * v0 * len - 20 * x0) / (len * len), acc = x0 * a > 0 ? a : 0, t2 = len * len, t3 = t2 * len;
+      o[i] = len; o[i + 1] = -(acc * t2 + 6 * v0 * len + 12 * x0) / (2 * t3 * t2); o[i + 2] = (3 * acc * t2 + 16 * v0 * len + 30 * x0) / (2 * t2 * t2);
+      o[i + 3] = -(3 * acc * t2 + 12 * v0 * len + 20 * x0) / (2 * t3); o[i + 4] = acc / 2; o[i + 5] = v0; o[i + 6] = x0;
+    }
+    const rest = (o, i, t) => (t >= o[i] ? 0 : ((((o[i + 1] * t + o[i + 2]) * t + o[i + 3]) * t + o[i + 4]) * t + o[i + 5]) * t + o[i + 6]);
+    function startBlend(len) {
+      blendLen = len; blendT = 0;
+      for (let b = 0, i = 0, o = 0; b < nr.length; b++, i += 4, o += 10) {
+        // cur · tgt⁻¹ as an axis and an angle, and the angle of the frame before along the same axis
+        const x = -tgt.r[i], y = -tgt.r[i + 1], z = -tgt.r[i + 2], w = tgt.r[i + 3], g = cur.r, p = past.r;
+        let dx = g[i + 3] * x + g[i] * w + g[i + 1] * z - g[i + 2] * y, dy = g[i + 3] * y - g[i] * z + g[i + 1] * w + g[i + 2] * x;
+        let dz = g[i + 3] * z + g[i] * y - g[i + 1] * x + g[i + 2] * w, dw = g[i + 3] * w - g[i] * x - g[i + 1] * y - g[i + 2] * z;
+        if (dw < 0) { dx = -dx; dy = -dy; dz = -dz; dw = -dw; }
+        const n = Math.hypot(dx, dy, dz), a0 = 2 * Math.atan2(n, dw);
+        if (n < 1e-5) { offR[o] = 0; continue; }
+        dx /= n; dy /= n; dz /= n;
+        let qx = p[i + 3] * x + p[i] * w + p[i + 1] * z - p[i + 2] * y, qy = p[i + 3] * y - p[i] * z + p[i + 1] * w + p[i + 2] * x;
+        const qz = p[i + 3] * z + p[i] * y - p[i + 1] * x + p[i + 2] * w, qw = p[i + 3] * w - p[i] * x - p[i + 1] * y - p[i + 2] * z;
+        let a1 = 2 * Math.atan2(qx * dx + qy * dy + qz * dz, qw);
+        if (a1 > PI) a1 -= 2 * PI; else if (a1 < -PI) a1 += 2 * PI;
+        decay(offR, o, a0, clamp((a0 - a1) / pastDt, -0.35, 0.35), len);
+        offR[o + 7] = dx; offR[o + 8] = dy; offR[o + 9] = dz;
+      }
+      for (let i = 0, o = 0; i < size.t; i++, o += 7) { const d = cur.t[i] - tgt.t[i]; if (Math.abs(d) < 1e-5) { offT[o] = 0; continue; } decay(offT, o, d, clamp((cur.t[i] - past.t[i]) / pastDt, -0.05, 0.05), len); }
+    }
 
     function sample(k3, out, c, f, n) {
       const tr = c.bank[k3];
@@ -147,16 +198,10 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
       if (custom) return custom;
       const loop = (id, b, speed = 1, off = 0) => ({ id, f: Math.max(0, t * speed + off) % CLIPS[id].len, b });
       const once = (id, b, speed = 1) => ({ id, f: Math.min(CLIPS[id].len, t * speed), b });
-      if (cin) {
-        if (cin.mine && s.ch === 'frost') return cin.t < 52
-          ? { id:'fr40_ice_shot', f:cin.t * .56, b:4 }
-          : { id:'fr14_uppercut', f:(cin.t - 52) * .94, b:4 };
-        if (cin.mine && s.ch === 'shadow') return cin.t < 46
-          ? { id:'sh41_shadow_strike', f:cin.t, b:3 }
-          : { id:'sh13_roundhouse', f:(cin.t - 46) * .81, b:4 };
-        // ضربه‌ی نهایی: رقص شعله‌ها؛ کوبش آخرش روی پایان صحنه میفته
-        if (cin.mine) return { id: 'ul01_dance_of_embers', f: warp([[0, 22], [96, 84]], cin.t), b: 6, lift: true, fx: true };
-        return { id: 'rx15_stagger', f: (cin.t * 1.1) % 40, b: 4 };
+      const scene = cin && SCENES[cin.k];
+      if (scene) {
+        const list = cin.mine ? scene.att : scene.def;
+        if (list) return { ...clipAt(list, cin.t, (id) => CLIPS[id].len), fx: cin.mine };
       }
       // کلیپ‌های پرتاب دور کمر می‌چرخن (۹۰ سانت بالاتر از پا)؛ نزدیک زمین کمر پایین میاد تا روی هوا نخوابه
       const inAir = () => ({ ...(t < 20 ? once('rx05_launch', 3, 1.1) : loop('rx06_tumble', 5, 1, -20)), drop: 0.72 * clamp(1 - s.y, 0, 1) * clamp((t - 8) / 12, 0, 1) });
@@ -245,22 +290,22 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
       outer, meshes, N, extra: look.meshes || [],
       clip: () => (clip ? `${clip.id}@${clip.f.toFixed(1)}` : ''),
       update(s, now, dtFrames, opp, cin, index) {
-        const hidden = !!s.hd, frozen = s.st === 'frozen';
-        if (skin !== (s.sk | 0)) { skin = s.sk | 0; for (const m of bodyMeshes) m.material = skin ? second : first; }
+        const iced = !!cin && cin.a !== index && within(SCENES[cin.k]?.ice, cin.t);
+        const hidden = !!s.hd, frozen = s.st === 'frozen' || iced;
+        if (skin !== (s.sk | 0)) { skin = s.sk | 0; for (const o of outfits) o.m.material = skin ? o.b : o.a; }
         if (outer.isEnabled() === hidden) outer.setEnabled(!hidden);
         const dist = opp ? (opp.x - s.x) * s.f : 9;
         if (s.st === 'jump' && s.t <= 3) jumpDir = Math.abs(s.x - lastX) < 0.012 ? 0 : Math.sign((s.x - lastX) * s.f);
         lastX = s.x;
         if (s.st === 'atk' && s.t <= 1) aim = dist < 1.05 ? 'near' : dist < 1.75 ? 'mid' : 'far';
         if (!frozen) {
-          const c = pick(s, opp, cin ? { mine: cin.a === index, t: cin.t } : null), C = CLIPS[c.id];
+          let fresh = 0;
+          const c = pick(s, opp, cin ? { mine: cin.a === index, t: cin.t, k: cin.k } : null), C = CLIPS[c.id];
           const k = c.id + '|' + (c.atk ? s.mv : s.st === 'hit' ? 'hit' : '');
           // کلیپ تازه (یا همون کلیپ از اول): از ژست فعلی آمیخته می‌شه
           if (k !== key || (clip && !C.loop && c.f < clip.f - 4)) {
-            from.r.set(cur.r); from.t.set(cur.t); from.s.set(cur.s);
-            blendLen = c.b || 1;
             // بعد از برگشتن کامل بدن، جهت مبارز هم عوض شده: آمیختن یه چرخش اضافه می‌سازه
-            blend = key && c.b && !(turned && s.f !== lastFace) ? blendLen : 0;
+            fresh = key && c.b && !(turned && s.f !== lastFace) ? (c.atk ? Math.min(Math.max(4, c.m.s - 1), 7) : c.b * 1.9 + 1) : -1;
             key = k;
           }
           turned = c.id === 'rx20_grabbed' && c.f > 46;
@@ -271,19 +316,22 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
           if (c.drop) tgt.t[iHipUp] -= c.drop;
           if (!c.fx) { off(iBreath); off(iGround); }
           if (!(c.atk && c.atk.chain)) for (const i of lashS) tgt.s[i] = tgt.s[i + 1] = tgt.s[i + 2] = 0.001;
-          const u = blend > 0 ? 1 - blend / (blendLen + 1) : 1, e = u * u * (3 - 2 * u);
-          if (blend > 0) blend -= dtFrames;
-          const a = from.r, b = tgt.r;
-          for (let i = 0; i < size.r; i += 4) {
+          if (fresh) { from.s.set(cur.s); if (fresh > 0) startBlend(fresh); else blendLen = 0; }
+          past.r.set(cur.r); past.t.set(cur.t); pastDt = dtFrames;
+          blendT += dtFrames;
+          const on = blendT < blendLen, e = on ? smooth(blendT / blendLen) : 1, b = tgt.r;
+          for (let i = 0, o = 0; i < size.r; i += 4, o += 10) {
             let x = b[i], y = b[i + 1], z = b[i + 2], w = b[i + 3];
-            if (e < 1) {
-              const o = 1 - e, g = a[i] * x + a[i + 1] * y + a[i + 2] * z + a[i + 3] * w < 0 ? -e : e;
-              x = a[i] * o + x * g; y = a[i + 1] * o + y * g; z = a[i + 2] * o + z * g; w = a[i + 3] * o + w * g;
+            const half = on ? rest(offR, o, blendT) / 2 : 0;
+            if (half) {
+              const n = Math.sin(half), g = Math.cos(half), p = offR[o + 7] * n, q = offR[o + 8] * n, r = offR[o + 9] * n;
+              const X = g * x + p * w + q * z - r * y, Y = g * y - p * z + q * w + r * x, Z = g * z + p * y - q * x + r * w;
+              w = g * w - p * x - q * y - r * z; x = X; y = Y; z = Z;
             }
             const l = 1 / (Math.hypot(x, y, z, w) || 1);
             cur.r[i] = x * l; cur.r[i + 1] = y * l; cur.r[i + 2] = z * l; cur.r[i + 3] = w * l;
           }
-          for (let i = 0; i < size.t; i++) cur.t[i] = e < 1 ? lerp(from.t[i], tgt.t[i], e) : tgt.t[i];
+          for (let i = 0, o = 0; i < size.t; i++, o += 7) cur.t[i] = on ? tgt.t[i] + rest(offT, o, blendT) : tgt.t[i];
           for (let i = 0; i < size.s; i++) cur.s[i] = e < 1 ? lerp(from.s[i], tgt.s[i], e) : tgt.s[i];
           applyPose();
           // Secondary motion layered over the fighter-specific captured strikes.
@@ -325,16 +373,31 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
         const holder = (s.st === 'throwing' ? s : opp)?.ch;
         const duration = holder === 'ember' ? GRAB.len : holder === 'kratos' ? 90 : 66;
         const depth = hold ? Math.sin(PI * clamp(s.t/duration,0,1)) * (s.st === 'throwing' ? -.105 : .105) : 0;
-        outer.position.set(s.x + shift * s.f, s.y + (s.st === 'getup' && clip?.rise || 0), depth);
+        // The grab turns both bodies half a circle (sim: x, z, tw); the small depth offset turns with them
+        const tw = s.tw || 0;
+        outer.position.set(s.x + shift * s.f + depth * Math.sin(tw), s.y + (s.st === 'getup' && clip?.rise || 0), (s.z || 0) + depth * Math.cos(tw));
+        outer.rotation.y = tw;
         // چرخش بدن دور کمر (بلند شدن)؛ بعدش نرم به صفر برمی‌گرده
         pitch = clip?.pitch !== undefined && s.st === 'getup' ? clip.pitch * PI / 180 : lerp(pitch, 0, 1 - Math.pow(0.6, dtFrames));
-        if (pitch || turn.rotation.z) {
+        if (pitch) {
           turn.rotation.z = pitch;
           const sn = Math.sin(pitch), H = 0.95;
           turn.position.set(H * sn, H * (1 - Math.cos(pitch)) - (H - 0.17) * Math.abs(sn), 0);
-          if (Math.abs(pitch) < 0.002) { pitch = 0; turn.rotation.z = 0; turn.position.set(0, 0, 0); }
+          if (Math.abs(pitch) < 0.002) { pitch = 0; turn.position.set(0, 0, 0); }
         }
         outer.scaling.x = s.f;
+        // Weight: a blow knocks the whole body back like a spring, a dash leans into its direction
+        if (s.fl > flashed && (s.st === 'hit' || s.st === 'cin' || s.st === 'bstun')) { const big = opp && opp.st === 'atk' && moveData(opp.ch, opp.mv)?.heavy ? 1.7 : 1; swayV += (s.hh === false ? -0.022 : 0.03) * big; wasHit = (Math.random() < 0.5 ? -1 : 1) * 0.16 * big; }
+        flashed = s.fl;
+        const lean = s.y > 0.02 ? 0 : s.st === 'dashF' ? -0.17 * smooth(s.t / 4) * smooth((16 - s.t) / 8) : s.st === 'dashB' ? 0.13 * smooth(s.t / 4) * smooth((18 - s.t) / 9) : s.st === 'walkF' ? -0.035 : 0;
+        for (let k = dtFrames; k > 0; k -= 1) { const h = Math.min(1, k); swayV += (lean - sway) * 0.09 * h; swayV *= Math.pow(0.74, h); sway += swayV * h; twist += (wasHit - twist) * 0.45 * h; wasHit *= Math.pow(0.8, h); }
+        if (!pitch && Math.abs(sway) > 0.0005) turn.rotation.z = clamp(sway, -0.3, 0.3);
+        else if (!pitch) turn.rotation.z = 0;
+        if (Math.abs(twist) > 0.001) turn.rotation.y += twist;
+
+        // Hit flash and edge light. A ghost has neither.
+        const glow = s.ghost ? 0 : s.fl > 0 ? 0.2 * s.fl / 6 : 0;
+        for (const o of outfits) edges.get(o.m.material)?.flash(glow);
 
         const tint = frozen ? 'ice' : s.ghost ? 'ghost' : s.ex ? 'ex' : '';
         if (tint !== tinted) {
@@ -342,13 +405,14 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
           for (const m of meshes) { m.renderOverlay = !!tint; if (tint) m.overlayColor = OVERLAY[tint]; m.overlayAlpha = tint === 'ghost' ? 0.9 : 0.14; }
           for (const m of [...meshes, ...self.extra]) m.visibility = tint === 'ghost' ? 0.55 : 1;
         }
-        if (shell) shell.set(frozen && !hidden, s.t / 60, (s.fr || 0) / 60);
+        if (shell) shell.set(frozen && !hidden, iced ? (cin.t - SCENES[cin.k].ice[0]) / 60 : s.t / 60, iced ? 9 : (s.fr || 0) / 60);
         look.update({ s, opp, dist, hidden, frozen, dtFrames, now, clip, index });
       },
       // برگشت به انبار برای مسابقه‌ی بعد (ساختن دوباره کنده)
       release() {
         outer.setEnabled(false);
-        key = ''; blend = 0; tinted = ''; shift = 0; pitch = 0;
+        key = ''; blendLen = 0; tinted = ''; shift = 0; pitch = 0; sway = swayV = twist = wasHit = flashed = 0;
+        outer.rotation.y = 0;
         turn.rotation.z = 0; turn.position.set(0, 0, 0);
         for (const m of meshes) { m.renderOverlay = false; m.overlayAlpha = 0.14; }
         for (const m of [...meshes, ...self.extra]) m.visibility = 1;

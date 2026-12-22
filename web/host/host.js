@@ -1,7 +1,7 @@
 // Authoritative console, simulation and WebRTC sender in the host WebView.
 import { connect, getInfo } from '/shared/net.js';
 import { createController } from '/controllers/index.js';
-import { changeScreen, dropPlayer, inMatch, navigate, resetPlayer, roster, screensChanged, returnFromTransfer } from './menu.js';
+import { changeScreen, dropPlayer, inMatch, navigate, resetPlayer, roster, screensChanged, returnFromTransfer, touch } from './menu.js';
 import { createSetup } from './setup.js';
 import { GRAPHICS, viewKey, viewOptions, tr } from '../shared/labels.js';
 import { checkForUpdates, needsUpdateCheck, inventory, download, discard } from '/games/duel/packs.js';
@@ -740,6 +740,11 @@ async function transfer(effect) {
 const CONTENT_SCREENS = ['library', 'installed', 'recent', 'downloads', 'hub', 'characters', 'arenas', 'results'];
 let updateCheck;
 function command(p, key, checked = false) {
+  if (String(key).startsWith('tap:')) {
+    if (updateCheck?.phase === S.phase) return;
+    key = touch(S, p, key.slice(4));
+    if (!key) return;
+  }
   if (S.screen === 'setup') {
     if ((p.local || p.pad) && S.games.length) { setup.navigate(key); cue(key === 'ok' ? 'ok' : 'move'); }
     return;

@@ -8,7 +8,7 @@
 .scene h2 { font-size:1.25em; }
 .scene p { color:#c1d8ea; max-width:36em; }
 .scene .choices { display:grid; gap:.5em; min-width:20em; margin:0; width:auto; }
-.scene .choices>div,.scene .slot,.scene .arenaList>div,.scene .portrait,.genres>div,.coverTile {
+.scene .choices>div,.scene .slot,.genres>div,.coverTile {
   background:#071c34eb; border:1px solid #5984a5; border-radius:.66em;
 }
 .scene .choices>div {
@@ -76,10 +76,10 @@
 .coverTile>img:nth-child(3) { left:auto; right:0; transform:scaleX(-1); }
 .p0 { --accent:#59eaff; }
 .p1 { --accent:#ffaf71; }
-.lobby,.selectGrid,.arenaList,.end { display:flex; direction:ltr; align-items:center; justify-content:center; width:100%; }
+.lobby { display:flex; direction:ltr; align-items:center; justify-content:center; width:100%; }
 .lobby { height:64%; }
 .scene .slot { width:30%; height:100%; display:flex; flex-direction:column; justify-content:space-around; align-items:center; border:2px solid var(--accent); box-shadow:0 0 .9em #35eaff38; }
-.slot strong,.model strong { color:var(--accent); font-size:1.25em; }
+.slot strong { color:var(--accent); font-size:1.25em; }
 .slot.fixed small { color:#54ffb9; }
 .device { display:grid; justify-items:center; align-items:center; gap:.24em; font-size:.9em; }
 .device img { width:9em; height:5.2em; object-fit:contain; mix-blend-mode:screen; }
@@ -89,26 +89,7 @@
 .device bdi { max-width:100%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .queue .device:before,.queue .device:after { position:absolute; top:.7em; font-size:1.4em; color:var(--cyan); content:'◀'; left:7%; }
 .queue .device:after { left:auto; right:7%; content:'▶'; }
-.selectGrid { height:82%; }
-.model { width:34%; height:100%; display:flex; flex-direction:column; align-items:center; }
-.model img { width:100%; height:89%; object-fit:contain; filter:drop-shadow(0 0 1.1em #4079af60); }
-.model.p1 img { transform:scaleX(-1); }
-.tiles { width:32%; display:grid; grid-template-columns:repeat(3,1fr); gap:.38em; }
-.portrait { position:relative; aspect-ratio:1; overflow:hidden; }
-.portrait img { width:100%; height:100%; object-fit:cover; display:block; }
-.scene .portrait.blue { border:3px solid #4beaff; box-shadow:0 0 .65em #26bbff; }
-.scene .portrait.gold { outline:3px solid #ffad72; box-shadow:0 0 .65em #ff9f47; }
 .tag,.portrait em { display:inline-block; border-radius:.3em; padding:.18em .4em; font-size:.78em; background:var(--accent,#0a1933); color:#031224; }
-.portrait .tag,.portrait em { position:absolute; top:0; left:0; }
-.portrait .p1 { left:auto; right:0; }
-.portrait em,.arenas em { color:white; font-style:normal; font-size:.7em; background:#00152ceb; }
-.portrait em { top:auto; bottom:0; width:100%; }
-.portrait:has(em) img { opacity:.55; }
-.arenaList { gap:1em; }
-.arenaList>div { width:40%; overflow:hidden; padding-bottom:.55em; height:13em; }
-.arenas img { width:100%; height:8em; object-fit:cover; }
-.arenas strong { display:block; margin:.35em 0; }
-.arenaSplash img { width:100%; max-height:12em; object-fit:cover; border-radius:.8em; }
 /* Paused: each fighter's move list on the side where that fighter stands, the menu in the middle */
 .scene.paused { inset:12% 1.5% 1%; }
 .pauseGuide { display:flex; align-items:flex-start; justify-content:space-between; width:100%; height:100%; gap:1%; direction:ltr; }
@@ -125,9 +106,75 @@
 .pauseGuide dd { margin:0; font-weight:800; white-space:nowrap; color:#ffe08a; unicode-bidi:isolate; }
 [dir=rtl] .pauseGuide .side { direction:rtl; }
 .c-menu .pauseGuide .side { display:none; }
-.end { height:92%; gap:5%; }
-.end img { width:39%; height:100%; object-fit:contain; }
-.end h2 { color:var(--cyan); margin:.65em 0 1.2em; }
+
+/* ---------- Kombat ---------- */
+/* Behind the page: the arena at night, one side in the colour of each fighter */
+.backdrop { position:absolute; inset:0; overflow:hidden; background:#05070c; }
+.backdrop img { width:100%; height:100%; object-fit:cover; filter:brightness(.34) saturate(.7) blur(3px); transform:scale(1.06); }
+.backdrop:after { content:''; position:absolute; inset:0; background:
+  radial-gradient(ellipse 46% 78% at 8% 88%,color-mix(in srgb,var(--a) 42%,transparent),transparent),
+  radial-gradient(ellipse 46% 78% at 92% 88%,color-mix(in srgb,var(--b) 42%,transparent),transparent),
+  radial-gradient(ellipse 60% 75% at 50% 50%,#04060be0,transparent),linear-gradient(#020409d9,transparent 24%,transparent 70%,#020409f2); }
+.scene:is(.hub,.characters,.arenas,.loading,.results),.c-menu #view .scene:is(.hub,.characters,.arenas,.loading,.results) { inset:0; }
+.hero { position:absolute; bottom:0; width:44%; height:97%; pointer-events:none;
+  -webkit-mask:linear-gradient(#000 70%,transparent 99%); mask:linear-gradient(#000 70%,transparent 99%); }
+.hero.p0 { left:-3%; }
+.hero.p1 { right:-3%; }
+.hero img { width:100%; height:100%; object-fit:cover; object-position:50% 0; filter:drop-shadow(0 0 1.3em color-mix(in srgb,var(--c) 45%,transparent)); }
+.hero.p1 img { transform:scaleX(-1); }
+.hero.locked img { filter:brightness(1.18) contrast(1.05) drop-shadow(0 0 1.7em var(--c)); }
+.hero.far { opacity:.5; }
+.middle { position:relative; z-index:1; width:34%; height:100%; padding:7.5% 0 6%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.7em; }
+.middle h1 { text-shadow:0 .08em .5em #000; font-weight:900; }
+.middle .logo { font-size:3em; font-style:italic; letter-spacing:.04em; text-transform:uppercase; color:transparent; background:linear-gradient(#fff 20%,#ffd9a0 48%,#e0592b 78%); background-clip:text; -webkit-background-clip:text; text-shadow:none; filter:drop-shadow(0 .06em .18em #000); }
+[lang=fa] .middle .logo,[dir=rtl] .middle .logo { letter-spacing:0; font-style:normal; line-height:1.45; }
+.middle .choices { width:100%; min-width:0; }
+.scene:is(.hub,.results,.paused) .choices>div { background:linear-gradient(90deg,#0a0e16d9,#161d2be6,#0a0e16d9); border-color:#8fa3bf5c; border-radius:.3em; }
+.scene:is(.hub,.results,.paused) .choices .selected { border-color:#ffd9a0; background:linear-gradient(90deg,#5c1c0ce6,#a4431be6,#5c1c0ce6); box-shadow:0 0 .9em #ff7a3a80,inset 0 0 .5em #ffb06a80; }
+/* Name at the foot of each portrait */
+.plate { position:absolute; bottom:5%; z-index:1; display:flex; flex-direction:column; align-items:flex-start; gap:.05em; max-width:24%; direction:ltr; }
+.plate.p0 { left:3.5%; }
+.plate.p1 { right:3.5%; align-items:flex-end; }
+.plate b { background:var(--accent); color:#08111c; font:900 .72em/1 system-ui; padding:.3em .6em; border-radius:.25em; }
+.plate strong { font-size:2em; font-weight:900; line-height:1.25; color:#fff; text-transform:uppercase; white-space:nowrap; text-shadow:0 0 .5em var(--accent),0 .06em .3em #000; }
+/* Four tall cards */
+.tiles { display:grid; grid-template-columns:repeat(2,1fr); gap:.5em; width:100%; max-width:19em; min-height:0; }
+.portrait { position:relative; aspect-ratio:1.06; overflow:hidden; border-radius:.4em; border:2px solid #9fb2cc59; background:radial-gradient(circle at 50% 38%,color-mix(in srgb,var(--c) 60%,#0a0e16),#080b12 78%); }
+.portrait img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 0; }
+.portrait strong { position:absolute; inset:auto 0 0; padding:1.1em 0 .22em; font-size:.8em; line-height:1.25; font-weight:800; color:#fff; background:linear-gradient(transparent,#04060cf0 62%); }
+.scene .portrait.blue { border-color:#4beaff; box-shadow:0 0 .8em #26bbff; }
+.scene .portrait.gold { border-color:#ffad72; box-shadow:0 0 .8em #ff9f47; }
+.scene .portrait.blue.gold { border-color:#4beaff #ffad72 #ffad72 #4beaff; }
+.portrait .tag { position:absolute; top:.25em; left:.25em; }
+.portrait .tag.p1 { left:auto; right:.25em; }
+.portrait em { position:absolute; inset:auto 0 0; padding:.2em; color:white; font-style:normal; font-size:.62em; background:#00152cf5; }
+.portrait:has(em) img { opacity:.5; }
+.portrait:has(em) strong { bottom:1.7em; background:none; }
+.arenaList { display:flex; direction:ltr; justify-content:center; gap:1em; width:100%; }
+.arenaList>div { position:relative; flex:1; overflow:hidden; border-radius:.5em; border:2px solid #9fb2cc59; background:#0a0e16; }
+.arenaList .selected { border-color:#ffd9a0; box-shadow:0 0 1em #ff7a3a99; }
+.arenaList img { display:block; width:100%; height:11em; object-fit:cover; }
+.arenaList strong { position:absolute; inset:auto 0 0; padding:1.5em 0 .35em; background:linear-gradient(transparent,#04060cf0 70%); }
+.arenaList .tag { position:absolute; top:.35em; left:.35em; }
+.arenaList .tag.p1 { left:auto; right:.35em; }
+.arenaList em { position:absolute; top:.35em; left:50%; transform:translateX(-50%); }
+.vs { font:italic 900 6.4em/1 system-ui; color:transparent; background:linear-gradient(#fff 15%,#ffd9a0 45%,#e0592b 80%); background-clip:text; -webkit-background-clip:text; filter:drop-shadow(0 0 .1em #ff6a2a) drop-shadow(0 .04em .06em #000); }
+.scene.results .hero { width:52%; }
+.scene.results .middle { width:38%; margin-left:36%; }
+.scene.results h1 { font-size:2.3em; }
+.score { color:#ffd9a0; font-size:1.7em; }
+.pages { display:inline-flex; align-items:center; gap:.5em; }
+.pages i { display:inline-grid; place-items:center; width:2.4em; height:2em; font-style:normal; border:1px solid #79eeff80; border-radius:.5em; background:#071c34c7; }
+/* On a phone the thumbs rest on Back and Enter in the lower corners: names go above them */
+.phones .plate { bottom:35%; max-width:22%; }
+.phones .plate strong { font-size:1.6em; }
+.phones .middle { width:35%; padding:7% 0 6.5%; }
+.phones .middle h1:not(.logo) { font-size:1.3em; }
+.phones .tiles { max-width:17.6em; }
+.phones .portrait em,.phones .arenaList em { font-size:.6em; }
+.phones .tag { font-size:.65em; }
+.phones .scene.hub .choices>div { height:2.45em; }
+.phones .scene:is(.hub,.characters,.arenas,.loading,.results) .notice { bottom:9%; }
 
 #menu { background:radial-gradient(ellipse at 20% 110%,#00517b,transparent 45%),linear-gradient(120deg,#02172c,#010f21); }
 #menu[data-screen=catalog] #content { inset:0; }
@@ -135,6 +182,7 @@
 #menu[data-screen=catalog] footer { left:17%; }
 #menu[data-screen=catalog] .player:only-child { display:none; }
 #menu #content { inset:0 0 10%; }
+#menu:is([data-screen=hub],[data-screen=sides],[data-screen=characters],[data-screen=arenas],[data-screen=loading],[data-screen=results],[data-screen=guide]) { background:#05070c; }
 #menu header { top:2%; left:2.5%; right:2.5%; }
 #menu #brand { margin:0; }
 #menu #brand img { width:17vw; }
@@ -151,21 +199,23 @@
 body #soundGate { inset:auto auto 1.5vh 50%; transform:translateX(-50%); background:transparent; }
 body #soundGate button { background:#133650; border:1px solid #49e1ff; color:white; font-size:2vh; height:5.5vh; padding:0 1.5em; margin:0; }
 
-.c-menu #view .scene { inset:13% 24% 10%; font-size:calc(var(--u)*15); gap:.65em; }
-.c-menu #view .scene h1 { font-size:1.56em; }
+.c-menu #view .scene { inset:13% 18% 10%; font-size:calc(var(--u)*15); gap:.65em; }
+.c-menu #view .scene>h1 { font-size:1.56em; }
 .c-menu #view .scene p { font-size:.94em; }
 .c-menu #view .scene .choices>div { height:2.75em; font-size:1em; }
-.c-menu #view .scene .choices .selected { color:white; background:#074464; border-color:#79eeff; }
 .c-menu #view .scene.catalog { inset:0; font-size:calc(var(--u)*12); }
 .phones .dashboard { inset:var(--safe-top) max(0px,var(--side-b)) 0 max(0px,var(--side-a)); }
 .phones .profile,.phones .hints { display:none; }
-.phones .rail { width:18.5%; bottom:19%; }
-.phones .rail .choices { inset:49% 4% 14%; font-size:.88em; grid-template-rows:repeat(6,minmax(0,1fr)); }
+.phones .rail { width:18.5%; bottom:23%; }
+.phones .rail .choices { inset:1% 4% 1%; font-size:1.02em; grid-template-rows:repeat(6,minmax(0,1fr)); }
 .phones .rail i { width:1.4em; height:1.4em; }
 .phones .rail .choices>div:last-child { margin-top:.1em; }
+.phones .networkHint { left:calc(100%*77/18.5); width:calc(100%*20/18.5); top:60%; }
 .c-menu #view .rail .choices>div { height:auto; padding-inline:.5em; gap:.6em; }
-.phones .tvLink { top:0; height:10%; font-size:.72em; }
-.phones .joinTile { top:12%; height:35%; font-size:.75em; }
+/* The list needs the whole side for the thumb: the code moves next to the games */
+.phones .tvLink { left:calc(100%*77/18.5); width:calc(100%*20/18.5); top:55%; height:15%; font-size:.72em; }
+.phones .joinTile { left:calc(100%*77/18.5); width:calc(100%*20/18.5); top:72%; height:27%; font-size:.75em; }
+.phones .joinTile { flex-direction:row; padding:0 .6em; gap:.7em; text-align:left; }
 .phones .dashboard .qr { height:76%; }
 .phones .joinTile br { display:none; }
 .phones .joinTile span { font-size:.88em; }
@@ -173,21 +223,11 @@ body #soundGate button { background:#133650; border:1px solid #49e1ff; color:whi
 .phones .collection { top:37%; width:69%; }
 .phones .genres>div { max-height:calc(var(--h1)*24); }
 .phones .scene.catalog .notice { bottom:10%; }
-.phones .portrait em { font-size:.6em; }
-.phones .arenaList em { font-size:.65em; }
-.c-menu #view .scene.characters { inset:13% 17% 13%; }
-.phones .model { width:31%; }
-.phones .model img { height:83%; }
-.phones .tiles { width:38%; }
-.phones .tag { font-size:.65em; }
 .phones .scene .slot { width:33%; }
 .phones .queue { width:32%; }
 .phones .device img { width:6.6em; height:4em; }
 .phones .queue .device { grid-template-columns:35% 1fr; gap:.5em; }
 .phones .queue img { width:100%; height:2.6em; }
-.phones .arenaList>div { width:49%; }
-.phones .end img { width:27%; }
-.phones .end .choices { min-width:17em; }
 .phones .scene .notice { bottom:-7%; font-size:.84em; }
 .c-menu #view .scene.invite { display:flex; flex-direction:column; align-items:center; }
 .c-menu #view .scene.invite .qr { width:11em; height:11em; }
@@ -204,5 +244,5 @@ body #soundGate button { background:#133650; border:1px solid #49e1ff; color:whi
 .guide .moveCols dd { margin:0; font-weight:800; white-space:nowrap; unicode-bidi:isolate; }
 .phones .guide table { width:100%; font-size:.78em; }
 .phones .guide th,.phones .guide td { padding:.2em .08em; }
-.phones .c-menu.with-help #view .scene { inset:17% auto auto 3%; width:21%; }
+.phones .c-menu.with-help #view .scene { inset:17% auto auto 3%; width:25%; }
 .phones .with-help .scene .choices { min-width:100%; }

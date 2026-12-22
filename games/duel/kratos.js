@@ -53,7 +53,7 @@ function pose(s, cin) {
 
 export const kratosKind = (fire, data) => defineKind('kratos', {
   body:'KratosBody', tint:'#9ec6ff', atk, pose, idle:'kr_ready', intro:'kr_entrance',
-  win:'kr_triumph', throwing:'kr_spartan_punishment', holdFrom:8, thrown:'kr_choke_victim', airTime:43,
+  win:'kr_triumph', throwing:'kr_spartan_punishment', holdFrom:8, thrown:'kr_choke_victim', airTime:50,
   look: ctx => weapons(ctx,fire,data.weapons),
 });
 

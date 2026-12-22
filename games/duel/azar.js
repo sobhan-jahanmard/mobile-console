@@ -41,6 +41,12 @@ const ATK = {
   shinFist: { clip: 'cs09_low_hand' },
   shinKick: { clip: 'cs10_low_hand_kick' },
   dashatk: { clip: 'cs12_advance_blade' },
+  bladewheel: { clip: 'sp09d_blade_sweep' },
+  bladewheel2: { clip: 'sp09d_blade_sweep' },
+  kick2: { clip: 'cs10_low_hand_kick' },
+  skycut: { clip: 'n05_rising_cut' },
+  dashkick: { clip: 'n09_advancing_kick' },
+  dashsweep: { clip: 'n12_low_sweep' },
   apunch: { clip: 'ar01_air_hook' },
   astab: { clip: 'ar02_air_stab' },
   akick: { clip: 'ar03_air_kick' },
@@ -62,7 +68,7 @@ const LINKS = 150, LINK_GAP = 0.062;                // زنجیر: تعداد ح
 const EDGE = [0.71, -0.704];                       // لبه‌ی تیغ در فضای weapon_r (x ، z)
 
 export const azarKind = (fire) => defineKind('ember', {
-  body: 'AzarBody', atk: ATK, idle: 'mv01_idle', intro: 'sp08_kindle_blade', win: 'rx18_victory', throwing: 'th04_blade_grab', holdFrom: 8, thrown: 'rx20_grabbed', flips: true, airTime: 43,
+  body: 'AzarBody', atk: ATK, idle: 'mv01_idle', intro: 'sp08_kindle_blade', win: 'rx18_victory', throwing: 'th04_blade_grab', holdFrom: 8, thrown: 'rx20_grabbed', flips: true, airTime: 50,
   look: (body) => fireLook(body, fire),
 });
 

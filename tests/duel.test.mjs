@@ -393,7 +393,7 @@ test('all fighters accept their ground specials and a full-meter L1 without R1',
     sim._debugMeter(0,200);
     assert.deepEqual(run(sim,[[btn(N,L1),2]]),['ult']);
     assert.equal(sim.snapshot().p[0].m,0);
-    run(sim,[[N,230]]);
+    run(sim,[[N,360]]);
     assert.equal(lost(sim),30);
   }
 });
@@ -459,7 +459,8 @@ test('grab contacts use one timer and maintain torso clearance in both direction
       if (a[index].st !== 'throwing') continue;
       paired++;
       assert.equal(a[0].t,a[1].t);
-      assert.ok(a[1].x-a[0].x >= .69);
+      // They turn around each other, so the clearance is measured in x and depth
+      assert.ok(Math.hypot(a[1].x-a[0].x, a[1].z-a[0].z) >= .69);
     }
     assert.ok(paired>=66);
   }
@@ -487,7 +488,7 @@ test('ice fighter: dash, meter, motion specials', () => {
 });
 
 test('ice fighter: the combos and their damage', () => {
-  const jumpIn = [[{ x: 1, y: -1, b: 0 }, 3], [N, 20], [K2, 2], [N, 18]];
+  const jumpIn = [[{ x: 0, y: -1, b: 0 }, 3], [N, 30], [K2, 2], [N, 18]];
   const BF = (b) => btn(B, b), FF = (b) => btn(F, b);
   const combos = [
     [0.85, [[P1, 2], [N, 7], [P2, 2], [N, 16], [K2, 2], [N, 40]], ['jab', 'straight', 'round'], DMG.frost[0]],
@@ -496,7 +497,7 @@ test('ice fighter: the combos and their damage', () => {
     [0.85, [[BF(BTN.FP), 2], [N, 12], [K2, 2], [N, 16], [K1, 2], [N, 40]], ['axebash', 'round', 'fkick'], DMG.frost[3]],
     [0.85, [[FF(BTN.BP), 2], [N, 18], [K2, 2], [N, 40]], ['hammer', 'round'], DMG.frost[4]],
     [0.85, [[BF(BTN.FK), 2], [N, 11], [P2, 2], [N, 13], [P1, 2], [N, 40]], ['shinshatter', 'straight', 'jab'], DMG.frost[5]],
-    [1.5, [...jumpIn, [P1, 2], [N, 10], [P2, 2], [N, 40]], ['akick', 'jab', 'straight'], DMG.frost[6]],
+    [1.1, [...jumpIn, [P1, 2], [N, 10], [P2, 2], [N, 40]], ['akick', 'jab', 'straight'], DMG.frost[6]],
     [1.1, [...ICE, [N, 42], [P2, 2], [N, 13], [P1, 2], [N, 40]], ['shot', 'straight', 'jab'], DMG.frost[7]],
   ];
   for (const [gap, steps, moves, dmg] of combos) {
@@ -581,7 +582,7 @@ test('ice fighter: his throw is short, beats the guard and leaves the opponent o
   }
 });
 
-test('ice fighter: jump is 4 frames of take-off, 1.2 m high, one attack per jump', () => {
+test('ice fighter: jump is 4 frames of take-off, 2 m high, one attack per jump', () => {
   const sim = iceFight(3); let top = 0, air = 0;
   sim.step(1 / 60, { a: { x: 0, y: -1, b: 0 } });
   assert.equal(sim.snapshot().p[0].st, 'prejump');
@@ -591,7 +592,7 @@ test('ice fighter: jump is 4 frames of take-off, 1.2 m high, one attack per jump
     const p = sim.snapshot().p[0]; top = Math.max(top, p.y); if (p.y > 0) air++;
     if (p.st === 'atk' && moves[moves.length - 1] !== p.mv) moves.push(p.mv);
   }
-  assert.ok(top > 1.1 && top < 1.3, 'top ' + top); assert.ok(air > 32 && air < 40, 'air ' + air);
+  assert.ok(top > 1.85 && top < 2.15, 'top ' + top); assert.ok(air > 42 && air < 50, 'air ' + air);
   assert.equal(moves[0], 'akick');
 });
 
@@ -704,5 +705,123 @@ test('random play in practice: nobody loses, the match never ends', () => {
     }
     assert.equal(sim.over, false);
     assert.ok(['fight', 'intro'].includes(sim.snapshot().ph), sim.snapshot().ph);
+  }
+});
+
+// ---------------- jump over, side switch, finisher meter ----------------
+test('a forward jump from close range lands behind a standing opponent, from either side', () => {
+  for (const ch of Object.keys(CHARS)) for (const gap of [0.85, 1.2, 1.6]) for (const who of ['a', 'b']) {
+    const sim = near(fight(ch, 'frost' === ch ? 'ember' : 'frost'), gap), i = who === 'a' ? 0 : 1, way = i ? -1 : 1;
+    const side = () => { const p = sim.snapshot().p; return Math.sign(p[1 - i].x - p[i].x); };
+    const before = side();
+    for (let t = 0; t < 80; t++) sim.step(1 / 60, { [who]: t < 3 ? { x: way, y: -1, b: 0 } : N });
+    assert.equal(side(), -before, ch + ' ' + gap + ' ' + who);
+    const p = sim.snapshot().p;
+    assert.equal(p[i].f, Math.sign(p[1 - i].x - p[i].x), 'faces the opponent again');
+    assert.ok(Math.abs(p[0].x - p[1].x) > 0.7);
+  }
+});
+
+test('every grab ends with the fighters on opposite sides, next to a wall too', () => {
+  for (const ch of Object.keys(CHARS)) for (const wall of [0, 1, -1]) {
+    const sim = near(fight(ch, ch), 0.85);
+    if (wall) for (let i = 0; i < 260; i++) sim.step(1 / 60, { a: { x: wall, y: 0, b: 0 }, b: { x: wall, y: 0, b: 0 } });
+    near(sim, 0.85);
+    const [a0, b0] = sim.snapshot().p, before = Math.sign(b0.x - a0.x);
+    run(sim, [[btn(N, BTN.THROW), 2], [N, 14]]);
+    assert.equal(sim.snapshot().p[0].st, 'throwing', ch + ' ' + wall);
+    while (sim.snapshot().p[0].st === 'throwing') sim.step(1 / 60, {});
+    run(sim, [[N, 2]]);
+    const [a, b] = sim.snapshot().p;
+    assert.equal(Math.sign(b.x - a.x), -before, ch + ' ' + wall);
+    assert.equal(a.tw + a.z + b.tw + b.z, 0);
+    assert.ok(Math.abs(a.x) <= 4.6 && Math.abs(b.x) <= 4.6);
+  }
+});
+
+test('the finisher meter needs about twice the hits it used to', () => {
+  const sim = near(fight('ember'), 0.85);
+  run(sim, [[P1, 2], [N, 30]]);
+  const m = sim.snapshot().p[0].m;                 // one jab: (8 + 3 * 1.1) * rate
+  assert.ok(m > 7 && m < 8, 'meter ' + m);
+});
+
+test('a launcher can be followed into the air, and the third air hit slams the opponent down', () => {
+  const launch = { frost: btn(B, BTN.BP), shadow: btn(D, BTN.BP), ember: btn(B, BTN.BP), kratos: btn(D, BTN.BP) };
+  for (const ch of Object.keys(CHARS)) {
+    const sim = near(fight(ch, 'ember'), 0.85);
+    const m = run(sim, [[launch[ch], 2]]);
+    for (let i = 0; i < 40 && sim.snapshot().p[1].st !== 'fly'; i++) run(sim, [[N, 1]]);
+    assert.equal(sim.snapshot().p[1].st, 'fly', `${ch}: ${m[0]} launches`);
+    run(sim, [[UP, 22]]);
+    assert.ok(sim.snapshot().p[0].y > 0.4, `${ch} follows`);
+    const air = [], downAt = sim.snapshot().p[1].y;
+    let hard = 0;
+    for (let i = 0; i < 60; i++) {
+      const p = sim.snapshot().p[0], key = [BTN.FP, BTN.BP, BTN.FK][air.length];
+      air.push(...run(sim, [[btn(N, i % 2 ? 0 : key || 0), 1]]).filter((n) => !air.includes(n)));
+      hard = Math.max(hard, sim.snapshot().p[0].cb);
+      if (p.y === 0 && i > 20) break;
+    }
+    assert.deepEqual(air, [BTN.FP, BTN.BP, BTN.FK].map((k) => CHARS[ch].air[k]), ch);
+    assert.ok(hard >= 4, `${ch}: ${hard} hits, opponent was at ${downAt}`);
+    assert.ok(lost(sim) < 40, `${ch} deals ${lost(sim)}`);
+  }
+});
+
+test('breaker: R2 + L1 while being hit costs one bar and ends the combo', () => {
+  const hitOnce = (meter) => {
+    const sim = near(fight('ember', 'frost'), 0.85);
+    sim._debugMeter(1, meter);
+    run(sim, [[P1, 2], [N, 10], [P1, 2], [N, 9]]);
+    assert.equal(sim.snapshot().p[1].st, 'hit');
+    run(sim, [[N, 6]], btn(N, BTN.BLOCK | BTN.POWER));
+    return sim.snapshot();
+  };
+  const s = hitOnce(150);
+  assert.equal(s.p[0].st, 'fly');
+  assert.ok(s.p[1].m < 60);
+  assert.equal(hitOnce(60).p[0].st === 'fly', false);
+});
+
+test('dash strikes: each kick has its own', () => {
+  for (const ch of ['ember', 'frost', 'shadow']) for (const [k, name] of [[BTN.FP, 'dashatk'], [BTN.BP, 'dashatk'], ...Object.entries(CHARS[ch].dash)]) {
+    const m = run(fight(ch), [[F, 3], [N, 3], [F, 1], [N, 6], [btn(N, +k), 2], [N, 4]]);
+    assert.deepEqual(m, [name], ch);
+  }
+});
+
+test('finisher scenes: every clip exists, the bodies keep their sides and stay in the arena', async () => {
+  const { SCENES } = await import('../games/duel/scenes.js');
+  const clips = {};
+  for (const ch of ['azar', 'frost', 'shadow']) Object.assign(clips, JSON.parse(fs.readFileSync(new URL(`../games/duel/assets/models/${ch}/${ch}_anim.json`, import.meta.url))).clips);
+  for (const ch of Object.keys(CHARS)) {
+    const S = SCENES[ch];
+    for (const list of [S.att, S.def]) {
+      if (!list) continue;
+      assert.equal(list[0][0], 0); assert.equal(list[list.length - 1][1], S.len);
+      list.forEach(([a, b, id, f0, f1], i) => {
+        assert.ok(clips[id], `${ch} ${id}`);
+        assert.ok(b > a && f0 <= clips[id].len && (f1 === 'loop' || f1 <= clips[id].len), `${ch} ${id} ${a}`);
+        if (i) assert.equal(a, list[i - 1][1], `${ch} gap before ${id}`);
+      });
+    }
+    assert.ok(S.hits.every(([t]) => t > 0 && t < S.len) && S.shots[0].t === 0 && S.shots[0].cut);
+    for (const wall of [0, 1]) {
+      const sim = near(fight(ch, 'frost'), 1);
+      if (wall) { for (let i = 0; i < 260; i++) sim.step(1 / 60, { a: F, b: F }); near(sim, 1); }
+      sim._debugMeter(0, 200);
+      run(sim, [[btn(N, L1), 2]]);
+      let seen = 0;
+      for (let i = 0; i < 420; i++) {
+        run(sim, [[N, 1]]);
+        const s = sim.snapshot();
+        if (s.cin) { seen = s.cin.t; for (const p of s.p) assert.ok(Math.abs(p.x) <= 4.6 && p.y > -2 && Number.isFinite(p.z)); }
+        else if (seen) break;
+      }
+      assert.ok(seen >= S.len - 1, `${ch} scene ran`);
+      const [a, b] = sim.snapshot().p;
+      assert.ok(a.x < b.x && a.f === 1 && !a.hd && !b.hd && a.y === 0 && a.z === 0, `${ch} after the scene`);
+    }
   }
 });

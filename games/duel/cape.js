@@ -51,7 +51,7 @@ function cloth(B, scene, base, trim) {
 let mats = null;
 function materials(B, scene) {
   if (mats && mats[0].getScene() === scene) return mats;
-  mats = [[[12, 12, 15], [44, 45, 52]], [[38, 39, 44], [12, 12, 15]]].map(([a, b], i) => {
+  mats = [[[15, 12, 26], [92, 70, 158]], [[92, 10, 16], [206, 62, 48]]].map(([a, b], i) => {
     const m = new B.PBRMaterial('shadowCape' + i, scene);
     m.albedoTexture = cloth(B, scene, a, b); m.metallic = 0; m.roughness = 0.62; m.environmentIntensity = 0.7; m.maxSimultaneousLights = 7;
     m.backFaceCulling = false; m.twoSidedLighting = true;

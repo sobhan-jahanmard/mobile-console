@@ -1,10 +1,9 @@
-// دسته‌ی منو: چهارجهته + تأیید/بازگشت و اسم بازیکن. زمینه مشکیه و وسط خالی می‌مونه؛
-// نوشته‌ی وسط فقط وقتی میاد که دکمه‌ای نیست (تماشاچی یا بارگذاری) و راهنما فقط در توقف.
+// دسته‌ی منو: خود منو (همون HTML تلویزیون) روی گوشیه و با لمس انتخاب می‌شه؛ کنارش فقط تأیید و بازگشت.
+// با تلویزیون و بی تلویزیون یکیه. ظاهر: style.css و /shared/menu.css
 import { haptic, icon, ICONS, listeners, tap } from '../kit.js';
-import { title, label, tr } from '/shared/labels.js';
+import { label, tr } from '/shared/labels.js';
 import { layout, players } from '/shared/menu-view.js';
 import { qrSvg } from '/shared/qr.js';
-import { drawCross, mountCross } from './cross.js';
 
 const KEYS = {
   ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
@@ -17,7 +16,6 @@ export function mount(root, { host = false, navigate, rename, toggleStats }) {
   root.innerHTML = `
     <div id="view" hidden></div>
     <div id="nav" dir="ltr">
-      <div class="cross">${drawCross()}</div>
       <button class="round a" data-key="ok"><span class="cap"><b>A</b><span id="action">تأیید</span></span></button>
       <button class="round b" data-key="back"><span class="cap"><b>B</b><span>بازگشت</span></span></button>
     </div>
@@ -28,8 +26,6 @@ export function mount(root, { host = false, navigate, rename, toggleStats }) {
         <button id="fs" aria-label="تمام‌صفحه"></button>
       </div>
     </header>
-    <img class="brand" src="/shared/wordmark.webp" alt="Consolak">
-    <div class="center" hidden><strong id="title"></strong><span id="note"></span></div>
     <div id="address"></div>
     <div id="help" hidden></div>
     <div id="homeTip" hidden><div><p id="homeText"></p><button type="button" id="homeOk"></button></div></div>
@@ -49,8 +45,25 @@ export function mount(root, { host = false, navigate, rename, toggleStats }) {
     haptic();
     navigate(key);
   }
-  const cross = root.querySelector('.cross');
-  mountCross(cross, send);
+
+  // ---------- لمس خود منو ----------
+  // هر چیز قابل لمس data-tap (یا data-key) داره. موقع لمس ممکنه منو دوباره کشیده بشه، پس خود مقدار مقایسه می‌شه نه عنصر.
+  const target = el => { const at = el?.closest?.('#view [data-tap],#view [data-key]'); return at && { at, key: at.dataset.key || 'tap:' + at.dataset.tap }; };
+  let held = null;
+  const lift = () => { root.querySelector('#view .pressed')?.classList.remove('pressed'); held = null; };
+  on($('view'), 'pointerdown', e => {
+    const hit = !held && target(e.target);
+    if (!hit) return;
+    held = { id: e.pointerId, key: hit.key };
+    hit.at.classList.add('pressed');
+  });
+  on(window, 'pointerup', e => {
+    if (held?.id !== e.pointerId) return;
+    const { key } = held, same = target(document.elementFromPoint(e.clientX, e.clientY))?.key === key;
+    lift();
+    if (same) send(key);
+  });
+  on(window, 'pointercancel', e => { if (held?.id === e.pointerId) lift(); });
   root.querySelectorAll('.round').forEach(el => tap(el, () => send(el.dataset.key)));
   on(window, 'keydown', e => {
     if (!$('edit').hidden) {
@@ -122,9 +135,8 @@ export function mount(root, { host = false, navigate, rename, toggleStats }) {
   for (const type of ['fullscreenchange', 'webkitfullscreenchange']) on(document, type, updateFs);
   updateFs();
 
-  // بدون تلویزیون، خود منو (همون HTML تلویزیون) هم روی گوشیه و دسته‌ی شفاف روش می‌شینه. ظاهرش: phones.css
   function showView(s) {
-    const on = !s.tv && !!s.game && s.screen !== 'setup';
+    const on = !!s.game && s.screen !== 'setup';
     $('view').hidden = !on;
     if (!on) return;
     const html = layout(s) + '<div class="players">' + players(s) + '</div>';
@@ -143,10 +155,8 @@ export function mount(root, { host = false, navigate, rename, toggleStats }) {
     const t = (en, fa) => tr(s, en, fa);
     root.dir = s.lang === 'en' ? 'ltr' : 'rtl';
     root.dataset.screen = s.screen;
-    const phones = s.tv === false;
     showView(s);
     $('nav').hidden = busy;
-    root.querySelector('.center').hidden = !busy || phones || s.screen === 'sides';
     root.classList.toggle('with-help', !!help);
     $('help').hidden = !help;
     if (help !== shownHelp) $('help').innerHTML = shownHelp = help;
@@ -155,11 +165,9 @@ export function mount(root, { host = false, navigate, rename, toggleStats }) {
     if (paused) closeEdit();
     $('name').textContent = me.name;
     $('number').textContent = 'P' + me.number;
-    $('address').textContent = phones && watching && !host ? label(s, 'spectator') : '';
+    $('address').textContent = watching && !host ? label(s, 'spectator') : '';
     $('action').textContent = label(s, s.screen === 'sides' ? 'ready' : 'ok');
     root.querySelector('.b .cap span').textContent = label(s, 'back');
-    $('title').textContent = watching ? label(s, 'spectator') : title(s);
-    $('note').textContent = watching ? t('Watch this round on TV', 'این دور را روی تلویزیون ببین') : '';
     $('identity').ariaLabel = t('Rename', 'تغییر نام');
     $('fs').ariaLabel = t('Fullscreen', 'تمام‌صفحه');
     $('statsBtn').ariaLabel = t('Show FPS and latency', 'نمایش نرخ فریم و تأخیر');

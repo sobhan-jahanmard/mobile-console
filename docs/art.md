@@ -15,6 +15,8 @@ Everything is built headless in Blender 5.2 (no GUI). The outputs are committed 
 ## Graphics levels
 
 - Settings → Graphics: Auto (default, follows the phone's speed), Low, Medium, High. Saved as `mc.gfx` on the host and passed to every view (`viewOptions` in `web/shared/labels.js`).
+- Fight cinema: `games/duel/scenes.js` holds each finisher as plain data (length, hits, clips, positions, shots); `sim.js` plays its rules and `rig.js` its clips. `cinema.js` draws what goes with it: camera shots, scene light and effects, and for the whole match the edge light on the fighters, swing trails, impact rings and contact shadows.
+- Clip changes blend by inertia (`startBlend()` in `rig.js`): the new clip plays at once at full speed, and the distance to the old pose fades out on top of it.
 - `view.js` levels: 1 Low (FXAA, no bloom, no floor mirror), 2 Medium (bloom, blurred mirror, mist), 3 High = cinematic (MSAA, full mirror, colour grade, film grain, sharpen, and a lens kick of colour split and push-in on heavy hits and the finisher). A fixed level never changes during a match; Auto can drop to 0 (no post-processing).
 
 ## Azar (fire fighter)
@@ -27,7 +29,7 @@ Everything is built headless in Blender 5.2 (no GUI). The outputs are committed 
   - Strikes at point-blank range: both fighters are drawn slightly further back so hands and feet stop on the opponent instead of inside them (`shift` in `rig.js` and `view.js`). The simulation does not change.
   - After changing only poses in `mv_*.py`: run `audit8.py` on `azar8.blend` (lists legs twisted the wrong way and arms going through the sword on the back), then `rebake8.py` on `azar8_phone.blend` and `pack_game.py`. Run `build_anims8.py` too, so `azar8.blend` stays the same.
   - The grab is timed by `GRAB` in `sim.js`; both fighters follow the same frame counter.
-  - Menu pictures (`games/duel/assets/images/`, full body, transparent): `art/azar/portrait8.py` and `art/frost/portrait_frost.py`.
+  - Menu pictures (`games/duel/assets/images/`, waist up, transparent): `art/menu/render.sh` renders every fighter and outfit with `hero.py` / `hero_kratos.py`, which reuse the approved full-body scenes (`portrait8.py`, `portrait_frost.py`, `portrait_shadow.py`, `portrait_kratos.py`) with a closer camera and stronger back light. `art/menu/pack.py` writes the `.webp` files and the card faces.
 
 ## Ice fighter
 

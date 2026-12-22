@@ -66,6 +66,41 @@ export function returnFromTransfer(s) {
   s.phase++;
 }
 
+// A finger on the menu itself. Moves the selection to what was touched and returns the key that finishes the job:
+// 'ok' to open it, 'select' when only the selection moved (a fighter is confirmed with Enter or a second touch).
+// id: the data-tap of the item (web/shared/menu-view.js). Null: nothing there for this player.
+export function touch(s, p, id) {
+  if (!p.connected || !s.games.length) return null;
+  const n = /^\d$/.test(id) ? +id : -1, seated = p.side !== null;
+  const pick = size => { if (n < 0 || n >= size) return null; s.cursor = n; return 'ok'; };
+  switch (s.screen) {
+    case 'catalog': {
+      if (id === 'invite') { s.category = -1; return 'left'; }
+      if (id === 'game') { s.category = 4; return 'ok'; }
+      if (/^genre[0-3]$/.test(id)) { s.category = +id.slice(5); return 'ok'; }
+      if (n >= 0 && n < catalogItems.length) s.category = -1;
+      return pick(catalogItems.length);
+    }
+    case 'library': case 'installed': case 'recent': case 'downloads': return n === 0 ? 'ok' : null;
+    case 'transfer': return p.local || p.pad || s.transfer.requester === p.number ? pick(2) : null;
+    case 'hub': return pick(menuItems(s).length);
+    case 'settings': return pick(settings.length);
+    case 'language': return p.local || p.pad ? pick(2) : null;
+    case 'sides': return seated || n < 0 || n > 1 ? null : p.aim === n ? 'ok' : ['left', 'right'][n];
+    case 'characters': case 'arenas': {
+      const fighter = s.screen === 'characters', field = fighter ? 'character' : 'vote';
+      const list = s.games[s.index][fighter ? 'characters' : 'arenas'];
+      if (!seated || n < 0 || n >= list.length || p[fighter ? 'locked' : 'ready']) return null;
+      if (p[field] === n) return 'ok';
+      p[field] = n;
+      return 'select';
+    }
+    case 'paused': return seated || p.local ? pick(2) : null;
+    case 'results': return seated || p.local ? pick(menuItems(s).length) : null;
+  }
+  return null;
+}
+
 export function navigate(s, p, key) {
   if (!p.connected || !s.games.length || s.screen === 'setup') return;
   const delta = key === 'left' || key === 'up' ? -1 : key === 'right' || key === 'down' ? 1 : 0;
@@ -207,7 +242,7 @@ export function navigate(s, p, key) {
         if (p[lock]) { p[lock] = false; if (fighter) p.skin = 0; }
         else go(fighter ? (s.cpu ? 'hub' : 'sides') : 'characters');
       } else if (!p[lock]) {
-        const step = fighter && list.length > 3 && ['up', 'down'].includes(key) ? 3 : 1;
+        const step = fighter && list.length > 3 && ['up', 'down'].includes(key) ? 2 : 1;        // two columns
         if (delta) p[field] = wrap(p[field] + delta * step, list.length);
         if (!ok) break;
         const item = list[p[field]];

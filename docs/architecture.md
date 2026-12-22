@@ -14,7 +14,7 @@ The host phone runs the server and the simulation in one app. Its WebView opens 
 | `web/host/menu.js` | Host-owned navigation, seat locks, ready checks, pause and rematch transitions |
 | `web/host/host.js` | Player connections, authoritative state, input validation, fixed 60 Hz simulation, adaptive capture and WebRTC senders |
 | `controllers/` | One folder per controller, used by both the host and guests. `index.js` swaps them. See [its guide](../controllers/README.md) |
-| `controllers/menu/` | Menu pad on pure black: direction cross (`cross.js`), large A, small B, player name editor and fullscreen. `phones.css`: the menu itself and see-through buttons when there is no TV |
+| `controllers/menu/` | Menu pad, the same with and without a TV: the menu itself (`web/shared/menu-view.js`) on the phone, chosen by touch, with Back under the left thumb and Enter under the right one, plus the player name editor and fullscreen. An item with `data-tap` sends `tap:<id>`, which `touch()` in `web/host/menu.js` turns into a selection. Keyboard and Bluetooth pads still send directions |
 | `controllers/duel/` | Clash of Elements pad: `pad.js` (multitouch stick and buttons, keyboard), `keys.js` (the four triangles: shape and hit areas), `buttons.js` (labels, places and bit order), `moves.js` (move list shown while paused), `phones.css` (the see-through pad over the game when there is no TV) |
 | `web/shared/labels.js`, `menu-view.js`, `qr.js` | Menu text, the menu screens as HTML and the join QR code, shared by the phones and the TV |
 | `web/c/ctrl.js` | Automatic guest connection, gesture suppression and input transmission |

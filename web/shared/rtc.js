@@ -5,6 +5,7 @@
 
 // Quality options for the picture the phone builds (4K deliberately left out)
 export const RESOLUTIONS = {
+  '480p': { w: 848, h: 480, bitrate: 4000000, label: '480p (SD)' },
   '720p': { w: 1280, h: 720, bitrate: 8000000, label: '720p (HD)' },
   '1080p': { w: 1920, h: 1080, bitrate: 14000000, label: '1080p (Full HD)' },
 };

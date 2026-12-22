@@ -43,7 +43,8 @@ const COLD_FS = READ + `
 const SHADE_FS = READ + `
   float a = 1. - exp(-s * s * grid.w * gain * f.y);
   float rim = a * (1. - a) * (1. - a) * 4.;
-  vec3 col = vec3(.0042, .0040, .0046) * (.5 + 1.6 * t.g) * a + vec3(.034, .027, .052) * rim * glow;
+  vec3 edge = abs(f.z) > 1.5 ? vec3(.105, .010, .012) : vec3(.040, .025, .078);
+  vec3 col = vec3(.0042, .0040, .0046) * (.5 + 1.6 * t.g) * a + edge * rim * glow;
   if (lin < .5) col = pow(col, vec3(.4545)) * .55;
   gl_FragColor = vec4(col, a * .93);
 }`;
@@ -143,7 +144,7 @@ export function createFire(B, scene, meta) {
   ps.start();
 
   const puffs = [], veils = [];
-  let ex = 0, ey = 0, ez = 0, time = 0;
+  let ex = 0, ey = 0, ez = 0, time = 0, red = false;      // red: smoke of Shadow's second outfit
 
   // یک شعله: پایه p، جهت u (واحد)، بلندی H، کشیدگی نوک d، فریم، شدت. along: محور ثابت عرض (لبه‌ی شمشیر)
   function flame(name, px, py, pz, ux, uy, uz, H, dx, dy, dz, frame, power, flip, along) {
@@ -167,7 +168,7 @@ export function createFire(B, scene, meta) {
       for (let s = 0; s < 2; s++) {
         const w = (s - 0.5) * W, i = o + (j * 2 + s) * 3;
         P[i] = cx + rx * w; P[i + 1] = cy + ry * w; P[i + 2] = cz + rz * w;
-        F[i] = frame; F[i + 1] = power; F[i + 2] = flip ? -1 : 1;
+        F[i] = frame; F[i + 1] = power; F[i + 2] = (flip ? -1 : 1) * (red ? 2 : 1);
       }
     }
   }
@@ -175,18 +176,19 @@ export function createFire(B, scene, meta) {
   const spark = (x, y, z, r) => { hot.push(x, y, z, r); };
   // قوی‌ترین منبع هر چراغ در این فریم برنده است
   // cold: نور آبی یخ · 'violet': تیر سایه
-  const WARM = new B.Color3(1, 0.42, 0.1), COLD = new B.Color3(0.28, 0.62, 1), VIOLET = new B.Color3(0.42, 0.18, 1);
-  const lamp = (i, x, y, z, k, cold) => { const L = lamps[i]; if (k > L.want) { L.want = k; L.x = x; L.y = y; L.z = z; L.l.diffuse = L.l.specular = cold === 'violet' ? VIOLET : cold ? COLD : WARM; } };
+  const WARM = new B.Color3(1, 0.42, 0.1), COLD = new B.Color3(0.28, 0.62, 1), VIOLET = new B.Color3(0.42, 0.18, 1), RED = new B.Color3(1, 0.08, 0.1);
+  const lamp = (i, x, y, z, k, cold) => { const L = lamps[i]; if (k > L.want) { L.want = k; L.x = x; L.y = y; L.z = z; L.l.diffuse = L.l.specular = cold === 'violet' ? (red ? RED : VIOLET) : cold ? COLD : WARM; } };
 
   return {
     flame, flicker, spark, lamp,
+    hue(second) { red = !!second; },
     meshes: Object.values(books).map((b) => b.mesh),
     frame: () => time * FPS,
     eye(out) { out.x = ex; out.y = ey; out.z = ez; return out; },
     // انفجار شعله موقع ضربه
     puff(x, y, size) { puffs.push({ x, y, size, t: 0, seed: Math.random() * 60 }); if (puffs.length > 4) puffs.shift(); },
     // دود سیاه: ضربه (کوچیک) یا غیب و ظاهر شدن (tall 1: ستون دود از زمین · 2: همون، ولی بیشترش پشت بدن تا خودش دیده بشه)
-    smoke(x, y, size, tall) { veils.push({ x, y, size, tall, t: 0, seed: Math.random() * 60 }); if (veils.length > 5) veils.shift(); },
+    smoke(x, y, size, tall) { veils.push({ x, y, size, tall, red, t: 0, seed: Math.random() * 60 }); if (veils.length > 5) veils.shift(); },
     // تیر سایه: هسته‌ی سیاه با لبه‌ی بنفش و دنباله‌ی دود
     darkbolt(x, y, z, dir, age, size, power) {
       const T = time * FPS * 1.4, wob = Math.sin(age * 0.4) * 0.02;
@@ -221,7 +223,7 @@ export function createFire(B, scene, meta) {
         lamp(1, p.x, p.y, -0.6, 8 * (1 - k) * p.size);
       }
       for (let i = veils.length - 1; i >= 0; i--) {
-        const p = veils[i], life = p.tall ? 34 : 22; p.t += dt * 60;
+        const p = veils[i], life = p.tall ? 34 : 22; p.t += dt * 60; red = p.red;
         if (p.t > life) { veils.splice(i, 1); continue; }
         const k = p.t / life, out = (1 - k) * (1 - k), fr = Math.min(meta.burst.frames - 1.01, 4 + p.t * (p.tall ? 0.45 : 0.6));
         for (let j = 0; j < (p.tall ? 3 : 1); j++) {
@@ -237,6 +239,7 @@ export function createFire(B, scene, meta) {
         }
         lamp(1, p.x, p.y, -0.6, 1.2 * out * p.size, 'violet');
       }
+      red = false;
     },
     end() {
       const step = (SEG + 1) * 6;

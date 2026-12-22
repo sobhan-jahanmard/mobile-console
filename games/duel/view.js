@@ -12,6 +12,7 @@ import { createFire, radialTexture } from './fire.js';
 import { createIce } from './ice.js';
 import { createElements } from './elements.js';
 import { clipLibrary, createFighters } from './rig.js';
+import { createContacts, createImpacts, createSceneFx, createTrails, sceneCamera, sceneLight, sceneName } from './cinema.js';
 import { azarKind, loadAzar } from './azar.js';
 import { kratosKind, loadKratos } from './kratos.js';
 import { frostKind, loadFrost } from './frost.js';
@@ -466,8 +467,8 @@ function makeFighter(scene, B, ch, shadow, spark, skinNo = 0) {
     outer, meshes, N,
     update(s, now, dtFrames, opp) {
       outer.position.x = s.x;
-      outer.position.y = s.y;
-      outer.scaling.x = s.f;
+      outer.position.y = s.y; outer.position.z = s.z || 0;
+      outer.scaling.x = s.f; outer.rotation.y = s.tw || 0;
       // تله‌پورت: موقع محو بودن دیده نمی‌شه
       const hidden = !!s.hd;
       if (outer.isEnabled() === hidden) outer.setEnabled(!hidden);
@@ -581,6 +582,7 @@ export function createView(canvas, opts = {}) {
   const rim = new B.DirectionalLight('rim', new B.Vector3(-0.2, -0.3, -1), scene);
   rim.intensity = 0.7; rim.diffuse = new B.Color3(0.5, 0.55, 0.9); rim.specular = new B.Color3(0.6, 0.65, 1);
   const LIGHTS = { hemi: 0.42, key: 1.2, rim: 0.7 };
+  let RIM0 = rim.diffuse.clone();
   if (ARENA) {
     // میدان آتش: نور گرم مشعل‌ها از جلو، نور مه‌آلود دروازه از پشت (لبه‌ی بدن)
     // Night: warm braziers in front, cold moonlight from the gate behind the fighters
@@ -591,7 +593,9 @@ export function createView(canvas, opts = {}) {
     key.direction = new B.Vector3(0.25, -0.75, 0.6);
     key.diffuse = new B.Color3(1, 0.78, 0.55);
     rim.diffuse = new B.Color3(0.58, 0.72, 1); rim.specular = new B.Color3(0.7, 0.82, 1);
-    LIGHTS.hemi = 0.46; LIGHTS.key = 0.98; LIGHTS.rim = 1.25;
+    // Only the fighters take these lights (the arena is baked): strong enough to read black cloth from the sofa
+    LIGHTS.hemi = 0.78; LIGHTS.key = 1.55; LIGHTS.rim = 2.3;
+    RIM0 = rim.diffuse.clone();
     key.shadowEnabled = false;   // زمین نور پخته داره؛ سایه‌ی زیر پا جداگونه کشیده می‌شه
   }
 
@@ -800,6 +804,8 @@ export function createView(canvas, opts = {}) {
     if (BODIES.shadow) bodies.shadow = createFighters(B, scene, lib, BODIES.shadow, shadowKind(fire), o);
   }
   if (fire && arena) arena.reflect(fire.meshes);
+  const trails = BODIES ? createTrails(B, scene) : null, impacts = createImpacts(B, scene, spark);
+  const sceneFx = ice && createSceneFx(B, scene, fire, ice, impacts);
 
   // ---- پله‌های کیفیت (برای GPU گوشی). میزبان وقتی استریم عقب می‌افته اول کیفیت رو کم می‌کنه، بعد نرخ فریم ----
   // 3: کامل (MSAA×4، bloom، بازتاب زمین) · 2: FXAA، بازتاب با تاری کمتر · 1: بدون بازتاب و bloom · 0: بدون پس‌پردازش
@@ -840,7 +846,7 @@ export function createView(canvas, opts = {}) {
       }
     }
     if (arena) arena.setMirror(q >= 3 ? 2 : q >= 2 ? 1 : 0);
-    if (fire) { fire.setLinear(!!pp && q >= 1); fire.setLights(q >= 1); ice.setLinear(!!pp && q >= 1); }
+    if (fire) { fire.setLinear(!!pp && q >= 1); fire.setLights(q >= 1); ice.setLinear(!!pp && q >= 1); trails.setLinear(!!pp && q >= 1); }
   }
   if (pp) {
     const saved = parseInt(localStorage.getItem(QKEY), 10);
@@ -876,9 +882,11 @@ export function createView(canvas, opts = {}) {
     const ps = new B.ParticleSystem('hit' + i, 70, scene);
     ps.particleTexture = spark; ps.emitter = new B.Vector3(0, -10, 0);
     ps.minSize = 0.04; ps.maxSize = 0.14; ps.minLifeTime = 0.12; ps.maxLifeTime = 0.35;
-    ps.minEmitPower = 2; ps.maxEmitPower = 6; ps.updateSpeed = 0.016;
+    ps.minEmitPower = 3; ps.maxEmitPower = 9; ps.updateSpeed = 0.016;
     ps.direction1 = new B.Vector3(-1, -1, -1); ps.direction2 = new B.Vector3(1, 1, 1);
     ps.gravity = new B.Vector3(0, -9, 0);
+    // Sparks fly as thin streaks, not as round dots
+    ps.billboardMode = B.ParticleSystem.BILLBOARDMODE_STRETCHED; ps.minScaleX = 0.16; ps.maxScaleX = 0.3; ps.minScaleY = 1.4; ps.maxScaleY = 3.6;
     ps.blendMode = B.ParticleSystem.BLENDMODE_ADD;
     ps.emitRate = 0; ps.manualEmitCount = 0;
     ps.start();
@@ -905,8 +913,8 @@ export function createView(canvas, opts = {}) {
     flame: { c1: C4(1, 0.8, 0.25), c2: C4(1, 0.2, 0.02), n: 90, size: 0.7, flash: new B.Color3(1, 0.45, 0.08), grav: 6 },
     dust: { c1: C4(0.55, 0.5, 0.45, 0.6), c2: C4(0.3, 0.27, 0.25, 0.4), n: 30, size: 0.01, flash: new B.Color3(0, 0, 0), grav: -2 },
   };
-  function spawnBurst(kind, x, y) {
-    if (ice && (kind === 'hitIce' || kind === 'heavyIce' || kind === 'shatter')) return;      // یخ خودش خرده‌یخ و بخار داره (ice.js)
+  function spawnBurst(kind, x, y, heavy) {
+    if (ice && (kind === 'hitIce' || kind === 'heavyIce' || kind === 'shatter')) { impacts.hit(x, y, kind === 'hitIce' ? 0.35 : 0.95, [0.5, 0.95, 1.4]); return; }      // یخ خودش خرده‌یخ و بخار داره (ice.js)
     const k = KIND[kind] || KIND.hit;
     const b = bursts[burstIdx++ % bursts.length];
     b.ps.emitter = new B.Vector3(x, y, -0.1);
@@ -914,6 +922,8 @@ export function createView(canvas, opts = {}) {
     b.ps.gravity.y = k.grav;
     b.ps.maxSize = kind === 'shatter' ? 0.2 : 0.14;
     b.ps.manualEmitCount = k.n;
+    const ring = { hit: 0.35, hitIce: 0.35, fire: 0.6, heavy: 0.95, heavyIce: 0.95, shatter: 0.9, hitShade: 0.4, heavyShade: 1, block: 0.3 }[kind];
+    if (ring) impacts.hit(x, y, kind === 'fire' && heavy ? 1 : ring, [k.c2.r + 0.25, k.c2.g + 0.25, k.c2.b + 0.25]);
     b.flash.position.set(x, y, -0.15);
     b.flash.scaling.setAll(k.size);
     b.fm.emissiveColor = k.flash;
@@ -951,7 +961,7 @@ export function createView(canvas, opts = {}) {
   }
 
   // صحنه‌ی ثابت: ماتریس‌ها یک بار حساب بشن (برای CPU ضعیف گوشی)
-  for (const m of scene.meshes) if (m.billboardMode === B.Mesh.BILLBOARDMODE_NONE && !/^(ice|floe|rim|void|turquoise|fracture)/.test(m.name)) m.freezeWorldMatrix();
+  for (const m of scene.meshes) if (m.billboardMode === B.Mesh.BILLBOARDMODE_NONE && !/^(ice|floe|rim|void|turquoise|fracture|shock)/.test(m.name)) m.freezeWorldMatrix();
 
   const fighters = [];
   let chars = '';
@@ -960,6 +970,7 @@ export function createView(canvas, opts = {}) {
   // سایه‌ی شبگرد: یک نسخه‌ی دیگه از همون مدل، سیاه و نیمه‌شفاف (فقط وقتی شبگرد تو مسابقه‌ست)
   let clone = null;
   function setFighters(list) {
+    trails?.reset();
     for (const f of fighters) { if (arena) arena.unreflect(reflected(f)); f.release(); }
     if (clone) { clone.release(); clone = null; }
     fighters.length = 0;
@@ -980,17 +991,10 @@ export function createView(canvas, opts = {}) {
     return { o: i, s: { ...p, x: p.x + p.f * 0.28, ghost: 1 }, z: 0.32 };
   }
   // سایه‌ی نرم زیر پای هر مبارز (زمین میدان نورش پخته شده و سایه‌ی زنده نمی‌گیره)
-  const blobs = [];
+  let contacts = null;
   if (ARENA) {
     const blobTex = radialTexture(B, scene, 'blobTex', 128, [[0, [0, 0, 0, 0.85]], [0.5, [0, 0, 0, 0.5]], [1, [0, 0, 0, 0]]]);
-    const bm = new B.StandardMaterial('blobM', scene);
-    bm.diffuseTexture = blobTex; bm.useAlphaFromDiffuseTexture = true; bm.disableLighting = true;
-    bm.emissiveColor = B.Color3.Black(); bm.specularColor = B.Color3.Black(); bm.alpha = 0.75;
-    for (let i = 0; i < 2; i++) {
-      const p = B.MeshBuilder.CreateGround('blob' + i, { width: 1.3, height: 0.75 }, scene);
-      p.material = bm; p.position.y = 0.035; p.isPickable = false; p.renderingGroupId = 0;
-      blobs.push(p);
-    }
+    contacts = createContacts(B, scene, blobTex);
   }
 
   // ---------------- HUD ----------------
@@ -1087,6 +1091,14 @@ export function createView(canvas, opts = {}) {
   subBanner.color = '#ffffff'; subBanner.fontSize = 56; subBanner.fontWeight = 'bold'; subBanner.fontFamily = FONT;
   subBanner.outlineWidth = 8; subBanner.outlineColor = '#000'; subBanner.top = '90px';
   ui.addControl(subBanner);
+  // Finisher: two black bars and the name of the scene
+  const barTop = [VT, G.Control.VERTICAL_ALIGNMENT_BOTTOM].map((v) => { const r = new G.Rectangle(); r.width = 1; r.height = 0.001; r.thickness = 0; r.background = '#000000'; r.verticalAlignment = v; r.isVisible = false; ui.addControl(r); return r; });
+  const title = new G.TextBlock();
+  title.color = '#f4e7d0'; title.fontSize = 58; title.fontWeight = 'bold'; title.fontFamily = FONT; title.outlineWidth = 6; title.outlineColor = 'rgba(0,0,0,.8)';
+  title.verticalAlignment = G.Control.VERTICAL_ALIGNMENT_BOTTOM; title.height = '90px'; title.top = '-12px'; title.isVisible = false;
+  ui.addControl(title);
+  let shownAlpha = 1;
+  function hudAlpha(a) { if (a === shownAlpha) return; shownAlpha = a; for (const h of hud) { h.wrap.alpha = a; h.combo.alpha = a; } timer.alpha = a; brand.alpha = (phones ? 0.6 : 0.85) * a; }
   // متن‌های شناور («ضدحمله!»، «یخ زد!» …)
   const pops = [];
   for (let i = 0; i < 6; i++) {
@@ -1146,7 +1158,10 @@ export function createView(canvas, opts = {}) {
   let lastFx = 0;
   const camPos = new B.Vector3(0, 1.6, -6.5), camTgt = new B.Vector3(0, 1.1, 0);
   const curTgt = new B.Vector3(0, 1.1, 0);
-  let lightK = 1, kick = 0;
+  let lightK = 1, kick = 0, bars = 0, lastCut = -1, wasCin = false, punchX = 0, punchY = 0, roll = 0;
+  const TINT0 = [1, 1, 1], tint = [1, 1, 1];
+  // A heavy blow pushes the camera the way it went
+  function punch(f, k) { const o = f.o === undefined ? 0 : f.x > camTgt.x ? 1 : -1; punchX += 0.05 * k * o; punchY -= 0.03 * k; }
 
   function render(s) {
     if (!s) return;
@@ -1160,8 +1175,14 @@ export function createView(canvas, opts = {}) {
       chars = charKey;
       setFighters(s.p);
     }
-    if (fire) { fire.begin(dtFrames / 60, cam.position); ice.begin(dtFrames / 60, cam.position); if (arena) arena.burn(fire); }
-    s.p.forEach((p, i) => fighters[i].update(p, now, dtFrames, s.p[1 - i], s.cin, i));
+    if (fire) { fire.hue(0); fire.begin(dtFrames / 60, cam.position); ice.begin(dtFrames / 60, cam.position); if (arena) arena.burn(fire); }
+    s.p.forEach((p, i) => {
+      const g = fighters[i];
+      g.update(p, now, dtFrames, s.p[1 - i], s.cin, i);
+      // Hit stop: the one who was hit shudders while everything stands still
+      if (s.fz && p.fl > 0 && !p.hd) g.outer.position.x += Math.sin(nowMs * 0.11) * 0.022;
+    });
+    if (fire) fire.hue(0);
     const cs = clone && cloneState(s);
     if (clone) clone.outer.setEnabled(!!cs);
     if (cs) {
@@ -1171,12 +1192,12 @@ export function createView(canvas, opts = {}) {
       if (fire) for (let j = 0; j < 4; j++) fire.flame('shade', cs.s.x - cs.s.f * (0.2 + j * 0.22), 0.25 + j * 0.3, -0.1 + cs.z, -cs.s.f, 0.15, 0, 1.2 - j * 0.12, 0, 0.1, 0, fire.frame() + j * 11, 1.1, j & 1);
     }
     elements?.(s);
-    blobs.forEach((b, i) => {
-      const p = s.p[i];
-      const k = clamp(1 - p.y * 0.35, 0.35, 1);
-      b.position.x = p.x; b.scaling.set(k, 1, k);
-      b.isVisible = !p.hd;
-    });
+    const red = s.p.find((p) => p.ch === 'shadow');
+    if (fire) fire.hue(red && red.sk);
+    sceneFx?.(s);
+    if (trails) s.p.forEach((p, i) => trails.update(i, fighters[i], p, p.st === 'atk' ? moveData(p.ch, p.mv) : null, dtFrames, cam.position));
+    impacts.update(dtFrames);
+    if (contacts) s.p.forEach((p, i) => contacts(i, fighters[i], p));
 
     // ---- جلوه‌های جدید ----
     const maxN = s.fx.length ? s.fx[s.fx.length - 1].n : 0;
@@ -1204,9 +1225,11 @@ export function createView(canvas, opts = {}) {
       }
       switch (f.k) {
         case 'hit': spawnBurst(f.fire ? 'fire' : iceAtk ? 'hitIce' : dark ? 'hitShade' : 'hit', f.x, f.y); break;
-        case 'heavy': spawnBurst(f.fire ? 'fire' : iceAtk ? 'heavyIce' : dark ? 'heavyShade' : 'heavy', f.x, f.y); break;
+        case 'heavy': spawnBurst(f.fire ? 'fire' : iceAtk ? 'heavyIce' : dark ? 'heavyShade' : 'heavy', f.x, f.y, true); punch(f, 1); break;
         case 'block': spawnBurst('block', f.x, f.y); break;
-        case 'shatter': case 'freeze': case 'slam': spawnBurst(dark ? 'dust' : 'shatter', f.x, f.y); break;
+        case 'slam': impacts.slam(f.x, 0.8, dark ? [0.8, 0.3, 1.6] : iceAtk ? [0.5, 1, 1.6] : [1.4, 0.7, 0.3]); spawnBurst(dark ? 'dust' : 'shatter', f.x, f.y); punch(f, 1.2); break;
+        case 'break': impacts.hit(f.x, f.y, 1.3, [0.5, 1.1, 1.5]); impacts.slam(f.x, 0.9, [0.4, 0.9, 1.4]); spawnBurst('block', f.x, f.y); punch(f, 1); break;
+        case 'shatter': case 'freeze': spawnBurst(dark ? 'dust' : 'shatter', f.x, f.y); break;
         case 'chips': spawnBurst('hitIce', f.x, f.y); break;
         case 'text': showPop(f); break;
         case 'ult': {
@@ -1218,7 +1241,7 @@ export function createView(canvas, opts = {}) {
           if (dark) break;
           if (iceAtk && ice) { ice.shatter(f.x); break; }
           spawnBurst('flame', f.x, f.y); if (fire) fire.puff(f.x, f.y, 1); break;
-        case 'dust': spawnBurst('dust', f.x, 0.08); break;
+        case 'dust': spawnBurst('dust', f.x, 0.08); impacts.slam(f.x, 0.1, [0.32, 0.27, 0.22]); break;
       }
     }
     lastFx = Math.max(lastFx, maxN);
@@ -1231,8 +1254,8 @@ export function createView(canvas, opts = {}) {
     }
     if (ultLife > 0) {
       ultLife -= dtFrames * (s.fz ? 0.5 : 1);
-      ultHalo.scaling.setAll(1.5 + (40 - ultLife) * 0.12);
-      ultHalo.material.alpha = Math.max(0, ultLife / 40) * 0.9;
+      ultHalo.scaling.setAll(1.2 + (40 - ultLife) * 0.05);
+      ultHalo.material.alpha = s.cin ? 0 : Math.max(0, ultLife / 40) * 0.5;
       if (ultLife <= 0) ultHalo.setEnabled(false);
     }
     // ---- پرتابه‌ها ----
@@ -1282,9 +1305,12 @@ export function createView(canvas, opts = {}) {
     if (fire) fire.end();
 
     // ---- نورها: تاریک شدن صحنه موقع ضربه‌ی نهایی ----
-    const dim = s.cin || s.zm > 0.6 ? 0.35 : 1;
+    const L = sceneLight(s.cin), dim = L ? L.dim : s.zm > 0.6 ? 0.45 : 1;
     lightK = lerp(lightK, dim, 1 - Math.pow(0.85, dtFrames));
-    hemi.intensity = LIGHTS.hemi * lightK; key.intensity = LIGHTS.key * (0.4 + 0.6 * lightK); rim.intensity = LIGHTS.rim * (0.5 + 0.5 * lightK);
+    hemi.intensity = LIGHTS.hemi * (0.35 + 0.65 * lightK); key.intensity = LIGHTS.key * (0.55 + 0.45 * lightK); rim.intensity = LIGHTS.rim * (1.15 - 0.15 * lightK);
+    // In a finisher the light behind the fighters takes the colour of the element
+    for (let i = 0; i < 3; i++) tint[i] = lerp(tint[i], (L ? L.tint : TINT0)[i], 0.12);
+    rim.diffuse.set(RIM0.r * tint[0], RIM0.g * tint[1], RIM0.b * tint[2]);
     if (arena) arena.update(now, lightK);
     for (const br of braziers) {
       const f = 0.85 + Math.sin(now * 13 + br.seed) * 0.08 + Math.sin(now * 29 + br.seed * 2) * 0.06;
@@ -1295,14 +1321,13 @@ export function createView(canvas, opts = {}) {
     // ---- دوربین ----
     const [a, b] = s.p;
     let kf = 1 - Math.pow(0.86, dtFrames);
+    let shot = null;
     if (s.cin) {
-      // نمای نزدیک و چرخان روی کسی که ضربه‌ی نهایی رو می‌خوره
-      const v = s.p[1 - s.cin.a], att = s.p[s.cin.a];
-      const ang = -0.6 + s.cin.t / s.cin.len * 1.152;
-      const cx = v.x * 0.7 + att.x * 0.3;
-      camTgt.set(cx, 1.15, 0);
-      camPos.set(cx + Math.sin(ang) * 2.6, 0.9 + s.cin.t / s.cin.len * .384, -Math.cos(ang) * 2.6);
-      kf = 1 - Math.pow(0.9, dtFrames);
+      shot = sceneCamera(s.cin, camPos, camTgt);
+      // A cut jumps; inside a shot the camera glides
+      if (shot.cut !== lastCut && shot.cut >= 0) { cam.position.copyFrom(camPos); curTgt.copyFrom(camTgt); roll = shot.roll; }
+      lastCut = shot.cut;
+      kf = 1 - Math.pow(0.72, dtFrames);
     } else if ([a, b].some((g) => g.st === 'throwing' && g.ch === 'ember')) {
       // گرفتن: نزدیک می‌شه و آروم دورشون می‌چرخه
       const g = a.st === 'throwing' ? a : b, v = g === a ? b : a, k = ease(g.t / 40), out = ease((g.t - 150) / 30);
@@ -1325,25 +1350,39 @@ export function createView(canvas, opts = {}) {
         const loser = a.st === 'ko' ? a : b.st === 'ko' ? b : null;
         if (loser) focusX = lerp(focusX, loser.x, 0.4);
       }
-      camTgt.set(focusX, 1.12 + maxY * 0.35 - zm * 0.1, 0);
-      camPos.set(camTgt.x * 0.92, 1.72 + maxY * 0.3 - zm * 0.45, -Math.min(8.3, 4.6 + dist * 0.55) * (1 - zm * 0.3));        // عقب‌تر از ۸.۵ متر پشت دیوار میدانه
+      camTgt.set(focusX, 1.12 + maxY * 0.62 - zm * 0.1, 0);
+      camPos.set(camTgt.x * 0.92, 1.72 + maxY * 0.36 - zm * 0.45, -Math.min(8.3, 4.6 + dist * 0.55) * (1 - zm * 0.3));        // عقب‌تر از ۸.۵ متر پشت دیوار میدانه
     }
     cam.position.x = lerp(cam.position.x, camPos.x, kf);
     cam.position.y = lerp(cam.position.y, camPos.y, kf);
     cam.position.z = lerp(cam.position.z, camPos.z, kf);
     curTgt.x = lerp(curTgt.x, camTgt.x, kf); curTgt.y = lerp(curTgt.y, camTgt.y, kf); curTgt.z = lerp(curTgt.z, camTgt.z, kf);
+    if (!s.cin) lastCut = -1;
+    // Back from the scene at once, without flying through the arena
+    if (wasCin && !s.cin) { cam.position.set(camPos.x * 0.6 + cam.position.x * 0.4, camPos.y, camPos.z * 0.85); curTgt.copyFrom(camTgt); }
+    wasCin = !!s.cin;
+    punchX *= Math.pow(0.8, dtFrames); punchY *= Math.pow(0.8, dtFrames);
+    cam.position.x += punchX * 0.5; cam.position.y += punchY * 0.5;
     if (s.sk > 0) {
-      const amp = s.sk * 0.1;
+      const amp = s.sk * (s.cin ? 0.06 : 0.1);
       cam.position.x += (Math.random() - 0.5) * amp; cam.position.y += (Math.random() - 0.5) * amp;
     }
     cam.setTarget(curTgt);
-    if (phones) cam.rotation.x += 0.085;
+    if (phones && !s.cin) cam.rotation.x += 0.085;                  // look a little lower: the fighters stand above the buttons
+    roll = lerp(roll, shot ? shot.roll : 0, 1 - Math.pow(0.8, dtFrames)); if (Math.abs(roll) > 0.0005) cam.rotation.z += roll;
     if (cinematic) {
       // Lens kick: a short colour split and a slight push-in that follow the hit shake and finisher zoom
       kick = Math.max(kick * Math.pow(0.86, dtFrames), s.sk || 0, s.cin ? 0.35 : 0);
       pp.chromaticAberration.aberrationAmount = 34 * kick;
-      cam.fov = 0.72 - 0.05 * kick - (s.cin ? 0.04 : 0);
-    } else if (cam.fov !== 0.72) cam.fov = 0.72;           // look a little lower: the fighters stand above the buttons
+      cam.fov = 0.72 - 0.05 * kick;
+    } else if (cam.fov !== 0.72) cam.fov = 0.72;
+
+    // ---- Finisher: black bars, the name of the scene, no HUD ----
+    bars = lerp(bars, s.cin ? 1 : 0, 1 - Math.pow(0.84, dtFrames)); if (bars < 0.004) bars = 0;
+    for (const b of barTop) { b.isVisible = bars > 0; b.height = Math.max(0.001, 0.105 * bars); }
+    hudAlpha(1 - bars);
+    const showName = s.cin && s.cin.t < 74;
+    title.isVisible = !!showName; if (showName) { setText(title, sceneName(s.cin.k, en)); title.alpha = clamp(s.cin.t / 10, 0, 1) * clamp((74 - s.cin.t) / 14, 0, 1); }
 
     // ---- HUD ----
     s.p.forEach((p, i) => {
@@ -1410,7 +1449,7 @@ export function createView(canvas, opts = {}) {
       const [e, f] = snap.p;
       const pose = (k) => {
         Object.assign(e, k === 1 ? { st: 'atk', mv: 'lash', t: 20 } : k === 2 ? { st: 'frozen', mv: null, t: 20, fr: 10 } : { st: 'intro', mv: null, t: 30 });
-        Object.assign(f, k === 1 ? { st: 'atk', mv: f === dark2 ? 'bolt' : 'shot', t: 12 } : k === 2 ? { st: 'frozen', mv: null, t: 20, fr: 10 } : { st: 'intro', mv: null, t: 30 });
+        Object.assign(f, k === 1 ? { st: 'atk', mv: f === dark2 ? 'orb' : 'shot', t: 12 } : k === 2 ? { st: 'frozen', mv: null, t: 20, fr: 10 } : { st: 'intro', mv: null, t: 30 });
         if (ice) ice.warm();
         if (fire) fire.smoke(0, 1, 0.5, 1);
         e.fl = f.fl = k & 1; render(snap);

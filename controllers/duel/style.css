@@ -2,7 +2,7 @@
 /* دسته‌ی «نبرد عناصر». همه‌چیز زیر .c-duel تا با بقیه‌ی دسته‌ها قاطی نشه.
    --u یک واحد از طرح ۸۴۴×۳۹۰ ـه؛ همه‌ی اندازه‌ها با اون بزرگ و کوچیک می‌شن. */
 .c-duel {
-  --u:min(calc(var(--h1)*.2564),calc(var(--w1)*.1185),1.9px); --guard:max(44px,calc(var(--u)*54));
+  --u:min(calc(var(--h1)*.2564),calc(var(--w1)*.1185),1.9px); --guard:var(--edge);
   --top-h:calc(var(--u)*64); --sq:calc(var(--u)*304);
   /* ستون وسط: بین دو دکمه‌ی بالا */
   --mid-l:calc(var(--edge) + var(--u)*244); --mid-r:calc(var(--guard) + var(--u)*320);
@@ -68,6 +68,11 @@
 .c-duel .keys text { text-anchor:middle; user-select:none; -webkit-user-select:none; }
 .c-duel .keys .num { font:800 44px system-ui; fill:var(--bc); }
 .c-duel .keys .sub { font-size:14.5px; font-weight:600; fill:#c9d1de; }
+/* R2 (دفاع): دایره‌ی وسط */
+.c-duel .hub .num { font-size:35px; }
+.c-duel .hub .sub { font-size:14px; fill:#d9f1fb; }
+.c-duel .hub .ring { fill:none; stroke:var(--bc); stroke-opacity:.45; stroke-width:2; }
+.c-duel .hub.down .ring { stroke:#fff; stroke-opacity:.9; }
 /* فشار: دکمه می‌ره پایین، لبه‌ی بدنه روش سایه می‌اندازه و رنگش روشن می‌شه */
 .c-duel .key.down .cap { transform:translateY(7px) scale(.97); }
 .c-duel .key.down .lit, .c-duel .key.down .shade { opacity:1; }
@@ -103,21 +108,6 @@
   animation:finisher-ring 1.25s ease-out infinite; pointer-events:none;
 }
 @media (prefers-reduced-motion:reduce) { .c-duel.charged .l1 .cap:after { animation:none; } }
-
-/* ---------- دفاع: نوار نازک چسبیده به لبه‌ی راست ---------- */
-.c-duel .edge { position:absolute; right:0; top:0; bottom:0; width:var(--guard); background:#05070a; box-shadow:-1.5px 0 0 #ffffff1f; overflow:hidden; }
-.c-duel .edge .cap {
-  position:absolute; inset:0 0 0 3px;
-  background:linear-gradient(90deg,#4a6b7d,#2b4452 14%,#1d303b);
-  box-shadow:inset 1.5px 0 0 #b5e6fa99; transition:transform .05s;
-}
-.c-duel .edge .cap:before { content:""; position:absolute; left:calc(var(--u)*8); top:12%; bottom:12%; width:3px; border-radius:2px; background:var(--bc); }
-/* نوشته پایین‌تر از وسطه تا زیر بریدگی دوربین گوشی نره */
-.c-duel .edge span { position:absolute; left:calc(var(--u)*10); right:2px; top:72%; text-align:center; color:#e2f5fd; font-weight:800; font-size:max(11.5px,calc(var(--u)*14)); }
-.c-duel .edge.down .cap {
-  transform:translateX(3px); background:linear-gradient(90deg,#2d6d8a,#3f97bb);
-  box-shadow:inset 14px 0 14px -4px #000c,inset 0 12px 12px -6px #0009;
-}
 
 /* ---------- لیست حرکات در توقف (داخل دسته‌ی منو نشون داده می‌شه) ---------- */
 /* دو ستون؛ اندازه‌ی خط از ارتفاع دسته میاد تا بلندترین ستون (حدود ۱۸ خط) روی گوشی کوتاه هم جا بشه */

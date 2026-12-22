@@ -18,6 +18,8 @@ const SINGLE = [
 ];
 const MUSIC = 'music_fight';
 const MUSIC_VOL = 0.34;
+const LEVEL = 0.9;             // بلندی کل صدای مسابقه
+const OPEN = 20000;            // فیلتر باز: هیچ تغییری در صدا
 const MUSIC_LEN = 108.0;      // طول دقیق لوپ music_fight (ثانیه)
 
 export function createAudio({ monitor = false } = {}) {
@@ -25,11 +27,14 @@ export function createAudio({ monitor = false } = {}) {
   if (!AC) return null;
   const ctx = new AC({ latencyHint: 'interactive' });
   const master = ctx.createGain();
-  master.gain.value = 0.9;
+  master.gain.value = LEVEL;
   // کمپرسور ملایم روی کل خروجی: ضربه‌های پشت سر هم کلیپ نکنن
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -14; comp.knee.value = 10; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.15;
-  master.connect(comp);
+  // همه‌ی صدای مسابقه از این فیلتر رد می‌شه تا توقف یه «خفه شدن» نرم باشه، نه بریدن وسط موج
+  const veil = ctx.createBiquadFilter(); veil.type = 'lowpass'; veil.frequency.value = OPEN; veil.Q.value = 0.5;
+  master.connect(veil); veil.connect(comp);
+  const uiBus = ctx.createGain(); uiBus.gain.value = 0.85; uiBus.connect(comp);
   const sfxBus = ctx.createGain(); sfxBus.connect(master);
   const musicBus = ctx.createGain(); musicBus.gain.value = MUSIC_VOL; musicBus.connect(master);
   const annBus = ctx.createGain(); annBus.gain.value = 1.1; annBus.connect(master);
@@ -153,6 +158,7 @@ export function createAudio({ monitor = false } = {}) {
         break;
       }
       case 'block': play('block', { vol: 0.75 }); break;
+      case 'breaker': play('block', { vol: 1, rate: 0.7 }); play('ult_charge', { vol: 0.7, rate: 1.5 }); play('whoosh_heavy', { vol: 0.8, rate: 0.75 }); break;
       case 'cast':
         if (e.ch === 'shadow') { play('whoosh_heavy', { vol: 0.8, rate: 0.55 }); play('ult_charge', { vol: 0.35, rate: 1.7 }); break; }      // صدای بم و کشیده
         play(e.ch === 'frost' ? 'ice_cast' : 'fire_cast', { vol: e.ex ? 1 : 0.85, rate: e.ex ? 0.9 : 1 }); break;
@@ -178,7 +184,39 @@ export function createAudio({ monitor = false } = {}) {
     }
   }
 
-  let paused = false, resumedAt = 0;
+  // توقف و ادامه: دو ضربه‌ی نرم و گرم با یک نفس فیلترشده؛ توقف پایین می‌ره، ادامه بالا میاد. همه‌اش همین‌جا ساخته می‌شه.
+  function tone(f0, f1, at, len, gain, type = 'sine', attack = 0.008) {
+    const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + at;
+    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len * 0.8);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(g); g.connect(uiBus); o.start(t); o.stop(t + len + 0.03);
+  }
+  let breathBuf = null;
+  function breath(f0, f1, at, len, gain) {
+    if (!breathBuf) {
+      breathBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      const d = breathBuf.getChannelData(0); let low = 0;
+      for (let i = 0; i < d.length; i++) { low += ((Math.random() * 2 - 1) - low) * 0.35; d[i] = low; }
+    }
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), t = ctx.currentTime + at;
+    s.buffer = breathBuf; f.type = 'bandpass'; f.Q.value = 0.8;
+    f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + len);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + len * 0.3); g.gain.linearRampToValueAtTime(0, t + len);
+    s.connect(f); f.connect(g); g.connect(uiBus); s.start(t, 0, len + 0.02);
+  }
+  function pauseCue() {
+    tone(150, 52, 0, 0.42, 0.5);                                   // body: a soft low knock that sinks
+    tone(587.3, 585, 0.01, 0.5, 0.11); tone(1174.7, 1172, 0.01, 0.26, 0.03);
+    tone(392, 391, 0.11, 0.75, 0.13); tone(784, 782, 0.11, 0.4, 0.028);
+    breath(2600, 320, 0, 0.34, 0.16);
+  }
+  function resumeCue() {
+    tone(392, 392.5, 0, 0.34, 0.1); tone(587.3, 588, 0.09, 0.5, 0.12); tone(1174.7, 1176, 0.09, 0.3, 0.03);
+    tone(62, 128, 0.02, 0.26, 0.36);
+    breath(380, 3000, 0, 0.3, 0.15);
+  }
+
+  let paused = false, resumedAt = 0, sleep = 0, quit = false;      // quit: the match ended from the pause page
   // سیستم هم می‌تونه صدا رو نگه داره (تماس، قفل صفحه، رفتن به برنامه‌ی دیگه). حالتش روی iOS «interrupted» ـه
   // نه «suspended»، و خودش همیشه برنمی‌گرده.
   function keepRunning() {
@@ -196,12 +234,27 @@ export function createAudio({ monitor = false } = {}) {
     setPaused(p) {
       if (p === paused) { keepRunning(); return; }
       paused = p;
-      (p ? ctx.suspend() : ctx.resume()).catch(() => {});
+      clearTimeout(sleep);
+      const t = ctx.currentTime;
+      for (const [param, value] of [[veil.frequency, p ? 240 : OPEN], [master.gain, p ? 0 : LEVEL]]) {
+        param.cancelScheduledValues(t);
+        param.setTargetAtTime(value, t, p ? 0.07 : 0.11);
+      }
+      if (p) {
+        if (ctx.state === 'running') pauseCue();
+        // The engine sleeps once the cue has faded, so the music goes on from here afterwards
+        sleep = setTimeout(() => { if (paused) ctx.suspend().catch(() => {}); }, 950);
+      } else {
+        ctx.resume().catch(() => {});
+        if (!quit) resumeCue();
+        quit = false;
+      }
     },
-    stopMusic,
+    stopMusic(fade) { quit = paused; stopMusic(fade); },
     /** This audio was made in the middle of a match (the sound moved to another screen): the music is already on */
     join(snap) { if (snap.ph === 'fight') { wantMusic = true; startMusic(); } },
     destroy() {
+      clearTimeout(sleep);
       stopMusic(0.2);
       setTimeout(() => ctx.close().catch(() => {}), 400);
     },

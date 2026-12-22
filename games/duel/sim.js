@@ -11,6 +11,8 @@
 //   ضربه‌ای که خورد یا دفاع شد با حرکت ویژه کنسل می‌شه. L1 ضربه‌ی نهایی. →→ دَش، ←← جاخالی، دکمه‌ی گرفتن یا ۱+۳ = گرفتن
 //   لیستی که بازیکن می‌بینه: controllers/duel/moves.js · تمرین: createSim({practice}) — کامپیوتر بی‌حرکت، جان تموم نمی‌شه
 
+import { SCENES, placeAt, within } from './scenes.js';
+
 const FPS = 60;
 export const BTN = { FP: 1, BP: 2, FK: 4, BK: 8, BLOCK: 16, THROW: 32, POWER: 64 };
 const { FP, BP, FK, BK, BLOCK, THROW, POWER } = BTN;
@@ -20,7 +22,10 @@ const WALL = 4.6;
 const START_X = 1.7;
 const BODY_R = 0.3;
 const MIN_GAP = 0.8;
-const JUMP_VY = 6.8, JUMP_VX = 2.8, GRAVITY = 19;
+const GRAVITY = 19;
+// A jump peaks at about 2 m. It stays above CLEAR for half a second, long enough to pass over a standing opponent.
+const JUMP = { vy: 9.8, vx: 3.3, g: 23.5 };
+const CLEAR = 1.05;
 const ROUND_TIME = 90;
 const WINS_NEEDED = 2;
 const MAX_ROUNDS = 5;
@@ -31,9 +36,12 @@ const MOTION_WIN = 20;      // دسته‌ی لمسی دقیق نیست: پنج�
 // keeps the motion alive this long, and the earlier parts are counted back from where that hold started.
 const MOTION_HOLD = 40;
 export const METER_MAX = 200;
+const METER_RATE = 0.675;   // half of the first versions: a finisher takes twice as long to earn
 const BAR = 100;
 const FINISHER = { s: 12, a: 34, r: 28, ult: 'rush', cost: METER_MAX, inv: [0, 18] };
-const JUGGLE_MAX = 5;
+const JUGGLE_MAX = 6;
+const AIR_CHAIN = 3;        // hits of one string in the air
+const BREAK_COST = BAR;     // R2 + L1 while being hit: one bar throws the attacker off
 // بلند شدن: برای همه یک اندازه (هیچ‌کدوم نقطه‌ضعف نشه). شکلش برای هر مبارز فرق داره (rig.js)
 export const GETUP = 30;
 const DRAG = 0.86;          // کم شدن سرعت در هر فریم بعد از ضربه
@@ -41,13 +49,13 @@ const DRAG = 0.86;          // کم شدن سرعت در هر فریم بعد ا
 // «گرفتن»: ۳ ثانیه. یقه‌ی حریف رو می‌گیره، می‌چرخوندش، از پشت نگهش می‌داره، شمشیر رو تو پشتش فرو می‌کنه و حریف
 // با صورت می‌افته. فریم‌ها با کلیپ‌های th04_blade_grab و rx20_grabbed یکی‌اند. gap: فاصله‌ی دو بدن در طول صحنه
 export const GRAB = {
-  len: 180, down: 14, turn: [36, 56], stab: 108, burst: 126, out: 144, fall: 172, dmg: 12, dmg2: 4,
+  len: 180, down: 14, turn: [36, 56], swap: [60, 94], stab: 108, burst: 126, out: 144, fall: 172, dmg: 12, dmg2: 4,
   gap: [[12, 0.78], [40, 0.79], [66, 0.70], [86, 0.70], [98, 0.77], [108, 0.84], [140, 0.9], [156, 1.05], [180, 1.24]],
 };
 
 // گرفتن یخ‌زاد: دو دستی می‌گیره، بلند می‌کنه، می‌چرخه و می‌کوبه زمین. فریم‌ها با fr31_throw_pair و fr32_thrown یکی‌اند.
 export const SLAM = {
-  len: 66, release: 38, dmg: 10, down: 6,
+  len: 66, release: 38, dmg: 10, down: 6, swap: [8, 34],
   gap: [[4, 0.78], [22, 0.72], [33, 0.78], [39, 1.03], [66, 1.12]],
 };
 
@@ -75,7 +83,7 @@ const COMMON = {
 // یخ‌زاد و شبگرد: ضربه‌های مشترک (عددهای سند حرکت‌ها؛ ۱۰۰۰ جان سند = ۱۰۰ جان بازی)
 const STREET = {
   walkF: 2.4, walkB: 1.8, buffer: 8,
-  jump: { pre: 4, vy: 8, vx: 3.1, g: 26.7, land: 6 },          // ۴ فریم خیز، ۳۶ فریم هوا، ۱.۲ متر
+  jump: { pre: 4, vy: 10.4, vx: 3.5, g: 26.7, land: 6 },       // ۴ فریم خیز، ۴۷ فریم هوا، ۲ متر
   // ادامه‌ی هر رشته ۲ فریم بعد از برخورد باز می‌شه و ۱۰ فریم باز می‌مونه
   link: [2, 12], scale: [1, 0.8, 0.6],
   grab: SLAM,
@@ -117,7 +125,8 @@ export const CHARS = {
     },
     air: { [FP]: 'apunch', [BP]: 'astraight', [FK]: 'akick', [BK]: 'akick' },
     wake: { [BP]: 'wakeAxe', [FK]: 'wakeHeel' },
-    routes: routes(['jab straight round', 'axebash round fkick', 'straight jab straight', 'riseaxe jab',
+    dash: { [FK]: 'dashknee', [BK]: 'dashspin' },
+    routes: routes(['jab jab axewheel', 'fkick fkick heelturn', 'lowkick icerise', 'straight round', 'jab straight round', 'axebash round fkick', 'straight jab straight', 'riseaxe jab',
       'hammer round', 'fkick fkick', 'shinshatter straight jab']),
     specials: [sp('DF', FP, 'shot'), sp('BF', FK, 'slide'), sp('DF', BK, 'creep'), sp('DB', FP, 'glacier'),
       sp('DB', FK, 'spire'), sp('DF', BP, 'gust'), sp('DB', BP, 'barrage'), sp('DB', BP, 'airaxe', true)],
@@ -131,6 +140,12 @@ export const CHARS = {
       pushkick: { s: 13, a: 4, r: 18, dmg: 6,   reach: [0.3, 1.4],   h: 'mid',  hs: 20, bs: 12, push: 1.8, stop: 5, vx: 2.2, heavy: true },
       astraight:{ s: 8,  a: 4, r: 0,  dmg: 5.5, reach: [0.15, 1.25], h: 'air',  hs: 20, bs: 11, push: 0.5, stop: 5, air: true, heavy: true },
       wakeAxe:  { ...wakeHigh, dmg: 7 }, wakeHeel: { ...wakeLow, dmg: 5.5 },
+      // String enders, and strikes out of a dash
+      axewheel: { s: 12, a: 5, r: 24, dmg: 7.5, reach: [0.2, 1.5],   h: 'mid',  hs: 0,  bs: 14, push: 1.5, stop: 7, kd: 'knock', heavy: true, k: BK },
+      heelturn: { s: 14, a: 5, r: 24, dmg: 8,   reach: [0.25, 1.45], h: 'over', hs: 0,  bs: 14, push: 1.5, stop: 7, kd: 'knock', heavy: true, k: BK },
+      icerise:  { s: 12, a: 5, r: 26, dmg: 7,   reach: [0.1, 1.3],   h: 'mid',  hs: 0,  bs: 15, push: 0.4, stop: 7, kd: 'launch', heavy: true, k: BP },
+      dashknee: { s: 8,  a: 4, r: 18, dmg: 7,   reach: [0.2, 1.3],   h: 'mid',  hs: 21, bs: 12, push: 1.2, stop: 5, vx: 3, heavy: true },
+      dashspin: { s: 15, a: 5, r: 22, dmg: 8,   reach: [0.2, 1.4],   h: 'over', hs: 0,  bs: 13, push: 1.4, stop: 7, kd: 'knock', vx: 2.6, heavy: true },
       shot:     { s: 18, a: 1, r: 23, proj: 'iceshot' },
       gust:     { ...palm, push: 2 }, spire: { ...rise, vy: 6.6 },
       glacier:  { ...pillar, s: 21 },
@@ -154,7 +169,8 @@ export const CHARS = {
     },
     air: { [FP]: 'apunch', [BP]: 'asickle', [FK]: 'akick', [BK]: 'akick' },
     wake: { [BP]: 'wakeSickle', [FK]: 'wakeHeel' },
-    routes: routes(['jab jab straight', 'jab jab fkick', 'longpoke twin straight', 'straight jab straight',
+    dash: { [FK]: 'bootslide', [BK]: 'dashchop' },
+    routes: routes(['jab jab duskwheel', 'fkick twist', 'bootslide nightrise', 'jab jab straight', 'jab jab fkick', 'longpoke twin straight', 'straight jab straight',
       'turnchop straight jab straight', 'lowslice twin']),
     specials: [sp('DU', 0, 'portal'), sp('BF', BP, 'tackle'), sp('DB', BK, 'eclipse'), sp('BF', FP, 'orb'),
       sp('DB', FP, 'tether'), sp('DB', BP, 'toss'), sp('BF', FK, 'shslide'), sp('DB', BK, 'dive', true)],
@@ -171,6 +187,11 @@ export const CHARS = {
       twin:     { s: 9,  a: 5, r: 22, dmg: 7,   reach: [0.2, 1.55],  h: 'mid',  hs: 22, bs: 14, push: 1.4, stop: 6, heavy: true, k: FP | FK },
       asickle:  { s: 8,  a: 5, r: 0,  dmg: 5.5, reach: [0.15, 1.3],  h: 'air',  hs: 20, bs: 11, push: 0.5, stop: 5, air: true, heavy: true },
       wakeSickle: { ...wakeHigh, dmg: 7 }, wakeHeel: { ...wakeLow, dmg: 5.5 },
+      // String enders, and an overhead out of a dash
+      duskwheel:{ s: 13, a: 5, r: 24, dmg: 7.5, reach: [0.2, 1.45],  h: 'mid',  hs: 0,  bs: 14, push: 1.5, stop: 7, kd: 'knock', heavy: true, k: BK },
+      twist:    { s: 12, a: 4, r: 22, dmg: 7,   reach: [0.25, 1.45], h: 'mid',  hs: 0,  bs: 14, push: 1.5, stop: 6, kd: 'knock', heavy: true, k: BK },
+      nightrise:{ s: 12, a: 5, r: 26, dmg: 7,   reach: [0.1, 1.3],   h: 'mid',  hs: 0,  bs: 15, push: 0.4, stop: 7, kd: 'launch', heavy: true, k: BP },
+      dashchop: { s: 15, a: 4, r: 20, dmg: 8,   reach: [0.2, 1.35],  h: 'over', hs: 22, bs: 13, push: 1.0, stop: 6, vx: 2.6, heavy: true },
       // گوی روح: آهسته و بالا؛ دفاع نمی‌شه، فقط باید نشست
       orb:      { s: 18, a: 1, r: 24, proj: 'orb' },
       tackle:   { s: 14, a: 1, r: 22, proj: 'clone' },
@@ -194,7 +215,8 @@ export const CHARS = {
     },
     air: { [FP]: 'apunch', [BP]: 'astab', [FK]: 'akick', [BK]: 'akick' },
     wake: { [BP]: 'wakeBlade', [FK]: 'wakeLow' },
-    routes: routes(['jab jab2 hook', 'gutcut cutkick cutjab', 'gutcut cutkick cutkick2', 'cross crossJab emberFist',
+    dash: { [FK]: 'dashkick', [BK]: 'dashsweep' },
+    routes: routes(['jab jab2 bladewheel', 'kick kick2 skycut', 'round bladewheel2', 'qlow skycut', 'jab jab2 hook', 'gutcut cutkick cutjab', 'gutcut cutkick cutkick2', 'cross crossJab emberFist',
       'cross crossJab wrath', 'stepkick cinder', 'stepkick slash', 'shin shinFist shinKick']),
     specials: [sp('BF', FP, 'lash'), sp('DB', FK, 'tele'), sp('DB', FK, 'airtele', true), sp('DF', FP, 'pillar'),
       sp('DF', FK, 'palm'), sp('BF', BP, 'comet'), sp('DF', BK, 'whirl')],
@@ -237,12 +259,19 @@ export const CHARS = {
       // چرخش زنجیر: دور بدن می‌چرخه، دو ضربه و از هر دو طرف
       whirl:    { s: 18, a: 22, r: 30, dmg: 6, reach: [0, 1.6], h: 'mid', hs: 24, bs: 12, push: 0.7, around: true, hits: [34], chip: 1, fire: true, heavy: true },
       dashatk:  { ...COMMON.dashatk, reach: [0.2, 1.4], fire: true },
+      // Blade enders, and strikes out of a dash
+      bladewheel:{ s: 12, a: 5, r: 24, dmg: 9, reach: [0.2, 1.6],  h: 'mid',  hs: 0,  bs: 14, push: 1.5, kd: 'knock', fire: true, heavy: true, k: BK },
+      bladewheel2:{ s: 13, a: 5, r: 24, dmg: 9, reach: [0.2, 1.6], h: 'mid',  hs: 0,  bs: 14, push: 1.5, kd: 'knock', fire: true, heavy: true, k: BP },
+      kick2:    { s: 9,  a: 4, r: 18, dmg: 5,  reach: [0.25, 1.36], h: 'mid', hs: 20, bs: 11, push: 0.8, k: FK },
+      skycut:   { s: 12, a: 5, r: 26, dmg: 8,  reach: [0.1, 1.35], h: 'mid',  hs: 0,  bs: 16, push: 0.4, kd: 'launch', fire: true, heavy: true, k: BP },
+      dashkick: { s: 8,  a: 4, r: 18, dmg: 8,  reach: [0.2, 1.35], h: 'mid',  hs: 21, bs: 12, push: 1.3, vx: 3, heavy: true },
+      dashsweep:{ s: 11, a: 5, r: 24, dmg: 7,  reach: [0.2, 1.4],  h: 'low',  hs: 0,  bs: 14, push: 0.8, kd: 'trip', vx: 2.6, crouch: true, heavy: true },
     },
   },
 };
 const base = CHARS.ember.moves;
 CHARS.kratos = {
-  grab:{len:90,release:56,dmg:16,down:14,gap:[[10,.85],[56,.85],[80,1.25],[90,1.25]]},
+  grab:{len:90,release:56,swap:[12,50],dmg:16,down:14,gap:[[10,.85],[56,.85],[80,1.25],[90,1.25]]},
   name: 'کریتوس', walkF: 2.35, walkB: 1.75, link: [2,12],
   normals: { ...CHARS.ember.normals,
     4: { [FP]:'gutcut', [BP]:'risesword', [FK]:'shin', [BK]:'sweep' },
@@ -304,7 +333,12 @@ function computer() {
       const danger = rival.st === 'atk' && distance < 1.65 ||
         shots.some(p => p.owner === rival && Math.abs(p.x - self.x) < 2);
       const roll = Math.random();
-      if (self.meter >= METER_MAX && distance < 2.6 && roll < .45) {
+      if (self.st === 'hit' && rival.combo >= 3 && self.meter >= BREAK_COST && roll < .12) {
+        hold(3, 0, 0, BLOCK | POWER); hold(8);
+      } else if (self.st === 'atk' && rival.st === 'fly' && self.contact >= 0 && roll < .5) {
+        // Follow a launch into the air
+        hold(6, 0, -1); hold(6); hold(2, 0, 0, FP); hold(9); hold(2, 0, 0, BP); hold(9); hold(2, 0, 0, FK); hold(12);
+      } else if (self.meter >= METER_MAX && distance < 2.6 && roll < .45) {
         hold(2, 0, 0, POWER); hold(30);
       } else if (danger && roll < .55) {
         hold(15, 0, Math.random() < .25 ? 1 : 0, BLOCK);
@@ -364,7 +398,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       x: i === 0 ? -START_X : START_X, y: 0, vx: 0, vy: 0, face: i === 0 ? 1 : -1,
       hp: 100, st: 'intro', t: 0, mv: null, hitDone: false, stun: 0,
       prevB: 0, buf: 0, bufT: 0, bufDir: 5, bufPower: false, bufThrow: false, hist: [], prevDir: 5,
-      hidden: false,
+      hidden: false, tw: 0, z: 0, jumpX: 0,
       combo: 0, comboShow: 0, comboDmg: 0, flash: 0, juggle: 0, freezeImm: 0, counterHit: false, ex: false,
       prone: false, route: [], contact: -1, guardAt: -1,
     });
@@ -386,7 +420,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     if (st !== 'down' && st !== 'getup' && st !== 'ko') f.prone = false;      // با صورت روی زمین
   };
   const grabbing = () => F.some((f) => f.st === 'throwing');
-  const gain = (f, n) => { f.meter = Math.min(METER_MAX, f.meter + n * 1.35); };
+  const gain = (f, n) => { f.meter = Math.min(METER_MAX, f.meter + n * METER_RATE); };
   function addFx(k, x, y, extra) {
     fx.push(Object.assign({ n: ++fxSerial, k, x, y }, extra || {}));
     if (fx.length > 12) fx.shift();
@@ -495,8 +529,10 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       setState(def, 'fly');
       // بعد از چند ضربه‌ی هوایی، حریف دیگه بالا نمی‌ره (جلوی کمبوی بی‌پایان)
       const tooMany = def.juggle > JUGGLE_MAX;
-      def.vy = tooMany ? 1.5 : mv.kd === 'launch' ? 7.6 : 4.4;
-      def.vx = dir * (mv.kd === 'launch' ? 1.2 : 1.7);
+      def.vy = tooMany ? 1.5 : mv.kd === 'launch' ? 7.6 : mv.air ? 3.4 : 4.4;
+      def.vx = dir * (mv.kd === 'launch' ? 1.2 : mv.air ? 0.9 : 1.7);
+      // The last hit of an air string drives the opponent into the floor
+      if (mv.air && !tooMany && att.route.length >= AIR_CHAIN) { def.vy = -9.5; def.vx = dir * 1.6; }
       def.y = Math.max(def.y, 0.01);
     } else if (mv.kd === 'trip' || mv.kd === 'knock') {
       setState(def, mv.kd === 'knock' ? 'fly' : 'down');
@@ -612,28 +648,46 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       addFx('block', d.x, 1.1);
       return;
     }
-    cin = { att: f, def: d, t: 0, len: f.ch === 'kratos' ? 152 : 96, kind: f.ch };
+    const S = SCENES[f.ch] || SCENES.ember, mid = (f.x + d.x) / 2;
+    cin = { att: f, def: d, t: 0, len: S.len, kind: f.ch, S, x0: mid, x1: Math.max(-WALL + 1.7, Math.min(WALL - 1.7, mid)), x: mid, f: f.face };
     setState(d, 'cin'); d.vx = d.vy = d.y = 0;
-    f.x = Math.min(WALL, Math.max(-WALL, d.x - f.face * .98));
-    d.x = f.x + f.face * .98;
+    placeScene();
     zoom = 1;
   }
 
+  // Both bodies follow the script (scenes.js). Near a wall the whole scene slides into the arena.
+  function placeScene() {
+    const { att, def, S, t, f } = cin, u = Math.min(1, t / 30);
+    cin.x = cin.x0 + (cin.x1 - cin.x0) * u * u * (3 - 2 * u);
+    for (const [g, k] of [[att, 'att'], [def, 'def']]) {
+      const [x, y, z] = placeAt(S.move[k], t);
+      g.x = Math.max(-WALL, Math.min(WALL, cin.x + f * x)); g.y = y; g.z = z;
+      g.hidden = within(S.hide[k], t);
+    }
+    att.face = within(S.turn, t) ? -f : f;
+    def.face = -f;
+  }
+
   function stepCinematic() {
-    const { att, def } = cin;
+    const { att, def, S } = cin;
     cin.t++;
     att.t++; def.t++;
-    const rage = att.ch === 'kratos';
-    if (rage ? cin.t >= 16 && cin.t <= 97 && (cin.t - 16) % 9 === 0 : cin.t % 12 === 6 && cin.t < 80) {
-      addFx('heavy', def.x + (Math.random() - 0.5) * 0.4, 0.6 + Math.random() * 1.0, { ch: att.ch, fire: rage || att.ch === 'ember' });
-      events.push({ type: 'hit', ids: [def.id], power: 0.6 });
-      shake = Math.min(1, shake + 0.35);
-    }
+    placeScene();
+    const hit = S.hits.find((h) => h[0] === cin.t), fire = att.ch === 'kratos' || att.ch === 'ember';
+    if (hit) {
+      const [, power, stop] = hit;
+      addFx('heavy', def.x - cin.f * 0.12, def.y + (def.y > 0.05 ? 0.9 : 0.8 + Math.random() * 0.6), { ch: att.ch, fire, o: F.indexOf(att) });
+      events.push({ type: 'hit', ids: [def.id], power, heavy: power >= 1, fire, ice: att.ch === 'frost', dark: att.ch === 'shadow' });
+      shake = Math.min(1, shake + 0.25 + power * 0.4);
+      freeze = stop;
+      def.flash = 6;
+    } else if (def.flash > 0) def.flash--;
     if (cin.t >= cin.len) {
       const d = def;
+      att.face = cin.f; att.hidden = d.hidden = false; att.y = att.z = d.z = 0;
       cin = null;
       att.combo = 0;
-      applyHit(att, d, { dmg: 30, kd: 'launch', push: 1 }, { power: 1, noCounter: true });
+      applyHit(att, d, S.blow, { power: 1, noCounter: true });
       popText(att, en ? '30 damage!' : '۳۰ آسیب!', '#ff5d73');
       events.push({ type: 'ann', k: 'finisher' });
       events.push({ type: 'hit', ids: [d.id], power: 1, heavy: true, ult: true });
@@ -727,7 +781,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
   }
 
   function leap(f) {
-    const J = charOf(f).jump || { vy: JUMP_VY, vx: JUMP_VX };
+    const J = charOf(f).jump || JUMP;
     setState(f, 'jump');
     f.vy = J.vy; f.vx = f.jumpX * J.vx; f.y = 0.001;
     events.push({ type: 'jump', id: f.id });
@@ -794,6 +848,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     const canAct = ['idle', 'walkF', 'walkB', 'crouch', 'block', 'cblock'].indexOf(f.st) >= 0 && grounded(f);
     if (canAct) {
       f.face = d.x >= f.x ? 1 : -1;
+      f.jumpX = 0;
       if (fight && (f.buf || f.bufThrow || f.bufPower)) {
         const mv = chooseMove(false);
         if (mv && startMove(f, mv)) { f.route = [mv]; clearBuf(); f.hist.length = 0; return; }
@@ -826,7 +881,10 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     } else if (f.st === 'dashF' || f.st === 'dashB') {
       f.vx *= 0.86;
       // حمله از وسط دَش
-      if (f.st === 'dashF' && f.t >= 5 && f.buf & ATTACK) { startMove(f, 'dashatk'); clearBuf(); f.vx = f.face * 2.5; return; }
+      if (f.st === 'dashF' && f.t >= 5 && f.buf & ATTACK) { 
+        const D = charOf(f).dash, name = (D && D[[FK, BK].find((k) => f.buf & k)]) || 'dashatk';
+        startMove(f, name); f.route = [name]; clearBuf(); f.vx = f.face * 2.5; return;
+      }
       if (f.t >= (f.st === 'dashF' ? 16 : 18)) setState(f, 'idle');
     } else if (f.st === 'prejump') {
       if (f.t >= charOf(f).jump.pre) leap(f);
@@ -834,10 +892,14 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       f.vx *= 0.86;
       if (--f.stun <= 0) setState(f, 'idle');
     } else if (f.st === 'jump') {
+      // From close range the bodies touch on the way up and lose their speed. Above the opponent the jump goes on.
+      if (f.jumpX && !f.vx && f.y - d.y > CLEAR) f.vx = f.jumpX * (charOf(f).jump || JUMP).vx;
       if (fight && f.buf & ATTACK) {
         // حرکت ویژه‌ی هوایی، وگرنه ضربه‌ی هوایی همون دکمه
         const C = charOf(f), sp = C.specials.find((s) => s.air && f.buf & s.btn && motion(f, s.motion) > 0);
         const name = sp ? sp.move : C.air[[FP, BP, FK, BK].find((k) => f.buf & k)];
+        // Already past the opponent: the attack turns around to them (cross-up)
+        if (Math.abs(d.x - f.x) > 0.12) f.face = d.x >= f.x ? 1 : -1;
         if (name && startMove(f, name)) { f.route = [name]; if (sp) f.hist.length = 0; }
         clearBuf();
       }
@@ -866,6 +928,30 @@ export function createSim({ players, lang = 'fa', practice = false }) {
         const next = chooseMove(true, f.contact < 0);
         if (next && startMove(f, next)) { f.route.push(next); clearBuf(); f.hist.length = 0; return; }
       }
+      // A launcher that landed can be followed into the air: hold up
+      if (mv.kd === 'launch' && !mv.air && !mv.rise && !mv.cast && f.contact >= 0 && fight && up && !holdBlock && grounded(f) && d.st === 'fly' && since >= 2 && since <= 16) {
+        f.jumpX = Math.sign(d.x - f.x) || f.face;
+        leap(f);
+        f.vx = f.jumpX * Math.min(4.2, Math.max(1.2, Math.abs(d.x - f.x) * 2.4));
+        clearBuf();
+        return;
+      }
+      // Air string: an air strike that hit an airborne opponent goes on into another one, up to three.
+      // The last one slams them down. On a standing opponent the strings of the ground go on after landing instead.
+      if (mv.air && !grounded(f) && d.y > 0.05 && f.contact >= 0 && f.buf & ATTACK && fight && since >= 4 && f.route.length < AIR_CHAIN && !mv.hide && !mv.dive) {
+        const next = own.air[[FP, BP, FK, BK].find((k) => f.buf & k)];
+        if (next && !f.route.includes(next)) {
+          const route = [...f.route, next];
+          if (startMove(f, next)) {
+            f.route = route; f.vy = Math.max(f.vy, 2.6);
+            const gap = d.x - f.x;
+            if (Math.abs(gap) > 0.12) f.face = gap > 0 ? 1 : -1;
+            f.vx = f.face * Math.min(4, Math.max(0.6, (Math.abs(gap) - 0.8) * 6));      // drift along with the opponent
+            clearBuf();
+            return;
+          }
+        }
+      }
       if (mv.air) {
         if (grounded(f) && !(mv.hang && f.t <= mv.hang)) {
           const J = own.jump, next = J && f.contact >= 0 && d.st === 'hit' && f.buf && fight ? chooseMove(true) : null;
@@ -884,6 +970,18 @@ export function createSim({ players, lang = 'fa', practice = false }) {
         if (next && startMove(f, next)) { f.route.push(next); clearBuf(); return; }
       }
       if (--f.stun <= 0) { f.contact = -1; setState(f, 'idle'); }
+    } else if ((f.st === 'hit' || (f.st === 'fly' && f.y > 0.15)) && fight && holdBlock && f.bufPower && f.meter >= BREAK_COST && d.combo >= 2) {
+      // Breaker: one bar ends the combo and throws the attacker back
+      f.meter -= BREAK_COST;
+      if (grounded(f)) setState(f, 'recoil'); else { setState(f, 'jump'); f.vy = 2; f.jumpX = 0; }
+      f.stun = 8; f.vx = 0; f.juggle = 0; clearBuf();
+      const away = Math.sign(d.x - f.x) || f.face;
+      setState(d, 'fly'); d.vy = 4.6; d.vx = away * 4; d.y = Math.max(d.y, 0.01); d.hidden = false; d.combo = d.comboDmg = d.comboShow = 0;
+      addFx('break', f.x, f.y + 1.1, { ch: f.ch, o: F.indexOf(f) });
+      popText(f, en ? 'Breaker!' : 'شکستن کمبو!', '#8ff0ff');
+      events.push({ type: 'breaker', id: f.id, ch: f.ch }, { type: 'hit', ids: [d.id], power: 0.7, heavy: true });
+      shake = 0.8; zoom = Math.max(zoom, 0.4); freeze = 10;
+      return;
     } else if (f.st === 'hit' || f.st === 'bstun' || f.st === 'cbstun') {
       if (--f.stun <= 0) setState(f, f.st === 'cbstun' ? 'cblock' : 'idle');
     } else if (f.st === 'frozen') {
@@ -939,8 +1037,11 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       }
       // نزدیک دیوار جا نیست: به‌جای حریف، خودش عقب می‌ره
       const center = Math.max(-WALL + gap/2, Math.min(WALL - gap/2, (f.x + d.x)/2));
-      f.x = center - f.face * gap/2;
-      d.x = center + f.face * gap/2;
+      // Half a turn around the middle: x and depth (z) follow a circle, the models turn with it (tw, see rig.js)
+      const [s0, s1] = T.swap, u = Math.max(0, Math.min(1, (t - s0) / (s1 - s0))), tw = Math.PI * u * u * (3 - 2 * u);
+      f.tw = d.tw = tw;
+      f.x = center - f.face * Math.cos(tw) * gap/2; d.x = center + f.face * Math.cos(tw) * gap/2;
+      f.z = f.face * Math.sin(tw) * gap/2; d.z = -f.z;
       // بعد از چرخوندن، پشت حریف به مهاجمه
       d.face = own || t < (GRAB.turn[0] + GRAB.turn[1]) / 2 ? -f.face : f.face;
     }
@@ -949,7 +1050,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       if (t === (f.ch === 'kratos' ? 47 : 24)) events.push({ type: 'swing', id: f.id, heavy: true, ch: f.ch });
       if (t === T.release) {
         hurt(T.dmg); gain(f, 14); gain(d, 6); f.combo = 1; f.comboShow = 0;
-        addFx('slam', d.x, 0.1, { ch: f.ch, dir: f.face });
+        addFx('slam', d.x, 0.1, { ch: f.ch, dir: -f.face });
         events.push({ type: 'hit', ids: [d.id], power: 1, heavy: true, ice: f.ch === 'frost', dark: f.ch === 'shadow' }, { type: 'hit', ids: [f.id], power: 0.3, echo: true }, { type: 'fall', id: d.id });
         shake = 0.9; zoom = Math.max(zoom, 0.4); freeze = 8;
       }
@@ -959,23 +1060,26 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       hurt(GRAB.dmg);
       gain(f, 14); gain(d, 6);
       f.combo = 1; f.comboShow = 0;
-      addFx('heavy', d.x - f.face * 0.12, 1.2, { ch: f.ch, fire: f.ch === 'ember' });
+      addFx('heavy', d.x + f.face * 0.12, 1.2, { ch: f.ch, fire: f.ch === 'ember' });
       events.push({ type: 'hit', ids: [d.id], power: 1, heavy: true, fire: true });
       events.push({ type: 'hit', ids: [f.id], power: 0.3, echo: true });
       shake = 0.8; zoom = Math.max(zoom, 0.6); freeze = 10;
     } else if (t === GRAB.burst) {
       hurt(GRAB.dmg2);
-      addFx('heavy', d.x + f.face * 0.18, 1.2, { ch: f.ch, fire: true });
+      addFx('heavy', d.x - f.face * 0.18, 1.2, { ch: f.ch, fire: true });
       events.push({ type: 'hit', ids: [d.id], power: 0.7, heavy: true, fire: true });
       shake = Math.min(1, shake + 0.4);
     } else if (t === GRAB.out) {
       events.push({ type: 'swing', id: f.id, heavy: false, ch: f.ch, fire: f.ch === 'ember' });
     } else if (t === GRAB.fall) {
-      addFx('dust', d.x + f.face * 0.4, 0.05);
+      addFx('dust', d.x - f.face * 0.4, 0.05);
       events.push({ type: 'fall', id: d.id });
       shake = Math.min(1, shake + 0.25);
     }
     if (t < T.len) return;
+    // The half turn is over: from here on they simply stand on the other sides
+    f.face = -f.face;
+    for (const g of [f, d]) g.tw = g.z = 0;
     // با صورت افتاده، پاهاش سمت مهاجم
     d.face = -f.face;
     setState(d, d.hp <= 0 ? 'ko' : 'down');
@@ -1009,7 +1113,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     if (f.st === 'thrown' || f.st === 'throwing' || f.st === 'cin' || f.st === 'portal') return;
     if (!grounded(f) || f.vy > 0) {
       // در کمبوی هوایی هر ضربه حریف رو سنگین‌تر می‌کنه تا کمبو بی‌پایان نشه
-      const J = charOf(f).jump, g = f.st === 'fly' ? GRAVITY * (1 + 0.09 * f.juggle) : J && (f.st === 'jump' || f.st === 'atk') ? J.g : GRAVITY;
+      const J = charOf(f).jump, g = f.st === 'fly' ? GRAVITY * (1 + 0.09 * f.juggle) : J && (f.st === 'jump' || f.st === 'atk') ? J.g : f.st === 'jump' || (f.st === 'atk' && moveOf(f, f.mv)?.air) ? JUMP.g : GRAVITY;
       f.vy -= g * dt;
       f.y += f.vy * dt;
       if (f.y <= 0) {
@@ -1033,7 +1137,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
 
   function separate() {
     const [a, b] = F;
-    if (Math.abs(a.y - b.y) > 1.05) return;            // یکی کاملاً بالای سر اون یکیه: رد شدن آزاده
+    if (Math.abs(a.y - b.y) > CLEAR) return;            // یکی کاملاً بالای سر اون یکیه: رد شدن آزاده
     const skip = ['thrown', 'throwing', 'cin'];
     if (a.hidden || b.hidden) return;
     if (skip.indexOf(a.st) >= 0 || skip.indexOf(b.st) >= 0) return;
@@ -1044,7 +1148,9 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     const gap = Math.abs(dx);
     if (gap >= gapMin) return;
     // اگه یکی تو هواست و از روی اون یکی رد شده، سمتش رو از روی جهت حرکت نگه دار (از وسط هم رد نشه)
-    const dir = dx === 0 ? (a.face || 1) : Math.sign(dx);
+    // A jumper coming down almost on top of the opponent keeps going the way they jumped.
+    const over = F.find((f) => f.jumpX && f.y > 0.05 && (f.st === 'jump' || f.st === 'atk'));
+    const dir = over && gap < 0.4 ? (over === a ? -over.jumpX : over.jumpX) : dx === 0 ? (a.face || 1) : Math.sign(dx);
     const push = (gapMin - gap) / 2;
     // اونی که جلو می‌ره بیشتر عقب زده می‌شه (حس وزن): حمله‌کننده حریف رو هل نمی‌ده از وسطش
     const wa = 1 + .55 * Math.tanh((Math.abs(a.vx) - Math.abs(b.vx)) * .65);
@@ -1191,11 +1297,11 @@ export function createSim({ players, lang = 'fa', practice = false }) {
         sk: Math.round(shake * 100) / 100,
         zm: Math.round(zoom * 100) / 100,
         sl: slow > 0 ? 1 : 0, fz: freeze > 0 ? 1 : 0,
-        cin: cin ? { a: F.indexOf(cin.att), t: cin.t, len: cin.len, k: cin.kind } : null,
+        cin: cin ? { a: F.indexOf(cin.att), t: cin.t, len: cin.len, k: cin.kind, x: cin.x, f: cin.f } : null,
         p: F.map((f) => ({
           id: f.id, n: f.name, c: f.color, ch: f.ch, sk: f.skin,
           x: f.x, y: f.y, f: f.face, hp: f.hp, st: f.st, mv: f.mv, t: f.t, ex: f.ex,
-          s: f.wins, cb: f.comboShow, fl: f.flash, m: f.meter, fr: f.st === 'frozen' ? f.stun : 0, hh: !!f.hitHigh, hd: f.hidden ? 1 : 0, j: f.juggle, pn: f.prone ? 1 : 0,
+          s: f.wins, cb: f.comboShow, fl: f.flash, m: f.meter, fr: f.st === 'frozen' ? f.stun : 0, hh: !!f.hitHigh, hd: f.hidden ? 1 : 0, tw: f.tw, z: f.z, j: f.juggle, pn: f.prone ? 1 : 0,
         })),
         pr: projs.map((p) => ({ x: p.x, y: p.y, f: p.face, o: F.indexOf(p.owner), k: p.type, a: p.age })),
         fx: fx.slice(),

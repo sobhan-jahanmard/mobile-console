@@ -5,7 +5,9 @@ const G = (name) => { const [en, fa] = name.split('|'); return { g: true, en, fa
 const always = (finisher, grab) => [
   G('Always|همیشه'),
   M('L1', finisher), M('R1 · 1+3', grab), M('R2', 'Guard (↓ R2 low)|دفاع (↓ R2 پایین)'),
-  M('→ → · ← ←', 'Dash · evade|جهش · جاخالی'), M('↑ 1 2 3 4', 'Air attacks|ضربه‌های هوایی'),
+  M('R2+L1', 'Combo breaker (full meter)|شکستن کمبو (نوار پر)'),
+  M('→ → · ← ←', 'Dash · evade|جهش · جاخالی'), M('→ → 3 / 4', 'Dash strikes|ضربه‌ی جهشی'),
+  M('↑ 1 2 3 4', 'Air attacks|ضربه‌های هوایی'), M('↑ · 1 · 2 · 3', 'After a launch: air string|بعد از پرتاب: رشته‌ی هوایی'),
 ];
 
 export const FIGHTER_MOVES = {
@@ -31,6 +33,7 @@ export const FIGHTER_MOVES = {
     M('← → 2', 'Sword rush|هجوم تیغ'), M('↓ → 4', 'Chain whirl|چرخش زنجیر'), M('↓ ← 3', 'Ash step|گام خاکستر'),
     M('↓ ← 3', 'Air ash step (jumping)|گام خاکستر هوایی (در پرش)'),
     G('Strings|رشته‌ها'),
+    M('1 · 1 · 4', 'Blade wheel|چرخ تیغ'), M('3 · 3 · 2', 'Sky cut|برش آسمان'), M('4 · 2', 'Kick and wheel|لگد و چرخ تیغ'), M('↓ 4 · 2', 'Low to sky|از پایین به آسمان'),
     M('1 · 1 · 2', 'Spark burst|انفجار جرقه'), M('2 · 1 · 2', 'Ember trio|سه‌ضرب اخگر'), M('2 · 1 · 2+4', 'Sword wrath|خشم شمشیر'),
     M('← 1 · 4 · 1', 'Cut, kick, jab|برش، لگد، مشت'), M('← 1 · 4 · 3', 'Cut, kick, kick|برش، لگد، لگد'),
     M('→ 3 · 4', 'Falling cinders|خاکستر سوزان'), M('→ 3 · 2', 'Kick and slash|لگد و برش'), M('→ 4 · 2 · 3', 'Shin, fist, kick|ساق، مشت، لگد'),
@@ -48,6 +51,7 @@ export const FIGHTER_MOVES = {
     M('↓ ← 1', 'Ground ice|یخ‌فشان'), M('↓ ← 3', 'Rising ice|نیزه‌ی صعودی'), M('↓ → 2', 'Frost storm|کولاک'),
     M('↓ ← 2', 'Icicle barrage|رگبار قندیل'), M('↓ ← 2', 'Air ice axe (jumping)|تبر یخی هوایی (در پرش)'),
     G('Strings|رشته‌ها'),
+    M('1 · 1 · 4', 'Axe wheel|چرخ تبر'), M('3 · 3 · 4', 'Heel turn (overhead)|پاشنه‌ی چرخان (از بالا)'), M('↓ 3 · 2', 'Ice rise|خیز یخ'), M('2 · 4', 'Fist and round kick|مشت و لگد چرخشی'),
     M('1 · 2 · 4', 'Cold trio|سه‌ضرب سرد'), M('2 · 1 · 2', 'Snow trio|سه‌ضرب برف'), M('3 · 3', 'Double kick|لگد دوگانه'),
     M('← 1 · 4 · 3', 'Axe, kick, kick|تبر، لگد، لگد'), M('← 2 · 1', 'Axe rise and chop|تبر صعودی و ضربه'),
     M('→ 2 · 4', 'Slam and kick|کوبش و لگد'), M('← 3 · 2 · 1', 'Low, high, chop|پایین، بالا، ضربه'),
@@ -65,6 +69,7 @@ export const FIGHTER_MOVES = {
     M('← → 1', 'Ghost orb (duck it)|گوی روح (بنشین)'), M('↓ ← 1', 'Sickle snag|قلاب داس'), M('↓ ← 2', 'Sickle toss|پرتاب داس'),
     M('↓ ← 4', 'Rising shade kick|لگد صعودی سایه'), M('↓ ← 4', 'Air shadow dive (jumping)|شیرجه‌ی سایه (در پرش)'),
     G('Strings|رشته‌ها'),
+    M('1 · 1 · 4', 'Dusk wheel|چرخ غروب'), M('3 · 4', 'Night twist|پیچ شب'), M('↓ 3 · 2', 'Night rise|خیز شب'),
     M('1 · 1 · 2', 'Dusk trio|سه‌ضرب غروب'), M('1 · 1 · 3', 'Dusk kick|لگد غروب'), M('2 · 1 · 2', 'Night trio|سه‌ضرب شب'),
     M('← 1 · 1+3 · 2', 'Twin shadows|دو سایه'), M('← 3 · 1+3', 'Low silhouette|سایه‌ی پایین'),
     M('→ 2 · 2 · 1 · 2', 'Into the dark|به تاریکی'),
