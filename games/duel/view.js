@@ -1167,7 +1167,7 @@ export function createView(canvas, opts = {}) {
   let lastFx = 0;
   const camPos = new B.Vector3(0, 1.6, -6.5), camTgt = new B.Vector3(0, 1.1, 0);
   const curTgt = new B.Vector3(0, 1.1, 0);
-  let lightK = 1, kick = 0, bars = 0, lastCut = -1, wasCin = false, punchX = 0, punchY = 0, roll = 0;
+  let lightK = 1, edge = 1, hall = 1, kick = 0, bars = 0, lastCut = -1, wasCin = false, punchX = 0, punchY = 0, roll = 0;
   const TINT0 = [1, 1, 1], tint = [1, 1, 1];
   // A heavy blow pushes the camera the way it went
   function punch(f, k) { const o = f.o === undefined ? 0 : f.x > camTgt.x ? 1 : -1; punchX += 0.05 * k * o; punchY -= 0.03 * k; }
@@ -1317,11 +1317,14 @@ export function createView(canvas, opts = {}) {
     // ---- نورها: تاریک شدن صحنه موقع ضربه‌ی نهایی ----
     const L = sceneLight(s.cin), dim = L ? L.dim : s.zm > 0.6 ? 0.45 : 1;
     lightK = lerp(lightK, dim, 1 - Math.pow(0.85, dtFrames));
-    hemi.intensity = LIGHTS.hemi * (0.35 + 0.65 * lightK); key.intensity = LIGHTS.key * (0.55 + 0.45 * lightK); rim.intensity = LIGHTS.rim * (1.15 - 0.15 * lightK);
+    // A dark fighter's grab gets a stronger light from behind and a darker arena, so the bodies stand out
+    const own = s.p.find((p) => p.st === 'throwing' && GRABS[p.ch]?.light), G = own && GRABS[own.ch].light;
+    edge = lerp(edge, G ? G.edge : 1, 1 - Math.pow(0.88, dtFrames)); hall = lerp(hall, G ? G.hall : 1, 1 - Math.pow(0.88, dtFrames));
+    hemi.intensity = LIGHTS.hemi * (0.35 + 0.65 * lightK); key.intensity = LIGHTS.key * (0.55 + 0.45 * lightK); rim.intensity = LIGHTS.rim * (1.15 - 0.15 * lightK) * edge;
     // In a finisher the light behind the fighters takes the colour of the element
     for (let i = 0; i < 3; i++) tint[i] = lerp(tint[i], (L ? L.tint : TINT0)[i], 0.12);
     rim.diffuse.set(RIM0.r * tint[0], RIM0.g * tint[1], RIM0.b * tint[2]);
-    if (arena) arena.update(now, lightK);
+    if (arena) arena.update(now, lightK * hall);
     for (const br of braziers) {
       const f = 0.85 + Math.sin(now * 13 + br.seed) * 0.08 + Math.sin(now * 29 + br.seed * 2) * 0.06;
       br.light.intensity = 0.9 * f * lightK;

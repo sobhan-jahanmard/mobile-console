@@ -10,6 +10,7 @@
 //   Where the bodies stand, one of the two:
 //   path       both walk along recorded lines, all turning is in the clips (grab-paths.js, made together with the clips)
 //   gap, swap  a distance that changes over time and half a turn around the middle between the two frames of swap
+//   light      edge: times the light from behind the fighters · hall: times the light of the arena, during this grab
 //   hide       attacker not there: [from, to, …] · twin: Shadow's second body is there: [from, to]
 //   shots      the camera, as in scenes.js; x is counted from the middle between the two at the start, towards the victim
 import { PATHS } from './grab-paths.js';
@@ -56,6 +57,7 @@ export const GRABS = {
   shadow: {
     len: PATHS.shadow.len, down: 6, prone: true, path: PATHS.shadow,
     hide: [99, 104], twin: [13, 97], sink: [84, 99], rise: [102, 116],
+    light: { edge: 2.6, hall: 0.55 },
     beats: [
       { t: 12, swing: 1 },
       { t: 17, dmg: 1, power: 0.5, fx: ['hit', -0.22, 1.35], shake: 0.25, stop: 4 },
