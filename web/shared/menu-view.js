@@ -1,6 +1,6 @@
 import { gameDownloads, installed, label, menuItems, named, title, transferSize, tr } from './labels.js';
 import { FIGHTER_MOVES, splitMoves } from '../../controllers/duel/moves.js';
-const GUIDE = ['ember', 'frost', 'shadow', 'kratos'];
+const GUIDE = ['ember', 'frost', 'shadow', 'kratos', 'dancer'];
 
 export function esc(s) {
   return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

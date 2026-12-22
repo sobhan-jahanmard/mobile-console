@@ -1,4 +1,4 @@
-import { catalogItems, gameDownloads, installed, menuItems, settings } from '../shared/labels.js';
+import { catalogItems, gameDownloads, installed, menuItems, packOf, settings } from '../shared/labels.js';
 
 export const roster = s => [0, 1].map(side => side === 1 && s.cpu ? s.cpu : s.players.find(p => p.side === side));
 export const inMatch = s => ['game', 'paused'].includes(s.screen);
@@ -142,7 +142,11 @@ export function navigate(s, p, key) {
         else if (key === 'down') s.category = 4;
         else if (key === 'up') s.category = s.category === 4 ? 0 : -1;
         else if (delta) s.category = s.category === 4 ? -1 : wrap(s.category + delta, 4);
-        else if (ok && (s.category === 0 || s.category === 4)) go('library');
+        else if (ok && s.category === 4) go('library');
+        else if (ok && s.games.some(g => (g.genre ?? 0) === s.category)) {
+          s.index = s.games.findIndex(g => (g.genre ?? 0) === s.category);
+          go('library');
+        }
         else if (ok) s.notice = 'soon';
         break;
       }
@@ -160,7 +164,7 @@ export function navigate(s, p, key) {
       if (back) return go('catalog');
       if (delta) s.index = wrap(s.index + delta, s.games.length);
       if (ok && (s.screen !== 'recent' || s.recent === game.id) &&
-          (s.screen !== 'installed' || s.packs[game.id].installed || s.packs[game.id].present)) {
+          (s.screen !== 'installed' || packOf(s, game).installed || packOf(s, game).present)) {
         if (gamePacks().length) return get(game.id, gamePacks(), true);
         go('hub');
       }
@@ -246,8 +250,8 @@ export function navigate(s, p, key) {
       if (ok && (p.local || p.pad)) { s.lang = s.cursor ? 'fa' : 'en'; go('settings'); return 'language'; }
       break;
     case 'guide':
-      move(game.characters.length);
-      if (back || ok && s.cursor === game.characters.length - 1) go('hub');
+      move(game.guidePages ?? game.characters.length);
+      if (back || ok && s.cursor === (game.guidePages ?? game.characters.length) - 1) go('hub');
       else if (ok) s.cursor++;
       break;
     case 'gamepads': case 'invite':

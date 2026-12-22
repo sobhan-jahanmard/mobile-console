@@ -1,0 +1,7 @@
+/* Without a TV the match is behind the pad. Words instead of letters: a phone has no A or B to look for. */
+.phones .c-football .keys .num { display:none; }
+.phones .c-football .keys .sub { display:inline; font-size:27px; font-weight:800; fill:#fff; stroke:#05070ce0; stroke-width:5; paint-order:stroke; stroke-linejoin:round; transform:translateY(-10px); }
+.phones .c-football .hub .sub { font-size:24px; fill:var(--sprint); }
+.phones .c-football .stick.far { outline:none; border-color:var(--sprint); }
+.phones .c-football .shoulder b { display:none; }
+.phones .c-football .shoulder span { display:inline; font-size:calc(var(--u)*17); color:#fff; text-shadow:0 0 4px #000,0 0 2px #000; }

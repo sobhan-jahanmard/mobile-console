@@ -2,15 +2,16 @@
 
 Written 2026-12-22. The prompt that starts the work is in [ember-quality-prompt.md](ember-quality-prompt.md).
 
-**Status 2026-12-22:**
+**Status 2026-12-22, evening:**
 
-- Step 0: the test page for the phones is ready (`node scripts/phone-budget.mjs`). Nothing is measured on a phone yet, so there is no budget.
-- Grabs of Frost and Shadow: in the game, waiting for the owner's approval.
-- Stage 1: three directions are drawn, waiting for the owner's choice:
-  - **A, the keeper:** last guard of a fire temple, crown of bronze flames, a collar full of burning coals, madder red coat, staff with a caged fire and a hooked blade.
-  - **B, the smith:** heavy, leather apron, right arm of cooling iron with glowing cracks, long war hammer with a hot core.
-  - **C, the fire dancer:** light and fast, eyes behind a brass band with one burning line, wide trousers, flying cloth and braid, two burning rings.
-- The figures are made in `art/ember2/` (Blender scripts on MetaHuman bodies, not committed). They are design pictures, not game models.
+- Grabs of Frost and Shadow: approved by the owner.
+- Phone test: dropped by the owner, everything is tested on the PC. Nothing here has been measured on a phone.
+- Design: the owner chose **C, the fire dancer**, as a new fifth fighter named **Ember Dancer** (`dancer`). Ember himself stays as he was.
+- Ember Dancer is in the game: about 96,000 triangles with the rings, two 2K texture sets, two outfits, moving cloth and braid, his own strings, seven specials, grab (Round about) and finisher (Last dance). Look: `games/duel/dancer.js` and `ribbon.js`. Rules: `CHARS.dancer` in `sim.js`.
+- Frame time on this PC (High, median): 5.8 to 6.6 ms, the same as Kratos.
+- Against bots he wins 24% against Ember, 76% against Frost and 64% against Shadow. Ember was already the strongest of the old three.
+- Still open: he uses the shared clips (no clips of his own yet), has no face shapes, and there are no separate detail levels of the model. Known faults of the approved grabs: Frost's bodies merge in the silhouette at frames 80 to 88 and his hand is up to 10 cm from the ankle near frame 92; Shadow's fist goes 11 to 13 cm into the belly near frame 60.
+- Whether Ember, Frost and Shadow get the same treatment is decided after the owner has seen Ember Dancer.
 
 **Goal:** bring one fighter, Ember (آتشبان), as close as we can to the quality of Mortal Kombat 11, Mortal Kombat 1 and God of War, and turn that work into a workflow every other fighter goes through.
 

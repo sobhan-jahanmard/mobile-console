@@ -30,6 +30,7 @@ Everything is built headless in Blender 5.2 (no GUI). The outputs are committed 
   - After changing only poses in `mv_*.py`: run `audit8.py` on `azar8.blend` (lists legs twisted the wrong way and arms going through the sword on the back), then `rebake8.py` on `azar8_phone.blend` and `pack_game.py`. Run `build_anims8.py` too, so `azar8.blend` stays the same.
   - The grab is timed by `GRABS.ember` in `grabs.js`; both fighters follow the same frame counter.
   - Menu pictures (`games/duel/assets/images/`, waist up, transparent): `art/menu/render.sh` renders every fighter and outfit with `hero.py` / `hero_kratos.py`, which reuse the approved full-body scenes (`portrait8.py`, `portrait_frost.py`, `portrait_shadow.py`, `portrait_kratos.py`) with a closer camera and stronger back light. `art/menu/pack.py` writes the `.webp` files and the card faces.
+  - Ember Dancer (`art/ember2/`, not in git): `sh art/ember2/game.sh [1-4]` goes from the design to `games/duel/assets/dancer/` in about 5 minutes. 1 fits the design to the shared skeleton, 2 makes the light model and UVs, 3 bakes the textures, 4 writes `dancer.glb` and the second outfit `dancer2.jpg`. `sh art/ember2/hero.sh <folder>` renders his menu pictures. The tails and the braid are not in the model: `games/duel/ribbon.js` hangs them on the nodes `tail_l`, `tail_r`, `tail_n` and `braid`.
 
 ## Ice fighter
 

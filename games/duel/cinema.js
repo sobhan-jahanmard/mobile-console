@@ -16,6 +16,7 @@ export const EDGE = {
   frost: [[0.24, 0.6, 1.0], [0.62, 0.92, 1.0]],
   shadow: [[0.46, 0.27, 1.0], [1.0, 0.1, 0.13]],
   kratos: [[1.0, 0.62, 0.38], [0.5, 0.72, 1.0]],
+  dancer: [[1.0, 0.55, 0.2], [1.0, 0.34, 0.24]],
 };
 
 /** Adds an edge light and a hit flash to a PBR material. Returns { edge(rgb, k), flash(k) } */
@@ -57,8 +58,8 @@ export function edgeLight(B, material) {
 // A ribbon behind the hand or foot that strikes. The limb is the one that reaches furthest when the blow lands; it is
 // measured the first time a move is seen and remembered.
 const TRAIL = 14, LIMBS = ['hand_l', 'hand_r', 'ball_l', 'ball_r'];
-const TINT = { ember: [1.5, 0.55, 0.12], frost: [0.5, 1.05, 1.7], shadow: [0.6, 0.38, 1.35], kratos: [1.5, 0.5, 0.2] };
-const TINT2 = { ember: [1.6, 0.3, 0.12], frost: [1.1, 1.5, 1.7], shadow: [1.5, 0.14, 0.18], kratos: [0.6, 1, 1.6] };
+const TINT = { ember: [1.5, 0.55, 0.12], frost: [0.5, 1.05, 1.7], shadow: [0.6, 0.38, 1.35], kratos: [1.5, 0.5, 0.2], dancer: [1.6, 0.7, 0.16] };
+const TINT2 = { ember: [1.6, 0.3, 0.12], frost: [1.1, 1.5, 1.7], shadow: [1.5, 0.14, 0.18], kratos: [0.6, 1, 1.6], dancer: [1.6, 0.4, 0.14] };
 const best = {};
 
 export function createTrails(B, scene) {
@@ -205,7 +206,7 @@ export function sceneLight(cin) {
   if (!cin) return null;
   const S = SCENES[cin.k] || SCENES.ember, u = cin.t;
   const near = S.hits.reduce((m, h) => (u >= h[0] && u < h[0] + 14 ? Math.max(m, (1 - (u - h[0]) / 14) * h[1]) : m), 0);
-  return { dim: 0.22 + 0.5 * near, tint: { ember: [1, 0.62, 0.36], frost: [0.52, 0.8, 1], shadow: [0.68, 0.55, 1], kratos: [1, 0.72, 0.5] }[cin.k] || [1, 1, 1] };
+  return { dim: 0.22 + 0.5 * near, tint: { ember: [1, 0.62, 0.36], frost: [0.52, 0.8, 1], shadow: [0.68, 0.55, 1], kratos: [1, 0.72, 0.5], dancer: [1, 0.7, 0.42] }[cin.k] || [1, 1, 1] };
 }
 
 /** The camera of a grab: shots from grabs.js, mirrored with the side of the attacker */
@@ -303,6 +304,21 @@ export function createSceneFx(B, scene, fire, ice, impacts) {
       if (t > 122 && t < 150) for (let i = 0; i < 5; i++) fire.flame('shade', a.x - f * 0.1, a.y + 0.9 + i * 0.3, -0.05, 0, 1, 0, 1.2, 0, 0.2, 0, T * 1.3 + i * 13, 1.3, i & 1);
       if (at(145)) { fire.smoke(v.x, 0.25, 1.3); impacts.slam(v.x, 1.1, [0.8, 0.3, 1.7]); }
       if (t > 158) { const k = ease((t - 158) / 40); for (let i = 0; i < 9; i++) { const w = i * 0.7 + T * 0.09, r = 1.15 * (1.1 - k); fire.flame('shade', v.x + Math.cos(w) * r, 0.05 + k * 0.5, Math.sin(w) * r * 0.55, 0, 1, 0, 0.7 + k * 0.9, -Math.cos(w) * 0.3 * k, 0.1, 0, T + i * 11, 1.2, i & 1); } fire.lamp(1, v.x, 0.7, -0.5, 1.5 + 3.5 * k, 'violet'); }
+    } else if (c.k === 'dancer') {
+      // Low fire closes the two in; from the third blow a spiral of it lifts the victim, until both rings strike the floor
+      const ring = span(4, 176);
+      for (let i = 0; i < 9 && ring > 0.02; i++) { const w = i / 9 * 6.283 + T * 0.02, x = c.x + f * 0.3 + Math.cos(w) * 2.05, z = 0.55 + Math.sin(w) * 1.15; if (z > -0.35) fire.flame('torch', x, 0, z, 0, 1, 0, 0.62 + 0.25 * Math.sin(i * 2.3), 0, 0.1, 0, T + i * 19, 0.85 * ring, i & 1); }
+      for (const n of [35, 53]) if (at(n)) { fire.puff(v.x + f * 0.1, 1.1, 0.42); impacts.slam(v.x, 0.3, [1.5, 0.6, 0.14]); }
+      if (at(83)) { fire.puff(v.x, 0.2, 0.7); impacts.slam(v.x, 0.7, [1.5, 0.6, 0.14]); }
+      const spiral = span(84, 162);
+      for (let i = 0; i < 26 && spiral > 0.02; i++) {
+        const u = i / 26, w = u * 12.6 - t * 0.24, r = (0.48 + 0.3 * u) * (1.15 - 0.25 * spiral);
+        fire.flame('torch', v.x + Math.cos(w) * r, 0.03 + u * 1.9 * spiral, Math.sin(w) * r * 0.8, -Math.sin(w) * 0.5, 0.85, 0, 0.78 + 0.2 * Math.sin(i * 1.7), 0, 0.12, 0, T * 1.2 + i * 13, 0.95 * spiral, i & 1);
+      }
+      if (spiral > 0.02) { fire.lamp(1, v.x, 1.1, -0.6, 8 * spiral); fire.spark(v.x, 0.3, 0, 0.9); fire.spark(v.x, 1.4, 0, 0.9); }
+      if (at(158)) { fire.puff(v.x, 0.2, 1.1); impacts.slam(v.x, 1.2, [1.6, 0.65, 0.15]); }
+      const after = span(158, 186);
+      if (after > 0.02) { fire.flame('pillar', v.x, 0, 0.12, 0, 1, 0, 2.6 * after, 0, 0, 0, T * 1.4, 0.8 * after, false); fire.lamp(1, v.x, 0.8, -0.5, 9 * after); }
     } else if (c.k === 'kratos' && at(140)) fire.puff(v.x, 1.4, 0.9);
     last = t;
   };

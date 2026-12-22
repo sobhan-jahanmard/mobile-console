@@ -6,7 +6,7 @@ const LENGTH = 1.12, HEM = 1.02;                   // بلندی و پهنای �
 // جای دوخت پشت شونه‌ها در فضای استخوان spine_03 (art/shadow/cape_anchor.py)
 const SEAM = [[-0.17, 0.178, -0.102], [-0.127, 0.189, -0.104], [-0.085, 0.198, -0.107], [-0.042, 0.204, -0.124], [0, 0.206, -0.132], [0.043, 0.204, -0.122], [0.085, 0.197, -0.105], [0.128, 0.189, -0.105], [0.17, 0.178, -0.105]];
 // بدن برای برخورد: [از گره، تا گره، شعاع]
-const BODY = [['pelvis', 'spine_02', 0.135], ['spine_02', 'spine_03', 0.115], ['thigh_l', 'calf_l', 0.105], ['thigh_r', 'calf_r', 0.105], ['calf_l', 'foot_l', 0.085], ['calf_r', 'foot_r', 0.085], ['upperarm_l', 'lowerarm_l', 0.09], ['upperarm_r', 'lowerarm_r', 0.09]];
+export const BODY = [['pelvis', 'spine_02', 0.135], ['spine_02', 'spine_03', 0.115], ['thigh_l', 'calf_l', 0.105], ['thigh_r', 'calf_r', 0.105], ['calf_l', 'foot_l', 0.085], ['calf_r', 'foot_r', 0.085], ['upperarm_l', 'lowerarm_l', 0.09], ['upperarm_r', 'lowerarm_r', 0.09]];
 export const CAPE_NODES = [...new Set(BODY.flatMap((b) => b.slice(0, 2)))];
 
 const COLS = NX + 1, ROWS = NY + 1, N = COLS * ROWS, RC = NX * UP + 1, RR = NY * UP + 1;

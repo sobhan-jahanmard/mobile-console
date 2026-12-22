@@ -2,7 +2,10 @@ export const tr = (s, en, fa) => s.lang === 'en' ? en : fa;
 export const named = (s, item) => tr(s, item.nameEn, item.name);
 export const installed = (s, item) => !item.pack || s.packs[item.pack]?.installed;
 const present = pack => pack?.present ?? pack?.installed;
+// A game without download packs is part of the app itself ("builtIn" in its manifest)
+export const packOf = (s, game) => game.builtIn ? { installed: true, present: true } : s.packs[game.id];
 export function gameDownloads(s, game) {
+  if (game.builtIn) return [];
   return [
     ...(!s.packs[game.id]?.installed ? [game.id] : []),
     ...(game.basePacks || []).filter(id => !present(s.packs[id])),
@@ -46,7 +49,12 @@ const labels = {
   phoneAudio: ['Audio on host phone', 'پخش صدا از گوشی میزبان'],
   hostOnly: ['Confirm on the host phone', 'روی گوشی میزبان تأیید کنید'],
 };
-export const label = (s, key) => labels[key] ? tr(s, ...labels[key]) : '';
+// Words of one game only: '<label>.<game>'
+const own = {
+  'characters.football': ['Choose teams', 'انتخاب تیم'], 'arenas.football': ['Choose a pitch', 'انتخاب زمین'],
+  'repick.football': ['Rematch with new teams', 'بازی دوباره با تیم‌های جدید'],
+};
+export const label = (s, key) => { const l = own[key + '.' + s.game?.id] || labels[key]; return l ? tr(s, ...l) : ''; };
 export const title = s => label(s, s.screen) || (s.game ? named(s, s.game) : 'Consolak');
 export const settings = ['language', 'quality', 'graphics', 'gamepads', 'setup'];
 export const GRAPHICS = ['auto', 'low', 'medium', 'high'];
@@ -65,7 +73,7 @@ export function menuItems(s) {
 export function viewOptions(s) {
   const arena = s.arena || 'temple';
   const shadow = present(s.packs.shadow);
-  const content = [s.game.id, 'ember', 'frost', 'shadow', arena].map(id => s.packs[id]?.version || 0).join('-');
+  const content = s.game.builtIn ? s.game.version.replaceAll('.', '-') : [s.game.id, 'ember', 'frost', 'shadow', arena].map(id => s.packs[id]?.version || 0).join('-');
   return { arena, shadow: !!shadow, lang: s.lang, gfx: s.gfx || 'auto', content };
 }
 export function viewKey(s) {

@@ -7,4 +7,4 @@ One line here **before** an outside asset enters the game: name, link, licence, 
 | MetaHuman (Creator in Unreal 5.8) | https://www.metahuman.com/ | MetaHuman licence | Approved by the owner, 2026-12-22 | Approved by the owner for this game | None noted yet |
 | MetaHuman Body Tracker, the markerless capture plugin 1.0.0 | Fab, installed in Unreal 5.8 | Fab licence | Approved by the owner, 2026-12-22 | Approved by the owner: the captured motion | The plugin ships attribution notices (ACCAD Open Motion Project). Read them before its first clip ships |
 
-Neither is in the game yet.
+**In the game:** the body of Ember Dancer (`games/duel/assets/dancer/dancer.glb`) started as a MetaHuman body. It is our own converted model: joined to the game's skeleton, reduced, with our own skin colours, clothes, rings and baked textures. No original MetaHuman or Unreal file is in the repository. The capture plugin is not used in the game yet.

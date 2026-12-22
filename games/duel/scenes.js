@@ -36,6 +36,26 @@ export const SCENES = {
     ],
     blow: { dmg: 30, kd: 'launch', push: 1 },
   },
+  // Last dance: three blows on the beat, a spiral of fire that holds the victim in the air, and both rings into the floor
+  dancer: {
+    name: { en: 'Last dance', fa: 'آخرین رقص' }, len: 196,
+    hits: [[35, 0.7, 5], [53, 0.8, 6], [83, 1, 8], [106, 0.5, 2], [122, 0.5, 2], [138, 0.5, 2], [158, 1.4, 12]],
+    att: [[0, 88, 'ul01_dance_of_embers', 0, 88, 5], [88, 158, 'sp07_ring_of_fire', 0, 70, 8], [158, 196, 'sp07_ring_of_fire', 70, 90, 0]],
+    def: [[0, 34, STAGGER, 0, 24, 4], [34, 52, 'rx02_hit_heavy', 0, 20, 2], [52, 83, 'rx02_hit_heavy', 0, 34, 2], [83, 107, 'rx05_launch', 0, 24, 2], [107, 158, TUMBLE, 0, 'loop', 4], [158, 196, LYING, 0, 'loop', 4]],
+    move: {
+      att: [[0, -0.55, 0, 0], [35, -0.5, 0, 0], [83, -0.45, 0, 0], [110, -0.85, 0, 0], [150, -0.75, 0, 0], [158, -0.55, 0, 0], [196, -0.6, 0, 0]],
+      def: [[0, 0.5, 0, 0], [35, 0.5, 0, 0], [60, 0.68, 0, 0], [83, 0.7, 0, 0], [108, 0.85, 0.7, 0], [152, 0.85, 0.85, 0], [160, 0.85, 0, 0], [196, 0.85, 0, 0]],
+    },
+    hide: {}, turn: [],
+    shots: [
+      { t: 0, cut: true, from: { at: [-0.1, 1.25], ang: -0.8, r: 2.6, h: 1.1 }, to: { at: [0.05, 1.2], ang: -0.3, r: 2.7, h: 1.2 } },
+      { t: 44, cut: true, from: { at: [0.1, 1.15], ang: 0.6, r: 2.8, h: 0.6, roll: 0.05 }, to: { at: [0.2, 1.1], ang: 0.3, r: 2.7, h: 0.8 } },
+      { t: 84, cut: true, from: { at: [0.2, 1.0], ang: 0.35, r: 3.3, h: 0.5 }, to: { at: [0.2, 1.7], ang: -0.35, r: 4.0, h: 0.8, roll: -0.05 } },
+      { t: 146, cut: true, from: { at: [0.1, 1.5], ang: -0.55, r: 3.4, h: 1.5 }, to: { at: [0.15, 0.7], ang: -0.35, r: 3.5, h: 0.7 } },
+      { t: 168, from: { at: [0.15, 0.7], ang: -0.35, r: 3.5, h: 0.7 }, to: { at: [0.1, 0.95], ang: -0.15, r: 4.1, h: 1.0 } },
+    ],
+    blow: { dmg: 30, kd: 'launch', push: 1 },
+  },
   // Absolute zero: the cold climbs the victim until only a statue is left; one blow breaks it
   frost: {
     name: { en: 'Absolute zero', fa: 'صفر مطلق' }, len: 208,

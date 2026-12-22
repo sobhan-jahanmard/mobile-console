@@ -135,7 +135,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
     const lashS = lib.s.map((n, i) => (isLash(n) ? i * 3 : -1)).filter((i) => i >= 0);
     const iBurst = lib.s.indexOf('fx_burst_01') * 3, iBreath = lib.s.indexOf('fx_breath_01') * 3, iGround = lib.s.indexOf('fx_ground_01') * 3;
     // نوک دست و پا، و این‌که چقدر جلوتر از گره‌شون هستن
-    const TIPS = [['hand_l', 0.09], ['hand_r', 0.09], ['ball_l', 0.07], ['ball_r', 0.07], ['lowerleg_l', 0.05], ['lowerleg_r', 0.05]].filter(([n]) => N[n]);
+    const TIPS = [['hand_l', 0.09], ['hand_r', 0.09], ['ball_l', 0.07], ['ball_r', 0.07], ['lowerleg_l', 0.05], ['lowerleg_r', 0.05], ...(kind.tips || [])].filter(([n]) => N[n]);
     const limbs = withParents(N, TIPS.map((t) => t[0]));
     const look = kind.look({ B, scene, N, outer, lib });       // بعد از limbs: بلورهای یخ نباید جزو گره‌های بدن بیان
     const shell = opts.encase ? opts.encase(outer, meshes) : null;
@@ -315,7 +315,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
     const self = {
       outer, meshes, N, extra: look.meshes || [],
       clip: () => (clip ? `${clip.id}@${clip.f.toFixed(1)}` : ''),
-      update(s, now, dtFrames, opp, cin, index) {
+      update(s, now, dtFrames, opp, cin, index, pr) {
         const iced = !!cin && cin.a !== index && within(SCENES[cin.k]?.ice, cin.t);
         const hidden = !!s.hd, frozen = s.st === 'frozen' || iced;
         if (skin !== (s.sk | 0)) { skin = s.sk | 0; for (const o of outfits) o.m.material = skin ? o.b : o.a; }
@@ -362,7 +362,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
           for (let i = 0; i < size.s; i++) cur.s[i] = e < 1 ? lerp(from.s[i], tgt.s[i], e) : tgt.s[i];
           applyPose();
           // Secondary motion layered over the fighter-specific captured strikes.
-          if (c.atk && s.ch !== 'ember' && !kind.pose) {
+          if (c.atk && s.ch !== 'ember' && s.ch !== 'dancer' && !kind.pose) {
             const envelope = smooth(s.t / c.m.s) * smooth((c.m.s + c.m.a + (c.m.r || 8) - s.t) / 12);
             const dark = s.ch === 'shadow';
             if (['round','lowkick','lunge','akick','sweep','rush'].includes(s.mv)) {
@@ -431,7 +431,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
           for (const m of [...meshes, ...self.extra]) m.visibility = tint === 'ghost' ? 0.55 : 1;
         }
         if (shell) shell.set(frozen && !hidden, iced ? (cin.t - SCENES[cin.k].ice[0]) / 60 : s.t / 60, iced ? 9 : (s.fr || 0) / 60);
-        look.update({ s, opp, dist, hidden, frozen, dtFrames, now, clip, index });
+        look.update({ s, opp, dist, hidden, frozen, dtFrames, now, clip, index, pr });
       },
       // برگشت به انبار برای مسابقه‌ی بعد (ساختن دوباره کنده)
       release() {

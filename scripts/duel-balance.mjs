@@ -21,6 +21,12 @@ const K={
   close:()=>[[2,str([P1,7],[P1,8],[K1,0])],[2.5,str([P1,7],[P2,15],[K2,0])],[2,str([P2,14],[K2,0])],[2,str([K1,11],[K1,12],[P1,0])],[1,[[3,0,0,1],[2,K2,0,1]]],[2,[[2,TH]]],[.6,[[3,0,0,1],[2,P2,0,1]]],[1.5,[[8,0,-1]]],[3,[[14,BL]]],[2,[[14,BL,0,1]]]],
   aa:[[3,0,0,1],[2,P2,0,1]], punish:(d,me,op)=>d<1.05?str([P1,7],[P2,15],[K2,0]):op.st==='frozen'?(d<1.4?str([P2,14],[K2,0]):[[Math.min(16,Math.ceil((d-.95)/.04)),0,1]]):d<1.45?[[2,K2]]:d<3?[[2,K1|PW]]:[[2,P1|PW]],
  },
+ dancer:{
+  far:(d)=>[[d<4.2?2.4:.6,BF(P1)],[1.6,DF(P1)],[6,[[14,0,1]]],[d<2.6?1.3:0,[[3,0,1,-1],[18],[2,K2],[16],[2,P1],[9],[2,P2]]],[1,[[10,0,-1]]],[1.5,[[14,BL]]]],
+  mid:(d)=>[[1.6,DF(K1)],[1.2,BF(P2)],[d<1.4?1.6:0,[[2,P1,-1],[13],[2,K2],[14],[2,K1]]],[d<1.4?1.1:0,[[2,P2,1],[22],[2,P1],[8],[2,P1]]],[1,DF(P1)],[4,[[8,0,1]]],[1,[[8,0,-1]]],[1,[[3,0,1,-1],[16],[2,K2],[16],[2,P1],[9],[2,P2]]],[2,[[14,BL]]]],
+  close:()=>[[2.5,str([P1,7],[P2,11],[K2,0])],[2,str([P2,10],[P1,8],[P2,0])],[1.5,str([K1,11],[K1,12],[P2,0])],[1.2,[[2,K2,1],[13],[2,P2],[9],[2,P2]]],[1,[[3,0,0,1],[2,K2,0,1],[12],[2,K2]]],[2,[[2,TH]]],[1,[[2,P2,-1],[14],[2,P2]]],[.6,DF(K2)]],
+  aa:DB(P2), punish:(d)=>d<1.05?str([P1,7],[P2,11],[K2,0]):d<1.6?BF(P2):d<2.2?DF(K1):BF(P1),
+ },
  shadow:{
   // the ice fighter slides under the bolt, so fewer of them against him
   far:(d,op)=>[[op.ch==='frost'?1:d>1.9?2.6:1.5,[[2,P1|PW]]],[d<4.8?1.6:0,[[2,K1|PW]]],[6,[[14,0,1]]],[d<2.6?1.3:0,[[3,0,1,-1],[18],[2,K2],[16],[2,P1],[9],[2,P2]]],[1,[[10,0,-1]]],[1.5,[[14,BL]]]],
@@ -48,7 +54,7 @@ export function play(A,B,react=15,guardP=.55,stat){ const s=createSim({players:[
  for(;f<60*600;f++){ const q=s.snapshot(); const r=s.step(1/60,q.ph==='fight'?{a:ba(q),b:bb(q)}:{}); const n=s.snapshot(); n.p.forEach((p,i)=>{ const o=n.p[1-i]; if(p.hp<hp[i]-.01&&stat){ const k=o.ch+':'+(o.st==='atk'?o.mv:o.st); stat[k]??=[0,0]; stat[k][0]++; stat[k][1]+=hp[i]-p.hp; } hp[i]=p.hp; if(stat&&p.st==='atk'&&p.mv+''!==pm[i]){ (stat['use '+p.ch+':'+p.mv]??=[0,0])[0]++; } pm[i]=p.st==='atk'?p.mv:''; }); if(n.ph==='over'||n.ph==='end'||(r&&r.done)||n.ph==='matchEnd') return {w:n.p.map(p=>p.s),f,n}; }
  return {w:[0,0],f,n:s.snapshot()}; }
 const N = +process.argv[2] || 300, stat = {};
-for (const [A, B] of [['frost', 'ember'], ['shadow', 'ember'], ['shadow', 'frost']]) {
+for (const [A, B] of [['frost', 'ember'], ['shadow', 'ember'], ['shadow', 'frost'], ['dancer', 'ember'], ['dancer', 'frost'], ['dancer', 'shadow']]) {
   const by = [];
   let won = 0;
   for (const react of [10, 12, 15, 18, 22]) {

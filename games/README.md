@@ -4,7 +4,7 @@ One folder per game. `index.json` lists the ids of the games in the menu; only t
 
 ```text
 games/
-  index.json            {"games":["duel"]}
+  index.json            {"games":["duel","football"]}
   duel/                 Clash of Elements
     manifest.json       name, players, colors, fighters and their menu pictures
     sim.js              rules and moves: 60 steps a second, no graphics, runs in tests
@@ -19,6 +19,15 @@ games/
       audio/            mp3 files and CREDITS.md
       images/           full-body menu pictures
       models/           arena/, azar/, frost/, shadow/, fighters.json
+  football/             five against five
+    manifest.json       name, teams and pitch (no download packs: "builtIn")
+    sim.js  ball.js     rules, players and computer; the ball's flight, curl and the goal frame
+    view.js             scene, camera, score, quality levels
+    body.js  moves.js   the players' shape and kits; their poses
+    teams.js            kits, numbers, skin and hair
+    stadium.js          pitch, goals, boards, stands
+    audio.js            every sound is made in code
+    assets/images/      menu pictures, made by scripts/football-pictures.mjs
 ```
 
 ## Adding a game
@@ -26,11 +35,20 @@ games/
 1. Create `games/<id>/` with `manifest.json`, `sim.js`, `view.js` and `assets/`.
 2. Create `controllers/<id>/` ([guide](../controllers/README.md)).
 3. Add the id to `games/index.json`.
-4. Load files by their full address, such as `/games/<id>/assets/audio/hit.mp3`.
+4. Optional in the manifest: `"builtIn": true` (part of the app, no download packs), `"genre"` (which tile of the home screen opens it, counted from 0), `"guidePages"`. Menu pictures are `assets/images/<character id>.webp`, `<id>2.webp` (second outfit), `<id>-face.webp` and `<arena id>.webp`.
+5. Load files by their full address, such as `/games/<id>/assets/audio/hit.mp3`.
 
 The host (`web/host/host.js`) loads `sim.js` and `view.js` by the game's id. On a screen connected with a cable, `web/tv/wired.js` loads `view.js` instead and gets each `snapshot()` and the events as JSON, so keep them plain data. `createView(canvas, {width, height, phones})` gets `phones: true` when the game is shown on the phones under the pad instead of on a TV. An optional `setLayout({width, height, phones})` on the view switches between the two; without it the host loads the view again. The menu, the TV guide and the two seats are still made for a two-player game ([architecture](../docs/architecture.md)).
 
 How the duel models are made: [docs/art.md](../docs/art.md).
+
+## Football
+
+- `createSim` in `sim.js` moves ten players and the ball. Everything is made in code, so the game has no outside assets and no licences to keep.
+- The pad's bits are `BTN` in `sim.js`, in the same order as `controllers/football/buttons.js`. A kick is loaded while its button is held and happens on release. SHOOT with FINESSE curls the ball around the keeper, SHOOT with SKILL chips it.
+- `ball.js`: `reach()` finds the kick that lands on a point, with drag and curl included; the keeper uses `crossing()` to see where a shot will arrive and misjudges part of the curl.
+- A snapshot row in `a` is one player: x, z, facing, pose, pose time, move, side, speed, stride. The view draws as many rows as it gets.
+- After changing a kit or the body: `node scripts/football-pictures.mjs`. After changing how much is drawn: `node scripts/football-phones.mjs` (10 and 22 players on a real phone while it streams).
 
 ## Duel moves
 

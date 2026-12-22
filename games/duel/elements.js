@@ -134,7 +134,7 @@ export function createElements(B, scene, fire, ice) {
         }
         return;
       }
-      if (p.st !== 'atk' || p.ch === 'ember') return;
+      if (p.st !== 'atk' || p.ch === 'ember' || p.ch === 'dancer') return;
       if (p.ch === 'kratos') {
         const magic=p.mv==='ground';
         if(magic || p.mv==='crush'){

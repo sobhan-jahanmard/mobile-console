@@ -178,6 +178,10 @@
 .phones .middle { width:35%; padding:7% 0 6.5%; }
 .phones .middle h1:not(.logo) { font-size:1.3em; }
 .phones .tiles { max-width:17.6em; }
+/* Five fighters: three rows that fit, the odd one in the middle */
+.tiles:has(:nth-child(5)) { max-width:16em; }
+.phones .tiles:has(:nth-child(5)) { max-width:15em; }
+.tiles .portrait:last-child:nth-child(odd):not(:first-child) { grid-column:1 / -1; justify-self:center; width:calc(50% - .25em); }
 .phones .portrait em,.phones .arenaList em { font-size:.6em; }
 .phones .tag { font-size:.65em; }
 .phones .scene.hub .choices>div { height:2.45em; }

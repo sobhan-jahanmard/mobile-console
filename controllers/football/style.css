@@ -1,0 +1,8 @@
+@import url('../duel/style.css');
+@import url('phones.css');
+/* The football pad has the same body as Kombat's: index.js gives it both classes, and only the differences are here. */
+.c-football { --sprint:#6fcdf0; }
+.c-football .keys .sub { font-size:17px; }
+.c-football .hub .sub { font-size:15px; }
+/* The stick is pulled beyond its edge: sprinting */
+.c-football .stick.far { outline:3px solid var(--sprint); }

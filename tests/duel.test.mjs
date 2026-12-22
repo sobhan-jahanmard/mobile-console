@@ -90,6 +90,58 @@ test('ember: every string of the move list', () => {
   }
 });
 
+test('dancer: every string of the move list', () => {
+  const S = (d, b) => btn(d, BTN[b]);
+  const strings = [
+    [[S(N, 'FP'), S(N, 'BP'), S(N, 'BK')], ['jab', 'cross', 'twirl']],
+    [[S(N, 'FP'), S(N, 'FP'), S(N, 'BP')], ['jab', 'jab2', 'hook']],
+    [[S(N, 'BP'), S(N, 'FP'), S(N, 'BP')], ['cross', 'crossJab', 'crossEnd']],
+    [[S(N, 'BP'), S(N, 'BK'), S(N, 'BK')], ['cross', 'round', 'twirl']],
+    [[S(N, 'FK'), S(N, 'FK'), S(N, 'BP')], ['kick', 'kick2', 'shinRise']],
+    [[S(N, 'BK'), S(N, 'BK')], ['round', 'twirl']],
+    [[S(B, 'FP'), S(N, 'BK'), S(N, 'FK')], ['arc', 'arcKick', 'arcEnd']],
+    [[S(B, 'FP'), S(N, 'BK'), S(N, 'BP')], ['arc', 'arcKick', 'shinRise']],
+    [[S(F, 'BP'), S(N, 'FP'), S(N, 'FP')], ['crown', 'jab', 'jab2']],
+    [[S(F, 'FK'), S(N, 'BK')], ['stepkick', 'stepEnd']],
+    [[S(F, 'BK'), S(N, 'BP'), S(N, 'BP')], ['shin', 'shinHand', 'shinRise']],
+    [[S(D, 'BK'), S(N, 'BK')], ['qlow', 'twirl']],
+  ];
+  assert.equal(strings.length, CHARS.dancer.routes.length);
+  for (const [presses, want] of strings) {
+    const sim = near(fight('dancer'), 0.85);
+    assert.deepEqual(run(sim, presses.flatMap((p) => [[p, 2], [N, p.x > 0 && p.b === BTN.BP ? 18 : 11]]).concat([[N, 30]])), want);
+  }
+});
+
+test('dancer: the rolling ring trips a standing guard, a low guard stops it, and a jump clears it', () => {
+  const roll = [[D, 4], [DF, 2], [F, 2], [btn(F, BTN.FP), 2]];
+  const after = (other) => { const sim = near(fight('dancer'), 2.6); run(sim, [...roll, [N, 60]], other); return sim; };
+  assert.ok(lost(after(btn(N, BTN.BLOCK))) > 4, 'standing guard');
+  assert.ok(lost(after(btn(D, BTN.BLOCK))) < 2, 'low guard');
+  const sim = near(fight('dancer'), 2.6);
+  run(sim, [...roll, [N, 12]]);
+  let hoops = 0;
+  for (let i = 0; i < 90; i++) { const s = sim.snapshot(), h = s.pr.find((q) => q.k === 'hoop'); if (h) hoops++; sim.step(1 / 60, { b: h && Math.abs(h.x - s.p[1].x) < 1.5 ? UP : N }); }
+  assert.ok(hoops > 5 && lost(sim) === 0, 'jumped over, lost ' + lost(sim));
+});
+
+test('dancer: the flying ring can hit on its way out and on its way back', () => {
+  const sim = near(fight('dancer'), 2.2);
+  run(sim, [[B, 4], [N, 1], [F, 2], [btn(F, BTN.FP), 2]]);
+  const drops = []; let hp = 100;
+  for (let i = 0; i < 90; i++) { sim.step(1 / 60, {}); const q = sim.snapshot().p[1]; if (q.hp < hp) { drops.push(i); hp = q.hp; } }
+  assert.equal(drops.length, 2, 'hits at ' + drops);
+});
+
+test('dancer: the grab hurts on the spin and on the floor, never before', () => {
+  const sim = fight('dancer'); walkIn(sim);
+  run(sim, [[btn(N, BTN.THROW), 2]]);
+  const seen = [];
+  for (let i = 0; i < 140; i++) { sim.step(1 / 60, {}); const [a, d] = sim.snapshot().p; if (a.st === 'throwing' && seen.at(-1)?.[1] !== d.hp) seen.push([a.t, d.hp]); }
+  assert.deepEqual(seen.map(([, hp]) => hp), [100, 91, 86], JSON.stringify(seen));
+  assert.ok(seen[1][0] >= 40 && seen[2][0] >= 60);
+});
+
 test('ember specials have their new inputs, and they are his own', () => {
   const cases = [[[B, N, F], BTN.FP, 'lash'], [[D, DF, F], BTN.FP, 'pillar'], [[D, DF, F], BTN.FK, 'palm'], [[B, N, F], BTN.BP, 'comet'], [[D, DF, F], BTN.BK, 'whirl']];
   for (const [[p, q, r], b, want] of cases) {
@@ -153,7 +205,7 @@ test('every move has a clip and the clip files are complete', async () => {
   const north = JSON.parse(fs.readFileSync(new URL('assets/spartan/combat.json', dir), 'utf8'));
   assert.equal(fs.statSync(new URL('assets/spartan/weapons.bin', dir)).size, north.frames * 21 * 4);
   const clips = Object.assign({}, ...anims, north.clips);
-  const src = ['rig.js', 'azar.js', 'frost.js', 'shadow.js'].map((f) => fs.readFileSync(new URL(f, dir), 'utf8')).join('\n');
+  const src = ['rig.js', 'azar.js', 'frost.js', 'shadow.js', 'dancer.js', 'scenes.js'].map((f) => fs.readFileSync(new URL(f, dir), 'utf8')).join('\n');
   const used = new Set([...src.matchAll(/'((?:mv|df|n|ar|ct|cs|sp|th|rx|ul|fr|sh)\d\d[a-z]?_[a-z_]+)'/g)].map((m) => m[1]).filter((n) => n !== 'sp04_hearth_'));
   assert.ok(used.size > 45);
   for (const n of used) assert.ok(clips[n], `missing clip ${n}`);
@@ -164,12 +216,14 @@ test('every move has a clip and the clip files are complete', async () => {
   (await import('../games/duel/azar.js')).azarKind(null);
   (await import('../games/duel/frost.js')).frostKind(null);
   (await import('../games/duel/shadow.js')).shadowKind(null);
+  (await import('../games/duel/dancer.js')).dancerKind(null);
   for (const [ch, C] of Object.entries(CHARS)) for (const mv of Object.keys(C.moves)) {
     assert.ok(KINDS[ch].atk[mv] || mv === 'ult', `${ch} ${mv} has no animation`);
     assert.ok(clips[(KINDS[ch].atk[mv] || {}).clip] || mv === 'ult', `${ch} ${mv} clip`);
   }
   for (const f of ['frost.glb', 'frost_light.jpg', 'ice.jpg', 'mist.jpg', 'cold.jpg', 'cold.json']) assert.ok(fs.existsSync(new URL('assets/models/frost/' + f, dir)), f);
   for (const f of ['shadow.glb', 'shadow_grey.jpg']) assert.ok(fs.existsSync(new URL('assets/models/shadow/' + f, dir)), f);
+  for (const f of ['dancer.glb', 'dancer2.jpg']) assert.ok(fs.existsSync(new URL('assets/dancer/' + f, dir)), f);
   for (const f of ['azar.glb', 'fire.json', 'fire_torch.jpg', 'fire_line.jpg', 'fire_jet.jpg']) assert.ok(fs.existsSync(new URL('assets/models/azar/' + f, dir)), f);
 });
 
@@ -474,7 +528,7 @@ const buttonCases = (C) => {
   return out.concat([[btn(N, BTN.THROW), 'throw'], [btn(N, L1 | BTN.THROW), null]]);
 };
 test('every fighter: every button and direction gives its own move, and only those', () => {
-  for (const ch of ['ember', 'frost', 'shadow', 'kratos']) for (const [inp, want] of buttonCases(CHARS[ch])) {
+  for (const ch of ['ember', 'frost', 'shadow', 'kratos', 'dancer']) for (const [inp, want] of buttonCases(CHARS[ch])) {
     const got = run(near(fight(ch), 3), [[N, 20], [{ ...inp, b: 0 }, 5], [inp, 2], [N, 60]]);
     assert.deepEqual(got, want ? [want] : [], `${ch} ${want || 'nothing'}`);
   }
@@ -694,7 +748,7 @@ test('shadow: four-hit string, clone tackle, clone slide is low, air dive', () =
 
 test('every fighter can get up with an attack (up + 2 or up + 3); getting up takes the same time for all', async () => {
   const { GETUP } = await import('../games/duel/sim.js');
-  for (const ch of ['ember', 'frost', 'shadow']) {
+  for (const ch of ['ember', 'frost', 'shadow', 'dancer']) {
     for (const [b, want] of [[BTN.BP, CHARS[ch].wake[BTN.BP]], [BTN.FK, CHARS[ch].wake[BTN.FK]]]) {
       const sim = near(fight('ember', ch), 0.9);
       run(sim, [[btn(B, BTN.BK), 2], [N, 20]]);         // جارو: حریف می‌افته
@@ -809,7 +863,7 @@ test('the finisher meter needs about twice the hits it used to', () => {
 });
 
 test('a launcher can be followed into the air, and the third air hit slams the opponent down', () => {
-  const launch = { frost: btn(B, BTN.BP), shadow: btn(D, BTN.BP), ember: btn(B, BTN.BP), kratos: btn(D, BTN.BP) };
+  const launch = { frost: btn(B, BTN.BP), shadow: btn(D, BTN.BP), ember: btn(B, BTN.BP), kratos: btn(D, BTN.BP), dancer: btn(B, BTN.BP) };
   for (const ch of Object.keys(CHARS)) {
     const sim = near(fight(ch, 'ember'), 0.85);
     const m = run(sim, [[launch[ch], 2]]);
@@ -847,7 +901,7 @@ test('breaker: R2 + L1 while being hit costs one bar and ends the combo', () => 
 });
 
 test('dash strikes: each kick has its own', () => {
-  for (const ch of ['ember', 'frost', 'shadow']) for (const [k, name] of [[BTN.FP, 'dashatk'], [BTN.BP, 'dashatk'], ...Object.entries(CHARS[ch].dash)]) {
+  for (const ch of ['ember', 'frost', 'shadow', 'dancer']) for (const [k, name] of [[BTN.FP, 'dashatk'], [BTN.BP, 'dashatk'], ...Object.entries(CHARS[ch].dash)]) {
     const m = run(fight(ch), [[F, 3], [N, 3], [F, 1], [N, 6], [btn(N, +k), 2], [N, 4]]);
     assert.deepEqual(m, [name], ch);
   }

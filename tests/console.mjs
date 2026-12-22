@@ -303,8 +303,7 @@ try {
     await tv.getByText('Download Shadow?').waitFor();
     await tap(b, 'back');
     await menu('characters');
-    await tap(b, 'right');
-    await tap(b, 'right');
+    for (let i = 0; i < 3; i++) await tap(b, 'right');      // round to the first of the five again
   }
   await tap(a, 'left');
   await tap(b, 'right');

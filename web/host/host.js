@@ -3,7 +3,7 @@ import { connect, getInfo } from '/shared/net.js';
 import { createController } from '/controllers/index.js';
 import { changeScreen, dropPlayer, inMatch, navigate, resetPlayer, roster, screensChanged, returnFromTransfer, touch } from './menu.js';
 import { createSetup } from './setup.js';
-import { GRAPHICS, viewKey, viewOptions, tr } from '../shared/labels.js';
+import { GRAPHICS, packOf, viewKey, viewOptions, tr } from '../shared/labels.js';
 import { checkForUpdates, needsUpdateCheck, inventory, download, discard } from '/games/duel/packs.js';
 import { createMenuAudio } from '../shared/menu-audio.js';
 import { createGamepads, gameButtons, rumble, watchGamepads } from './gamepads.js';
@@ -271,7 +271,7 @@ const cableSound = () => window.__cableSound !== false;
 const matchAudio = () => [streamAudio, phoneAudio].filter(Boolean);
 function syncPhoneAudio() {
   const id = S.game?.id;
-  const want = id && phoneOutput() ? id + '.' + S.packs[id].version : '';
+  const want = id && phoneOutput() ? id + '.' + (packOf(S, S.game).version ?? S.game.version) : '';
   if (want === phoneAudioFor) return;
   phoneAudioFor = want;
   if (phoneAudio) { phoneAudio.destroy(); phoneAudio = null; }
@@ -709,7 +709,7 @@ function refresh() {
   for (const p of S.players) {
     if (p.online) {
       const { screen, phase, cursor, players, arena, notice, packs, transfer, results, flip } = ui;
-      to(ONLINE, { t: 'ui', screen, phase, cursor, arena, notice, packs, transfer, results, flip,
+      to(ONLINE, { t: 'ui', gameId: S.game?.id, screen, phase, cursor, arena, notice, packs, transfer, results, flip,
         players: players.filter(x => x.local || x.number === p.number), number: p.number });
     } else if (p.local) controller.update({ ...ui, number: p.number });
     else if (p.connId) to(p.connId, ui.offline ? { t: 'ui', screen: 'offline', lang: S.lang } : { t: 'ui', ...ui, number: p.number });
@@ -1310,7 +1310,7 @@ function onGuestMessage(msg) {
     if (!guestMode) enterGuestMode();
     if (guestUi && guestUi.phase !== msg.phase) guestLatest = { x: 0, y: 0, b: 0 };
     guestUi = msg;
-    const ui = { ...msg, category: -1, tv: false, dev: S.info.platform === 'dev', game: S.game, lang: S.lang, res: S.res, gfx: S.gfx };
+    const ui = { ...msg, category: -1, tv: false, dev: S.info.platform === 'dev', game: S.games.find(g => g.id === msg.gameId) || S.game || S.games[0], lang: S.lang, res: S.res, gfx: S.gfx };
     controller.update(ui);
     const ctl = onlineCtl;
     guestStage?.onState(ui).then(() => {

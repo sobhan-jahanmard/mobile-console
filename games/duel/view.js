@@ -16,6 +16,7 @@ import { clipLibrary, createFighters } from './rig.js';
 import { createContacts, createGrabFx, createImpacts, createSceneFx, grabCamera, createTrails, sceneCamera, sceneLight, sceneName } from './cinema.js';
 import { azarKind, loadAzar } from './azar.js';
 import { kratosKind, loadKratos } from './kratos.js';
+import { dancerKind, loadDancer } from './dancer.js';
 import { frostKind, loadFrost } from './frost.js';
 import { loadShadow, shadowKind } from './shadow.js';
 
@@ -38,9 +39,9 @@ export async function preload({ arena, shadow, content } = {}) {
     loadedContent = key;
   }
   if (!loading) loading = (async () => {
-    const [models, azar, frost, third, kratos] = await Promise.all([
+    const [models, azar, frost, third, kratos, dancer] = await Promise.all([
       asset('/games/duel/assets/models/fighters.json').then(r => r.json()),
-      loadAzar(), loadFrost(), shadow ? loadShadow() : null, loadKratos(),
+      loadAzar(), loadFrost(), shadow ? loadShadow() : null, loadKratos(), loadDancer(),
       prepareTextures(['duel', 'ember', 'frost', ...(shadow ? ['shadow'] : []), ...(arena === 'temple' ? ['temple'] : [])]),
     ]);
     if (!window.BABYLON) await loadScript('/vendor/babylon.js');
@@ -53,7 +54,7 @@ export async function preload({ arena, shadow, content } = {}) {
     } : null;
     MODELS = models;
     BODIES = third ? { azar, frost, shadow: third } : { azar, frost };
-    BODIES.kratos = kratos;
+    BODIES.kratos = kratos; BODIES.dancer = dancer;
     temple = ground;
   })();
   const pending = loading;
@@ -86,6 +87,7 @@ const LOOK = {
     second: { cloth: '#34353b', armor2: '#2a2b30' },
   },
 };
+LOOK.dancer = { ...LOOK.ember, armor2: '#127a80', cloth: '#c98636', trim: '#d9a24a', rim: '#ff9a40' };
 LOOK.kratos = { ...LOOK.ember, rim: '#ff8055', aura: ['#a8eaff', '#ff5010'] };
 const PART_NODE = {
   torso: 'chest', waist: 'spine', pelvis: 'hips', neck: 'neck', head: 'head',
@@ -798,10 +800,11 @@ export function createView(canvas, opts = {}) {
   const elements = ice && createElements(B, scene, fire, ice);
   const bodies = {};
   if (BODIES) {
-    const lib = clipLibrary(Object.values(BODIES)), o = { shadow: ARENA ? null : shadow, encase: ice.encase };
+    const lib = clipLibrary(Object.values(BODIES).filter((b) => b.anim)), o = { shadow: ARENA ? null : shadow, encase: ice.encase };
     bodies.ember = createFighters(B, scene, lib, BODIES.azar, azarKind(fire), o);
     bodies.frost = createFighters(B, scene, lib, BODIES.frost, frostKind(ice), o);
     bodies.kratos = createFighters(B, scene, lib, BODIES.kratos, kratosKind(fire, BODIES.kratos), o);
+    bodies.dancer = createFighters(B, scene, lib, BODIES.dancer, dancerKind(fire), o);
     if (BODIES.shadow) bodies.shadow = createFighters(B, scene, lib, BODIES.shadow, shadowKind(fire), o);
   }
   if (fire && arena) arena.reflect(fire.meshes);
@@ -1187,7 +1190,7 @@ export function createView(canvas, opts = {}) {
     if (fire) { fire.hue(0); fire.begin(dtFrames / 60, cam.position); ice.begin(dtFrames / 60, cam.position); if (arena) arena.burn(fire); }
     s.p.forEach((p, i) => {
       const g = fighters[i];
-      g.update(p, now, dtFrames, s.p[1 - i], s.cin, i);
+      g.update(p, now, dtFrames, s.p[1 - i], s.cin, i, s.pr);
       // Hit stop: the one who was hit shudders while everything stands still
       if (s.fz && p.fl > 0 && !p.hd) g.outer.position.x += Math.sin(nowMs * 0.11) * 0.022;
     });
@@ -1270,7 +1273,7 @@ export function createView(canvas, opts = {}) {
     }
     // ---- پرتابه‌ها ----
     // یخ: تیر، قندیل، تبر · سایه: گوی روح، داس · یخ خزنده: بلورهایی که پشت سر هم از زمین درمیان · سایه‌ی شبگرد: مدل خودش
-    const ICY = { iceshot: 1.1, icicle: 0.62, airaxe: 1.35 }, DARK = { orb: 1.7, sickle: 0.7 }, OWN = { creep: 1, clone: 1, cloneLow: 1 };
+    const ICY = { iceshot: 1.1, icicle: 0.62, airaxe: 1.35 }, DARK = { orb: 1.7, sickle: 0.7 }, OWN = { hoop: 1, creep: 1, clone: 1, cloneLow: 1 };
     const thrown = ice ? s.pr.filter((pr) => !ICY[pr.k] && !DARK[pr.k] && !OWN[pr.k]) : s.pr;
     if (fire) for (const pr of s.pr) if (DARK[pr.k]) {
       fire.darkbolt(pr.x, pr.y, 0, pr.f, pr.a, DARK[pr.k], 1);
@@ -1474,9 +1477,9 @@ export function createView(canvas, opts = {}) {
       if (!stop) for (const k of [1, 2, 0]) pose(k);
     };
     // Compile the skinned body and rigid weapons before the first visible round.
-    if (bodies.kratos?.loaded()) {
+    for (const own of ['kratos', 'dancer']) if (bodies[own]?.loaded()) {
       const ember = snap.p[0];
-      snap.p[0] = p('kratos', -1, 1);
+      snap.p[0] = p(own, -1, 1);
       render(snap);
       for (let i=0; !stop && i<16 && !scene.isReady(); i++) {
         await wait(40);

@@ -83,6 +83,15 @@ export const GRABS = {
   },
 
   // An axe blow out of a short hold
+  // Round about: he turns the opponent past him like a partner and throws them out of the spin, in a burst of fire
+  dancer: {
+    len: 84, release: 40, down: 14, swap: [8, 36], gap: [[8, 0.8], [30, 0.72], [40, 0.8], [62, 1.7], [84, 1.8]],
+    beats: [
+      { t: 22, swing: 1 },
+      { t: 40, dmg: 9, power: 0.8, heavy: true, el: 'fire', echo: true, gain: true, fx: ['heavy', 0.1, 1.1], shake: 0.6, zoom: 0.4, stop: 6 },
+      { t: 60, dmg: 5, power: 0.8, heavy: true, fx: ['slam', 0, 0.1], say: [['fall', 'def']], shake: 0.7, stop: 4 },
+    ],
+  },
   kratos: {
     len: 90, release: 56, down: 14, dmg: 16, swap: [12, 50], gap: [[10, .85], [56, .85], [80, 1.25], [90, 1.25]],
     beats: [
