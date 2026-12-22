@@ -1,6 +1,7 @@
 // The players' bodies: one smooth mesh of about 1,900 triangles built here in code, 14 bones, no files to load.
 // Every player has his own mesh (skin, hair, number) but a team shares one material and one kit texture.
 import { J, SIZE, spin, strideLength, wanted } from './moves.js';
+import { MV } from './tune.js';
 import { HAIR, KEEPERS, KITS, NUMBERS, SKINS } from './teams.js';
 
 const HIP = 0.95, THIGH = 0.43, SHIN = 0.42, SOLE = 0.09;
@@ -102,6 +103,8 @@ function shirts(B, scene, kit, keeperKit, count) {
 
 export function createSquads(B, scene, onMesh) {
   let men = [], owned = [], key = '';
+  for (const [x, y, z, k] of [[0.42, -1, 0.5, 1.5], [-0.35, -0.55, -0.8, 0.8]]) new B.DirectionalLight('l', new B.Vector3(x, y, z), scene).intensity = k;
+  new B.HemisphericLight('h', new B.Vector3(0, 1, 0), scene).intensity = 0.6;
   const now = new Float32Array(SIZE), quat = new B.Quaternion(), one = B.Vector3.One(), at = new B.Vector3(), local = new B.Matrix();
 
   function clear() { for (const o of owned) o.dispose(); owned = []; men = []; }
@@ -163,7 +166,9 @@ export function createSquads(B, scene, onMesh) {
     joint(m, 11, -g('rlf'), 0, g('rlo')); joint(m, 12, g('rk'), 0, 0); joint(m, 13, flat(g('rlf'), g('rk'), g('rt')), 0, 0);
   }
 
-  function update(s, dt) {
+  const OLD = { pass: ['kick', 'pass'], shot: ['kick', 'shot'], finesse: ['kick', 'finesse'], chip: ['kick', 'chip'], cross: ['kick', 'lob'], volley: ['kick', 'shot'], header: ['kick', 'header'], throwin: ['hold'], bowl: ['kick', 'throw'], punt: ['kick', 'shot'], roll: ['skill', 'elastico'], fake: ['skill', 'stepover'], dragback: ['skill', 'stepover'], feint: ['skill', 'elastico'], stepover: ['skill', 'stepover'], heel: ['skill', 'stepover'], roulette: ['skill', 'roulette'], elastico: ['skill', 'elastico'], rainbow: ['skill', 'rainbow'], spin: ['skill', 'roulette'], stand: ['stand'], shoulder: ['stand'], slide: ['slide'], fooled: ['fooled'], stumble: ['fooled'], down: ['down'], dive: ['dive', 'up'], divelow: ['dive', 'up'], divehigh: ['dive', 'up+'], catch: ['hold'], hold: ['hold'], aim: ['hold'], joy: ['joy'] };
+  function update(snap, dt) {
+    const s = { ...snap, a: snap.a.map(([x, z, f, mv, t, v]) => { const [st, k] = OLD[MV[Math.abs(mv)]] || ['run']; return [x, z, f, st, t, k || '', Math.sign(mv) || 1, v]; }) };
     build(s.p, s.a.length);
     s.a.forEach((row, i) => {
       const m = men[i], [x, z, f, st, , , , v] = row;

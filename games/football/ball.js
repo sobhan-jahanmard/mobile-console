@@ -1,10 +1,13 @@
-// The ball: flight with drag and spin, bounces, boards, posts and nets. Shared by the match and by every aimed kick,
+// The ball: flight with drag and spin, rolling, bounces, posts, nets and the boards far behind the lines. Shared by the match and by every aimed kick,
 // so a shot is aimed with exactly the flight it will have.
-export const PITCH = { L: 22, W: 14, GOAL: 2.75, BAR: 2.3, DEPTH: 1.7 };      // half length, half width, half goal, bar, net depth (m)
+// Half length, half width, half goal, bar, net depth; penalty area (depth, half width), goal area, spot, circle (m). A little smaller
+// than 105 x 68: at the speed of the players a real one feels empty on a phone. The boards stand APART behind the lines.
+export const PITCH = { L: 50, W: 32, GOAL: 3.66, BAR: 2.44, DEPTH: 2, BOX: 16.5, BOXW: 20.16, SIX: 5.5, SIXW: 9.16, SPOT: 11, R10: 9.15 };
+export const APART = 4.2;
 export const R = 0.11;
 const G = 9.81, DRAG = 0.012, MAGNUS = 0.0062, POST = 0.07;
 
-export const newBall = () => ({ x: 0, y: R, z: 0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0 });
+export const newBall = () => ({ x: 0, y: R, z: 0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0, in: false });
 
 // One step in the air: gravity, drag, and the sideways force of the spin (this is what bends a finesse shot)
 export function fly(b, dt) {
@@ -16,9 +19,9 @@ export function fly(b, dt) {
   b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
 }
 
-const roll = v => 1.2 + 0.35 * v;       // how fast a rolling ball slows down (m/s²)
+export const roll = v => 1.1 + 0.17 * v;       // how fast a rolling ball slows down (m/s²)
 
-/** One step of a free ball. Returns what it touched: 'post' | 'wall' | 'bounce' | 'goal' | '' */
+/** One step of a free ball. Returns what it touched: 'post' | 'wall' | 'bounce' | 'goal' | ''. The lines are the match's business */
 export function moveBall(b, dt) {
   const { L, W, GOAL, BAR, DEPTH } = PITCH;
   let hit = '';
@@ -47,11 +50,19 @@ export function moveBall(b, dt) {
       if (bar) b.vy += b.y > BAR ? 3 : -3;
       return 'post';
     }
-    if (inside) { if (Math.abs(b.x) > L + R) return 'goal'; }
-    else if (b.vx * end > 0) { b.x = line - end * R; b.vx *= -0.55; b.wy *= 0.3; return 'wall'; }
+    if (inside && b.vx * end > 0 && Math.abs(px) <= L + R && Math.abs(b.x) > L + R) { b.in = true; return 'goal'; }
   }
-  if (Math.abs(b.x) > L + R) net(b, end);
-  else if (Math.abs(b.z) > W - R) { b.z = Math.sign(b.z) * (W - R); b.vz *= -0.6; b.wy *= 0.3; hit = 'wall'; }
+  if (Math.abs(b.x) <= L) b.in = false;
+  if (b.in) net(b, end);
+  else {
+    // The net from outside, then the boards
+    if (Math.abs(b.x) > L + R && Math.abs(b.x) < L + DEPTH && Math.abs(b.z) < GOAL + R && b.y < BAR) {
+      if (Math.abs(b.z) > GOAL - 0.4) { b.z = Math.sign(b.z) * (GOAL + R); b.vz *= -0.2; } else { b.x = end * (L + DEPTH + R); b.vx *= -0.2; }
+      b.vx *= 0.7;
+    }
+    if (Math.abs(b.x) > L + APART) { b.x = end * (L + APART); b.vx *= -0.4; hit = 'wall'; }
+    if (Math.abs(b.z) > W + APART) { b.z = Math.sign(b.z) * (W + APART); b.vz *= -0.4; hit = 'wall'; }
+  }
   return hit;
 
   function net(ball, e) {
@@ -76,8 +87,14 @@ export function reach(from, to, T, w = [0, 0, 0]) {
 /** How fast a pass along the ground must start to arrive with speed `end` */
 export function rollSpeed(dist, end) {
   let v = end;
-  for (let d = 0; d < dist; d += 0.25) v += roll(v) / v * 0.25;
+  for (let d = 0; d < dist; d += 0.5) v += roll(v) / v * 0.5;
   return v;
+}
+/** How long a ball that starts with speed v rolls for `dist` metres (Infinity: it stops before) */
+export function rollTime(dist, v) {
+  let t = 0;
+  for (let d = 0; d < dist; d += 0.5) { if (v < 0.6) return Infinity; t += 0.5 / v; v -= roll(v) / v * 0.5; }
+  return t;
 }
 
 /** Where and when the ball crosses the line x = at (null: it does not within `secs`) */

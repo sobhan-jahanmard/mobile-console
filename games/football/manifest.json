@@ -1,6 +1,7 @@
 {
   "id": "football",
-  "version": "0.1.0",
+  "version": "0.2.0",
+  "rules": 2,
   "name": "فوتبال",
   "nameEn": "Football",
   "builtIn": true,
@@ -9,7 +10,7 @@
   "arenas": [
     { "id": "park", "name": "پارک شب", "nameEn": "Night Park" }
   ],
-  "description": "فوتبال پنج‌نفره: پاس، پاس عمقی، شوت کات‌دار، چیپ و چهار تکنیک نمایشی.",
+  "description": "فوتبال یازده‌نفره‌ی کامل: دو شست، پنج دکمه، تکنیک با استیک راست، آفساید، کرنر، پنالتی و چهار تیم.",
   "minPlayers": 2,
   "maxPlayers": 2,
   "colors": ["#ff5a5a", "#5aa0ff"],
