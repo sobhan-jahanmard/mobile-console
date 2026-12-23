@@ -490,8 +490,9 @@ export function createSim({ players, lang = 'fa', practice = false, seed = 0 }) 
     for (const m of t.men) {
       if (m === p || m.role === 'GK' || m.st === 'off') continue;
       const a = Math.abs(turn(angle(p, m) - dir)), d = dist(p, m);
-      if (a > 0.9 || d < 0.5) continue;
-      const s = a * 14 + d * 0.55 + dist(m, o) * 0.18 + (dist(m, own) < dist(o, own) ? 0 : 3);
+      // Nobody straight in that direction: the nearest to it, rather than nothing
+      if (a > 1.4 || d < 0.5) continue;
+      const s = (a > 0.9 ? 40 : 0) + a * 14 + d * 0.55 + dist(m, o) * 0.18 + (dist(m, own) < dist(o, own) ? 0 : 3);
       if (s < low) { low = s; best = m; }
     }
     return best;

@@ -176,6 +176,15 @@ test('R3 without the ball: one flick for one player, no circles, and nothing whe
   assert.deepEqual(r.log(), ['kf!a'], 'again after the middle');
 });
 
+test('R3 without the ball is a button too: a slow press and a thumb that rolls a little still count', () => {
+  const thumb = (ms, list = []) => { const r = rig('d'); r.g.press(r.t); r.stick(list); r.wait(ms); r.g.release(r.t); return r.log(); };
+  assert.deepEqual(thumb(80), ['kt']);
+  assert.deepEqual(thumb(450), ['kt'], 'slow');
+  assert.deepEqual(thumb(60, [[40, 0.2], [40, 0.32], [40, 0.3]]), ['kt'], 'rolled');
+  assert.deepEqual(thumb(60, [[180, 0.3], [180, 0.8], [180, 0.9]]), ['kf:180'], 'pushed: only the direction');
+  assert.deepEqual(thumb(900), [], 'a thumb that only rests there');
+});
+
 test('a cancelled touch plays nothing and leaves nothing on', () => {
   const r = rig();
   r.g.walk(1, 0, r.t); r.g.down('r', r.t); r.g.down('s', r.t); r.g.press(r.t); r.wait(300); r.stick([[0, 0.9]]);

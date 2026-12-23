@@ -244,6 +244,14 @@ test('R3 in defence: a flick picks the man in that direction, a tap the best one
   s.run(3); s.a.down('k'); s.run(3); s.a.up('k'); s.run(1); assert.notEqual(t.ctl, 3); assert.notEqual(t.ctl, 7);
 });
 
+test('R3 in defence: nobody straight in that direction, then the nearest to it; nobody on that side, then no change', () => {
+  const s = ready(stage({ owner: '1.9', at: [0, 0] })), t = s.d.teams[0];
+  t.men.forEach((m, i) => { if (i) Object.assign(m, { x: -10 - i * 0.2, z: -20, vx: 0, vz: 0 }); });
+  Object.assign(t.men[3], { x: -10, z: 0 }); Object.assign(t.men[5], { x: -5, z: 9 });      // 5: about 60 degrees off "right"
+  t.ctl = 3; flick(1, 0)(s); s.run(1); assert.equal(t.ctl, 5);
+  t.ctl = 3; flick(-1, 0)(s); s.run(1); assert.ok(t.men[t.ctl].z < -10 || t.ctl === 3, 'never somebody behind');
+});
+
 test('after a change the new man runs on until the stick says something new', () => {
   const s = ready(chase()), t = s.d.teams[0];
   s.a.walk(1, 0); s.run(3);

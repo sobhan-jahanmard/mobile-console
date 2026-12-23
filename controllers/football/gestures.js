@@ -14,6 +14,7 @@
 export const SETTINGS = {
   multi: 180,                    // from release to the next touch, still the same row of taps
   hold: 250,
+  button: 600,                   // R3 without the ball is also a button: holding means nothing there, so a slow press still counts
   swipe: 20, swipeMin: 16, swipeMax: 34, swipeAt: 390,        // CSS px on a pad this high
   flick: 220,                    // a swipe is this distance within this time; slower is a thumb that drifts
   dead: 0.15, push: 0.35, back: 0.25,
@@ -116,7 +117,8 @@ export function createGestures({ settings = {}, emit, first = 1, mode: startMode
     advance(t);
     const r = Math.hypot(x, y), a = deg(x, y), mid = touches.get('k');
     k.x = x; k.y = y;
-    if (r >= S.back && mid && !mid.left) { mid.left = true; if (mid.held) say('k', 'e', mid.mode, mid.count, t - mid.at); }
+    // Without the ball a thumb that rolls a little is still pressing: up to where a direction starts
+    if (r >= (mid?.mode === 'd' ? S.push : S.back) && mid && !mid.left) { mid.left = true; if (mid.held) say('k', 'e', mid.mode, mid.count, t - mid.at); }
     if (r < S.back) { middle(t); k.blocked = false; if (mid?.left) mid.mode = mode; return; }
     if (!k.pushed) { if (r >= S.push && !k.blocked) push(a, r, t); return; }
     const d = between(a, k.angle);
@@ -145,7 +147,7 @@ export function createGestures({ settings = {}, emit, first = 1, mode: startMode
     const f = touches.get('k');
     if (!f) return;
     touches.delete('k');
-    if (f.left) return;
+    if (f.left || f.mode === 'd' && t - f.at > S.button) return;
     if (f.held) say('k', 'e', f.mode, f.count, t - f.at);
     else { say('k', 't', f.mode, f.count); rows.set('k', { at: t, count: f.count, mode: f.mode }); }
   }
@@ -163,7 +165,7 @@ export function createGestures({ settings = {}, emit, first = 1, mode: startMode
     if (t < last) return;
     last = t;
     for (const f of touches.values()) {
-      if (f.held || f.left || t - f.at < S.hold) continue;
+      if (f.held || f.left || t - f.at < S.hold || f.key === 'k' && f.mode === 'd') continue;
       f.held = true;
       say(f.key, 'h', f.mode, f.count);
     }

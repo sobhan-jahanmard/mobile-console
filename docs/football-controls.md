@@ -105,9 +105,10 @@ Directions are relative to **the way the player faces**, in eight sectors with s
 
 ## 7. R3 without the ball: choosing a player
 
+- R3 is a **button and a stick** here: press it for the most useful man, push it for the man in that direction.
 - Directions are relative to **the screen**.
-- A flick picks from a cone of about ±50°. Score = direction, then distance, then how useful he is (between ball and goal, close to the man on the ball or a free runner). The present player and the keeper don't count.
-- Tap: the most useful defender. A second tap within a second: the next best.
+- A flick picks from a cone of about ±50°. Nobody in it: the nearest to that direction, up to 80° away. Score = direction, then distance, then how useful he is (between ball and goal, close to the man on the ball or a free runner). The present player and the keeper don't count.
+- Press: the most useful defender. A second press within a second: the next best. Holding means nothing here, so a slow press (up to 600 ms) still counts, and so does a thumb that rolls a little (below the 35% where a direction starts).
 - One change per flick; the stick has to come back to the middle first. The ring and the arrow move in the same step.
 - The new player keeps running the way he was going until the move stick changes by more than 30° or 250 ms pass. Otherwise every change makes him jerk.
 - When possession changes while R3 is held, it does nothing until it was back in the middle.
@@ -151,6 +152,7 @@ One module, no DOM, no game code, time passed in as an argument, so tests can pl
 |---|---|
 | Multi-tap: from release to the next touch | 180 ms |
 | Hold | 250 ms |
+| R3 as a button without the ball | up to 600 ms |
 | Swipe distance | 20 CSS px on a phone 390 px high, scaled with the pad's height, limits 16 to 34 |
 | Swipe directions | 8, only up and down are used now |
 | Stick dead zone | 15% |
