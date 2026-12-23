@@ -1,5 +1,5 @@
 // یخ‌زاد: جدول حرکت‌ها و جلوه‌های خودش (بخار سرد کف دست‌ها، تیر یخ بین دو کف دست، ردّ یخ زیر سُر خوردن). مدل و انیمیشن: rig.js ، یخ: ice.js
-// فایل‌ها از art/frost/pack_frost.py → models/frost. فریم‌های کلیپ‌ها با فریم‌های sim.js یکی‌اند.
+// فایل‌ها از art/ninja_frost (نینجای کلاه‌دار یخی) → models/frost. فریم‌های کلیپ‌ها با فریم‌های sim.js یکی‌اند.
 
 import { moveData } from './sim.js';
 import { FROST_DIR } from './fire.js';
@@ -33,7 +33,7 @@ function iceLook({ B, scene, N, outer }, ice) {
   const nodes = withParents(N, ['plume_01', 'hand_l', 'hand_r', 'ball_l', 'ball_r']);
   const axeTip = new B.Vector3(), pl = new B.Vector3(), pr = new B.Vector3(), v = new B.Vector3(), lag = {}, d1 = {}, d2 = {};
   const palm = (n, y, out) => { v.set(0, y, 0); B.Vector3.TransformCoordinatesToRef(v, N[n].getWorldMatrix(), out); return out; };
-  let grow = 0, slideX = 0, lastT = 0;
+  let grow = 0, slideX = 0, lastT = 0, floorT = 0;
   // بخار از حرکت دست عقب می‌مونه
   function drag(id, p, dt, k, out) {
     const L = lag[id] || (lag[id] = { x: p.x, y: p.y, vx: 0, vy: 0 }), w = Math.min(1, dt * 7);
@@ -73,8 +73,25 @@ function iceLook({ B, scene, N, outer }, ice) {
       axe.isVisible = out > 0.05 && !frozen;
       if (out > 0.05) { v.set(0, 0.5, 0); B.Vector3.TransformCoordinatesToRef(v, N.weapon_r.computeWorldMatrix(true), axeTip); ice.chill(axeTip.x, axeTip.y, axeTip.z, 0.14, out < 0.95 ? 8 : 2.5); }
       if (active && a.limb) { const p = palm(a.limb, 0.05, v.clone()); ice.chill(p.x, p.y, p.z, 0.09, 4); }
-      // تیر یخ: بین دو دست جمع می‌شه و همراه دست‌ها جلو می‌ره تا sim پرتابش کنه
-      if (a && (s.mv === 'shot' || s.mv === 'barrage' || s.mv === 'airaxe') && s.t > 3 && s.t < m.s) {
+      const first = !!m && lastT < m.s && s.t >= m.s && lastT > 0;
+      // The axe throws splinters along its way; where it meets the floor, ice stands up around the edge
+      if (active && !frozen && out > 0.5 && lastT !== s.t) {
+        ice.shards(axeTip.x, axeTip.y, 2, 2.2, s.f, 0.7, 0.05);
+        if (!s.y && axeTip.y < 0.4 && s.t >= m.s && floorT !== m.s) {
+          floorT = m.s; ice.floe('axe' + index, axeTip.x - 0.12, axeTip.x + 0.2, 0.34, 0.3, 0.6); ice.shards(axeTip.x, 0.1, 9, 3, s.f, 1.3, 0.07);
+          for (const [dx, dz, h] of [[0.02, 0.16, 0.34], [0.2, -0.1, 0.26], [-0.18, -0.14, 0.2], [0.34, 0.12, 0.17]]) ice.spike(axeTip.x + s.f * dx, dz, h, 0.3, s.f * 0.35, 0.6);
+        }
+      }
+      if (!a || s.t < m.s) floorT = 0;
+      // The ice shot: a lance grows between the drawn hands, its butt in the rear palm, until the palm drives it out
+      if (a && s.mv === 'shot' && s.t > 4 && s.t < m.s) {
+        const k = smooth((s.t - 4) / 9), go = smooth((s.t - 14.5) / 3), u = 0.55 + 0.4 * go;
+        const x = pr.x + (pl.x - pr.x) * u, y = pr.y + (pl.y - pr.y) * u, z = pr.z + (pl.z - pr.z) * u;
+        ice.dart(x + s.f * 0.1 * go, y, z, s.f, k * 1.12, k * 2.2 + go * 5, 0.22 + 0.42 * k);
+        ice.chill(x, y, z, 0.26 * (1.15 - k), 9); ice.chill(pl.x, pl.y, pl.z, 0.07, 3);
+      }
+      if (first && s.mv === 'shot') { ice.shards(pr.x, pr.y, 8, 2.8, s.f, 0.5, 0.05); ice.cloud(pr.x + s.f * 0.1, pr.y, 0.2, 10, 0.3); }
+      if (a && (s.mv === 'barrage' || s.mv === 'airaxe') && s.t > 3 && s.t < m.s) {
         const k = smooth((s.t - 3) / 12), x = (pl.x + pr.x) / 2, y = (pl.y + pr.y) / 2, z = (pl.z + pr.z) / 2;
         ice.dart(x + s.f * 0.08, y, z, s.f, k * 0.95, now * 14, 0.5 + 0.5 * k); ice.chill(x, y, z, 0.2 * (1.2 - k), 7);
       }
@@ -82,15 +99,21 @@ function iceLook({ B, scene, N, outer }, ice) {
       if (a && s.mv === 'slide' && s.t >= m.s - 2 && s.t <= m.s + m.a) {
         if (s.t < lastT || lastT < m.s - 2) slideX = s.x;
         const p = palm('ball_l', 0.05, v.clone());
-        ice.floe('slide' + index, slideX - s.f * 0.1, s.x + s.f * 0.35, 0.36, 0.22, 0.55);
-        ice.chill(s.x, 0.1, 0, 0.22, 7); ice.chill(p.x, p.y, p.z, 0.1, 5);
+        ice.floe('slide' + index, slideX - s.f * 0.15, s.x + s.f * 0.5, 0.42, 0.35, 0.7);
+        ice.chill(s.x, 0.1, 0, 0.22, 7); ice.chill(p.x, p.y, p.z, 0.1, 6);
+        // the bow wave at his heel, and the furrow his claws rake behind him
+        if (lastT !== s.t) {
+          ice.shards(p.x + s.f * 0.08, 0.06, 1, 2.6, s.f, 0.9, 0.055);
+          if (s.t % 2 === 0) ice.shards(pr.x, Math.max(0.04, pr.y - 0.08), 1, 1.8, -s.f, 0.8, 0.035);
+        }
+        ice.chill(pr.x, 0.06, pr.z, 0.08, 5);
         if (lastT !== s.t && s.t % 3 === 0) {
           const side = s.t % 2 ? 0.26 : -0.22;
-          ice.spike(s.x - s.f * 0.15, side, 0.12 + Math.random() * 0.16, 0.18, -s.f * 0.5, 0.5); ice.shards(p.x, 0.08, 2, 1.6, s.f, 0.5, 0.05);
+          ice.spike(s.x - s.f * 0.15, side, 0.15 + Math.random() * 0.2, 0.18, -s.f * 0.5, 0.5); ice.shards(p.x, 0.08, 2, 1.6, s.f, 0.5, 0.05);
         }
       }
       lastT = s.st === 'atk' ? s.t : 0;
     },
-    release() { grow = 0; lastT = 0; for (const k in lag) delete lag[k]; },
+    release() { grow = 0; lastT = floorT = 0; for (const k in lag) delete lag[k]; },
   };
 }
