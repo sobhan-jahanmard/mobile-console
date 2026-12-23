@@ -64,7 +64,7 @@ export function createElements(B, scene, fire, ice) {
             fire.flame('shade', px, .02, Math.sin(a) * .22, 0, 1, 0, (.55 + up * .9) * k, 0, .1, 0, age * 1.3 + j * 13, 1.2 * k, j & 1);
           }
           fire.lamp(1, x, .4 + up * .5, -.3, 2.2 * k, 'violet');
-        } else if (p.ch !== 'zahhak') {            // his serpents set him on his feet (zahhak.js)
+        } else if (p.ch !== 'zahhak' && p.ch !== 'rostam') {            // his serpents set him on his feet (zahhak.js)
           // حلقه‌ی آتش دور کمر، هم‌پای چرخش
           const k = p.pn ? 0 : sm(3, 7) * (1 - sm(18, 23)), rise = .55 * Math.sin(Math.PI * Math.min(1, Math.max(0, (t - 5) / 16)));
           for (let j = 0; j < 10 && k > .02; j++) {
@@ -76,7 +76,7 @@ export function createElements(B, scene, fire, ice) {
         }
         return;
       }
-      if (p.st !== 'atk' || p.ch === 'ember' || p.ch === 'dancer' || p.ch === 'kaveh' || p.ch === 'zahhak') return;
+      if (p.st !== 'atk' || p.ch === 'ember' || p.ch === 'dancer' || p.ch === 'kaveh' || p.ch === 'zahhak' || p.ch === 'rostam') return;
       const frost = p.ch === 'frost';
       const target = x + d * Math.min(6.2, Math.abs(x - other.x));
       if (s.cin?.a === i) {                        // finisher: effects in cinema.js, here only Shadow's rifts

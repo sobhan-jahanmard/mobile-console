@@ -19,6 +19,7 @@ export const EDGE = {
   kaveh: [[1.0, 0.62, 0.38], [1.0, 0.5, 0.26]],
   dancer: [[1.0, 0.55, 0.2], [1.0, 0.34, 0.24]],
   zahhak: [[1.0, 0.44, 0.28], [1.0, 0.22, 0.2]],
+  rostam: [[0.62, 0.72, 1.0], [0.72, 0.92, 0.72]],
 };
 
 /** Adds an edge light and a hit flash to a PBR material. Returns { edge(rgb, k), flash(k) } */
@@ -60,8 +61,8 @@ export function edgeLight(B, material) {
 // A ribbon behind the hand or foot that strikes. The limb is the one that reaches furthest when the blow lands; it is
 // measured the first time a move is seen and remembered.
 const TRAIL = 14, LIMBS = ['hand_l', 'hand_r', 'ball_l', 'ball_r'];
-const TINT = { ember: [1.5, 0.55, 0.12], frost: [0.5, 1.05, 1.7], shadow: [0.6, 0.38, 1.35], kaveh: [1.5, 0.5, 0.2], dancer: [1.6, 0.7, 0.16], zahhak: [1.5, 0.05, 0.10] };
-const TINT2 = { ember: [1.6, 0.3, 0.12], frost: [1.1, 1.5, 1.7], shadow: [1.5, 0.14, 0.18], kaveh: [1.6, 0.42, 0.14], dancer: [1.6, 0.4, 0.14], zahhak: [1.5, 0.03, 0.07] };
+const TINT = { ember: [1.5, 0.55, 0.12], frost: [0.5, 1.05, 1.7], shadow: [0.6, 0.38, 1.35], kaveh: [1.5, 0.5, 0.2], dancer: [1.6, 0.7, 0.16], zahhak: [1.5, 0.05, 0.10], rostam: [0.95, 0.80, 0.58] };
+const TINT2 = { ember: [1.6, 0.3, 0.12], frost: [1.1, 1.5, 1.7], shadow: [1.5, 0.14, 0.18], kaveh: [1.6, 0.42, 0.14], dancer: [1.6, 0.4, 0.14], zahhak: [1.5, 0.03, 0.07], rostam: [0.85, 0.82, 0.70] };
 const best = {};
 
 export function createTrails(B, scene) {
@@ -87,16 +88,17 @@ export function createTrails(B, scene) {
     update(i, body, p, m, dt, eye) {
       const S = sets[i], N = body.N;
       if (!N || !N.hand_l || p.hd) { S.m.isVisible = false; S.hist = {}; return; }
-      if (S.of !== body) { S.of = body; S.nodes = withParents(N, [...LIMBS, 'pelvis']); S.hist = {}; }
+      if (S.of !== body) { S.of = body; S.nodes = withParents(N, [...LIMBS, 'pelvis', ...(N.mace_head ? ['mace_head'] : [])]); S.hist = {}; }
       for (const n of S.nodes) n.computeWorldMatrix(true);
       const jumped = S.lastX !== null && Math.abs(p.x - S.lastX) > 0.6; S.lastX = p.x;
-      for (const n of LIMBS) {
+      const ends = N.mace_head ? [...LIMBS, 'mace_head'] : LIMBS;
+      for (const n of ends) {
         const q = N[n]; v.set(0, 0.07, 0); const w = B.Vector3.TransformCoordinates(v, q.getWorldMatrix());
         const h = jumped ? (S.hist[n] = []) : S.hist[n] || (S.hist[n] = []);
         h.unshift([w.x, w.y, w.z]); if (h.length > TRAIL) h.pop();
       }
       const id = p.ch + ':' + p.mv, on = p.st === 'atk' && m && m.reach && !m.throw && !m.cast && !m.ult;
-      if (on && p.t >= m.s && !best[id]) best[id] = LIMBS.reduce((a, n) => ((S.hist[n][0][0] - p.x) * p.f > (S.hist[a][0][0] - p.x) * p.f ? n : a), LIMBS[0]);
+      if (on && p.t >= m.s && !best[id]) best[id] = ends.reduce((a, n) => ((S.hist[n][0][0] - p.x) * p.f > (S.hist[a][0][0] - p.x) * p.f ? n : a), LIMBS[0]);
       if (on && best[id] && p.t >= m.s - 5 && p.t <= m.s + m.a + 1) { S.limb = best[id]; S.fade = Math.min(1, S.fade + dt * 0.4); S.heavy = !!(m.heavy || m.kd); } else S.fade = Math.max(0, S.fade - dt * 0.13);
       const h = S.hist[S.limb];
       S.m.isVisible = S.fade > 0.02 && !!h && h.length > 3;
@@ -208,7 +210,7 @@ export function sceneLight(cin) {
   if (!cin) return null;
   const S = SCENES[cin.k] || SCENES.ember, u = cin.t;
   const near = S.hits.reduce((m, h) => (u >= h[0] && u < h[0] + 14 ? Math.max(m, (1 - (u - h[0]) / 14) * h[1]) : m), 0);
-  return { dim: 0.22 + 0.5 * near, tint: { ember: [1, 0.62, 0.36], frost: [0.52, 0.8, 1], shadow: [0.68, 0.55, 1], kaveh: [1, 0.72, 0.5], dancer: [1, 0.7, 0.42], zahhak: [1, 0.52, 0.46] }[cin.k] || [1, 1, 1] };
+  return { dim: 0.22 + 0.5 * near, tint: { ember: [1, 0.62, 0.36], frost: [0.52, 0.8, 1], shadow: [0.68, 0.55, 1], kaveh: [1, 0.72, 0.5], dancer: [1, 0.7, 0.42], zahhak: [1, 0.52, 0.46], rostam: [1, 0.86, 0.66] }[cin.k] || [1, 1, 1] };
 }
 
 /** The camera of a grab: shots from grabs.js, mirrored with the side of the attacker */
@@ -323,6 +325,7 @@ export function createSceneFx(B, scene, fire, ice, impacts) {
       if (after > 0.02) { fire.flame('pillar', v.x, 0, 0.12, 0, 1, 0, 2.6 * after, 0, 0, 0, T * 1.4, 0.8 * after, false); fire.lamp(1, v.x, 0.8, -0.5, 9 * after); }
     } else if (c.k === 'kaveh' && at(134)) fire.puff(v.x, 1.4, 0.9);
     else if (c.k === 'zahhak') { if (at(140)) impacts.slam(a.x + f * 0.4, 0.9, [1.5, 0.12, 0.16]); if (at(168)) impacts.slam(v.x, 1.1, [1.5, 0.14, 0.18]); }
+    else if (c.k === 'rostam' && at(160)) impacts.slam(v.x, 1.2, [0.9, 0.72, 0.5]);
     last = t;
   };
 }

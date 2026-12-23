@@ -8,7 +8,7 @@
   "arenas": [
     { "id": "temple", "name": "معبد آتش", "nameEn": "Fire Temple", "pack": "temple" }
   ],
-  "description": "مبارزه‌ی سه‌بعدی دونفره با شش مبارز: یخ‌زاد، آتشبان، شبگرد، کاوه، رقصنده‌ی اخگر و ضحاک. چهار ضربه، دفاع جدا، رشته‌ی کمبو، و حرکت‌های ویژه‌ی هر مبارز. یخ‌زاد حریف را یخ می‌زند، آتشبان می‌سوزاند، شبگرد در دود غیب می‌شود. دو راند ببر!",
+  "description": "مبارزه‌ی سه‌بعدی دونفره با هفت مبارز: یخ‌زاد، آتشبان، شبگرد، کاوه، رقصنده‌ی اخگر، ضحاک و رستم. چهار ضربه، دفاع جدا، رشته‌ی کمبو، و حرکت‌های ویژه‌ی هر مبارز. یخ‌زاد حریف را یخ می‌زند، آتشبان می‌سوزاند، شبگرد در دود غیب می‌شود. دو راند ببر!",
   "minPlayers": 2,
   "maxPlayers": 2,
   "colors": ["#5fd8ff", "#ff7a3a"],
@@ -18,6 +18,7 @@
     { "id": "shadow", "nameEn": "Shadow", "pack": "shadow", "name": "شبگرد", "skill": "تیر سایه، غیب شدن و ضربه از پشت", "image": "/games/duel/assets/images/shadow.webp", "image2": "/games/duel/assets/images/shadow2.webp", "color": "#a78bff" },
     { "id": "kaveh", "nameEn": "Kaveh", "name": "کاوه", "skill": "پتک سنگی گداخته، پوست گرگ بر دوش و ضربه‌های سنگین", "image": "/games/duel/assets/images/kaveh.webp", "image2": "/games/duel/assets/images/kaveh2.webp", "color": "#d9825a" },
     { "id": "dancer", "nameEn": "Ember Dancer", "name": "رقصنده‌ی اخگر", "skill": "دو حلقه‌ی سوزان، نفس آتش و چرخش بی‌وقفه", "image": "/games/duel/assets/images/dancer.webp", "image2": "/games/duel/assets/images/dancer2.webp", "color": "#ffc05a" },
-    { "id": "zahhak", "nameEn": "Zahhak", "name": "ضحاک", "skill": "دو مار زرین بر دوش، نیش از راه دور و نور سرخ در مشت", "image": "/games/duel/assets/images/zahhak.webp", "image2": "/games/duel/assets/images/zahhak2.webp", "color": "#ff3b4a" }
+    { "id": "zahhak", "nameEn": "Zahhak", "name": "ضحاک", "skill": "دو مار زرین بر دوش، نیش از راه دور و نور سرخ در مشت", "image": "/games/duel/assets/images/zahhak.webp", "image2": "/games/duel/assets/images/zahhak2.webp", "color": "#ff3b4a" },
+    { "id": "rostam", "nameEn": "Rostam", "name": "رستم", "skill": "یک سر از همه بلندتر، با گرزی که زمین را می‌شکافد", "image": "/games/duel/assets/images/rostam.webp", "image2": "/games/duel/assets/images/rostam2.webp", "color": "#4f7fe0" }
   ]
 }

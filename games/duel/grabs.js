@@ -114,6 +114,18 @@ export const GRABS = {
       { t: 88, fx: ['dust', 0, 0.05] },
     ],
   },
+  // Rostam: one hand on the chest, up over his head at arm's length, half a turn with the rival held there, and down into the floor
+  rostam: {
+    len: 122, release: 68, down: 14, swap: [26, 54], lift: [25, 66], gap: [[10, 0.9], [24, 0.72], [38, 0.3], [58, 0.3], [68, 0.95], [94, 1.4], [122, 1.5]],
+    beats: [
+      { t: 10, power: 0.4, fx: ['hit', 0, 1.35], say: [['grab', 'att']], shake: 0.2 },
+      { t: 26, swing: 1 },
+      { t: 38, dmg: 3, power: 0.6, gain: true, shake: 0.3, stop: 4 },
+      { t: 60, swing: 2 },
+      { t: 68, dmg: 11, power: 1, heavy: true, echo: true, fx: ['slam', 0, 0.1], say: [['fall', 'def']], shake: 1, zoom: 0.5, stop: 10 },
+      { t: 70, fx: ['dust', 0, 0.05] },
+    ],
+  },
 };
 
 /** Place of a body on its path at frame t → [x towards the victim, depth] */

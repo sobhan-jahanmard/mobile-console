@@ -73,7 +73,7 @@ export function withParents(N, names) {
 /** lib: کلیپ‌ها · data: { glb, cloth } · kind: defineKind · opts: { shadow, encase(outer, meshes) → پوسته‌ی یخ, second: false when nobody
  * wears the second outfit in this match (its picture is not loaded then) } */
 export function createFighters(B, scene, lib, data, kind, opts = {}) {
-  const { CLIPS } = lib, ATK = kind.atk;
+  const { CLIPS } = lib, ATK = kind.atk, BIG = kind.size || 1;      // BIG: how much larger than the skeleton he is drawn (sim.js has the same number)
   const isLash = (n) => n.startsWith('lash_');
   const free = [];
   let container = null, second = null, dye = null, closed = false;
@@ -153,9 +153,9 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
     const jHip = lib.r.indexOf('pelvis') * 4, iHip = lib.t.indexOf('pelvis') * 3, iRoot = lib.t.indexOf('root') * 3, iHipUp = lib.t.indexOf('pelvis') * 3 + 2;
     const lashS = lib.s.map((n, i) => (isLash(n) ? i * 3 : -1)).filter((i) => i >= 0);
     const iBurst = lib.s.indexOf('fx_burst_01') * 3, iBreath = lib.s.indexOf('fx_breath_01') * 3, iGround = lib.s.indexOf('fx_ground_01') * 3;
-    // نوک دست و پا، و این‌که چقدر جلوتر از گره‌شون هستن
+    // نوک دست و پا، و این‌که چقدر جلوتر از گره‌شون هستن (سومی: چقدر بالاتر روی محور خودِ گره، برای سلاح)
     const TIPS = [['hand_l', 0.09], ['hand_r', 0.09], ['ball_l', 0.07], ['ball_r', 0.07], ['lowerleg_l', 0.05], ['lowerleg_r', 0.05], ...(kind.tips || [])].filter(([n]) => N[n]);
-    const limbs = withParents(N, TIPS.map((t) => t[0]));
+    const limbs = withParents(N, TIPS.map((t) => t[0])), far = new B.Vector3();
     const look = kind.look({ B, scene, N, outer, lib });       // بعد از limbs: بلورهای یخ نباید جزو گره‌های بدن بیان
     const drape = kind.drape ? createDrape(B, N, kind.drape) : null;      // the cloths that hang from the belt
     const shell = opts.encase ? opts.encase(outer, meshes) : null;
@@ -401,7 +401,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
           let want = 0;
           const strike = c.atk && c.m.reach && !c.m.throw && s.mv !== 'pillar' && dist > 0 && dist < 2.2;
           if (strike && !c.m.air && !c.m.cast) {
-            const reach = c.atk.reach || C.reach || 1, over = clamp(reach * (C.sword ? 0.72 : 1) - (dist - 0.16), kind.own ? -0.36 : -0.22, 0.55);
+            const reach = c.atk.reach || C.reach || 1, over = clamp(reach * BIG * (C.sword ? 0.72 : 1) - (dist - 0.16), kind.own ? -0.36 : -0.22, 0.55);
             want = -over * clamp(s.t / c.m.s, 0, 1) * clamp((c.m.s + c.m.a + (c.m.r || 12) - s.t) / 8, 0, 1);
           } else if (kind.own && !c.atk && dist > 0 && !s.y && ['idle', 'walkF', 'walkB', 'crouch', 'block', 'cblock'].includes(s.st)) {
             // Chest to chest the long guards would cross: both stand a hand's width further back than the rules say
@@ -410,10 +410,13 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
           shift = s.st === 'thrown' || s.st === 'throwing' || cin ? 0 : lerp(shift, want, 1 - Math.pow(0.55, dtFrames));
           // و در هر فریم، دست و پای واقعی اندازه گرفته می‌شه: هیچ‌کدوم نباید وارد بدن حریف بشه
           if (strike && !c.turn && opp.st !== 'down' && opp.st !== 'ko' && Math.abs(opp.y - s.y) < 1.2) {
-            outer.position.set(s.x, s.y, 0); outer.scaling.x = s.f;
+            outer.position.set(s.x, s.y, 0); outer.scaling.set(s.f * BIG, BIG, BIG);
             for (const n of limbs) n.computeWorldMatrix(true);
             let tip = 0;
-            for (const [n, e] of TIPS) tip = Math.max(tip, (N[n].getAbsolutePosition().x - s.x) * s.f + e);
+            for (const [n, e, up] of TIPS) {
+              if (up) B.Vector3.TransformCoordinatesToRef(far.set(0, up, 0), N[n].getWorldMatrix(), far); else far.copyFrom(N[n].getAbsolutePosition());
+              tip = Math.max(tip, (far.x - s.x) * s.f + e * BIG);
+            }
             shift = Math.min(shift, Math.max(-0.75, dist - 0.13 - tip));
           }
         }
@@ -424,7 +427,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
         const depth = held && !(held.path && s.gl === held.len) ? Math.sin(PI * clamp(s.t / (s.gl || (held.path ? 66 : held.len)), 0, 1)) * (s.st === 'throwing' ? -.105 : .105) : 0;
         // The grab turns both bodies half a circle (sim: x, z, tw); the small depth offset turns with them
         const tw = s.tw || 0;
-        outer.position.set(s.x + shift * s.f + depth * Math.sin(tw), s.y + (s.st === 'getup' && clip?.rise || 0), (s.z || 0) + depth * Math.cos(tw));
+        outer.position.set(s.x + shift * s.f + depth * Math.sin(tw), s.y + (s.st === 'getup' && clip?.rise * BIG || 0), (s.z || 0) + depth * Math.cos(tw));
         outer.rotation.y = tw;
         // چرخش بدن دور کمر (بلند شدن)؛ بعدش نرم به صفر برمی‌گرده
         pitch = clip?.pitch !== undefined && s.st === 'getup' ? clip.pitch * PI / 180 : lerp(pitch, 0, 1 - Math.pow(0.6, dtFrames));
@@ -432,7 +435,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
           layBody(pitch, s.st === 'getup' && clip?.yaw || 0);
           if (Math.abs(pitch) < 0.002) { pitch = 0; turn.position.set(0, 0, 0); }
         }
-        outer.scaling.x = s.f;
+        outer.scaling.set(s.f * BIG, BIG, BIG);
         // Weight: a blow knocks the whole body back like a spring, a dash leans into its direction
         if (s.fl > flashed && (s.st === 'hit' || s.st === 'cin' || s.st === 'bstun')) { const big = opp && opp.st === 'atk' && moveData(opp.ch, opp.mv)?.heavy ? 1.7 : 1; swayV += (s.hh === false ? -0.022 : 0.03) * big; wasHit = (Math.random() < 0.5 ? -1 : 1) * 0.16 * big; }
         flashed = s.fl;
