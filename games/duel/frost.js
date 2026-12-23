@@ -28,11 +28,16 @@ export const frostKind = (ice) => defineKind('frost', {
   look: (body) => iceLook(body, ice),
 });
 
+const BEHIND = 0.17, BEFORE = 0.15;      // metres from the palm: a hand with its claws fits between the two
+
 function iceLook({ B, scene, N, outer }, ice) {
   const axe = iceAxe(B, scene, N.weapon_r);
   const nodes = withParents(N, ['plume_01', 'hand_l', 'hand_r', 'ball_l', 'ball_r']);
   const axeTip = new B.Vector3(), pl = new B.Vector3(), pr = new B.Vector3(), v = new B.Vector3(), lag = {}, d1 = {}, d2 = {};
   const palm = (n, y, out) => { v.set(0, y, 0); B.Vector3.TransformCoordinatesToRef(v, N[n].getWorldMatrix(), out); return out; };
+  // A sheet of vapour lies wholly behind the hand or wholly in front of it, seen from the camera: through the hand it would cut off fingers
+  const eye = new B.Vector3(), at = new B.Vector3();
+  const off = (x, y, z, d) => { eye.copyFrom(scene.activeCamera.globalPosition); at.set(x, y, z); eye.subtractInPlace(at).normalize(); return at.addInPlace(eye.scaleInPlace(d)); };
   let grow = 0, slideX = 0, lastT = 0, floorT = 0;
   // بخار از حرکت دست عقب می‌مونه
   function drag(id, p, dt, k, out) {
@@ -59,12 +64,13 @@ function iceLook({ B, scene, N, outer }, ice) {
       if (grow > 0.03) {
         const p = N.plume_01.getAbsolutePosition(), T = ice.frame() * 1.5 + index * 23, f = ice.flame, px = p.x, py = p.y - 0.03, pz = p.z;
         const d = drag('l', p, dt, 0.13, d1), e = drag('r', pr, dt, 0.13, d2), H = 1.1 + 0.4 * show, hit = (n) => (active && a.limb === n ? 0.5 : 0) + gather * 0.35;
-        f('cold', px, py, pz + 0.03, 0, 1, 0, H, d.x, d.y, 0, T, (0.95 + 0.2 * show) * grow, false);
-        f('cold', px, py, pz - 0.06, 0, 1, 0, H * 0.72, d.x * 1.2, d.y, 0, T + 31, 0.7 * grow, true);
-        if (hit('hand_l')) f('cold', pl.x, pl.y - 0.02, pl.z - 0.08, 0, 1, 0, 1, d.x * 1.5, d.y, 0, T + 12, hit('hand_l') * grow, true);
+        const cold = (x, y, z, d, ...rest) => { const q = off(x, y, z, d); f('cold', q.x, q.y, q.z, ...rest); };
+        cold(px, py, pz, -BEHIND, 0, 1, 0, H, d.x, d.y, 0, T, (0.95 + 0.2 * show) * grow, false);
+        cold(px, py, pz, BEFORE, 0, 1, 0, H * 0.72, d.x * 1.2, d.y, 0, T + 31, 0.36 * grow, true);
+        if (hit('hand_l')) cold(pl.x, pl.y - 0.02, pl.z, BEFORE + 0.02, 0, 1, 0, 1, d.x * 1.5, d.y, 0, T + 12, hit('hand_l') * grow, true);
         // دور مشت راست: هوای سرد از روی دست پایین می‌ریزه
-        f('cold', pr.x, pr.y + 0.03, pr.z - 0.04, -s.f * 0.5, -0.86, 0, 0.55 + 0.3 * hit('hand_r'), e.x, e.y, 0, T + 47, (0.6 + hit('hand_r')) * grow, false);
-        f('cold', pr.x, pr.y - 0.02, pr.z - 0.06, 0, 1, 0, 0.45 + 0.4 * hit('hand_r'), e.x, e.y, 0, T + 19, (0.55 + hit('hand_r')) * grow, true);
+        cold(pr.x, pr.y + 0.03, pr.z, -BEHIND, -s.f * 0.5, -0.86, 0, 0.55 + 0.3 * hit('hand_r'), e.x, e.y, 0, T + 47, (0.6 + hit('hand_r')) * grow, false);
+        cold(pr.x, pr.y - 0.02, pr.z, BEFORE, 0, 1, 0, 0.45 + 0.4 * hit('hand_r'), e.x, e.y, 0, T + 19, (0.32 + hit('hand_r')) * grow, true);
         ice.chill(px, py + 0.1, pz, 0.12, 0.5 + 2 * show);
         ice.lamp(0, px, py + 0.2, pz - 0.25, (0.7 + 0.9 * show) * grow, true);
       }
