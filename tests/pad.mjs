@@ -141,6 +141,21 @@ async function strips([w, h, inset]) {
   inside(v);
   for (const [x, X, y, Y] of v.right.slice(1)) assert.ok(Math.min(X - x, Y - y) >= 43.5, `${name}: a button of ${X - x} x ${Y - y}`);
   assert.ok(v.a + v.W - v.b < (inset[0] ? 335 : 320), `${name}: strips ${v.a} + ${v.W - v.b}`);
+  // R3 without the ball, a button and a stick: anywhere above the cluster, close to the edges too
+  await p.page.evaluate(() => window.pad.hint({ m: 'd', w: '', z: 0 })); await p.wait(60);
+  const turn = (x, y) => h > w ? [-y, x] : [x, y], [r3, R3, top, low] = v.right[0], mx = (r3 + R3) / 2, my = (top + low) / 2;
+  const spots = [[mx, my], [mx, low], [mx, my - 50], [v.b + 6, my], [v.W - 14, my]];
+  for (const [x, y] of spots) {
+    await p.touch(2, at(x, y)); await p.wait(420); await p.move(2, ...turn(4, 3)); await p.wait(30); await p.lift(2); await p.wait(30);
+    assert.deepEqual((await p.played()).map(g => g.slice(0, 2)), ['kt'], `${name}: a slow press that rolls, at ${x},${y}`);
+    await p.wait(200);
+    for (let i = 0; i < 8; i++) {
+      const X = Math.cos(i * Math.PI / 4) * 13, Y = Math.sin(i * Math.PI / 4) * 13;
+      await p.touch(2, at(x, y)); await p.move(2, ...turn(X, Y)); await p.wait(20); await p.lift(2); await p.wait(20);
+      const got = (await p.played()).map(g => g.slice(0, 2));
+      assert.deepEqual(got, ['kf'], `${name}: a push of 13 px to ${i * 45} degrees at ${x},${y} gave ${got}`);
+    }
+  }
   // Both thumbs at the inner edge of their strips
   await p.touch(1, at(v.a - 4, H * 0.6)); await p.move(1, ...(h > w ? [0, 40] : [40, 0])); await p.touch(2, at(v.b + 4, 80)); await p.wait(40);
   assert.equal((await p.last()).x, 1, name + ': the stick runs'); inside(await look());
