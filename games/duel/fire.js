@@ -178,7 +178,7 @@ export function createFire(B, scene, meta) {
   // قوی‌ترین منبع هر چراغ در این فریم برنده است
   // cold: نور آبی یخ · 'violet': تیر سایه
   const WARM = new B.Color3(1, 0.42, 0.1), COLD = new B.Color3(0.28, 0.62, 1), VIOLET = new B.Color3(0.42, 0.18, 1), RED = new B.Color3(1, 0.08, 0.1);
-  const lamp = (i, x, y, z, k, cold) => { const L = lamps[i]; if (k > L.want) { L.want = k; L.x = x; L.y = y; L.z = z; L.l.diffuse = L.l.specular = cold === 'violet' ? (red ? RED : VIOLET) : cold ? COLD : WARM; } };
+  const lamp = (i, x, y, z, k, cold) => { const L = lamps[i]; if (k > L.want) { L.want = k; L.x = x; L.y = y; L.z = z; L.l.diffuse = L.l.specular = cold === 'red' ? RED : cold === 'violet' ? (red ? RED : VIOLET) : cold ? COLD : WARM; } };
 
   return {
     flame, flicker, spark, lamp,

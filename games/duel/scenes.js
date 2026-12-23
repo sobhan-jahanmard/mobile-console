@@ -119,6 +119,25 @@ export const SCENES = {
     ],
     blow: { dmg: 30, kd: 'launch', push: 1 },
   },
+  // The serpents' feast: one bites, the other bites, both wind round the prey and hold it up, and the burning fist comes from below
+  zahhak: {
+    name: { en: "The serpents' feast", fa: 'ضیافت مارها' }, len: 204,
+    hits: [[30, 0.7, 5], [52, 0.8, 6], [76, 0.9, 7], [108, 0.5, 3], [140, 1.5, 13], [168, 0.9, 5]],
+    att: [[0, 204, 'za_feast', 0, 204, 5]], def: [[0, 204, 'za_prey', 0, 204, 4]],
+    move: {
+      att: [[0, -0.6, 0, 0], [76, -0.55, 0, 0], [106, -0.5, 0, 0], [128, -0.42, 0, 0], [140, -0.2, 0, 0], [172, -0.3, 0, 0], [204, -0.35, 0, 0]],
+      def: [[0, 0.6, 0, 0], [30, 0.6, 0, 0], [54, 0.7, 0, 0], [78, 0.62, 0, 0], [106, 0.55, 0.42, 0], [139, 0.5, 0.46, 0], [152, 0.95, 0.95, 0], [168, 1.35, 0, 0], [204, 1.45, 0, 0]],
+    },
+    hide: {}, turn: [],
+    shots: [
+      { t: 0, cut: true, from: { at: [-0.3, 1.45], ang: 0.75, r: 2.3, h: 1.35 }, to: { at: [0.0, 1.35], ang: 0.45, r: 2.4, h: 1.25 } },
+      { t: 44, cut: true, from: { at: [0.15, 1.3], ang: -0.65, r: 2.5, h: 1.0, roll: 0.05 }, to: { at: [0.2, 1.3], ang: -0.35, r: 2.6, h: 0.9 } },
+      { t: 82, cut: true, from: { at: [0.1, 1.2], ang: 0.5, r: 3.0, h: 0.55 }, to: { at: [0.15, 1.6], ang: 0.2, r: 3.0, h: 0.6, roll: -0.04 } },
+      { t: 126, cut: true, from: { at: [0.0, 1.25], ang: -0.5, r: 3.0, h: 0.35, roll: 0.05 }, to: { at: [0.25, 1.65], ang: -0.35, r: 3.5, h: 0.3 } },
+      { t: 160, from: { at: [0.3, 1.5], ang: -0.35, r: 3.6, h: 0.35 }, to: { at: [0.3, 1.1], ang: -0.15, r: 4.1, h: 0.9 } },
+    ],
+    blow: { dmg: 30, kd: 'launch', push: 1 },
+  },
 };
 
 const ease = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));

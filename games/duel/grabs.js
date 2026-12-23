@@ -102,6 +102,18 @@ export const GRABS = {
       { t: 56, fx: ['dust', -0.25, 0.05] },
     ],
   },
+  // Zahhak: he never touches them. The serpents wind round the chest, lift the rival over his other side, tighten twice and strike them down
+  zahhak: {
+    len: 124, release: 86, down: 14, swap: [15, 41], gap: [[10, 0.86], [38, 0.84], [78, 0.88], [86, 1.05], [104, 1.35], [124, 1.45]],
+    beats: [
+      { t: 11, power: 0.35, fx: ['hit', 0, 1.25], say: [['grab', 'att']], shake: 0.15 },
+      { t: 46, dmg: 3, power: 0.6, el: 'fire', echo: true, fx: ['hit', -0.1, 1.6], shake: 0.3, stop: 5 },
+      { t: 64, dmg: 4, power: 0.8, heavy: true, el: 'fire', echo: true, gain: true, fx: ['heavy', -0.1, 1.6], shake: 0.45, zoom: 0.3, stop: 7 },
+      { t: 79, swing: 2 },
+      { t: 86, dmg: 7, power: 1, heavy: true, el: 'fire', echo: true, fx: ['slam', 0, 0.1], say: [['fall', 'def']], shake: 0.9, zoom: 0.4, stop: 9 },
+      { t: 88, fx: ['dust', 0, 0.05] },
+    ],
+  },
 };
 
 /** Place of a body on its path at frame t → [x towards the victim, depth] */

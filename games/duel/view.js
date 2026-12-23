@@ -17,6 +17,8 @@ import { createContacts, createGrabFx, createImpacts, createSceneFx, grabCamera,
 import { azarKind, loadAzar } from './azar.js';
 import { dancerKind, loadDancer } from './dancer.js';
 import { kavehKind, loadKaveh } from './kaveh.js';
+import { loadZahhak, zahhakKind } from './zahhak.js';
+import { createRedlight } from './redlight.js';
 import { frostKind, loadFrost } from './frost.js';
 import { loadShadow, shadowKind } from './shadow.js';
 import { loadMoves } from './moves.js';
@@ -28,10 +30,10 @@ let MODELS = null;
 // the GPU, and a phone that runs out of memory throws the whole page away. Ember and Frost also hold clips and pictures
 // that every match uses, so those parts are always here.
 let BODIES = null;
-const LOADERS = { ember: loadAzar, frost: loadFrost, shadow: loadShadow, dancer: loadDancer, kaveh: loadKaveh };
-const PARTS = new Set(['ember', 'frost', 'shadow', 'dancer']);       // loaders that split clips and body
-const OWN_MOVES = new Set(['ember', 'frost', 'shadow', 'dancer']);   // fighters with a move file of their own (moves.js)
-const MAKE_KIND = { ember: (fire) => azarKind(fire), frost: (fire, ice) => frostKind(ice), shadow: (fire) => shadowKind(fire), dancer: (fire) => dancerKind(fire), kaveh: (fire) => kavehKind(fire) };
+const LOADERS = { ember: loadAzar, frost: loadFrost, shadow: loadShadow, dancer: loadDancer, kaveh: loadKaveh, zahhak: loadZahhak };
+const PARTS = new Set(['ember', 'frost', 'shadow', 'dancer', 'zahhak']);       // loaders that split clips and body
+const OWN_MOVES = new Set(['ember', 'frost', 'shadow', 'dancer', 'zahhak']);   // fighters with a move file of their own (moves.js)
+const MAKE_KIND = { ember: (fire) => azarKind(fire), frost: (fire, ice) => frostKind(ice), shadow: (fire) => shadowKind(fire), dancer: (fire) => dancerKind(fire), kaveh: (fire) => kavehKind(fire), zahhak: (fire, ice, data, red) => zahhakKind(fire, red) };
 async function loadBodies(ids) {
   for (const id in BODIES) if (!ids.includes(id)) { delete BODIES[id].glb; delete BODIES[id].cloth; if (!PARTS.has(id)) delete BODIES[id]; }
   await Promise.all(ids.map(async (id) => {
@@ -106,6 +108,7 @@ const LOOK = {
   },
 };
 LOOK.dancer = { ...LOOK.ember, armor2: '#127a80', cloth: '#c98636', trim: '#d9a24a', rim: '#ff9a40' };
+LOOK.zahhak = { ...LOOK.ember, cloth: '#1c1412', trim: '#b98240', rim: '#ff4a4a' };
 LOOK.kaveh = { ...LOOK.ember, cloth: '#6b1712', trim: '#b98240', rim: '#ff8a4a' };
 const PART_NODE = {
   torso: 'chest', waist: 'spine', pelvis: 'hips', neck: 'neck', head: 'head',
@@ -815,6 +818,7 @@ export function createView(canvas, opts = {}) {
   // آتش، یخ و مدل مبارزها
   const fire = BODIES ? createFire(B, scene, { ...BODIES.ember.fire, cold: BODIES.frost.cold }) : null;
   const ice = BODIES ? createIce(B, scene, fire) : null;
+  const redlight = fire && createRedlight(B, scene);          // Zahhak's silk of light
   const elements = ice && createElements(B, scene, fire, ice);
   const bodies = {};
   const lib = BODIES ? clipLibrary([BODIES.ember, BODIES.frost]) : null;
@@ -825,12 +829,12 @@ export function createView(canvas, opts = {}) {
       if (kept[id] || !BODIES[id].glb || cast && !cast.includes(id)) continue;
       lib.add(BODIES[id]);
       if (BODIES[id].moves) lib.add(BODIES[id].moves);
-      bodies[id] = createFighters(B, scene, lib, BODIES[id], MAKE_KIND[id](fire, ice, BODIES[id]), { shadow: ARENA ? null : shadow, mirror: !!ARENA, encase: ice.encase, second });
+      bodies[id] = createFighters(B, scene, lib, BODIES[id], MAKE_KIND[id](fire, ice, BODIES[id], redlight), { shadow: ARENA ? null : shadow, mirror: !!ARENA, encase: ice.encase, second });
       bodies[id].second = second;
     }
   }
   if (BODIES) dress();
-  if (fire && arena) arena.reflect(fire.meshes);
+  if (fire && arena) arena.reflect([...fire.meshes, redlight.mesh]);
   const trails = BODIES ? createTrails(B, scene) : null, impacts = createImpacts(B, scene, spark);
   const sceneFx = ice && createSceneFx(B, scene, fire, ice, impacts), grabFx = ice && createGrabFx(B, fire, ice, impacts);
 
@@ -873,7 +877,7 @@ export function createView(canvas, opts = {}) {
       }
     }
     if (arena) arena.setMirror(q >= 3 ? 2 : q >= 2 ? 1 : 0);
-    if (fire) { fire.setLinear(!!pp && q >= 1); fire.setLights(q >= 1); ice.setLinear(!!pp && q >= 1); trails.setLinear(!!pp && q >= 1); }
+    if (fire) { fire.setLinear(!!pp && q >= 1); fire.setLights(q >= 1); ice.setLinear(!!pp && q >= 1); trails.setLinear(!!pp && q >= 1); redlight.setLinear(!!pp && q >= 1); }
   }
   if (pp) {
     const saved = parseInt(localStorage.getItem(QKEY), 10);
@@ -935,6 +939,8 @@ export function createView(canvas, opts = {}) {
     fire: { c1: C4(1, 0.85, 0.3), c2: C4(1, 0.25, 0.02), n: 60, size: 0.6, flash: new B.Color3(1, 0.5, 0.1), grav: 3 },
     hitShade: { c1: C4(0.5, 0.47, 0.62), c2: C4(0.2, 0.15, 0.36), n: 12, size: 0.01, flash: new B.Color3(0, 0, 0), grav: -9 },
     heavyShade: { c1: C4(0.6, 0.56, 0.74), c2: C4(0.2, 0.14, 0.4), n: 22, size: 0.01, flash: new B.Color3(0, 0, 0), grav: -9 },
+    silk: { c1: C4(1, 0.25, 0.22), c2: C4(0.8, 0.02, 0.05), n: 30, size: 0.34, flash: new B.Color3(0.8, 0.05, 0.07), grav: -4 },
+    heavySilk: { c1: C4(1, 0.35, 0.3), c2: C4(0.85, 0.02, 0.05), n: 56, size: 0.55, flash: new B.Color3(0.9, 0.07, 0.09), grav: -4 },
     block: { c1: C4(0.7, 0.9, 1), c2: C4(0.3, 0.5, 1), n: 18, size: 0.55, flash: new B.Color3(0.55, 0.75, 1), grav: -9 },
     shatter: { c1: C4(0.95, 1, 1), c2: C4(0.5, 0.85, 1), n: 70, size: 1.2, flash: new B.Color3(0.7, 0.95, 1), grav: -12 },
     flame: { c1: C4(1, 0.8, 0.25), c2: C4(1, 0.2, 0.02), n: 90, size: 0.7, flash: new B.Color3(1, 0.45, 0.08), grav: 6 },
@@ -949,7 +955,7 @@ export function createView(canvas, opts = {}) {
     b.ps.gravity.y = k.grav;
     b.ps.maxSize = kind === 'shatter' ? 0.2 : 0.14;
     b.ps.manualEmitCount = k.n;
-    const ring = { hit: 0.35, hitIce: 0.35, fire: 0.6, heavy: 0.95, heavyIce: 0.95, shatter: 0.9, hitShade: 0.4, heavyShade: 1, block: 0.3 }[kind];
+    const ring = { hit: 0.35, hitIce: 0.35, fire: 0.6, silk: 0.35, heavySilk: 0.9, heavy: 0.95, heavyIce: 0.95, shatter: 0.9, hitShade: 0.4, heavyShade: 1, block: 0.3 }[kind];
     if (ring) impacts.hit(x, y, (kind === 'fire' && heavy ? 1 : ring) * size, [k.c2.r + 0.25, k.c2.g + 0.25, k.c2.b + 0.25]);
     b.flash.position.set(x, y, -0.15);
     b.flash.scaling.setAll(k.size);
@@ -1002,6 +1008,7 @@ export function createView(canvas, opts = {}) {
     if (clone) { clone.release(); clone = null; }
     fighters.length = 0;
     for (const p of list) fighters.push(makeOne(p.ch, p.sk | 0));
+    if (fighters.length === 2) fighters.forEach((g, i) => { g.rival = fighters[1 - i]; });      // whom Zahhak's serpents look at
     if (arena) for (const f of fighters) arena.reflect(reflected(f));
     if (list.some((p) => p.ch === 'shadow') && bodies.shadow?.loaded()) { clone = bodies.shadow.get(); clone.outer.setEnabled(false); }
   }
@@ -1210,7 +1217,7 @@ export function createView(canvas, opts = {}) {
       chars = charKey;
       setFighters(s.p);
     }
-    if (fire) { fire.hue(0); fire.begin(dtFrames / 60, cam.position); ice.begin(dtFrames / 60, cam.position); if (arena) arena.burn(fire); }
+    if (fire) { fire.hue(0); fire.begin(dtFrames / 60, cam.position); redlight.begin(dtFrames / 60, cam.position); ice.begin(dtFrames / 60, cam.position); if (arena) arena.burn(fire); }
     s.p.forEach((p, i) => {
       const g = fighters[i];
       g.update(p, now, dtFrames, s.p[1 - i], s.cin, i, s.pr);
@@ -1240,13 +1247,14 @@ export function createView(canvas, opts = {}) {
     if (maxN < lastFx) lastFx = 0;                 // بازی جدید شروع شده
     for (const f of s.fx) {
       if (f.n <= lastFx) continue;
-      const iceAtk = f.ch === 'frost', dark = f.ch === 'shadow', close = f.near ? 0.45 : 1;      // a grab is filmed from close by: smaller flashes keep the bodies visible
+      const iceAtk = f.ch === 'frost', dark = f.ch === 'shadow', silk = f.ch === 'zahhak' && f.fire, close = f.near ? 0.45 : 1;      // a grab is filmed from close by: smaller flashes keep the bodies visible
       if (fire && dark) {
         if (f.k === 'vanish' || f.k === 'appear') fire.smoke(f.x, f.y, 1.05, f.k === 'vanish' ? 1 : 2);
         else if (f.k === 'hit' || f.k === 'heavy' || f.k === 'slam') fire.smoke(f.x, f.k === 'slam' ? 0.25 : f.y, f.k === 'hit' ? 0.45 : f.k === 'heavy' ? 0.8 : 1.15);
       }
       if (fire && f.k === 'fade') fire.smoke(f.x, f.y, 0.5);
-      if (fire && f.fire && (f.k === 'hit' || f.k === 'heavy')) fire.puff(f.x, f.y, f.k === 'heavy' ? 0.85 : 0.6);
+      if (silk) { if (f.k === 'hit' || f.k === 'heavy') redlight.burst(f.x, f.y, (f.k === 'heavy' ? 0.85 : 0.5) * (0.6 + 0.4 * close), f.o === undefined ? 0 : f.x > camTgt.x ? 1 : -1); }
+      else if (fire && f.fire && (f.k === 'hit' || f.k === 'heavy')) fire.puff(f.x, f.y, f.k === 'heavy' ? 0.85 : 0.6);
       if (ice && !dark) {
         const dir = f.o === undefined ? Math.sign(f.x - s.p[iceAtk && s.p[0].ch === 'frost' ? 0 : 1].x) : 0;
         if (iceAtk && (f.k === 'hit' || f.k === 'heavy')) ice.hit(f.x, f.y, dir, (f.k === 'heavy' ? 1 : 0.4) * close);
@@ -1260,16 +1268,16 @@ export function createView(canvas, opts = {}) {
         }
       }
       switch (f.k) {
-        case 'hit': spawnBurst(f.fire ? 'fire' : iceAtk ? 'hitIce' : dark ? 'hitShade' : 'hit', f.x, f.y, false, close); break;
-        case 'heavy': spawnBurst(f.fire ? 'fire' : iceAtk ? 'heavyIce' : dark ? 'heavyShade' : 'heavy', f.x, f.y, true, close); punch(f, 1); break;
+        case 'hit': spawnBurst(silk ? 'silk' : f.fire ? 'fire' : iceAtk ? 'hitIce' : dark ? 'hitShade' : 'hit', f.x, f.y, false, close); break;
+        case 'heavy': spawnBurst(silk ? 'heavySilk' : f.fire ? 'fire' : iceAtk ? 'heavyIce' : dark ? 'heavyShade' : 'heavy', f.x, f.y, true, close); punch(f, 1); break;
         case 'block': spawnBurst('block', f.x, f.y); break;
-        case 'slam': impacts.slam(f.x, 0.8, dark ? [0.8, 0.3, 1.6] : iceAtk ? [0.5, 1, 1.6] : [1.4, 0.7, 0.3]); spawnBurst(dark ? 'dust' : 'shatter', f.x, f.y); punch(f, 1.2); break;
+        case 'slam': impacts.slam(f.x, 0.8, dark ? [0.8, 0.3, 1.6] : silk ? [1.5, 0.14, 0.18] : iceAtk ? [0.5, 1, 1.6] : [1.4, 0.7, 0.3]); spawnBurst(dark ? 'dust' : 'shatter', f.x, f.y); punch(f, 1.2); break;
         case 'break': impacts.hit(f.x, f.y, 1.3, [0.5, 1.1, 1.5]); impacts.slam(f.x, 0.9, [0.4, 0.9, 1.4]); spawnBurst('block', f.x, f.y); punch(f, 1); break;
         case 'shatter': case 'freeze': spawnBurst(dark ? 'dust' : 'shatter', f.x, f.y); break;
         case 'chips': spawnBurst('hitIce', f.x, f.y); break;
         case 'text': showPop(f); break;
         case 'ult': {
-          ultHalo.material.emissiveColor = iceAtk ? new B.Color3(.18,.8,1.5) : dark ? new B.Color3(.65,.15,1.3) : new B.Color3(1, 0.45, 0.1);
+          ultHalo.material.emissiveColor = iceAtk ? new B.Color3(.18,.8,1.5) : dark ? new B.Color3(.65,.15,1.3) : f.ch === 'zahhak' ? new B.Color3(1.2, .06, .1) : new B.Color3(1, 0.45, 0.1);
           ultHalo.position.set(f.x, 1.2, -0.3); ultHalo.setEnabled(true); ultLife = 40;
           break;
         }
@@ -1338,7 +1346,7 @@ export function createView(canvas, opts = {}) {
       if (!cold && fire) fire.fireball(pr.x, pr.y, pr.f, ex, pr.a);
     });
     if (ice) ice.end(dtFrames / 60);
-    if (fire) fire.end();
+    if (fire) { fire.end(); redlight.end(dtFrames / 60); }
 
     // ---- نورها: تاریک شدن صحنه موقع ضربه‌ی نهایی ----
     const L = sceneLight(s.cin), dim = L ? L.dim : s.zm > 0.6 ? 0.45 : 1;
@@ -1475,7 +1483,7 @@ export function createView(canvas, opts = {}) {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   let stop = false;                                // صحنه بسته شد یا مسابقه‌ی واقعی شروع شد
   // A move that shows the fighter's own effects, and its frame
-  const WARM = { ember: ['lash', 20], frost: ['shot', 12], shadow: ['orb', 12], dancer: ['crown', 20], kaveh: ['mallet', 20] };
+  const WARM = { ember: ['lash', 20], frost: ['shot', 12], shadow: ['orb', 12], dancer: ['crown', 20], kaveh: ['mallet', 20], zahhak: ['crescent', 20] };
   let warming = 0;
   async function warmUp() {
     const me = ++warming, off = () => stop || me !== warming;
@@ -1484,7 +1492,7 @@ export function createView(canvas, opts = {}) {
     if (off()) return;
     const t0 = performance.now();
     const p = (ch, x, f, sk) => ({ ch, sk, x, y: 0, f, st: 'intro', t: 30, mv: null, hp: 100, m: 0, s: 0, cb: 0, fl: 0, n: '', c: '#fff' });
-    const pairs = cast ? [cast] : [['kaveh', 'dancer'], ['ember', 'shadow'], ['ember', 'frost']].filter((c) => c.every((id) => bodies[id]));
+    const pairs = cast ? [cast] : [['kaveh', 'dancer'], ['zahhak', 'dancer'], ['ember', 'shadow'], ['ember', 'frost']].filter((c) => c.every((id) => bodies[id]));
     const snap = { ph: 'fight', pt: 0, p: [], pr: [], fx: [], tm: 90, sk: 0, zm: 0, msg: '', sub: '' };
     // fl: رنگ پوشش لحظه‌ی ضربه هم شیدر خودش رو داره
     const settle = async (limit, [a, b]) => {
@@ -1507,7 +1515,7 @@ export function createView(canvas, opts = {}) {
     for (const c of pairs) if (!off()) await settle(14000, c);
     // شیدرهای کمترین کیفیت هم از قبل ساخته بشن تا اگه وسط مسابقه کیفیت کم شد، کسی غیب نشه
     if (!off() && pp && FIXED === null && quality > 0) { const q = quality; applyQuality(0); for (const c of pairs) if (!off()) await settle(17000, c); if (!closed) applyQuality(q); }
-    if (!stop) { ice?.calm(); fire?.calm(); }
+    if (!stop) { ice?.calm(); fire?.calm(); redlight?.calm(); }
     console.log('duel warm-up', Math.round(performance.now() - t0), 'ms');
   }
 
@@ -1528,7 +1536,7 @@ export function createView(canvas, opts = {}) {
     await changing;
     if (closed) return;
     trails?.reset();
-    ice?.calm(); fire?.calm();
+    ice?.calm(); fire?.calm(); redlight?.calm();
     for (const f of fighters) { if (arena) arena.unreflect(reflected(f)); f.release(); }
     if (clone) { clone.release(); clone = null; }
     fighters.length = 0; chars = '';

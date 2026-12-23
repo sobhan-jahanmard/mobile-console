@@ -239,14 +239,14 @@ test('every move has a clip and the clip files are complete', async () => {
     return anim.clips;
   });
   const smith = JSON.parse(fs.readFileSync(new URL('assets/kaveh/kaveh_anim.json', dir), 'utf8'));
-  const own = ['ember', 'frost', 'shadow', 'dancer'].map((n) => {
+  const own = ['ember', 'frost', 'shadow', 'dancer', 'zahhak'].map((n) => {
     const anim = JSON.parse(fs.readFileSync(new URL(`assets/moves/${n}.json`, dir), 'utf8')), t = anim.tracks;
     const size = Math.max(...Object.entries(t).map(([k, x]) => x.offset + anim.frames * x.nodes.length * (k === 'r' ? 4 : 3) * 2));
     assert.equal(fs.statSync(new URL(`assets/moves/${n}.bin`, dir)).size, size, n);
     return anim.clips;
   });
   const clips = Object.assign({}, ...anims, smith.clips, ...own);
-  const src = ['rig.js', 'azar.js', 'frost.js', 'shadow.js', 'dancer.js', 'kaveh.js', 'scenes.js'].map((f) => fs.readFileSync(new URL(f, dir), 'utf8')).join('\n');
+  const src = ['rig.js', 'azar.js', 'frost.js', 'shadow.js', 'dancer.js', 'kaveh.js', 'zahhak.js', 'scenes.js'].map((f) => fs.readFileSync(new URL(f, dir), 'utf8')).join('\n');
   const used = new Set([...src.matchAll(/'((?:mv|df|n|ar|ct|cs|sp|th|rx|ul|fr|sh|kv)\d\d[a-z]?_[a-z_]+)'/g)].map((m) => m[1]).filter((n) => n !== 'sp04_hearth_'));
   assert.ok(used.size > 45);
   for (const n of used) assert.ok(clips[n], `missing clip ${n}`);
@@ -258,13 +258,15 @@ test('every move has a clip and the clip files are complete', async () => {
   (await import('../games/duel/shadow.js')).shadowKind(null);
   (await import('../games/duel/dancer.js')).dancerKind(null);
   (await import('../games/duel/kaveh.js')).kavehKind(null);
+  (await import('../games/duel/zahhak.js')).zahhakKind(null, null);
+  const { SCENES } = await import('../games/duel/scenes.js');
   for (const [ch, C] of Object.entries(CHARS)) for (const mv of Object.keys(C.moves)) {
     assert.ok(KINDS[ch].atk[mv] || mv === 'ult', `${ch} ${mv} has no animation`);
     assert.ok(clips[(KINDS[ch].atk[mv] || {}).clip] || mv === 'ult', `${ch} ${mv} clip`);
   }
   // The fighters with their own moves: every clip is played by something, lasts as long as its move and hits on the frame of the rules
-  ['ember', 'frost', 'shadow', 'dancer'].forEach((ch, i) => {
-    const K = KINDS[ch], shown = new Set([K.idle, K.intro, K.win, ...Object.values(K.atk).map((a) => a.clip), ...(K.double || [])]);
+  ['ember', 'frost', 'shadow', 'dancer', 'zahhak'].forEach((ch, i) => {
+    const K = KINDS[ch], shown = new Set([K.idle, K.intro, K.win, K.throwing, K.thrown, ...[...SCENES[ch].att, ...(SCENES[ch].def || [])].map((q) => q[2]), ...Object.values(K.atk).map((a) => a.clip), ...(K.double || [])]);
     for (const n of ['walkF', 'walkB', 'crouchIn', 'crouch', 'guardIn', 'guard', 'cguard', 'gjolt', 'cgjolt', 'dashF', 'dashB', 'jump', ...(K.flips ? ['flipF', 'flipB'] : [])]) { assert.ok(own[i][K.own + n], `${ch} ${n}`); shown.add(K.own + n); }
     for (const n of Object.keys(own[i])) assert.ok(shown.has(n), `clip ${n} is never shown`);
     for (const [mv, a] of Object.entries(K.atk)) {
@@ -277,6 +279,7 @@ test('every move has a clip and the clip files are complete', async () => {
   for (const f of ['frost.glb', 'frost_light.jpg', 'ice.jpg', 'mist.jpg', 'cold.jpg', 'cold.json']) assert.ok(fs.existsSync(new URL('assets/models/frost/' + f, dir)), f);
   for (const f of ['shadow.glb', 'shadow_grey.jpg']) assert.ok(fs.existsSync(new URL('assets/models/shadow/' + f, dir)), f);
   for (const f of ['dancer.glb', 'dancer2.jpg']) assert.ok(fs.existsSync(new URL('assets/dancer/' + f, dir)), f);
+  for (const f of ['zahhak.glb', 'zahhak2.jpg']) assert.ok(fs.existsSync(new URL('assets/zahhak/' + f, dir)), f);
   for (const f of ['kaveh.glb', 'kaveh2.jpg', 'kaveh_anim.bin']) assert.ok(fs.existsSync(new URL('assets/kaveh/' + f, dir)), f);
   for (const f of ['azar.glb', 'fire.json', 'fire_torch.jpg', 'fire_line.jpg', 'fire_jet.jpg']) assert.ok(fs.existsSync(new URL('assets/models/azar/' + f, dir)), f);
 });
@@ -554,7 +557,7 @@ const buttonCases = (C) => {
   return out.concat([[btn(N, BTN.THROW), 'throw'], [btn(N, L1 | BTN.THROW), null]]);
 };
 test('every fighter: every button and direction gives its own move, and only those', () => {
-  for (const ch of ['ember', 'frost', 'shadow', 'kaveh', 'dancer']) for (const [inp, want] of buttonCases(CHARS[ch])) {
+  for (const ch of ['ember', 'frost', 'shadow', 'kaveh', 'dancer', 'zahhak']) for (const [inp, want] of buttonCases(CHARS[ch])) {
     const got = run(near(fight(ch), 3), [[N, 20], [{ ...inp, b: 0 }, 5], [inp, 2], [N, 60]]);
     assert.deepEqual(got, want ? [want] : [], `${ch} ${want || 'nothing'}`);
   }
@@ -774,7 +777,7 @@ test('shadow: four-hit string, clone tackle, clone slide is low, air dive', () =
 
 test('every fighter can get up with an attack (up + 2 or up + 3); getting up takes the same time for all', async () => {
   const { GETUP } = await import('../games/duel/sim.js');
-  for (const ch of ['ember', 'frost', 'shadow', 'dancer', 'kaveh']) {
+  for (const ch of ['ember', 'frost', 'shadow', 'dancer', 'kaveh', 'zahhak']) {
     for (const [b, want] of [[BTN.BP, CHARS[ch].wake[BTN.BP]], [BTN.FK, CHARS[ch].wake[BTN.FK]]]) {
       const sim = near(fight('ember', ch), 0.9);
       run(sim, [[btn(B, BTN.BK), 2], [N, 20]]);         // جارو: حریف می‌افته
@@ -889,7 +892,7 @@ test('the finisher meter needs about twice the hits it used to', () => {
 });
 
 test('a launcher can be followed into the air, and the third air hit slams the opponent down', () => {
-  const launch = { frost: btn(B, BTN.BP), shadow: btn(D, BTN.BP), ember: btn(B, BTN.BP), dancer: btn(B, BTN.BP), kaveh: btn(B, BTN.BP) };
+  const launch = { frost: btn(B, BTN.BP), shadow: btn(D, BTN.BP), ember: btn(B, BTN.BP), dancer: btn(B, BTN.BP), kaveh: btn(B, BTN.BP), zahhak: btn(B, BTN.BP) };
   for (const ch of Object.keys(CHARS)) {
     const sim = near(fight(ch, 'ember'), 0.85);
     const m = run(sim, [[launch[ch], 2]]);
@@ -926,8 +929,48 @@ test('breaker: R2 + L1 while being hit costs one bar and ends the combo', () => 
   assert.equal(hitOnce(60).p[0].st === 'fly', false);
 });
 
+test('zahhak: every string of the move list, and every special', () => {
+  const S = (d, b) => btn(d, BTN[b]);
+  const strings = [
+    [[S(N, 'FP'), S(N, 'FP'), S(N, 'BP')], ['jab', 'jab2', 'hook']],
+    [[S(N, 'FP'), S(N, 'BP'), S(N, 'BK')], ['jab', 'cross', 'bothfangs']],
+    [[S(N, 'BP'), S(N, 'FP')], ['cross', 'crossEnd']],
+    [[S(N, 'FK'), S(N, 'BK')], ['kick', 'round']],
+    [[S(B, 'FP'), S(N, 'FP')], ['fang', 'fang2']],
+    [[S(B, 'FP'), S(N, 'FP'), S(N, 'BK')], ['fang', 'fang2', 'bothfangs']],
+    [[S(F, 'BP'), S(N, 'BP')], ['verdict', 'verdictEnd']],
+    [[S(F, 'FK'), S(N, 'BK')], ['stepkick', 'stepEnd']],
+    [[S(B, 'FK'), S(N, 'FP')], ['shin', 'crossEnd']],
+  ];
+  assert.equal(strings.length, CHARS.zahhak.routes.length);
+  for (const [presses, want] of strings) {
+    const sim = near(fight('zahhak'), 0.85);
+    assert.deepEqual(run(sim, presses.flatMap((p) => [[p, 2], [N, p.x > 0 && p.b === BTN.BP || p.x < 0 && p.b === BTN.FP ? 20 : 13]]).concat([[N, 34]])), want);
+  }
+  const specials = [[[D, DF, F], 'FP', 'strike'], [[B, N, F], 'FP', 'charge'], [[D, DF, F], 'BP', 'fountain'], [[D, DF, F], 'FK', 'crawl'], [[B, N, F], 'BP', 'crescent'], [[D, DB, B], 'BP', 'wrath']];
+  for (const [[p, q, r], b, want] of specials) assert.deepEqual(run(fight('zahhak'), [[p, 4], [q, 2], [r, 2], [btn(r, BTN[b]), 2], [N, 90]]), [want]);
+  assert.deepEqual(run(fight('zahhak'), [[UP, 2], [N, 10], [D, 3], [DB, 2], [B, 2], [btn(B, BTN.FK), 2], [N, 50]]), ['plunge']);
+});
+
+test('zahhak: a serpent bites where no fist reaches, and the crawling light must be guarded low', () => {
+  const at = (x, keys, other) => { const sim = near(fight('zahhak'), x); run(sim, [...keys, [N, 60]], other); return sim; };
+  const spear = [[D, 4], [DF, 2], [F, 2], [btn(F, BTN.FP), 2]], crawl = [[D, 4], [DF, 2], [F, 2], [btn(F, BTN.FK), 2]];
+  assert.ok(lost(at(2.4, spear)) > 2, 'spear from 2.4 m');
+  assert.equal(lost(at(3.3, spear)), 0, 'spear out of reach');
+  assert.ok(lost(at(2.5, crawl, btn(N, BTN.BLOCK))) > 3, 'standing guard');
+  assert.ok(lost(at(2.5, crawl, btn(D, BTN.BLOCK))) < 2, 'low guard');
+});
+
+test('zahhak: the serpents tighten twice and strike down once, 14 in all', () => {
+  const sim = fight('zahhak'); walkIn(sim);
+  run(sim, [[btn(N, BTN.THROW), 2]]);
+  const seen = [];
+  for (let i = 0; i < 190; i++) { sim.step(1 / 60, {}); const [a, d] = sim.snapshot().p; if (a.st === 'throwing' && seen.at(-1)?.[1] !== d.hp) seen.push([a.t, d.hp]); }
+  assert.deepEqual(seen.map(([, hp]) => hp), [100, 97, 93, 86], JSON.stringify(seen));
+});
+
 test('dash strikes: each kick has its own', () => {
-  for (const ch of ['ember', 'frost', 'shadow', 'dancer']) for (const [k, name] of [[BTN.FP, 'dashatk'], [BTN.BP, 'dashatk'], ...Object.entries(CHARS[ch].dash)]) {
+  for (const ch of ['ember', 'frost', 'shadow', 'dancer', 'zahhak']) for (const [k, name] of [[BTN.FP, 'dashatk'], [BTN.BP, 'dashatk'], ...Object.entries(CHARS[ch].dash)]) {
     const m = run(fight(ch), [[F, 3], [N, 3], [F, 1], [N, 6], [btn(N, +k), 2], [N, 4]]);
     assert.deepEqual(m, [name], ch);
   }
@@ -938,6 +981,7 @@ test('finisher scenes: every clip exists, the bodies keep their sides and stay i
   const clips = {};
   for (const ch of ['azar', 'frost', 'shadow']) Object.assign(clips, JSON.parse(fs.readFileSync(new URL(`../games/duel/assets/models/${ch}/${ch}_anim.json`, import.meta.url))).clips);
   Object.assign(clips, JSON.parse(fs.readFileSync(new URL('../games/duel/assets/kaveh/kaveh_anim.json', import.meta.url))).clips);
+  Object.assign(clips, JSON.parse(fs.readFileSync(new URL('../games/duel/assets/moves/zahhak.json', import.meta.url))).clips);
   for (const ch of Object.keys(CHARS)) {
     const S = SCENES[ch];
     for (const list of [S.att, S.def]) {

@@ -454,7 +454,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
         }
         if (shell) shell.set(frozen && !hidden, iced ? (cin.t - SCENES[cin.k].ice[0]) / 60 : s.t / 60, iced ? 9 : (s.fr || 0) / 60);
         drape?.update(dtFrames / 60, frozen);
-        look.update({ s, opp, dist, hidden, frozen, dtFrames, now, clip, index, pr });
+        look.update({ s, opp, rival: self.rival?.N, dist, hidden, frozen, dtFrames, now, clip, index, pr });
       },
       // برگشت به انبار برای مسابقه‌ی بعد (ساختن دوباره کنده)
       release() {
@@ -467,6 +467,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
         if (shell) shell.set(false);
         look.release();
         drape?.reset();
+        self.rival = null;
         free.push(self);
       },
     };
