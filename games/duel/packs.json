@@ -1,7 +1,7 @@
 {
   "format": 1,
-  "version": 6,
-  "revision": "366a098a81a506ce799c814eb3d7ca07df523e7c",
+  "version": 7,
+  "revision": "aaa7096956c60ed351f8aaee9e05522a9b77ff05",
   "packs": {
     "duel": {
       "version": 2,
@@ -214,12 +214,12 @@
       ]
     },
     "ember": {
-      "version": 2,
+      "version": 3,
       "files": [
         [
           "models/azar/azar.glb",
-          8449084,
-          "f862a4b34da3709e4d155d622c36e5e383181a501f45c9896894b91ac05f913f"
+          7280440,
+          "4750b0b43b3e764dc44d5fc88f8fc15d03bfd9e1dbe8a781cce933a4bbf5381d"
         ],
         [
           "models/azar/azar_anim.bin",
@@ -233,8 +233,8 @@
         ],
         [
           "models/azar/azar_red.jpg",
-          911841,
-          "091e5711b10e7ad2cc6f6de13cf9792f063c1f4e376bf7be90d211377ed65e83"
+          358248,
+          "7d228fd3126a3d004a638f84ff0d7d112a98c14c7011ca87b32757ae76db98fa"
         ],
         [
           "models/azar/fire.json",
