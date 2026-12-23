@@ -16,7 +16,7 @@ export const EDGE = {
   ember: [[1.0, 0.42, 0.12], [1.0, 0.26, 0.16]],
   frost: [[0.24, 0.6, 1.0], [0.62, 0.92, 1.0]],
   shadow: [[0.46, 0.27, 1.0], [1.0, 0.1, 0.13]],
-  kratos: [[1.0, 0.62, 0.38], [0.5, 0.72, 1.0]],
+  kaveh: [[1.0, 0.62, 0.38], [1.0, 0.5, 0.26]],
   dancer: [[1.0, 0.55, 0.2], [1.0, 0.34, 0.24]],
 };
 
@@ -59,8 +59,8 @@ export function edgeLight(B, material) {
 // A ribbon behind the hand or foot that strikes. The limb is the one that reaches furthest when the blow lands; it is
 // measured the first time a move is seen and remembered.
 const TRAIL = 14, LIMBS = ['hand_l', 'hand_r', 'ball_l', 'ball_r'];
-const TINT = { ember: [1.5, 0.55, 0.12], frost: [0.5, 1.05, 1.7], shadow: [0.6, 0.38, 1.35], kratos: [1.5, 0.5, 0.2], dancer: [1.6, 0.7, 0.16] };
-const TINT2 = { ember: [1.6, 0.3, 0.12], frost: [1.1, 1.5, 1.7], shadow: [1.5, 0.14, 0.18], kratos: [0.6, 1, 1.6], dancer: [1.6, 0.4, 0.14] };
+const TINT = { ember: [1.5, 0.55, 0.12], frost: [0.5, 1.05, 1.7], shadow: [0.6, 0.38, 1.35], kaveh: [1.5, 0.5, 0.2], dancer: [1.6, 0.7, 0.16] };
+const TINT2 = { ember: [1.6, 0.3, 0.12], frost: [1.1, 1.5, 1.7], shadow: [1.5, 0.14, 0.18], kaveh: [1.6, 0.42, 0.14], dancer: [1.6, 0.4, 0.14] };
 const best = {};
 
 export function createTrails(B, scene) {
@@ -207,7 +207,7 @@ export function sceneLight(cin) {
   if (!cin) return null;
   const S = SCENES[cin.k] || SCENES.ember, u = cin.t;
   const near = S.hits.reduce((m, h) => (u >= h[0] && u < h[0] + 14 ? Math.max(m, (1 - (u - h[0]) / 14) * h[1]) : m), 0);
-  return { dim: 0.22 + 0.5 * near, tint: { ember: [1, 0.62, 0.36], frost: [0.52, 0.8, 1], shadow: [0.68, 0.55, 1], kratos: [1, 0.72, 0.5], dancer: [1, 0.7, 0.42] }[cin.k] || [1, 1, 1] };
+  return { dim: 0.22 + 0.5 * near, tint: { ember: [1, 0.62, 0.36], frost: [0.52, 0.8, 1], shadow: [0.68, 0.55, 1], kaveh: [1, 0.72, 0.5], dancer: [1, 0.7, 0.42] }[cin.k] || [1, 1, 1] };
 }
 
 /** The camera of a grab: shots from grabs.js, mirrored with the side of the attacker */
@@ -320,7 +320,7 @@ export function createSceneFx(B, scene, fire, ice, impacts) {
       if (at(158)) { fire.puff(v.x, 0.2, 1.1); impacts.slam(v.x, 1.2, [1.6, 0.65, 0.15]); }
       const after = span(158, 186);
       if (after > 0.02) { fire.flame('pillar', v.x, 0, 0.12, 0, 1, 0, 2.6 * after, 0, 0, 0, T * 1.4, 0.8 * after, false); fire.lamp(1, v.x, 0.8, -0.5, 9 * after); }
-    } else if (c.k === 'kratos' && at(140)) fire.puff(v.x, 1.4, 0.9);
+    } else if (c.k === 'kaveh' && at(134)) fire.puff(v.x, 1.4, 0.9);
     last = t;
   };
 }

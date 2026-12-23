@@ -238,8 +238,6 @@ test('every move has a clip and the clip files are complete', async () => {
     assert.equal(fs.statSync(new URL(`assets/models/${n}/${n}_anim.bin`, dir)).size, bytes);
     return anim.clips;
   });
-  const north = JSON.parse(fs.readFileSync(new URL('assets/spartan/combat.json', dir), 'utf8'));
-  assert.equal(fs.statSync(new URL('assets/spartan/weapons.bin', dir)).size, north.frames * 21 * 4);
   const smith = JSON.parse(fs.readFileSync(new URL('assets/kaveh/kaveh_anim.json', dir), 'utf8'));
   const own = ['ember', 'frost', 'shadow', 'dancer'].map((n) => {
     const anim = JSON.parse(fs.readFileSync(new URL(`assets/moves/${n}.json`, dir), 'utf8')), t = anim.tracks;
@@ -247,7 +245,7 @@ test('every move has a clip and the clip files are complete', async () => {
     assert.equal(fs.statSync(new URL(`assets/moves/${n}.bin`, dir)).size, size, n);
     return anim.clips;
   });
-  const clips = Object.assign({}, ...anims, north.clips, smith.clips, ...own);
+  const clips = Object.assign({}, ...anims, smith.clips, ...own);
   const src = ['rig.js', 'azar.js', 'frost.js', 'shadow.js', 'dancer.js', 'kaveh.js', 'scenes.js'].map((f) => fs.readFileSync(new URL(f, dir), 'utf8')).join('\n');
   const used = new Set([...src.matchAll(/'((?:mv|df|n|ar|ct|cs|sp|th|rx|ul|fr|sh|kv)\d\d[a-z]?_[a-z_]+)'/g)].map((m) => m[1]).filter((n) => n !== 'sp04_hearth_'));
   assert.ok(used.size > 45);
@@ -255,7 +253,6 @@ test('every move has a clip and the clip files are complete', async () => {
   for (const n of Object.keys(smith.clips)) assert.ok(used.has(n), `clip ${n} is never shown`);
   // هر حرکت هر مبارز در جدول انیمیشن خودش هست
   const { KINDS } = await import('../games/duel/rig.js');
-  (await import('../games/duel/kratos.js')).kratosKind(null);
   (await import('../games/duel/azar.js')).azarKind(null);
   (await import('../games/duel/frost.js')).frostKind(null);
   (await import('../games/duel/shadow.js')).shadowKind(null);
@@ -509,34 +506,6 @@ test('all fighters accept their ground specials and a full-meter L1 without R1',
   }
 });
 
-test('Kratos keeps his weapons attached in shared poses and has a matching grab pair', () => {
-  const { clips } = JSON.parse(fs.readFileSync(new URL('../games/duel/assets/spartan/combat.json', import.meta.url)));
-  for (const name of ['ready','jab','cross','roundhouse','uppercut','low_kick','front_kick','get_up','low_guard']) {
-    assert.deepEqual(Object.values(clips['kr_'+name].anchors), ['spine_03','hand_l','hand_r']);
-  }
-  const grab = CHARS.kratos.grab;
-  assert.equal(clips.kr_spartan_punishment.hits[0], grab.release);
-  assert.equal(clips.kr_choke_victim.len, grab.len);
-  assert.ok(grab.len < 108);
-});
-test('Kratos grab holds through the windup and damages once at axe impact', () => {
-  const sim = fight('kratos');
-  walkIn(sim);
-  run(sim, [[btn(N, BTN.THROW), 2]]);
-  let held = false, impact = false;
-  for (let i = 0; i < 130; i++) {
-    sim.step(1/60, {});
-    const [a, d] = sim.snapshot().p;
-    if (a.st !== 'throwing') continue;
-    held = true;
-    assert.equal(d.st, 'thrown');
-    assert.equal(d.t, a.t);
-    if (a.t >= 56) impact = true;
-    assert.equal(d.hp, a.t < 56 ? 100 : 84);
-  }
-  assert.ok(held && impact);
-  assert.equal(lost(sim), 16);
-});
 test('every fighter has an air special, started with the same motion in a jump', () => {
   for (const ch of Object.keys(CHARS)) {
     const sp = CHARS[ch].specials.find((s) => s.air);
@@ -585,7 +554,7 @@ const buttonCases = (C) => {
   return out.concat([[btn(N, BTN.THROW), 'throw'], [btn(N, L1 | BTN.THROW), null]]);
 };
 test('every fighter: every button and direction gives its own move, and only those', () => {
-  for (const ch of ['ember', 'frost', 'shadow', 'kratos', 'dancer', 'kaveh']) for (const [inp, want] of buttonCases(CHARS[ch])) {
+  for (const ch of ['ember', 'frost', 'shadow', 'kaveh', 'dancer']) for (const [inp, want] of buttonCases(CHARS[ch])) {
     const got = run(near(fight(ch), 3), [[N, 20], [{ ...inp, b: 0 }, 5], [inp, 2], [N, 60]]);
     assert.deepEqual(got, want ? [want] : [], `${ch} ${want || 'nothing'}`);
   }
@@ -920,7 +889,7 @@ test('the finisher meter needs about twice the hits it used to', () => {
 });
 
 test('a launcher can be followed into the air, and the third air hit slams the opponent down', () => {
-  const launch = { frost: btn(B, BTN.BP), shadow: btn(D, BTN.BP), ember: btn(B, BTN.BP), kratos: btn(D, BTN.BP), dancer: btn(B, BTN.BP), kaveh: btn(B, BTN.BP) };
+  const launch = { frost: btn(B, BTN.BP), shadow: btn(D, BTN.BP), ember: btn(B, BTN.BP), dancer: btn(B, BTN.BP), kaveh: btn(B, BTN.BP) };
   for (const ch of Object.keys(CHARS)) {
     const sim = near(fight(ch, 'ember'), 0.85);
     const m = run(sim, [[launch[ch], 2]]);

@@ -126,7 +126,7 @@ Before, both shared one 66-frame rule with a single hit, and even the same victi
 
 - **Frost, then Shadow:** done on 2026-12-22, they have their own bodies and outfits instead of sharing Ember's. The rig, review shots, shader set, light and basic movement are reused, so most of the new work is stages 1 to 3 and the special moves.
 - **Fourth fighter:** Kratos stays as he is, from your own files. For a store release I recommend an original fourth fighter with his own name and look, made with this workflow.
-  - Status 2026-12-22: that original fighter exists, Kaveh the blacksmith (`kaveh`), made with this workflow. 92,607 triangles against 179,193 for Kratos, 4.4 ms a frame against 5.5 on this PC (two of the same fighter, High). Kratos is still in the game; whether Kaveh takes his place is the owner's choice.
+  - Status 2026-12-22: that original fighter exists, Kaveh the blacksmith (`kaveh`), made with this workflow. 92,607 triangles against 179,193 for Kratos, 4.4 ms a frame against 5.5 on this PC (two of the same fighter, High). On 2026-12-23 the owner decided: Kaveh takes his place. Kratos is out of the game; his files are in the git history up to `bac3191`.
 - **Arena:** after two fighters pass, so the light is judged against the new materials.
 
 ## Risks

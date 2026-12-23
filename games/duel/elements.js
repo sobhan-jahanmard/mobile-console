@@ -30,68 +30,10 @@ export function createElements(B, scene, fire, ice) {
     }
     fire.lamp(1,x,y+.3,-.33,2.3*k,'violet');
   }
-  // Ground decals stay in world space and fade before the recovery ends.
-  function groundMark(magic) {
-    const mesh = B.MeshBuilder.CreateGround(magic?'turquoise':'fracture',{width:2,height:2},scene);
-    const mat = mesh.material = new B.StandardMaterial(mesh.name,scene);
-    const tex = new B.DynamicTexture(mesh.name,512,scene,true);
-    const ctx=tex.getContext();
-    tex.hasAlpha=true;
-    mat.diffuseTexture=tex;
-    mat.useAlphaFromDiffuseTexture=true;
-    mat.disableLighting=true;
-    mat.emissiveTexture=tex;
-    mat.emissiveColor.set(1,1,1);
-    mat.disableDepthWrite=true;
-    mat.zOffset=-3;
-    if(magic){
-      // Draw the lettering as strokes so it doesn't depend on phone fonts.
-      const glyphs = [
-        'M0 25V-25L14 -12L0 0L15 23','M-12 -23L10 0L-12 23M10 0V-24',
-        'M0 25V-24M-14 -10L0 -24L14 -10','M-12 -24L12 24M12 -24L-12 24',
-        'M0 24V-25M0 -8L14 -21M0 5L14 -7','M-13 24V-24L13 0V-24M13 0V24',
-        'M-12 -24V24M12 -24V24M-12 -10L12 10','M0 -24L13 -7L-12 24M0 -24L-13 -7L12 24',
-        'M-13 -15L0 0L13 -15M0 0V24M0 0V-25','M-12 24V-24L13 -9V24',
-      ].map(path=>new Path2D(path));
-      ctx.translate(256,256);
-      ctx.shadowColor='#00bfae'; ctx.shadowBlur=9;
-      ctx.strokeStyle='#4ec8ba';
-      for(const r of [155,226,233]){
-        ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.lineWidth=r===226?3:2;ctx.stroke();
-      }
-      ctx.strokeStyle='#85f2d8'; ctx.lineWidth=5; ctx.lineJoin='round';
-      for(let j=0;j<24;j++){
-        ctx.save();ctx.rotate(j*Math.PI/12);ctx.translate(0,-190);
-        ctx.stroke(glyphs[(j*7+Math.floor(j/6))%glyphs.length]);ctx.restore();
-      }
-      ctx.scale(2.7,2.7);
-      ctx.lineWidth=2;
-      ctx.stroke(new Path2D('M0 -43V43M-22 -22L0 0L22 -22M-22 22L0 0L22 22M0 -43L14 -28L0 -13L-14 -28Z'));
-      mat.alphaMode=B.Constants.ALPHA_ADD;
-    }else{
-      function split(x,y,a,w,n){
-        for(let j=0;j<n;j++){
-          const k=w*(1-j/n);
-          a+=Math.sin(x*4+y*19)*.59;
-          const u=x+Math.cos(a)*21,v=y+Math.sin(a)*21;
-          ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);
-          ctx.strokeStyle='#eba365';ctx.lineWidth=k+3;ctx.stroke();
-          ctx.strokeStyle='#040201';ctx.lineWidth=k;ctx.stroke();
-          if(n>5 && (j===2 || j===5)) split(u,v,a+(j===2?.81:-.93),k*.48,3);
-          x=u;y=v;
-        }
-      }
-      for(let j=0;j<11;j++) split(256,256,j*.571,8+j%4,7+j%5);
-    }
-    tex.update(); mesh.isPickable=false; mesh.isVisible=false;
-    return mesh;
-  }
-  const marks=[0,1].map(()=>[groundMark(false),groundMark(true)]);
   const last = ['', ''];
   return s => {
     for (const root of portals) root.setEnabled(false);
     s.p.forEach((p, i) => {
-      for(const mesh of marks[i]) mesh.isVisible=false;
       const other = s.p[1-i], t = p.t, d = p.f, x = p.x, age = fire.frame();
       const key = `${p.st}:${p.mv}:${t}`, fresh = key !== last[i];
       last[i] = key;
@@ -134,23 +76,7 @@ export function createElements(B, scene, fire, ice) {
         }
         return;
       }
-      if (p.st !== 'atk' || p.ch === 'ember' || p.ch === 'dancer') return;
-      if (p.ch === 'kratos') {
-        const magic=p.mv==='ground';
-        if(magic || p.mv==='crush'){
-          const age=t-(magic?16:23);
-          const k=Math.min(1,(age+1)/6,(32-age)/12);
-          if(k>0){
-            const mesh=marks[i][+magic], size=Math.min(1,(age+1)/6);
-            mesh.isVisible=true;
-            mesh.position.set(x+d*(magic ? .75+size*.73 : .36),.035,0);
-            mesh.scaling.set((magic ? 1.42 : 1.18)*size,1,(magic ? 1.42 : 1.02)*size);
-            mesh.material.alpha=magic ? k*.62 : k;
-            if(magic) fire.lamp(i,mesh.position.x,.24,0,.35*k,true);
-          }
-        }
-        return;
-      }
+      if (p.st !== 'atk' || p.ch === 'ember' || p.ch === 'dancer' || p.ch === 'kaveh') return;
       const frost = p.ch === 'frost';
       const target = x + d * Math.min(6.2, Math.abs(x - other.x));
       if (s.cin?.a === i) {                        // finisher: effects in cinema.js, here only Shadow's rifts

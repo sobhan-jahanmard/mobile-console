@@ -102,13 +102,6 @@ export const GRABS = {
       { t: 56, fx: ['dust', -0.25, 0.05] },
     ],
   },
-  kratos: {
-    len: 90, release: 56, down: 14, dmg: 16, swap: [12, 50], gap: [[10, .85], [56, .85], [80, 1.25], [90, 1.25]],
-    beats: [
-      { t: 47, swing: 2 },
-      { t: 56, dmg: 16, power: 1, heavy: true, echo: true, gain: true, fx: ['slam', 0, 0.1], say: [['fall', 'def']], shake: 0.9, zoom: 0.4, stop: 8 },
-    ],
-  },
 };
 
 /** Place of a body on its path at frame t → [x towards the victim, depth] */

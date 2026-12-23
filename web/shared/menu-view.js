@@ -1,7 +1,7 @@
 import { gameDownloads, installed, label, menuItems, named, packOf, rosterColumns, rosterSlots, title, transferSize, tr } from './labels.js';
 import { FIGHTER_MOVES, splitMoves } from '../../controllers/duel/moves.js';
 import { PAGES as FOOTBALL } from '../../controllers/football/moves.js';
-const GUIDE = ['ember', 'frost', 'shadow', 'kratos', 'dancer', 'kaveh'];
+const GUIDE = ['ember', 'frost', 'shadow', 'kaveh', 'dancer'];
 
 export function esc(s) {
   return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

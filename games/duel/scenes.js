@@ -119,19 +119,6 @@ export const SCENES = {
     ],
     blow: { dmg: 30, kd: 'launch', push: 1 },
   },
-  // The Spartan's own clip and timing stay as supplied; he shares the camera, the light and the effects
-  kratos: {
-    name: { en: 'Spartan rage', fa: 'خشم اسپارت' }, len: 152,
-    hits: [16, 25, 34, 43, 52, 61, 70, 79, 88, 97].map((t, i) => [t, i === 9 ? 1 : 0.6, i === 9 ? 6 : 2]),
-    att: null, def: [[0, 152, STAGGER, 0, 'loop', 4]],
-    move: { att: [[0, -0.49, 0, 0]], def: [[0, 0.49, 0, 0]] }, hide: {}, turn: [],
-    shots: [
-      { t: 0, cut: true, from: { at: [0, 1.15], ang: -0.7, r: 2.7, h: 0.9 }, to: { at: [0.1, 1.2], ang: 0.1, r: 2.4, h: 1.2 } },
-      { t: 58, cut: true, from: { at: [0, 1.1], ang: 0.7, r: 2.4, h: 0.6, roll: 0.05 }, to: { at: [0, 1.2], ang: 0.35, r: 2.5, h: 0.8 } },
-      { t: 104, cut: true, from: { at: [0, 1.3], ang: -0.35, r: 3.6, h: 0.5 }, to: { at: [0, 1.35], ang: -0.5, r: 2.8, h: 0.7 } },
-    ],
-    blow: { dmg: 30, kd: 'launch', push: 1 },
-  },
 };
 
 const ease = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));

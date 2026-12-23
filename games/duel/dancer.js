@@ -10,7 +10,7 @@ import { createRibbon, ribbonTexture } from './ribbon.js';
 const DIR = '/games/duel/assets/dancer/';
 export const RING = 0.188;                         // radius of a ring (art/ember2/game2.py)
 
-// Shipped with the app, like Kratos: not part of the downloadable packs.
+// Shipped with the app, like Kaveh: not part of the downloadable packs.
 export async function loadDancer() {
   const [glb, cloth] = await Promise.all(['dancer.glb', 'dancer2.jpg'].map(async (f) => {
     const r = await fetch(DIR + f);

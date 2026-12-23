@@ -301,9 +301,6 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
     let hitClip = '';
     function pick(s, opp, cin) {
       const c = choose(s, opp, cin);
-      if (s.ch === 'kratos' && !cin && s.st==='atk' && ['jab','cross','kick','round'].includes(s.mv)) {
-        c.b = s.mv==='jab' ? 4 : 5;
-      }
       if (s.st === 'hit' && !cin) { if (s.t <= 1 || !hitClip) hitClip = c.id; c.id = hitClip; c.f = Math.min(c.f, CLIPS[c.id].len); } else hitClip = '';
       return c;
     }

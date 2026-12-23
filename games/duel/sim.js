@@ -257,32 +257,6 @@ export const CHARS = {
   },
 };
 const base = CHARS.ember.moves;
-CHARS.kratos = {
-  name: 'کریتوس', walkF: 2.35, walkB: 1.75, link: [2,12],
-  normals: { ...CHARS.ember.normals,
-    4: { [FP]:'gutcut', [BP]:'risesword', [FK]:'shin', [BK]:'sweep' },
-    6: { [BP]:'overaxe', [FK]:'stepkick', [BK]:'pushkick' } },
-  air: { ...CHARS.ember.air, [BK]:'spin' }, wake: CHARS.ember.wake,
-  routes: routes(['jab jab2 hook','jab jab2 knee','cross crossJab emberFist','cross crossJab wrath',
-    'gutcut cutkick cutjab','gutcut cutkick cutkick2','overaxe axe2 axe3','stepkick cinder','risesword sky1 sky2']),
-  specials: [sp('BF',FP,'lash'),sp('BF',BP,'recall'),sp('DF',BP,'chop'),sp('DF',FP,'blades'),
-    sp('DF',BK,'whirl'),sp('DB',BP,'ground'),sp('DB',FP,'trip'),sp('BF',FK,'charge'),
-    sp('DB',FK,'crush'),sp('DB',BK,'rising'),sp('DF',BP,'airaxe',true),sp('DB',BK,'grapple',true)],
-  moves: {
-    ...Object.fromEntries('jab2 hook crossJab emberFist wrath qlow gutcut cutkick cutjab cutkick2 shin stepkick cinder astab wakeBlade wakeLow dashatk'.split(' ').map(k => [k,base[k]])),
-    whirl:{...base.whirl,a:36,r:22,dmg:4,hits:[34,50]},
-    risesword:{...base.risesword,kd:undefined,hs:22,push:.5}, knee:{...base.hook,k:FK},
-    sky1:{...base.jab2}, sky2:{...base.risesword,k:BP}, spin:{...COMMON.akick},
-    overaxe:{...base.gutcut,s:13,h:'over'}, axe2:{...base.cutkick,k:BP}, axe3:{...base.hook,k:FP},
-    pushkick:{...base.flipkick,h:'mid'}, lash:{...pull,reach:[.2,5],s:12,a:12},
-    recall:{...palm,s:15,a:31,r:16,dmg:5,push:.35,h:'high',hits:[31],chip:1,reach:[0,4.2],returning:true},
-    chop:{...base.wrath,s:21,h:'over',reach:[0,1.65]}, blades:{...base.slash,reach:[0,1.7]},
-    ground:{...pillar,reach:[.2,2.85],h:'low'}, trip:{...COMMON.sweep,reach:[.1,2.9],cast:true},
-    charge:{...base.comet,fire:false}, crush:{...pillar,h:'low',reach:[0,1.85],kd:'knock'},
-    rising:{...base.risesword,s:10}, airaxe:{...base.astab,dive:-5}, grapple:{...base.astab,reach:[.2,3.25],vx:5,vxFrom:4},
-    ult:{...FINISHER,s:24,a:40,inv:[0,30]},
-  },
-};
 // Ember Dancer: quick, always turning, with a long reach from the two burning rings; pays for it with slow ends of his spins.
 // He shares clips with Ember, but the buttons, the strings and the specials are his own
 CHARS.dancer = {
@@ -361,8 +335,8 @@ CHARS.kaveh = {
   },
 };
 for (const ch in CHARS) CHARS[ch].grab = GRABS[ch];
-export const ROSTER = ['frost', 'ember', 'shadow', 'kratos', 'dancer', 'kaveh'];
-const BURNS = new Set(['ember', 'kratos', 'dancer', 'kaveh']);      // their blows are fire
+export const ROSTER = ['frost', 'ember', 'shadow', 'kaveh', 'dancer'];
+const BURNS = new Set(['ember', 'dancer', 'kaveh']);      // their blows are fire
 // دکمه‌ی هر ضربه وسط رشته: ضربه‌های ایستاده‌ی بی‌جهت، یا k خود حرکت
 for (const C of Object.values(CHARS)) {
   C.key = {};
