@@ -1,7 +1,7 @@
 {
   "format": 1,
-  "version": 8,
-  "revision": "c7be4e6d71ea55a3406cf4f752dafe336dd9d048",
+  "version": 9,
+  "revision": "f927db9a09a94ddd3ef8d55f4cb8a747d211a57f",
   "packs": {
     "duel": {
       "version": 2,
@@ -279,7 +279,7 @@
       ]
     },
     "frost": {
-      "version": 4,
+      "version": 5,
       "files": [
         [
           "models/frost/cold.jpg",
@@ -293,8 +293,8 @@
         ],
         [
           "models/frost/frost.glb",
-          7697212,
-          "49239e6903937fbcfdaa641b96213a2f9ab04f9f8e19a5ee5ef42e9c42327c05"
+          7683604,
+          "c3f4c1b41cf6bc84c585a60adb083641ea6f630b187b2d8b1f7aa979e4401cf3"
         ],
         [
           "models/frost/frost_anim.bin",
