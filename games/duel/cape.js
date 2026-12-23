@@ -5,13 +5,15 @@ import { writeVertices } from './buffers.js';
 
 const NX = 8, NY = 12, UP = 3;                     // خانه‌های شبکه‌ی محاسبه؛ هر خانه موقع کشیدن UP تکه می‌شه
 const LENGTH = 1.12, HEM = 1.02;                   // بلندی و پهنای پایین (متر)
-// جای دوخت پشت شونه‌ها در فضای استخوان spine_03 (art/heroes/capeseam.py)
-const SEAM = [[-0.17, 0.184, -0.140], [-0.127, 0.196, -0.158], [-0.085, 0.206, -0.166], [-0.042, 0.212, -0.166], [0, 0.214, -0.164], [0.043, 0.212, -0.166], [0.085, 0.206, -0.166], [0.128, 0.196, -0.158], [0.17, 0.184, -0.140]];
+// جای دوخت پشت شونه‌ها در فضای استخوان spine_03 (art/ninja_shadow/capeseam.py): it comes out from under the hood
+const SEAM = [[-0.172, 0.176, -0.16], [-0.128, 0.19, -0.173], [-0.085, 0.199, -0.175], [-0.043, 0.204, -0.17], [0, 0.205, -0.17], [0.043, 0.204, -0.17], [0.085, 0.199, -0.175], [0.128, 0.19, -0.173], [0.172, 0.176, -0.16]];
 // بدن برای برخورد: [از گره، تا گره، شعاع]
 export const BODY = [['pelvis', 'spine_02', 0.135], ['spine_02', 'spine_03', 0.115], ['thigh_l', 'calf_l', 0.105], ['thigh_r', 'calf_r', 0.105], ['calf_l', 'foot_l', 0.085], ['calf_r', 'foot_r', 0.085], ['upperarm_l', 'lowerarm_l', 0.09], ['upperarm_r', 'lowerarm_r', 0.09]];
-// The cape lies over the leather back plate, the belt and the rear cloth of Shadow's armour
-const ARMOUR = [['pelvis', 'spine_02', 0.176], ['spine_02', 'spine_03', 0.175], ['spine_03', 'neck_01', 0.172], ...BODY.slice(2)];
+// The cape lies over the crossed straps, the belt and the rear cloth of Shadow's armour
+const ARMOUR = [['pelvis', 'spine_02', 0.212], ['spine_02', 'spine_03', 0.19], ['spine_03', 'neck_01', 0.184], ['thigh_l', 'thigh_r', 0.125], ['thigh_l', 'calf_l', 0.14], ['thigh_r', 'calf_r', 0.15], ...BODY.slice(4)];
 export const CAPE_NODES = [...new Set(ARMOUR.flatMap((b) => b.slice(0, 2)))];
+// The torn cloth that hangs behind him, on its own chain (drape.js): two rails, this far left and right of the chain. The cape rides over it
+const TAIL = [-0.09, 0.09].flatMap((x) => [['skirt_b_01', 'skirt_b_03', 0.045, x], ['skirt_b_03', 'skirt_b_04', 0.05, x]]);
 
 const COLS = NX + 1, ROWS = NY + 1, N = COLS * ROWS, RC = NX * UP + 1, RR = NY * UP + 1;
 const id = (i, j) => j * COLS + i;
@@ -40,24 +42,32 @@ const curve = (n) => Array.from({ length: n * UP + 1 }, (_, k) => {
 });
 const CX = curve(NX), CY = curve(NY);
 
-// رنگ: پارچه‌ی مات با نوار باریک دور لبه. دو سیاه، مثل بقیه‌ی لباس
+// Heavy wool, woven and worn: threads both ways, darker folds that run down it, a stitched border, dust at the bottom, and a hem that is
+// torn in places (cut out by alpha)
 function cloth(B, scene, base, trim) {
-  const W = 128, H = 128, d = new Uint8Array(W * H * 4);
-  for (let y = 0, o = 0; y < H; y++) for (let x = 0; x < W; x++, o += 4) {
-    const e = Math.min(x, W - 1 - x) * (0.6 + 0.4 * y / H) + 0.5, b = Math.min(e, (H - 1 - y) * 1.05 + 0.5), k = b < 2 ? 0.45 : b < 5.5 ? 1 : b < 6.5 ? 0.45 : 0, n = (Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1 * 2.5;
-    for (let j = 0; j < 3; j++) d[o + j] = Math.max(0, base[j] + (trim[j] - base[j]) * k + n);
-    d[o + 3] = 255;
+  const W = 256, H = 256, d = new Uint8Array(W * H * 4), rnd = (x, y) => { const q = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return q - Math.floor(q); };
+  const soft = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return (rnd(i, j) * (1 - a) + rnd(i + 1, j) * a) * (1 - b) + (rnd(i, j + 1) * (1 - a) + rnd(i + 1, j + 1) * a) * b; };
+  for (let x = 0; x < W; x++) {
+    // How deep the hem is torn here: shallow waves, and a few narrow rips
+    const rip = [0.13, 0.31, 0.46, 0.68, 0.87].reduce((m, c, k) => Math.max(m, (13 + 11 * rnd(k, 3)) * Math.max(0, 1 - Math.abs(x / W - c) * (52 - 6 * k))), 0), torn = 1.5 + 4 * soft(x / 9, 1) + 2 * rnd(x, 5) + rip;
+    for (let y = 0; y < H; y++) {
+      const o = (y * W + x) * 4, e = Math.min(x, W - 1 - x), b = Math.min(e * (0.6 + 0.4 * y / H), (H - 1 - y) * 0.95), band = b > 5 && b < 11 ? 1 : b > 3 && b < 13 ? 0.35 : 0, seam = band === 1 && b > 7.4 && b < 8.8 && (x + y) % 7 < 4 ? 0.5 : 1;
+      const wear = soft(x / 15, y / 19), weave = 0.9 + 0.12 * ((x + (y >> 1)) % 3 ? 1 : 0) + 0.12 * (rnd(x, y) - 0.5), fold = 0.82 + 0.3 * soft(x / 17, y / 120 + 9), dust = Math.max(0, y / H - 0.72) * 60 * soft(x / 7, y / 9 + 4);
+      const k = band * (0.55 + 0.45 * wear) * seam;
+      for (let j = 0; j < 3; j++) d[o + j] = Math.min(255, Math.max(0, (base[j] + (trim[j] - base[j]) * k) * weave * fold + dust * 0.5));
+      d[o + 3] = H - 1 - y < torn ? 0 : 255;
+    }
   }
   const t = B.RawTexture.CreateRGBATexture(d, W, H, scene, true, false, B.Texture.TRILINEAR_SAMPLINGMODE);
-  t.wrapU = t.wrapV = B.Texture.CLAMP_ADDRESSMODE; t.anisotropicFilteringLevel = 4;
+  t.wrapU = t.wrapV = B.Texture.CLAMP_ADDRESSMODE; t.anisotropicFilteringLevel = 4; t.hasAlpha = true;
   return t;
 }
 let mats = null;
 function materials(B, scene) {
   if (mats && mats[0].getScene() === scene) return mats;
-  mats = [[[15, 12, 26], [92, 70, 158]], [[92, 10, 16], [206, 62, 48]]].map(([a, b], i) => {
+  mats = [[[21, 18, 33], [80, 60, 136]], [[104, 16, 22], [150, 146, 148]]].map(([a, b], i) => {
     const m = new B.PBRMaterial('shadowCape' + i, scene);
-    m.albedoTexture = cloth(B, scene, a, b); m.metallic = 0; m.roughness = 0.62; m.environmentIntensity = 0.7; m.maxSimultaneousLights = 7;
+    m.albedoTexture = cloth(B, scene, a, b); m.transparencyMode = B.PBRMaterial.PBRMATERIAL_ALPHATEST; m.alphaCutOff = 0.5; m.metallic = 0; m.roughness = 0.82; m.metallicF0Factor = 0.3; m.environmentIntensity = 0.7; m.maxSimultaneousLights = 7;
     m.backFaceCulling = false; m.twoSidedLighting = true;
     return m;
   });
@@ -74,7 +84,7 @@ export function createCape(B, scene, nodes) {
   }
   mesh.setVerticesData('position', V, true); mesh.setVerticesData('normal', M, true); mesh.setVerticesData('uv', uv); mesh.setIndices(idx);
   mesh.material = skins[0]; mesh.isPickable = false; mesh.alwaysSelectAsActiveMesh = true; mesh.doNotSyncBoundingInfo = true; mesh.setEnabled(false);
-  const ice = new B.Color3(0.15, 0.35, 0.55), p = new B.Vector3(), q = new B.Vector3(), seam = new Float32Array(COLS * 3), caps = ARMOUR.map(([a, b, r]) => ({ a: nodes[a], b: nodes[b], r, v: new Float32Array(6) }));
+  const ice = new B.Color3(0.15, 0.35, 0.55), p = new B.Vector3(), q = new B.Vector3(), seam = new Float32Array(COLS * 3), caps = [...ARMOUR, ...TAIL].filter(([a, b]) => nodes[a] && nodes[b]).map(([a, b, r, x = 0]) => ({ a: nodes[a], b: nodes[b], r, x, v: new Float32Array(6) }));
   let ready = false, face = 0, time = Math.random() * 20, left = 0, stray = 0;
 
   // تازه از انبار یا بعد از یه پرش بزرگ: آویزون از شونه‌ها، کمی به عقب
@@ -141,6 +151,8 @@ export function createCape(B, scene, nodes) {
   }
   return {
     mesh,
+    /** A spot on the cloth as it hangs now: u across (0..1), t from the shoulders (0) to the hem (1). Smoke starts there */
+    point(u, t, out) { const n = id(Math.round(u * NX), Math.round(t * NY)) * 3; return out.set(P[n], P[n + 1], P[n + 2]); },
     /** dir: جهت نگاه مبارز · wind: نسیم از جلو · lift: چقدر بالا میاد */
     update(dt, dir, { skin = 0, hidden = false, frozen = false, wind = 3.8, lift = 1.8 } = {}) {
       if (mesh.isEnabled() === hidden) mesh.setEnabled(!hidden);
@@ -149,7 +161,8 @@ export function createCape(B, scene, nodes) {
       if (hidden) { ready = false; return; }
       const was = seam.slice(), W = nodes.spine_03.getWorldMatrix();
       for (let i = 0; i < COLS; i++) { B.Vector3.TransformCoordinatesToRef(p.set(...SEAM[i]), W, q); seam[i * 3] = q.x; seam[i * 3 + 1] = q.y; seam[i * 3 + 2] = q.z; }
-      for (const c of caps) { const a = c.a.getAbsolutePosition(), b = c.b.getAbsolutePosition(); c.v.set([a.x, a.y, a.z, b.x - a.x, b.y - a.y, b.z - a.z]); }
+      const l = nodes.thigh_l.getAbsolutePosition(), r = nodes.thigh_r.getAbsolutePosition(), w = 1 / (Math.hypot(r.x - l.x, r.y - l.y, r.z - l.z) || 1);
+      for (const c of caps) { const a = c.a.getAbsolutePosition(), b = c.b.getAbsolutePosition(), x = c.x * w; c.v.set([a.x + (r.x - l.x) * x, a.y + (r.y - l.y) * x, a.z + (r.z - l.z) * x, b.x - a.x, b.y - a.y, b.z - a.z]); }
       const m = (NX / 2) * 3, jump = Math.hypot(seam[m] - was[m], seam[m + 1] - was[m + 1]);
       if (ready && dir !== face) { for (let o = 0; o < N * 3; o += 3) { P[o] = 2 * was[m] - P[o]; O[o] = 2 * was[m] - O[o]; } for (let i = 0; i < COLS * 3; i += 3) was[i] = 2 * was[m] - was[i]; }      // برگشتن: شنل هم آینه می‌شه
       face = dir;

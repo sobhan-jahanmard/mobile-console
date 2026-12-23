@@ -264,7 +264,7 @@ test('every move has a clip and the clip files are complete', async () => {
   }
   // The fighters with their own moves: every clip is played by something, lasts as long as its move and hits on the frame of the rules
   ['ember', 'frost', 'shadow', 'dancer'].forEach((ch, i) => {
-    const K = KINDS[ch], shown = new Set([K.idle, K.intro, K.win, ...Object.values(K.atk).map((a) => a.clip)]);
+    const K = KINDS[ch], shown = new Set([K.idle, K.intro, K.win, ...Object.values(K.atk).map((a) => a.clip), ...(K.double || [])]);
     for (const n of ['walkF', 'walkB', 'crouchIn', 'crouch', 'guardIn', 'guard', 'cguard', 'gjolt', 'cgjolt', 'dashF', 'dashB', 'jump', ...(K.flips ? ['flipF', 'flipB'] : [])]) { assert.ok(own[i][K.own + n], `${ch} ${n}`); shown.add(K.own + n); }
     for (const n of Object.keys(own[i])) assert.ok(shown.has(n), `clip ${n} is never shown`);
     for (const [mv, a] of Object.entries(K.atk)) {

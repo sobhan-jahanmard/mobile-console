@@ -24,15 +24,20 @@ const ATK = {
   ult: { clip: 'sd_ult', map: same(74) },
 };
 
+// His double (view.js draws it as a ghost) does not copy him: beside him it brings the sickle down while he tears his claws open, sent
+// ahead it runs on hands and feet and leaps, the low one mows along the floor
+const DOUBLE = { twin: 'sd_twin_b', sneakkick: 'sd_rush', bootslide: 'sd_slide_b' };
+const double = (s) => s.ghost && s.st === 'atk' && DOUBLE[s.mv] ? { id: DOUBLE[s.mv], f: s.t, b: 2, atk: ATK[s.mv], m: moveData('shadow', s.mv) } : null;
+
 export const shadowKind = (fire) => defineKind('shadow', {
-  body: 'ShadowBody', drape: { f: 0.05, b: 0.13 }, edge: 0.35, atk: ATK, own: 'sd_', idle: 'sd_idle', intro: 'sd_intro', win: 'sd_win', throwing: 'sh31_two_of_me', thrown: 'sh32_twinned', twin: 'sh34_twin', before: { throwing: ['sh31_throw_pair', 66], thrown: ['fr32_thrown', 66] }, flips: false, airTime: 47,
+  body: 'ShadowBody', drape: { f: 0.05, b: 0.13 }, edge: 0.35, atk: ATK, own: 'sd_', idle: 'sd_idle', intro: 'sd_intro', win: 'sd_win', throwing: 'sh31_two_of_me', thrown: 'sh32_twinned', twin: 'sh34_twin', before: { throwing: ['sh31_throw_pair', 66], thrown: ['fr32_thrown', 66] }, flips: false, airTime: 47, pose: double, double: Object.values(DOUBLE),
   look: (body) => darkLook(body, fire),
 });
 
 function darkLook({ B, scene, N }, fire) {
-  const nodes = withParents(N, ['plume_01', 'hand_l', 'hand_r', 'ball_l', 'ball_r', ...CAPE_NODES]);
+  const nodes = withParents(N, ['plume_01', 'hand_l', 'hand_r', 'upperarm_l', 'upperarm_r', 'ball_l', 'ball_r', 'skirt_b_01', 'skirt_b_03', 'skirt_b_04', ...CAPE_NODES]);
   const blade = sickle(B, scene, N.weapon_r);
-  const cape = createCape(B, scene, N), v = new B.Vector3(), tip = new B.Vector3(), lag = {};
+  const cape = createCape(B, scene, N), v = new B.Vector3(), tip = new B.Vector3(), was = new B.Vector3(), lag = {};
   const palm = (n, y, out) => { v.set(0, y, 0); B.Vector3.TransformCoordinatesToRef(v, N[n].getWorldMatrix(), out); return out; };
   let grow = 0;
   // دود از حرکت دست عقب می‌مونه
@@ -84,10 +89,17 @@ function darkLook({ B, scene, N }, fire) {
         fire.darkbolt(r.x + s.f * 0.06, r.y, r.z - 0.02, s.f, s.t, 0.3 + 0.35 * k, k);
         f('shade', r.x, r.y - 0.05, r.z - 0.07, 0, 1, 0, 0.8, e[0], e[1], 0, T + 5, 0.9 * k, false);
       }
-      // قبل از غیب شدن، دود از زمین بالا میاد و می‌گیردش
-      if (a && s.mv === 'strike' && s.t < m.hide) {
-        const k = smooth((s.t - 2) / 8);
-        for (let i = 0; i < 7; i++) f('shade', s.x + (i - 3) * 0.11, 0.02 + (i % 3) * 0.3 * k, i % 2 ? -0.26 : 0.16, 0, 1, 0, 1.0 + 0.9 * k, 0, 0, 0, T * 1.3 + i * 17, 1.2 * k, i & 1);
+      // Smoke that comes off the cloth: it lets go of the shoulders, the hood and the hem of the cape in turn, more of it when he moves fast
+      const speed = Math.min(1, Math.hypot(p.x - was.x, p.y - was.y) / dt / 6); was.copyFrom(p);
+      if (!s.ghost) for (let i = 0; i < 5; i++) {
+        const u = (T / 62 + i * 0.37) % 1, k = Math.sin(Math.PI * u), q = i < 2 ? N[i ? 'upperarm_r' : 'upperarm_l'].getAbsolutePosition() : cape.point(i === 2 ? 0.2 : i === 3 ? 0.8 : 0.5, i === 4 ? 0.55 : 0.97, v);
+        f('shade', q.x - s.f * 0.12 * u, Math.max(0.03, q.y + (i < 2 ? 0.02 : -0.08) + 0.12 * u), q.z + (i < 2 ? 0.02 : 0.05), -s.f * 0.35, 0.94, 0, 0.42 + 0.3 * u, -s.f * (0.05 + 0.25 * speed), 0.05, 0, T * 0.7 + i * 23, (0.34 + 0.3 * speed) * k * grow, i & 1);
+      }
+      // The rift in the air: smoke gathers between his crossed wrists, he tears it in two and throws it to the floor
+      if (a && s.mv === 'portal' && s.t > 3 && s.t < 34) {
+        const k = smooth((s.t - 3) / 7) * smooth((34 - s.t) / 7), l = N.hand_l.getAbsolutePosition();
+        for (let i = 0; i < 5; i++) { const w = i / 4; f('shade', l.x + (r.x - l.x) * w, Math.max(0.03, l.y + (r.y - l.y) * w - 0.1), l.z + (r.z - l.z) * w - 0.08, 0, s.t < 22 ? 1 : 0.6, 0, 0.8 + 0.5 * k, d[0] * 2, d[1] * 2, 0, T * 1.2 + i * 13, 1.1 * k, i & 1); }
+        fire.lamp(1, (l.x + r.x) / 2, (l.y + r.y) / 2, -0.35, 2.4 * k, 'violet');
       }
     },
     release() { grow = 0; fire.hue(0); for (const k in lag) delete lag[k]; cape.release(); },
