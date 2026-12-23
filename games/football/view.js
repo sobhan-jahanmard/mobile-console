@@ -1,14 +1,15 @@
 // Football's picture with Babylon.js. It only draws snapshots of sim.js.
-// stadium.js the place, body.js and moves.js the players, camera.js the camera, hud.js score, names and radar, paint.js the shaders' tools.
+// stadium.js the place, squads.js, moves.js and players.js the men, camera.js the camera, hud.js score, names and radar, paint.js the shaders' tools.
 import { frameCodeRects } from '/shared/rtc.js';
 import { PITCH, R } from './ball.js';
-import { createSquads } from './body.js';
 import { createCamera } from './camera.js';
 import { createHud } from './hud.js';
 import { clamp, lerp } from './maths.js';
 import { canvasTexture, hex, LIGHTS, mesh, shader, TONE } from './paint.js';
+import { loadBodies } from './players.js';
+import { createSquads } from './squads.js';
 import { createStadium } from './stadium.js';
-import { KITS, squad } from './teams.js';
+import { kitOf, squad } from './teams.js';
 export { createAudio } from './audio.js';
 
 let loading = null;
@@ -21,6 +22,7 @@ export async function preload() {
   loading ||= (async () => {
     if (!window.BABYLON) await script('/vendor/babylon.js');
     if (!window.BABYLON.GUI) await script('/vendor/babylon.gui.js');
+    await loadBodies();
   })();
   await loading.catch(error => { loading = null; throw error; });
 }
@@ -40,7 +42,7 @@ export function createView(canvas, opts = {}) {
   scene.setRenderingAutoClearDepthStencil(1, false);
 
   const camera = createCamera(B, scene), { cam } = camera;
-  const stadium = createStadium(B, scene), squads = createSquads(B, scene), hud = createHud(B, scene, opts);
+  const stadium = createStadium(B, scene), squads = createSquads(B, scene, opts), hud = createHud(B, scene, opts);
 
   // ---------- Ball ----------
   const skin = canvasTexture(B, scene, 'ball', 512, 256, g => {
@@ -76,16 +78,16 @@ void main() {
   trailMat.disableDepthWrite = true;
   const trail = mesh(B, scene, 'trail', trailMat, { positions: tp, uvs: Array.from(tc).flatMap(v => [v, 0]), indices: ti }, true), ink = new B.Vector4(1, 1, 1, 0);
 
-  // Low quality: a soft round shadow under everyone instead of the real ones
+  // A soft dark spot under everyone: all there is of a shadow on low quality, and what holds the feet to the grass on high
   const blobMat = shader(B, scene, 'fbBlob', 'attribute vec3 position; attribute vec4 spot; uniform mat4 viewProjection; varying vec2 t; void main() { t = position.xz * 2.; float c = cos(spot.w), s = sin(spot.w); vec2 q = vec2(position.x * spot.z, position.z); gl_Position = viewProjection * vec4(spot.x + q.x * c - q.y * s, .012, spot.y + q.x * s + q.y * c, 1.); }',
-    'varying vec2 t; void main() { gl_FragColor = vec4(0., .01, 0., .62 * smoothstep(1., .1, length(t))); }', ['position', 'spot'], [], [], { cull: false, needAlphaBlending: true });
+    'varying vec2 t; uniform float ink; void main() { gl_FragColor = vec4(0., .01, 0., ink * smoothstep(1., .1, length(t))); }', ['position', 'spot'], ['ink'], [], { cull: false, needAlphaBlending: true });
   blobMat.disableDepthWrite = true; blobMat.zOffset = -2;
-  const BP = [], BI = [], spots = new Float32Array(22 * 16);
-  for (let i = 0; i < 22; i++) { BP.push(-0.5, 0, -0.5, 0.5, 0, -0.5, 0.5, 0, 0.5, -0.5, 0, 0.5); BI.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3); }
+  const BP = [], BI = [], ALL = 25, spots = new Float32Array(ALL * 16);
+  for (let i = 0; i < ALL; i++) { BP.push(-0.5, 0, -0.5, 0.5, 0, -0.5, 0.5, 0, 0.5, -0.5, 0, 0.5); BI.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3); }
   const blob = mesh(B, scene, 'blob', blobMat, { positions: BP, indices: BI }), spotBuffer = new B.VertexBuffer(engine, spots, 'spot', true, false, 4);
   blob.setVerticesBuffer(spotBuffer);
   function drawBlobs(s) {
-    s.a.forEach(([x, z, f, mv], i) => { const lie = [22, 26, 27, 28, 29].includes(Math.abs(mv)); for (let k = i * 16; k < i * 16 + 16; k += 4) { spots[k] = x; spots[k + 1] = z; spots[k + 2] = lie ? 1.9 : 1; spots[k + 3] = f; } });
+    for (let i = 0; i < ALL; i++) { const [x, , z, off] = squads.spots[i], row = s.a[i], f = row ? row[2] : 0, lie = row && [22, 26, 27, 28, 29].includes(Math.abs(row[3])); for (let k = i * 16; k < i * 16 + 16; k += 4) { spots[k] = x; spots[k + 1] = off ? 999 : z; spots[k + 2] = lie ? 1.9 : 1; spots[k + 3] = f; } }
     spotBuffer.update(spots);
   }
 
@@ -97,7 +99,7 @@ void main() {
     if (q === quality) return;
     quality = q;
     squads.quality?.(q);
-    blob.setEnabled(q < 2 || !squads.shade);
+    blobMat.setFloat('ink', q < 2 ? 0.62 : 0.34);
   }
   function setQuality(q, keep = true) {
     if (FIXED !== null || q < 0 || q > 3) return false;
@@ -126,6 +128,7 @@ void main() {
     return { ...s, a: f.a, b: f.b, msg: '', sub: '' };
   }
 
+  stadium.grass.setTexture('shade', squads.shade);
   let last = 0, lastPh = '', closed = false, sides = '', flown = 0, danger = 0;
   const colours = ['#ffffff', '#ffffff'], tmp = V(0, 0, 0), out = V(0, 0, 0), right = V(1, 0, 0), up = V(0, 1, 0), vec4 = (a, b, c, d) => new B.Vector4(a, b, c, d), port = new B.Viewport(0, 0, 1, 1), unit = B.Matrix.Identity();
   const names = i => { const s = sides.split('|')[i < 11 ? 0 : 1], m = squad(s.split('.')[0]).players[i % 11]; return `${opts.lang === 'en' ? m.n : String(m.n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d])}  ${opts.lang === 'en' ? m.en : m.fa}`; };
@@ -165,8 +168,8 @@ void main() {
     last = t;
     const s = replay(real), key = s.p.map(p => p.ch + '.' + (p.sk ? 1 : 0)).join('|');
     if (key !== sides) {
-      sides = key; const kits = s.p.map(p => (KITS[p.ch] || KITS.atash)[p.sk ? 'away' : 'home']);
-      kits.forEach((k, i) => { colours[i] = k.shirt; }); stadium.fans(...colours);
+      sides = key; const kits = s.p.map(p => kitOf(p.ch, p.sk));
+      kits.forEach((k, i) => { colours[i] = k.shirt; }); stadium.fans(...kits);
     }
     if (s.ph === 'goal' && lastPh !== 'goal') { stadium.score(s.b); stadium.cheer(1.25); }
     if (playing && lastPh === 'replay' && s.b[1] < 2.6 && Math.abs(s.b[0]) > L + 0.5 && Math.abs(s.b[2]) < GOAL && !render.hit) { stadium.score(s.b); render.hit = true; }
@@ -174,8 +177,8 @@ void main() {
     lastPh = s.ph;
     danger = s.ph === 'play' || s.ph === 'set' ? clamp((Math.abs(s.b[0]) - 24) / 20, 0, 1) : s.ph === 'intro' ? 0.6 : 0.3;
     camera.update(s, dt, { phones, aspect: width / height, replay: playing });
-    squads.update(s, dt, { eye: camera.eye, aim: camera.aim, quality, time: t / 1000 });
-    if (blob.isEnabled()) drawBlobs(s);
+    squads.update(s, dt, { eye: camera.eye, aim: camera.aim, tall: height / 2 / Math.tan(cam.fov / 2), time: t / 1000 });
+    drawBlobs(s);
     drawBall(s, dt); marks(s);
     cam.getDirectionToRef(B.Vector3.RightReadOnly, right); cam.getDirectionToRef(B.Vector3.UpReadOnly, up);
     stadium.update(dt, camera.eye, right, up, { danger, party: s.ph === 'goal' });
@@ -190,18 +193,19 @@ void main() {
   // Compile every shader before the match, so nobody is missing in the first seconds
   async function warmUp() {
     const a = []; for (let i = 0; i < 22; i++) a.push([i - 11, 0, 0, 0, 0, 3, 0]);
-    const p = i => ({ n: '', c: '#ffffff', s: 0, ch: i ? 'moj' : 'atash', sk: 0, cpu: 0, ctl: 1, pw: 0.5, st: 1, rn: 0 });
+    const p = i => ({ n: '', c: '#ffffff', s: 0, ch: '', sk: i, cpu: 0, ctl: 1, pw: 0.5, st: 1, rn: 0 });
     const s = { ph: 'play', pt: 0, c: 0, msg: ' ', sub: '', sk: 0, tm: 0, ad: 0, nw: 0, k: '', by: -1, dr: 1, p: [p(0), p(1)], b: [0, 1, 0, 0, -1, 9], a, sc: -1 };
-    await squads.ready;
     for (let i = 0; i < 100 && !stop; i++) {
       s.b[0] = i % 8 * 0.4;
       render(s);
-      if (i > 3 && scene.isReady()) break;
+      if (i > 3 && scene.isReady() && squads.ready()) break;
       await new Promise(r => setTimeout(r, 40));
     }
     film.length = 0; camera.cut();
   }
   let stop = false;
+  // What does not change: stadium, grass, crowd, ball, words
+  const rest = scene.meshes.reduce((n, m) => n + (m.forcedInstanceCount || /^(body|gloves|hair|cast)/.test(m.name) ? 0 : m.getTotalIndices()), 0);
   const on = new B.Color4(1, 1, 1, 1), off = new B.Color4(0, 0, 0, 1);
   return {
     render(s) { stop = true; if (!closed) render(s); },
@@ -214,7 +218,7 @@ void main() {
     quality: () => quality,
     lowerQuality: () => setQuality(quality - 1),
     raiseQuality: () => setQuality(quality + 1),
-    stats: () => ({ calls: scene.getActiveMeshes().length + (squads.passes || 0), triangles: Math.round(scene.getActiveIndices() / 3) + (squads.more || 0) }),
+    stats: () => ({ calls: scene.getActiveMeshes().length + (quality > 1 ? 1 : 0), triangles: Math.round(rest / 3) + squads.triangles, simple: squads.simple }),
     destroy() { stop = closed = true; scene.dispose(); engine.dispose(); },
   };
 }

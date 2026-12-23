@@ -683,7 +683,7 @@ export function createSim({ players, lang = 'fa', practice = false, seed = 0 }) 
         return { id: t.id, n: t.name ?? t.n, c: t.color ?? t.c, ch: t.ch, sk: t.skin ?? t.sk ?? 0, s: t.score, cpu: t.cpu ? 1 : 0, ctl: p.n, pw: round(power), st: round(p.stam), rn: t.sprint ? 1 : 0, at: t.attack ? 1 : 0, aim: S && S.team === t.side && ph === 'set' ? round(S.dir) : null };
       }),
       b: [round(ball.x), round(ball.y), round(ball.z), Math.round(ball.wy) + 0, index(M.owner || M.held), M.last ? Math.min(99, M.frame - M.last.frame) : 99],
-      a: all.map(p => [round(p.x), round(p.z), round(p.f), (MOVE[p.mv] || 0) * (p.side < 0 ? -1 : 1) + 0, p.st === 'run' ? 0 : Math.min(p.t, 9999), round(Math.hypot(p.vx, p.vz), 10), round(Math.atan2(p.vz, p.vx), 10)]),
+      a: all.map(p => [round(p.x), round(p.z), round(p.f), (MOVE[p.mv] || 0) * (p.side < 0 ? -1 : 1) + 0, p.st === 'run' ? 0 : p.st === 'kick' && p.kick ? p.t - p.kick.hit : p.st === 'aim' && p.mv === 'throwin' ? -12 : Math.min(p.t, 9999), round(Math.hypot(p.vx, p.vz), 10), round(Math.atan2(p.vz, p.vx), 10)]),
     };
   }
   // Line up for the first picture

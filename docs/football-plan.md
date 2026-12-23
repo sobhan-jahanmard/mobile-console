@@ -27,7 +27,9 @@ The job is in [football-11-prompt.md](football-11-prompt.md), the controls in [f
 | `games/football/sim.js` | Match: clock, laws, restarts, snapshot |
 | `games/football/actions.js` | Kicks, touches, skills, tackles, for people and the computer |
 | `games/football/brain.js` | Team mates, defence, keepers, computer team |
-| `games/football/view.js`, `stadium.js`, `body.js`, `camera.js`, `hud.js`, `paint.js` | Picture only, from snapshots |
+| `games/football/view.js`, `stadium.js`, `camera.js`, `hud.js`, `paint.js` | Picture only, from snapshots |
+| `games/football/players.js`, `rig.js`, `moves.js`, `squads.js` | The bodies on the graphics card, bones, moves, all 22 with the referees |
+| `scripts/football-body.py` | Makes `assets/player.bin` in Blender |
 | `scripts/football-matches.mjs` | Plays 40 computer matches and prints goals, shots, passes, offsides, fouls, wins |
 
 ## Rules for the work
@@ -35,6 +37,10 @@ The job is in [football-11-prompt.md](football-11-prompt.md), the controls in [f
 - Commit after each stage with only this job's files and lines. Nothing is pushed, no build, no version change.
 - TV, cable, phones without a TV and online are checked after every stage.
 - Nothing is downloaded without the owner's yes. Until then everything is our own work.
+
+## One team for now
+
+The owner decided on 2026-12-23: one team first, more later. Both sides play as Anar, the second one in the away kit. The stripes are blue and red in the style the owner asked for; club name, badge and players are invented, because the repository is public. A new team is one line in `KITS`, `STYLE` and `PLAYERS` (`teams.js`), one in the manifest, and a run of `scripts/football-pictures.mjs`.
 
 ## Stages
 
@@ -45,6 +51,6 @@ The job is in [football-11-prompt.md](football-11-prompt.md), the controls in [f
 | 3. Actions | done |
 | 4. Eleven players, laws, restarts | done |
 | 5. Team mates, defence, keepers, computer | done |
-| 6. Player bodies and moves | next |
-| 7. Stadium, light, camera, sound, replay, menus | open |
+| 6. Player bodies and moves | done |
+| 7. Stadium, light, camera, sound, replay, menus | next |
 | 8. Polish | open |

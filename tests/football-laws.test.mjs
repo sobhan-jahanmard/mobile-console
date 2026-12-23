@@ -128,7 +128,7 @@ test('the clock: ends are changed at half-time, time is added, a draw is a resul
 });
 
 test('the same seed and the same input give the same match', () => {
-  const play = () => { const sim = createSim({ lang: 'en', seed: 99, players: [man('a', true, 'moj'), man('b', true, 'sarv')] }); for (let i = 0; i < 5000; i++) sim.step(STEP, {}); return JSON.stringify(sim.snapshot()); };
+  const play = () => { const sim = createSim({ lang: 'en', seed: 99, players: [man('a', true), man('b', true)] }); for (let i = 0; i < 5000; i++) sim.step(STEP, {}); return JSON.stringify(sim.snapshot()); };
   assert.equal(play(), play());
 });
 
@@ -142,7 +142,7 @@ test('random thumbs for thousands of steps: never an error, never NaN, a small p
   let seed = 5; const rnd = n => (seed = seed * 16807 % 2147483647) % n;
   let n = 1;
   for (let m = 0; m < 6; m++) {
-    const sim = createSim({ lang: 'fa', seed: m + 1, practice: m === 5, players: [man('a', false, TEAMS[m % 4]), man('b', m % 3 === 0, TEAMS[(m + 1) % 4])] }), input = { a: { x: 0, y: 0, b: 0, u: 0, v: 0, g: [] }, b: { x: 0, y: 0, b: 0, u: 0, v: 0, g: [] } };
+    const sim = createSim({ lang: 'fa', seed: m + 1, practice: m === 5, players: [man('a', false, TEAMS[m % TEAMS.length]), man('b', m % 3 === 0, TEAMS[(m + 1) % TEAMS.length])] }), input = { a: { x: 0, y: 0, b: 0, u: 0, v: 0, g: [] }, b: { x: 0, y: 0, b: 0, u: 0, v: 0, g: [] } };
     for (let i = 0; i < 9000; i++) {
       for (const h of Object.values(input)) { h.g = []; if (rnd(12) === 0) h.g.push([n++, keys[rnd(6)], kinds[rnd(13)], 'ad'[rnd(2)], 1 + rnd(3), rnd(1400)]); if (rnd(20) === 0) { h.x = rnd(21) / 10 - 1; h.y = rnd(21) / 10 - 1; h.u = rnd(21) / 10 - 1; h.b = rnd(64); } }
       sim.step(STEP, input);

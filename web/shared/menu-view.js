@@ -59,7 +59,7 @@ const plate = (s, c, p, i) => `<div class="plate p${i}"><b>${p.cpu ? 'CPU' : 'P'
 
 function hub(s) {
   const [a, b] = s.game.characters;
-  return `${hero(a, 0)}${hero(b, 1)}<div class="middle"><h1 class="logo">${named(s, s.game)}</h1>${choices(s)}</div>`;
+  return `${hero(a, 0)}${hero(b || a, 1, b ? 0 : 1)}<div class="middle"><h1 class="logo">${named(s, s.game)}</h1>${choices(s)}</div>`;
 }
 
 function lobby(s) {
@@ -83,7 +83,7 @@ function fighters(s) {
   }).join('') + '<div class="portrait empty"></div>'.repeat(rosterSlots(s.game) - list.length);
   const cols = rosterColumns(s.game);
   // The second colours show while still choosing: whoever locks a fighter first keeps the first outfit
-  const look = pair.map((p, i) => { const o = pair[1 - i]; return { ...p, skin: p.locked ? p.skin : +!!(o && o.locked && o.character === p.character) }; });
+  const look = pair.map((p, i) => { const o = pair[1 - i]; return { ...p, skin: p.locked ? p.skin : +!!(o && o.locked && o.character === p.character && !o.skin) }; });
   return look.map((p, i) => hero(list[p.character], i, p.skin, p.locked ? 'locked' : '') + plate(s, list[p.character], p, i)).join('') +
     `<div class="middle"><h1>${title(s)}</h1><div class="tiles ${cols > 2 ? 'roster' : ''}" style="--cols:${cols}">${cards}</div></div>`;
 }

@@ -3,7 +3,7 @@ import { createSim } from '../games/football/sim.js';
 import { createGestures, BITS } from '../controllers/football/gestures.js';
 
 export const STEP = 1 / 60, MS = 1000 / 60;
-export const man = (id, cpu = false, ch = 'atash') => ({ id, name: id, color: '#fff', ch, cpu });
+export const man = (id, cpu = false, ch = 'anar') => ({ id, name: id, color: '#fff', ch, cpu });
 const BUTTONS = ['p', 's', 't', 'c'];
 
 /** One person's thumbs. Every call is a moment of the match's own clock */
@@ -34,7 +34,7 @@ export function hands(clock) {
  * put: { '0.9': [x, z], ... } team.number in the team list; 0.9 is a's centre forward
  */
 export function stage({ seed = 7, owner = '0.9', at = [10, 0], put = {}, cpu = false, stars = 5, practice = false } = {}) {
-  const sim = createSim({ lang: 'en', seed, practice, players: [man('a', false, 'moj'), man('b', cpu, 'sarv')] }), d = sim.debug, clock = { t: 0 };
+  const sim = createSim({ lang: 'en', seed, practice, players: [man('a'), man('b', cpu)] }), d = sim.debug, clock = { t: 0 };
   d.teams[0].dir = 1; d.teams[1].dir = -1;
   d.M.set = null; d.ph = 'play';
   const get = key => { const [t, n] = key.split('.'); return d.teams[t].men[n]; };

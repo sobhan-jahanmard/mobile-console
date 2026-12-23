@@ -46,7 +46,7 @@ test('goal, post, bar and boards: only a ball inside the frame counts', () => {
 test('two computer teams finish a match with sane numbers, and snapshots are plain data', () => {
   let goals = 0;
   for (const seed of [11, 222, 3333, 44444]) {
-    const sim = createSim({ lang: 'en', seed, players: [man('a', true), man('b', true, 'moj')] });
+    const sim = createSim({ lang: 'en', seed, players: [man('a', true), man('b', true)] });
     let n = 0;
     for (; !sim.over && n < 60 * 600; n++) {
       sim.step(STEP, {});
@@ -105,7 +105,7 @@ test('menus: the Football tile opens the game without a download, from the hub t
   s.cpu.character = 0;
   host();
   assert.equal(s.screen, 'arenas');
-  assert.deepEqual(roster(s).map(p => p.skin), [1, 0], 'the same team twice: one plays in the away kit');
+  assert.deepEqual(roster(s).map(p => p.skin), [0, 1], 'one team for both: the computer plays in the away kit');
   assert.equal(host(), 'start');
   assert.equal(s.arena, 'park');
   assert.match(page(), /VS/);

@@ -26,6 +26,7 @@ export function changeScreen(s, screen) {
       const available = s.game.characters.map((_, i) => i).filter(i => installed(s, s.game.characters[i]));
       s.cpu.character = available[Math.floor(Math.random() * available.length)] ?? 0;
       s.cpu.locked = true;
+      s.cpu.skin = +(s.game.characters.length === 1);              // only one to pick: the computer takes the second colours
     }
   }
   if (screen === 'arenas') {
@@ -276,7 +277,7 @@ export function navigate(s, p, key) {
       p.aim = side;
       if (ok) {
         p.ready = true;
-        p.side = p.character = side;
+        p.side = side; p.character = Math.min(side, s.game.characters.length - 1);
         if (roster(s).every(x => x?.connected)) go('characters');
       }
       break;
@@ -307,7 +308,7 @@ export function navigate(s, p, key) {
           const outdated = fighterUpdate() || (!s.cpu && !installed(s, list[other.vote]) ? list[other.vote] : null);
           if (outdated) return get(outdated.pack, [outdated.pack], true);
         }
-        if (fighter) p.skin = +(other.locked && other.character === p.character);
+        if (fighter) p.skin = +(other.locked && other.character === p.character && !other.skin);
         p[lock] = true;
         if (!s.cpu && !other[lock]) break;
         if (fighter) go('arenas');

@@ -13,7 +13,7 @@ export function createCamera(B, scene) {
   /** s: snapshot, o: {phones, aspect, replay: {side, k} or null} */
   function update(s, dt, o) {
     const [bx, by, bz] = s.b, aspect = o.aspect;
-    let speed = 4, wide = o.phones ? 35 : 41, next = 'tv', want;           // wide: metres of pitch from left to right at the ball
+    let speed = 4, wide = o.phones ? 30 : 34, next = 'tv', want;           // wide: metres of pitch from left to right at the ball
     if (s.c !== count) { count = s.c; cut = true; }
     // The ball's own speed, smooth: the picture looks ahead of the play
     const vx = last && Math.abs(bx - last) < 2 ? (bx - last) / dt : 0; last = bx;
@@ -25,8 +25,8 @@ export function createCamera(B, scene) {
     focus.x += (fx - focus.x) * Math.min(1, dt * 3.4); focus.z += (fz - focus.z) * Math.min(1, dt * 2.6);
     const tv = () => {
       const near = clamp((Math.abs(focus.x) - 22) / 14, 0, 1);
-      wide -= near * 3;
-      wantAim.set(focus.x, 0.6 + Math.min(by, 12) * 0.16, focus.z * 0.74 + (o.phones ? -2.4 : 0.6));
+      wide -= near * 2;
+      wantAim.set(focus.x, 0.6 + Math.min(by, 12) * 0.16, focus.z * 0.80 + (o.phones ? -2.0 : 0.2));
       wantEye.set(focus.x * 0.80, 17.5, -W - 27 + focus.z * 0.16);
     };
     tv();

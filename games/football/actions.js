@@ -28,7 +28,7 @@ export function createActions(M) {
       const a = along < 0 ? lerp(side, SPEED.brake, -along) : lerp(side, go, along), k = Math.min(1, a * dt / d);
       p.vx += dx * k; p.vz += dz * k;
     }
-    p.x = clamp(p.x + p.vx * dt, -L - 3, L + 3); p.z = clamp(p.z + p.vz * dt, -W - 2.5, W + 2.5);
+    p.x = clamp(p.x + p.vx * dt, -L - 2.8, L + 2.8); p.z = clamp(p.z + p.vz * dt, -W - 2.5, W + 2.5);
     const now = speedOf(p), want = p.look ?? (now > 0.5 ? Math.atan2(p.vz, p.vx) : p.f), rate = (now > 5 ? 9 : SPEED.turn) * dt;
     p.f = turn(p.f + clamp(turn(want - p.f), -rate, rate));
     const cost = now > 6.2 ? STAMINA.sprint * (1.35 - 0.7 * p.r.stamina) : now > 3.4 ? STAMINA.jog : -STAMINA.rest * (0.6 + 0.6 * p.r.stamina);
@@ -329,7 +329,7 @@ export function createActions(M) {
   function doTackle(p, dt) {
     const T = TACKLE[p.st], v = p.st === 'slide' ? p.push * clamp(1 - p.t / 38, 0, 1) : p.push * clamp(1 - (p.t - 6) / 12, 0, 1);
     p.vx = Math.cos(p.f) * v; p.vz = Math.sin(p.f) * v;
-    p.x = clamp(p.x + p.vx * dt, -L - 3, L + 3); p.z = clamp(p.z + p.vz * dt, -W - 2.5, W + 2.5);
+    p.x = clamp(p.x + p.vx * dt, -L - 2.8, L + 2.8); p.z = clamp(p.z + p.vz * dt, -W - 2.5, W + 2.5);
     const o = M.owner, foot = { x: p.x + Math.cos(p.f) * 0.55, z: p.z + Math.sin(p.f) * 0.55 };
     if (!p.tried && p.t >= T.from && p.t <= T.to && ball.y < 0.8 && !M.held) {
       const near = dist(foot, ball) < T.reach * 0.62, man = o && o.team !== p.team ? dist(p, o) : 9;

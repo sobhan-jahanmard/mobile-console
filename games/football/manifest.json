@@ -10,14 +10,11 @@
   "arenas": [
     { "id": "park", "name": "پارک شب", "nameEn": "Night Park" }
   ],
-  "description": "فوتبال یازده‌نفره‌ی کامل: دو شست، پنج دکمه، تکنیک با استیک راست، آفساید، کرنر، پنالتی و چهار تیم.",
+  "description": "فوتبال یازده‌نفره‌ی کامل: دو شست، پنج دکمه، تکنیک با استیک راست، آفساید، کرنر، پنالتی و داور.",
   "minPlayers": 2,
   "maxPlayers": 2,
   "colors": ["#ff5a5a", "#5aa0ff"],
   "characters": [
-    { "id": "atash", "nameEn": "Atash", "name": "آتش", "image": "/games/football/assets/images/atash.webp", "image2": "/games/football/assets/images/atash2.webp", "color": "#ff5b62" },
-    { "id": "moj", "nameEn": "Moj", "name": "موج", "image": "/games/football/assets/images/moj.webp", "image2": "/games/football/assets/images/moj2.webp", "color": "#5b9dff" },
-    { "id": "sarv", "nameEn": "Sarv", "name": "سرو", "image": "/games/football/assets/images/sarv.webp", "image2": "/games/football/assets/images/sarv2.webp", "color": "#3fd6a0" },
-    { "id": "shafaq", "nameEn": "Shafaq", "name": "شفق", "image": "/games/football/assets/images/shafaq.webp", "image2": "/games/football/assets/images/shafaq2.webp", "color": "#ffa04a" }
+    { "id": "anar", "nameEn": "Anar", "name": "انار", "image": "/games/football/assets/images/anar.webp", "image2": "/games/football/assets/images/anar2.webp", "color": "#ff5b7a" }
   ]
 }

@@ -83,3 +83,11 @@ The sections below describe the older pipeline. The shared clips, the effects an
 
 - If the files of either fighter fail to load, both are drawn from simple parts.
 - `scripts/blender/build_fighters.py` writes `games/duel/assets/models/fighters.json`: simple versions of both fighters, used only then.
+
+## Football bodies and moves
+
+- **Own body, made by a script.** `scripts/football-body.py` describes a footballer as rounded cones and ellipsoids melted together, turns that into a mesh in Blender, makes three levels of detail (10,600, 2,700 and 700 triangles) and writes `games/football/assets/player.bin` (335 KB). Reason: nothing outside to license in a public repository, every proportion is a number, and shirt, shorts, socks and hair are separate parts that one shader can colour. Faces and hands are simpler than a scan's; that is the price.
+- **One draw call per level of detail.** Bones of all men are in one float texture. The shader paints kit, number, name, crest, face and creases from the place on the body at rest, so there are no picture files. If `player.bin` doesn't load, `players.js` builds a simple body out of tubes.
+- **Moves are written, not recorded.** Recorded clips slide: the match decides speed and direction 60 times a second. `moves.js` plants each foot on its spot in the world until it leaves the ground, and a kick places the foot at the ball at the moment of the kick. Each move is a few numbers in time for hips, back, arms and feet; the other leg is the mirror.
+- **Four things to check after a change:** foot stays on the ground, foot at the ball when it is kicked, body leans into turns, head looks at the ball.
+- After changing the body or a kit: run the script in Blender (`blender -b --factory-startup -P scripts/football-body.py`), then `node scripts/football-pictures.mjs`.

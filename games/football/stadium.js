@@ -63,8 +63,8 @@ void main() {
   float cross2 = smoothstep(-.1, .1, sin(q.y * ${F(Math.PI / (W * 2 / 10))})) * 2. - 1.;
   float inside = step(abs(q.x), ${F(L + 1.6)}) * step(abs(q.y), ${F(W + 1.6)});
   float light = 1. + inside * (way * (.135 + .05 * view.z) + cross2 * .028);
-  vec3 c = mix(vec3(.030, .098, .020), vec3(.044, .124, .025), wide.g);
-  c *= light * (.72 + .56 * mix(mid.r, near.r, close)) * (.9 + .25 * mid.g);
+  vec3 c = mix(vec3(.046, .098, .018), vec3(.066, .126, .024), wide.g);
+  c *= light * (.60 + .80 * mix(mid.r, near.r, close)) * (.84 + .36 * mid.g);
   c = mix(c, c * vec3(1.35, 1.1, .8), (wide.b - .4) * .5);
   // Worn in front of the goals and on the spots
   float worn = smoothstep(6.5, 0., length((vec2(${F(L - 1.5)} - abs(q.x), q.y)) * vec2(1.15, 1.))) * smoothstep(.35, .7, mid.g + near.r * .25);
@@ -72,7 +72,7 @@ void main() {
   float e = lines(q), wl = fwidth(e) * .75 + .004, paint = 1. - smoothstep(.05 - min(wl, .05), .05 + wl, e);
   c = mix(c, vec3(.74, .80, .74) * (.78 + .34 * near.r), paint * (.80 + .18 * close) * min(1., .13 / (wl + .03) + .35));
   // Light pools and shadows of two masts
-  c *= 1.02 - .20 * smoothstep(20., 62., length(q * vec2(.8, 1.1)));
+  c *= 1.08 - .34 * smoothstep(14., 62., length(q * vec2(.8, 1.1)));
   vec2 uv = (q - area.xy) / area.zw + .5; float dark = 1.;
   if (soft > 0. && uv.x > 0. && uv.x < 1. && uv.y > 0. && uv.y < 1.) {
     vec2 o = vec2(soft) / area.zw; vec2 s = texture2D(shade, uv).rg * 2.;
@@ -168,7 +168,7 @@ void main() {
   const crowdMat = make('fbCrowd', `
 attribute vec3 position; attribute vec2 uv, uv2; uniform mat4 viewProjection; varying vec3 p; varying vec2 t, r;
 void main() { p = position; t = uv; r = uv2; gl_Position = viewProjection * vec4(position, 1.); }`, `
-varying vec3 p; varying vec2 t, r; uniform sampler2D people; uniform float time, cheer, danger; uniform vec3 shirtA, shirtB; uniform float flash;
+varying vec3 p; varying vec2 t, r; uniform sampler2D people; uniform float time, cheer, danger; uniform vec3 shirtA, shirtB, altA, altB; uniform float flash;
 ${TONE}
 void main() {
   float cell = floor(t.x), h = hash(vec2(cell, r.x)), h2 = hash(vec2(cell + 7.3, r.x * 3.1)), h3 = hash(vec2(cell * 1.7, r.x + 9.));
@@ -184,14 +184,14 @@ void main() {
   if (s.a < .45) discard;
   s.rgb /= max(s.a, .01);
   float side = smoothstep(-14., 14., p.x + (h2 - .5) * 22.);
-  vec3 fan = mix(shirtA, shirtB, side), other = h2 < .3 ? vec3(.42, .44, .47) : h2 < .5 ? vec3(.03, .035, .05) : h2 < .62 ? vec3(.30, .05, .04) : h2 < .75 ? vec3(.04, .09, .26) : h2 < .87 ? vec3(.16, .15, .13) : vec3(.36, .27, .07);
-  vec3 shirt = h < .56 ? fan * (.75 + .5 * h2) : other, skin = mix(vec3(.50, .27, .16), vec3(.16, .075, .04), h3), hair = mix(vec3(.02, .014, .01), vec3(.15, .08, .035), step(.7, h2));
+  vec3 fan = side > .5 ? (h2 < .58 ? shirtB : altB) : (h2 < .58 ? shirtA : altA), other = h2 < .3 ? vec3(.42, .44, .47) : h2 < .5 ? vec3(.03, .035, .05) : h2 < .62 ? vec3(.30, .05, .04) : h2 < .75 ? vec3(.04, .09, .26) : h2 < .87 ? vec3(.16, .15, .13) : vec3(.36, .27, .07);
+  vec3 shirt = h < .60 ? fan * (.55 + .5 * h3) : other * .8, skin = mix(vec3(.50, .27, .16), vec3(.16, .075, .04), h3), hair = mix(vec3(.02, .014, .01), vec3(.15, .08, .035), step(.7, h2));
   vec3 c = shirt * s.r + skin * s.g + hair * s.b * 1.4;
   // Light falls on the lower rows, the back of the stand is dark. The feet are in the shadow of the row in front
-  c *= (.62 - .36 * r.y) * (.45 + .75 * smoothstep(0., .75, t.y));
+  c *= (.46 - .27 * r.y) * (.30 + .85 * smoothstep(.05, .8, t.y)) * (.8 + .35 * h2);
   float pop = step(.9985, hash(vec2(cell + floor(time * 9.), r.x))) * flash;
   gl_FragColor = vec4(finish(c + pop * 6. * smoothstep(.22, .0, length(f - vec2(.5, .62))), p), 1.);
-}`, ['position', 'uv', 'uv2'], ['cheer', 'danger', 'shirtA', 'shirtB', 'flash'], ['people'], { cull: false });
+}`, ['position', 'uv', 'uv2'], ['cheer', 'danger', 'shirtA', 'shirtB', 'altA', 'altB', 'flash'], ['people'], { cull: false });
   crowdMat.setTexture('people', people);
   const C = { positions: [], uvs: [], uvs2: [], indices: [] };
   rows.forEach((row, n) => {
@@ -279,7 +279,8 @@ void main() { float d = length(t * vec2(1., 1.15)); float g = pow(max(0., 1. - d
   return {
     pitch, grass, crowd,
     /** The colours of the two teams sit in the stands */
-    fans(a, b) { crowdMat.setVector3('shirtA', colour(a)); crowdMat.setVector3('shirtB', colour(b)); },
+    /** Kits of both teams: the stands wear their colours */
+    fans(a, b) { crowdMat.setVector3('shirtA', colour(a.shirt)); crowdMat.setVector3('altA', colour(a.alt)); crowdMat.setVector3('shirtB', colour(b.shirt)); crowdMat.setVector3('altB', colour(b.alt)); },
     /** The ball hit the net */
     score(ball) { const n = nets[ball[0] > 0 ? 1 : 0]; n.t = 0; n.z = ball[2]; n.y = ball[1]; },
     cheer(v) { cheer = Math.max(cheer, v); },

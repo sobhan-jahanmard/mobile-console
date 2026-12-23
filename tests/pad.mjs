@@ -21,7 +21,7 @@ async function open(w, h, { tv = true } = {}) {
     window.got = []; window.played = []; window.seen = 0;
     window.pad = createController({ navigate: key => { window.nav = key; }, input: v => { window.got.push(v); for (const g of v.g) if (g[0] > window.seen) { window.seen = g[0]; window.played.push(g[1] + g[2] + g[4]); } } });
     const me = { number: 1, side: 0, character: 0, color: '#ff5a5a' };
-    window.state = { screen: 'game', lang: 'en', tv, number: 1, players: [me], game: { id: 'football', characters: [{ id: 'atash', name: 'آتش', nameEn: 'Atash' }] } };
+    window.state = { screen: 'game', lang: 'en', tv, number: 1, players: [me], game: { id: 'football', characters: [{ id: 'anar', name: 'انار', nameEn: 'Anar' }] } };
     window.pad.update(window.state);
   }, tv);
   await page.waitForSelector('.keys .word text');
