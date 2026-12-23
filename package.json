@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/menu.test.mjs tests/gamepads.test.mjs tests/duel.test.mjs tests/drape.test.mjs tests/football.test.mjs tests/football-gestures.test.mjs tests/football-controls.test.mjs tests/football-laws.test.mjs tests/native-parity.test.mjs tests/host.test.mjs",
+    "test": "node --test tests/menu.test.mjs tests/gamepads.test.mjs tests/duel.test.mjs tests/drape.test.mjs tests/football.test.mjs tests/football-gestures.test.mjs tests/football-controls.test.mjs tests/football-laws.test.mjs tests/football-moves.test.mjs tests/native-parity.test.mjs tests/host.test.mjs",
     "test:online": "cargo build --manifest-path server/Cargo.toml && node tests/online.mjs",
     "test:console": "node tests/console.mjs",
     "test:pad": "node tests/pad.mjs",

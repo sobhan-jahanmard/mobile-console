@@ -1,12 +1,12 @@
-// Can a phone draw 11 against 11 while it streams to a TV? The real football view with 10 and with 22 players, sent through
+// Can a phone draw 11 against 11 while it streams to a TV? The real match between two computer teams in the real view, sent through
 // the console's own video sender (web/shared/rtc.js) to a hidden player on the same page.
 // The phone only opens a page in its browser: nothing is installed.
 //
 //   node scripts/football-phones.mjs        then open the printed address on the phone (same Wi-Fi) and press Start
 //
-// About 1.5 minutes for the cases and 5 minutes of heat test (?seconds=60 makes it shorter, ?seconds=0 leaves it out).
+// About 1 minute for the cases and 5 minutes of heat test (?seconds=60 makes it shorter, ?seconds=0 leaves it out).
 // The phone also decodes its own video here, which a real match does not do, so a pass is a safe pass.
-// Results: C:/Projects/KombatReview/budget/football_<phone>.json, saved after every case, so a crash shows which was too much.
+// Results: C:/Projects/FootballReview/budget/football_<phone>.json, saved after every case, so a crash shows which was too much.
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -14,7 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), PORT = Number(process.env.PORT) || 18610;
-const OUT = process.env.BUDGET_OUT || 'C:/Projects/KombatReview/budget';
+const OUT = process.env.BUDGET_OUT || 'C:/Projects/FootballReview/budget';
 fs.mkdirSync(OUT, { recursive: true });
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2' };
 
@@ -34,8 +34,8 @@ http.createServer((req, res) => {
     return;
   }
   if (name === '/') { res.writeHead(200, { 'content-type': MIME['.html'] }).end(PAGE); return; }
-  const file = path.join(ROOT, name.startsWith('/games/') ? name : path.join('web', name));
-  if (![path.join(ROOT, 'games'), path.join(ROOT, 'web')].some(d => file.startsWith(d + path.sep))) { res.writeHead(403).end(); return; }
+  const file = path.join(ROOT, /^\/(games|controllers)\//.test(name) ? name : path.join('web', name));
+  if (!['games', 'controllers', 'web'].map(d => path.join(ROOT, d)).some(d => file.startsWith(d + path.sep))) { res.writeHead(403).end(); return; }
   fs.readFile(file, (err, data) => err ? res.writeHead(404).end() : res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' }).end(data));
 }).listen(PORT, () => {
   for (const [n, list] of Object.entries(os.networkInterfaces())) for (const a of list) if (a.family === 'IPv4' && !a.internal && !/vEthernet|VirtualBox|VMware|WSL|Hyper-V/i.test(n)) console.log(`http://${a.address}:${PORT}/`);
@@ -49,27 +49,13 @@ import { createReceiver, createSender, RESOLUTIONS } from '/shared/rtc.js';
 import { createSim } from '/games/football/sim.js';
 import { createView, preload } from '/games/football/view.js';
 const Q = new URLSearchParams(location.search), $ = id => document.getElementById(id), log = t => { $('log').textContent += t + '\\n'; }, now = t => { $('now').textContent = t; };
-// name, players, picture, graphics, streaming
-const CASES = [['10 players, no TV', 10, '720p', 'high', 0], ['10 players', 10, '720p', 'high', 1], ['22 players', 22, '720p', 'high', 1], ['22 players, 1080p', 22, '1080p', 'high', 1], ['22 players, low graphics', 22, '720p', 'low', 1]]
+// name, picture, graphics, streaming
+const CASES = [['no TV', '720p', 'high', 0], ['TV', '720p', 'high', 1], ['TV, 1080p', '1080p', 'high', 1], ['TV, medium graphics', '720p', 'medium', 1], ['TV, low graphics', '720p', 'low', 1]]
   .filter(c => !Q.has('only') || Q.get('only').split('|').includes(c[0]));
-const seconds = +(Q.get('seconds') ?? 300), HEAT = '22 players';
+const seconds = +(Q.get('seconds') ?? 300), HEAT = 'TV';
 const saved = { phone: navigator.userAgent.replace(/^Mozilla\\/5.0 \\(|\\).*$/g, ''), cases: [] };
 const save = more => fetch('/result', { method: 'POST', body: JSON.stringify({ ...saved, ...more }) }).catch(() => {});
 const frame = () => new Promise(requestAnimationFrame);
-
-// 22 rows out of the match's 10: the six extra men of each side copy a team mate's running, a few metres away from him
-const OFF = [[0, 0], [5, 4.5], [-6, -4], [3, -6.5]];
-function crowd(s, n) {
-  if (n === 10) return s;
-  const a = [];
-  for (let side = 0; side < 2; side++) for (let i = 0; i < n / 2; i++) {
-    const row = [...s.a[side * 5 + (i ? 1 + (i - 1) % 4 : 0)]], [dx, dz] = OFF[i ? (i - 1) >> 2 : 0];
-    row[0] = Math.max(-21, Math.min(21, row[0] + dx)); row[1] = Math.max(-13, Math.min(13, row[1] + dz));
-    a.push(row);
-  }
-  const man = i => i < 0 ? i : (i >= 5 ? n / 2 : 0) + i % 5;
-  return { ...s, a, b: [...s.b.slice(0, 4), man(s.b[4])], sc: man(s.sc), p: s.p.map(p => ({ ...p, ctl: man(p.ctl) })) };
-}
 
 function stream(canvas, res) {
   const media = canvas.captureStream(0), track = media.getVideoTracks()[0];
@@ -81,28 +67,28 @@ function stream(canvas, res) {
   return { sender, stats, push: () => track.requestFrame?.(), close() { sender.close(); receiver.close(); track.stop(); $('v').srcObject = null; } };
 }
 
-async function run([name, players, res, gfx, tv], long) {
+async function run([name, res, gfx, tv], long) {
   now(name + (long ? ', heat test' : '')); await new Promise(r => setTimeout(r, 60));
   await preload();
   const { w, h } = RESOLUTIONS[res], old = $('c'), canvas = old.cloneNode(); old.replaceWith(canvas); canvas.width = w; canvas.height = h;
   const view = createView(canvas, { width: w, height: h, lang: 'en', gfx }); await view.ready;
-  const gl = window.BABYLON.EngineStore.LastCreatedScene.getEngine()._gl, px = new Uint8Array(4), result = { case: name, players, picture: res, graphics: gfx };
+  const gl = window.BABYLON.EngineStore.LastCreatedScene.getEngine()._gl, px = new Uint8Array(4), result = { case: name, picture: res, graphics: gfx };
   let sim, last = performance.now(), acc = 0;
-  const start = () => { sim = createSim({ lang: 'en', seed: 7, players: ['atash', 'moj'].map((ch, i) => ({ id: 'p' + i, name: 'P' + (i + 1), color: i ? '#7cf' : '#fa5', ch, cpu: true })) }); for (let i = 0; i < 240; i++) sim.step(1 / 60, {}); };
+  const start = () => { sim = createSim({ lang: 'en', seed: 7, players: [0, 1].map(i => ({ id: 'p' + i, name: 'P' + (i + 1), color: i ? '#7cf' : '#fa5', ch: 'anar', skin: i, cpu: true })) }); for (let i = 0; i < 240; i++) sim.step(1 / 60, {}); };
   start();
   // Same as the host: 60 steps a second whatever the screen does, and a picture only when something moved
   const tick = () => {
     const t = performance.now(); acc += Math.min(0.25, (t - last) / 1000); last = t;
     let moved = false;
     while (acc >= 1 / 60) { if (sim.over) start(); sim.step(1 / 60, {}); acc -= 1 / 60; moved = true; }
-    if (moved) { view.render(crowd(sim.snapshot(), players)); out?.push(); drawn++; }
+    if (moved) { view.render(sim.snapshot()); out?.push(); drawn++; }
   };
   let out = null, drawn = 0;
   for (let i = 0; i < 60; i++) { tick(); await frame(); }
   Object.assign(result, view.stats());
   if (!long) {
     // One whole frame, waiting for the GPU, before any encoding
-    const ms = []; for (let i = 0; i < 120; i++) { sim.step(1 / 60, {}); const s = crowd(sim.snapshot(), players), t = performance.now(); view.render(s); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); ms.push(performance.now() - t); if (i % 6 === 5) await frame(); }
+    const ms = []; for (let i = 0; i < 120; i++) { sim.step(1 / 60, {}); const s = sim.snapshot(), t = performance.now(); view.render(s); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); ms.push(performance.now() - t); if (i % 6 === 5) await frame(); }
     ms.sort((a, b) => a - b); result.frameMs = +ms[60].toFixed(1); result.slowMs = +ms[113].toFixed(1);
   }
   if (tv) {
@@ -133,8 +119,8 @@ function verdict() {
   if (!c) return '';
   if (c.stream !== 'connected') return 'No answer: the video connection did not open on this phone, so streaming was not measured.';
   const end = heat && heat.heat.slice(-4), warm = !end?.length || end.every(r => r.fps >= 50 && (r.sent ?? 0) >= 45);
-  if (smooth(c)) return warm ? '11 against 11 is possible on this phone' + (end?.length ? ', also when it is warm.' : ' (heat not tested).') : 'Smooth at first, too slow when the phone gets warm: 11 against 11 needs lighter players.';
-  return smooth(low) ? '11 against 11 only with low graphics.' : 'Too slow for 11 against 11: stay with 5 against 5.';
+  if (smooth(c)) return warm ? '11 against 11 is possible on this phone' + (end?.length ? ', also when it is warm.' : ' (heat not tested).') : 'Smooth at first, too slow when the phone gets warm: start with lighter graphics on this phone.';
+  return smooth(low) ? '11 against 11 only with low graphics.' : 'Too slow, even with low graphics.';
 }
 $('go').onclick = async e => {
   e.target.hidden = true; try { await navigator.wakeLock?.request('screen'); } catch {}

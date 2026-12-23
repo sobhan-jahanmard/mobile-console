@@ -103,7 +103,8 @@ void main() {
       }
     });
     // Radar
-    if (!still && s.ph !== 'goal' && s.ph !== 'end') {
+    const near = s.ph === 'set' && (s.k === 'corner' || s.k === 'pen');             // the camera stands behind the taker, he would be under it
+    if (!still && !near && s.ph !== 'goal' && s.ph !== 'end') {
       const { x, y, s: k } = radar, a = phones ? 0.4 : 0.55, line = [0.8, 0.9, 0.85];
       put(x, y, L * k + 7, W * k + 7, [0.03, 0.09, 0.07], a, 9); put(x, y, L * k, W * k, line, 0.4, 0, 1.6); put(x, y, 0.8, W * k, line, 0.35); put(x, y, 9.15 * k, 9.15 * k, line, 0.32, 9.15 * k, 1.5);
       for (const e of [-1, 1]) put(x + e * (L - BOX / 2) * k, y, BOX / 2 * k, BOXW * k, line, 0.35, 0, 1.5);

@@ -564,6 +564,7 @@ export function createSim({ players, lang = 'fa', practice = false, seed = 0 }) 
       Object.assign(t.stick, { x: i ? clamp(+i.x || 0, -1, 1) : 0, z: i ? -clamp(+i.y || 0, -1, 1) : 0, u: i ? +i.u || 0 : 0, v: i ? -(+i.v || 0) : 0, b: i ? i.b | 0 : 0 });
       if (M.frame > (t.calm || 0)) t.sprint = !!(t.stick.b & 16); else if (!(t.stick.b & 16)) { t.sprint = false; t.calm = 0; }
       t.skip = false;
+      if (!i && !t.cpu) { t.charge = t.queue = null; t.press = t.press2 = t.rush = 0; t.contain = t.holdClose = false; }      // his phone is gone: nothing stays pressed
       if (i?.g) for (const g of i.g) gesture(t, g);
     }
     if (ph === 'intro' && (pt > 270 || teams.some(t => t.skip))) { cut++; kickOff(first); }

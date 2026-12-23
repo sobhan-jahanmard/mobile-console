@@ -53,4 +53,4 @@ The owner decided on 2026-12-23: one team first, more later. Both sides play as 
 | 5. Team mates, defence, keepers, computer | done |
 | 6. Player bodies and moves | done |
 | 7. Stadium, light, camera, sound, replay, menus | done |
-| 8. Polish | next |
+| 8. Polish | done, the owner's test on a phone is open |

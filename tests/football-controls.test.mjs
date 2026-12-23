@@ -259,3 +259,18 @@ test('mode: a pass on its way is still attack, the other team needs 150 ms', () 
   s.a.walk(0.9, -0.4); s.tap('p'); s.run(10); assert.equal(s.M.owner, null); assert.equal(s.sim.pad('a').m, 'a'); assert.equal(s.sim.pad('b').m, 'd');
   const o = s.get('1.3'); s.M.flight = null; Object.assign(s.ball, { x: o.x - 0.5, y: 0.11, z: o.z, vx: 0, vy: 0, vz: 0 }); s.d.take(o); s.run(6); assert.equal(s.sim.pad('a').m, 'a'); s.run(5); assert.equal(s.sim.pad('a').m, 'd'); assert.equal(s.sim.pad('b').m, 'a');
 });
+
+test('the phone goes away while buttons are held: nobody steers, nothing is kicked, and it works again afterwards', () => {
+  const s = stage({ at: [0, 0] });
+  s.a.walk(1, 0); s.tap('r'); s.run(20); s.a.down('s'); s.run(20);
+  assert.ok(s.sim.snapshot().p[0].pw > 0, 'a shot is being loaded');
+  // The host deletes the entry of a pad that is gone (web/host/host.js): the match gets no input for him at all
+  s.a.up('s'); s.a.take();                                          // the thumb leaves the glass meanwhile, nobody hears of it
+  const events = []; for (let i = 0; i < 90; i++) events.push(...s.sim.step(1 / 60, {}));
+  assert.ok(!events.some(e => e.type === 'kick'), 'no shot by itself');
+  const p = s.sim.snapshot().p[0]; assert.equal(p.pw, 0); assert.equal(p.rn, 0, 'sprint is off');
+  assert.equal(s.d.teams[0].stick.x, 0, 'nobody steers him');
+  const me = s.d.teams[0].men[s.d.teams[0].ctl]; Object.assign(s.ball, { x: me.x + 0.5, y: 0.11, z: me.z, vx: 0, vy: 0, vz: 0 }); s.d.take(me);
+  s.a.walk(1, 0); s.run(10); s.tap('p'); s.run(20);
+  assert.ok(s.kicks().includes('pass'), 'back again: a pass');
+});

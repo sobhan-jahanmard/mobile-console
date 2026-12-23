@@ -19,7 +19,7 @@ games/
       audio/            mp3 files and CREDITS.md
       images/           full-body menu pictures
       models/           arena/, azar/, frost/, shadow/, fighters.json
-  football/             five against five
+  football/             eleven against eleven
     manifest.json       name, teams and pitch (no download packs: "builtIn")
     sim.js  ball.js     rules, players and computer; the ball's flight, curl and the goal frame
     view.js             scene, camera, score, quality levels
@@ -44,11 +44,14 @@ How the duel models are made: [docs/art.md](../docs/art.md).
 
 ## Football
 
-- `createSim` in `sim.js` moves ten players and the ball. Everything is made in code, so the game has no outside assets and no licences to keep.
-- The pad's bits are `BTN` in `sim.js`, in the same order as `controllers/football/buttons.js`. A kick is loaded while its button is held and happens on release. SHOOT with FINESSE curls the ball around the keeper, SHOOT with SKILL chips it.
-- `ball.js`: `reach()` finds the kick that lands on a point, with drag and curl included; the keeper uses `crossing()` to see where a shot will arrive and misjudges part of the curl.
-- A snapshot row in `a` is one player: x, z, facing, pose, pose time, move, side, speed, stride. The view draws as many rows as it gets.
-- After changing a kit or the body: `node scripts/football-pictures.mjs`. After changing how much is drawn: `node scripts/football-phones.mjs` (10 and 22 players on a real phone while it streams).
+- Eleven against eleven, two halves of three minutes, with offside, fouls, cards, penalties and every restart. The controls: [docs/football-controls.md](../docs/football-controls.md). The plan and the list of files: [docs/football-plan.md](../docs/football-plan.md).
+- `sim.js` is the match and its laws, `actions.js` what a player can do, `brain.js` who runs where (team mates, keepers, computer team), `tune.js` every timing and speed, `teams.js` the squad, `ball.js` the flight. It is deterministic: same seed and same input, same match.
+- Input is a stick, a second stick and gestures (`controllers/football/gestures.js`), checked in `web/host/inputs.js`. A pad that disappears lets go of everything.
+- A snapshot is plain JSON of about 1.1 KB. A row in `a` is one player: x, z, facing, move (± for the side), time in the move (kicks count from the moment of the kick), speed, direction. Row = team × 11 + number in the team list.
+- The view only reads snapshots: `squads.js` gives each row to `moves.js`, which poses the bones of `rig.js`; `players.js` draws them. The referee and his assistants, the line-up before the match and the replay exist only in the view.
+- One team for now. Another one: a line in `KITS`, `STYLE` and `PLAYERS` (`teams.js`), one in `manifest.json`, then `node scripts/football-pictures.mjs`.
+- After changing the game's numbers: `node scripts/football-matches.mjs` plays 40 computer matches and shows the balance. After changing how much is drawn: `node scripts/football-phones.mjs` measures a real phone while it streams.
+- No outside assets: body, moves, faces, sounds and pictures are made by our own scripts and code ([docs/art.md](../docs/art.md)).
 
 ## Duel moves
 

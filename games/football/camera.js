@@ -51,7 +51,7 @@ export function createCamera(B, scene) {
       wantEye.set(bx - Math.cos(a) * d - Math.sin(a) * side, s.k === 'pen' ? 2.7 : 2.5, bz - Math.sin(a) * d + Math.cos(a) * side); wantAim.set(e * L, 1.25, 0); wide = 0; want = o.phones ? 0.62 : 0.66;
     } else if (s.ph === 'set' && s.k === 'corner' && taker) {
       next = 'corner'; const e = Math.sign(bx), z = Math.sign(bz);
-      wantEye.set(e * (L + 4.6), 6.4, z * (W + 9.5)); wantAim.set(e * (L - 7), 0.4, z * 7); wide = 0; want = 0.74;
+      wantEye.set(e * (L + 2.6), 5.0, z * (W + 9)); wantAim.set(e * (L - 4.2), 0.2, z * 13); wide = 0; want = 0.60;
     } else if (s.ph === 'goal' && s.sc >= 0 && s.pt > 34) {
       next = 'joy'; const [x, z, f] = s.a[s.sc], a = f + 0.45 + s.pt * 0.004;
       wantAim.set(x, 1.15, z); wantEye.set(x + Math.cos(a) * 5.4, 1.75, z + Math.sin(a) * 5.4); wide = 0; want = 0.62; speed = 3.5;

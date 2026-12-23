@@ -19,7 +19,7 @@ export function createSquads(B, scene, opts) {
     const [bx, , bz] = s.b, second = side => { const xs = s.a.slice(side * 11, side * 11 + 11).filter(r => Math.abs(r[3]) !== OFF).map(r => r[0] * (side ? -s.dr : s.dr)).sort((a, b) => a - b); return (xs[1] ?? 0) * (side ? -s.dr : s.dr); };
     const goals = [[clamp(bx * 0.86 - Math.sign(bx || 1) * 3, -L + 14, L - 14), clamp(bz + (bz > 0 ? -9 : 9), -W + 9, W - 9)]];
     // One assistant for each half, level with the last but one defender or the ball
-    for (const k of [0, 1]) { const right = k === 1, side = (s.dr > 0) === right ? 1 : 0, x = second(side), far = right ? Math.max(x, bx, 0) : Math.min(x, bx, 0); goals.push([clamp(far, -L, L), right ? -W - 1.1 : W + 1.1]); }
+    for (const k of [0, 1]) { const right = k === 1, side = (s.dr > 0) === right ? 1 : 0, x = second(side), far = right ? Math.max(x, bx, 0) : Math.min(x, bx, 0); const out = right ? -1 : 1, corner = s.k === 'corner' && s.ph === 'set' && Math.sign(bz) === out && Math.abs(bx - far) < 9; goals.push(corner ? [Math.sign(bx) * (L + 1.6), out * (W - 11)] : [clamp(far, -L, L), out * (W + 1.1)]); }     // at a corner he makes room and stands on the goal line
     if (s.ph === 'intro') goals[0] = [0, -7];
     if (s.lined) [[0, 8], [-0.95, 8], [0.95, 8]].forEach((g, i) => { goals[i] = g; });
     crew.forEach((m, i) => {

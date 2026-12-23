@@ -87,7 +87,7 @@ const BODY = ['px', 'py', 'pz', 'ry', 'rx', 'rz', 'sx', 'sy', 'sz', 'hx', 'hy', 
 const other = k => k[1] === '0' ? k[0] + '1' : k[1] === '1' ? k[0] + '0' : k;
 
 // ---------- One man ----------
-const foot = () => ({ x: 0, y: 0, z: 0, p: 0, w: 0, up: false, s: 0, from: [0, 0, 0, 0, 0], dur: 0, held: 0, late: 0 });
+const foot = () => ({ x: 0, y: 0, z: 0, p: 0, w: 0, up: false, s: 0, from: [0, 0, 0, 0, 0], dur: 0, held: 0, late: 0, gait: false, s0: 0 });
 export function createMan(seed) {
   return { x: 0, z: 0, f: 0, vx: 0, vz: 0, ax: 0, az: 0, ph: seed * 0.37 % 1, feet: [foot(), foot()], now: new Float64Array(BODY.length), keep: new Float64Array(BODY.length), drift: new Float64Array(BODY.length), look: [0, 0, 0], mv: 0, t: 0, age: 99, leg: 1, act: null, fresh: true, seed, whirl: 0, was: -1, hit: [0, 0, 0] };
 }
@@ -189,6 +189,7 @@ export function move(m, row, c, dt, data, at) {
     else {
       // Free feet: walk, run, or stand and only step when they have to
       if (plant) {
+        f.gait = false;
         // The standing leg of a kick: beside the ball at the moment of the kick
         const left = max(0, -t - 1) / 60, zb = clamp(ballF, 0.1, 0.95); want[0] = m.x + vx * max(0, -t / 60) + (qx * (clamp(ballR, -0.5, 0.5) + 0.19 * w) + fx * (zb - 0.06)) * tall; want[1] = m.z + vz * max(0, -t / 60) + (qz * (clamp(ballR, -0.5, 0.5) + 0.19 * w) + fz * (zb - 0.06)) * tall;
         if (!f.late || f.act !== A || m.age < 1) { f.act = A; f.late = 1; f.from = [f.x, f.z, f.y, f.p, f.w]; f.dur = max(0.05, left - 0.02); f.s = 0; f.up = true; f.go = hypot(want[0] - f.x, want[1] - f.z) > 0.16; if (!f.go && f.y < 0.03) { f.up = false; } }
@@ -203,7 +204,7 @@ export function move(m, row, c, dt, data, at) {
           if (far > 1.2) { aim(k, 0, want); f.x = want[0]; f.z = want[1]; }
         } else {
           const s = (phi - duty) / (1 - duty);
-          if (!f.up || f.held) { f.up = true; f.held = 0; f.s0 = s; f.from = [f.x, f.z, f.y, f.p, f.w]; }
+          if (!f.up || f.held || !f.gait) { f.up = true; f.held = 0; f.s0 = s; f.gait = true; f.from = [f.x, f.z, f.y, f.p, f.w]; }
           const q = clamp((s - f.s0) / max(0.08, 1 - f.s0), 0, 1), e = q * q * (3 - 2 * q); aim(k, (1 - s) * (1 - duty) * T, want);
           // With the ball: this foot touches it on the way
           if (c.owner && ballF > 0.15 && ballF < 1.1) { const h = clamp((q - 0.5) * 2, 0, 1) * 0.45; want[0] += (c.ball[0] - qx * -0.04 * w - want[0]) * h * 0.6; want[1] += (c.ball[2] - qz * -0.04 * w - want[1]) * h * 0.6; }
@@ -212,7 +213,7 @@ export function move(m, row, c, dt, data, at) {
         }
       } else {
         // Standing: a small step when the body has moved too far away from the foot
-        f.late = 0; aim(k, 0.06, want); const spread = F - w * lerp(0.22, 0.05, going) - w * crouch * 0.15, gap = hypot(want[0] - f.x, want[1] - f.z) / tall, twist = abs(wrap(spread - f.w)), lim = A ? 0.42 : 0.16 + (off.up ? 0.5 : 0);
+        f.late = 0; f.gait = false; aim(k, 0.06, want); const spread = F - w * lerp(0.22, 0.05, going) - w * crouch * 0.15, gap = hypot(want[0] - f.x, want[1] - f.z) / tall, twist = abs(wrap(spread - f.w)), lim = A ? 0.42 : 0.16 + (off.up ? 0.5 : 0);
         if (!f.up && (gap > lim || twist > 0.7) && (!off.up || gap > 0.6 || off.held)) { f.up = true; f.held = 0; f.s = 0; f.from = [f.x, f.z, f.y, f.p, f.w]; f.dur = A || v > 1.5 ? 0.15 : 0.27; }
         else if (f.held && f.up) { f.held = 0; f.s = 0; f.from = [f.x, f.z, f.y, f.p, f.w]; f.dur = 0.17; }
         if (f.up) { f.s = min(1, f.s + dt / f.dur); const q = ease(f.s); f.x = lerp(f.from[0], want[0], q); f.z = lerp(f.from[1], want[1], q); f.y = f.from[2] * (1 - q) + sin(f.s * PI) * min(0.075, 0.03 + gap * 0.12); f.p = f.from[3] * (1 - q) + sin(f.s * PI) * 0.3 * (1 - f.s); f.w = f.from[4] + wrap(spread - f.from[4]) * q; f.flat = 0; if (f.s >= 1) { f.up = false; f.y = 0; f.p = 0; } } else { f.y = up; f.p *= exp(-dt * 12); f.flat = 1; }
