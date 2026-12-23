@@ -289,7 +289,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
         case 'win': return loop(kind.win, 12);
         case 'atk': {
           const a = ATK[s.mv] || ATK[s.mv.replace(/EX$/, '')] || ATK.jab, m = moveData(s.ch, s.mv), c = CLIPS[a.clip], end = m.s + m.a;
-          const map = a.map ? a.map(m, c) : [[0, 0], [m.s, c.ev.hit_on], [end, c.ev.hit_off], [end + (m.r || 20), c.len]];
+          const map = a.map ? a.map(m, c, s, opp) : [[0, 0], [m.s, c.ev.hit_on], [end, c.ev.hit_off], [end + (m.r || 20), c.len]];
           const f = warp(map, t);
           return { id: a.clip === 'sp04_hearth_mid' ? 'sp04_hearth_' + aim : a.clip, f, b: 3, atk: a, m, fx: !a.mute && s.mv !== 'ult', turn: !!a.turn && f >= a.turn };
         }

@@ -5,6 +5,7 @@ import { moveData } from './sim.js';
 import { AZAR_DIR } from './fire.js';
 import { clamp, defineKind, lerp, loadFiles, smooth, withParents } from './rig.js';
 import { ownTable } from './moves.js';
+import { CHAIN_AIM, createChain } from './chain.js';
 
 const PI = Math.PI;
 
@@ -22,11 +23,16 @@ const ATK = ownTable('em_', `jab jab2 hook cross crossJab emberFist wrath kick k
   throw: { clip: 'th04_blade_grab', map: (m) => [[0, 0], [m.s, 6], [m.s + m.a, 9], [m.s + m.a + m.r, 0]] },
   tele: { clip: 'em_tele', reach: 0.9 },
   airtele: { clip: 'em_airtele', reach: 0.9, map: same(46) },
-  lash: { clip: 'em_lash', chain: true },
+  // The haul starts when the chain has caught, near or far: from then on the clip follows the time since the catch
+  lash: { clip: 'em_lash', chain: true, map: (m, c, s, opp) => { const at = caughtAt(s, opp, m); return at < 0 ? [[0, 0], [60, 60]] : [[0, 0], [at, at], [at + 2, 29], [at + 13, 40], [Math.max(at + 20, 48), 48], [60, 60]]; } },
   ult: { clip: 'em_ult', map: same(74) },
 });
 
-const LINKS = 150, LINK_GAP = 0.062;                // زنجیر: تعداد حلقه‌ها و فاصله‌شون
+// the frame of the throw in which the chain caught him (both clocks stop together in the hit freeze), or -1
+function caughtAt(s, opp, m) {
+  if (!opp || (opp.st !== 'hit' && opp.st !== 'ko')) return -1;
+  const at = s.t - opp.t; return at >= m.s - 1 && at <= m.s + m.a + 1 ? at : -1;
+}
 const EDGE = [0.71, -0.704];                       // لبه‌ی تیغ در فضای weapon_r (x ، z)
 
 export const azarKind = (fire) => defineKind('ember', {
@@ -34,21 +40,10 @@ export const azarKind = (fire) => defineKind('ember', {
   look: (body) => fireLook(body, fire),
 });
 
-let linkMat = null;
 function fireLook({ B, scene, N, outer, lib }, fire) {
-  const KNIFE = lib.t.filter((n) => n.startsWith('lash_')).sort().pop();   // حلقه‌ی آخر زنجیر: چاقو
-  if (!linkMat || linkMat.getScene() !== scene) {
-    // حلقه‌های زنجیر گداخته: یه حلقه‌ی کشیده که برای هر مبارز چندتا نمونه ازش کشیده می‌شه
-    linkMat = new B.StandardMaterial('azarLink', scene);
-    linkMat.diffuseColor = new B.Color3(0.25, 0.07, 0.03); linkMat.specularColor = new B.Color3(0.5, 0.3, 0.2);
-    linkMat.emissiveColor = new B.Color3(0.95, 0.24, 0.03); linkMat.maxSimultaneousLights = 2;
-  }
-  const link = B.MeshBuilder.CreateTorus('azarLink', { diameter: 0.05, thickness: 0.017, tessellation: 8 }, scene);
-  link.material = linkMat; link.isPickable = false; link.alwaysSelectAsActiveMesh = true; link.doNotSyncBoundingInfo = true;
-  const LM = new Float32Array(LINKS * 16);
-  link.thinInstanceSetBuffer('matrix', LM, 16, false); link.thinInstanceCount = 0; link.isVisible = false;
-  const nodes = withParents(N, ['plume_01', 'weapon_r', 'fx_breath_01', 'fx_ground_01', 'lowerarm_l', KNIFE]);      // جاهایی که آتش بهشون وصله
-  let heat = 1, jetT = -1, reel = 0, chainOn = false, groundX = 0, groundT = -1;
+  const chain = createChain(B, scene, N);
+  const nodes = withParents(N, ['plume_01', 'weapon_r', 'fx_breath_01', 'fx_ground_01', 'lowerarm_l', 'lowerarm_r', 'hand_r', 'pelvis']);      // جاهایی که آتش بهشون وصله
+  let heat = 1, jetT = -1, reel = 0, backAt = -1, chainOn = false, groundX = 0, groundT = -1;
 
   // ---------- آتش ----------
   const lag = {}, eye = {}, v = new B.Vector3(), p1 = new B.Vector3(), p2 = new B.Vector3(), ax = new B.Vector3(), d1 = {}, d2 = {};
@@ -102,16 +97,14 @@ function fireLook({ B, scene, N, outer, lib }, fire) {
       const q = at(w, 0, 0.75, 0, p2);
       fire.lamp(1, q.x, q.y + 0.1, q.z, 4 * fl * s * power);
     }
-    // زنجیر گداخته و چاقوی سرش
+    // The molten chain: a flame on the sun at its end and small ones along it
     if (chainOn) {
-      const q = at(N[KNIFE], 0, 0.16, 0, p2), m = drag('knife', q, dt, 0.05, d2);
-      f('torch', q.x, q.y, q.z, 0, 1, 0, 0.5, m.x, m.y, m.z, T + 40, 0.9 * power, false);
-      fire.spark(q.x, q.y, q.z, 0.1);
-      // شعله‌های کوچیک در طول زنجیر
-      const n = Math.min(10, Math.ceil(reel / 0.5));
+      const q = p2.set(chain.tip.x, chain.tip.y, chain.tip.z), m = drag('tip', q, dt, 0.05, d2), n = Math.min(9, Math.ceil(reel / 0.55)), all = chain.count();
+      f('torch', q.x, q.y - 0.03, q.z, 0, 1, 0, 0.42, m.x, m.y, m.z, T + 40, 0.85 * power, false);
+      fire.spark(q.x, q.y, q.z, 0.12);
       for (let i = 0; i < n; i++) {
-        const o = Math.min(link.thinInstanceCount - 1, Math.floor((i + 0.5) / n * link.thinInstanceCount)) * 16;
-        if (o >= 0) f('torch', LM[o + 12], LM[o + 13], LM[o + 14], 0, 1, 0, 0.2 + 0.07 * (i & 1), -outer.scaling.x * 0.04, 0, 0, T + i * 13, 0.7 * power, i & 1);
+        const c = chain.at(all - 4 - (i + 0.5) / n * (all - 24));
+        f('torch', c[0], c[1] - 0.02, c[2], 0, 1, 0, 0.16 + 0.06 * (i & 1), -outer.scaling.x * 0.04, 0, 0, T + i * 13, 0.55 * power, i & 1);
       }
       fire.lamp(1, q.x, q.y, q.z - 0.3, 3 * fl * power);
     }
@@ -144,58 +137,42 @@ function fireLook({ B, scene, N, outer, lib }, fire) {
     }
   }
 
-  // ---------- زنجیر ----------
-  // حلقه‌ها خودشون استخوان ندارن: هر فریم از دست تا چاقو روی یه منحنی چیده می‌شن، پس هر چقدر لازم باشه دراز می‌شه
-  const Minv = new B.Matrix(), q1 = new B.Vector3();
-  function layChain(s, len, t) {
-    const f = s.f, hand = N.hand_r; hand.computeWorldMatrix(true);
-    const h = hand.getAbsolutePosition(), hx = h.x, hy = h.y, hz = h.z;
-    const tx = s.x + f * len, ty = 1.22, L = Math.max(0.05, Math.hypot(tx - hx, ty - hy));
-    // چاقو سر زنجیر
-    const k = N[KNIFE]; k.parent.getWorldMatrix().invertToRef(Minv);
-    B.Vector3.TransformCoordinatesToRef(q1.set(tx, ty, 0), Minv, v); k.position.copyFrom(v); k.computeWorldMatrix(true);
-    const n = Math.min(LINKS, Math.max(2, Math.ceil(L / LINK_GAP))), wave = clamp(1 - t, 0, 1);
-    for (let i = 0; i < n; i++) {
-      const u = i / (n - 1), a = u * L * 1.9 - t * 9, o = i * 16;
-      const pt = (uu, aa) => [hx + (tx - hx) * uu, hy + (ty - hy) * uu - 0.05 * Math.sin(uu * PI) * Math.min(3, L) + 0.16 * wave * Math.sin(aa) * Math.sin(uu * PI), hz * (1 - uu) + 0.1 * wave * Math.cos(aa) * Math.sin(uu * PI)];
-      const A = pt(u, a), e = 0.01, B_ = pt(Math.min(1, u + e), a + e * L * 1.9);
-      let dx = B_[0] - A[0], dy = B_[1] - A[1], dz = B_[2] - A[2];
-      if (u > 0.985) { dx = f; dy = dz = 0; }
-      const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l;
-      // محور بلند حلقه = جهت زنجیر؛ حلقه‌ها یکی در میون ۹۰ درجه چرخیدن
-      let sx = -dy, sy = dx, sz = 0; const sl = Math.hypot(sx, sy) || 1; sx /= sl; sy /= sl;
-      let ux = dy * sz - dz * sy, uy = dz * sx - dx * sz, uz = dx * sy - dy * sx;
-      if (i & 1) { const a0 = sx, b0 = sy, c0 = sz; sx = ux; sy = uy; sz = uz; ux = -a0; uy = -b0; uz = -c0; }
-      LM[o] = dx * 1.75; LM[o + 1] = dy * 1.75; LM[o + 2] = dz * 1.75; LM[o + 3] = 0;
-      LM[o + 4] = ux; LM[o + 5] = uy; LM[o + 6] = uz; LM[o + 7] = 0;
-      LM[o + 8] = sx; LM[o + 9] = sy; LM[o + 10] = sz; LM[o + 11] = 0;
-      LM[o + 12] = A[0]; LM[o + 13] = A[1]; LM[o + 14] = A[2]; LM[o + 15] = 1;
+  // ---------- the chain ----------
+  // What the chain does in this frame of the throw. Its tip is where the simulation reaches (sim: lash).
+  function throwChain(s, opp, dist) {
+    const m = moveData(s.ch, s.mv), end = m.s + m.a, t = s.t, at = caughtAt(s, opp, m);
+    if (t < 2) { backAt = -1; return null; }
+    if (t < m.s) return { k: 'sling', turn: Math.pow((t - 2) / (m.s - 2), 1.25), loose: smooth((t - 1) / 8) };
+    if (at >= 0) {
+      const u = t - at; if (u > 27 || t > 50) return null;
+      // taut with a jolt when it bites and when he throws his weight back
+      const shake = Math.sin(u * 2.3) * Math.exp(-u * 0.22) + 0.6 * (u > 5 ? Math.sin((u - 5) * 2.6) * Math.exp(-(u - 5) * 0.3) : 0);
+      return { k: 'hold', x: s.x + s.f * dist, y: opp.y + CHAIN_AIM, wrap: smooth((u + 1.5) / 4) * (1 - smooth((u - 22) / 5)), shake, loose: 1 };
     }
-    link.thinInstanceCount = n;
-    link.thinInstanceBufferUpdated('matrix');
+    const bounced = opp && (opp.st === 'bstun' || opp.st === 'cbstun') && dist > 0 && dist < m.reach[1] ? t - opp.t : -1;
+    if (backAt < 0 && (bounced >= 0 && t - bounced > 2 || t >= end)) { backAt = t; reel = Math.max(0.6, reel); }
+    if (backAt >= 0) {
+      const u = clamp((t - backAt) / 20, 0, 1); if (u >= 0.9) return null;
+      // it drops and is pulled back in
+      const x = lerp(reel, 0.4, smooth(u)); return { k: 'back', x: s.x + s.f * x, y: lerp(CHAIN_AIM, 0.35, Math.sin(PI * Math.min(1, u * 1.15))), wave: 0.35 * (1 - u), loose: 1 - 0.7 * u };
+    }
+    const u = clamp((t - m.s + 1) / m.a, 0, 1), out = m.reach[1] * (0.12 + 0.88 * u);
+    reel = dist > 0 && opp.st !== 'down' && opp.st !== 'jump' ? Math.min(out, Math.max(0.6, dist - 0.16)) : out;
+    return { k: 'fly', x: s.x + s.f * reel, y: s.y + CHAIN_AIM, wave: 1 - 0.75 * u, loose: 1 };
   }
 
   return {
-    meshes: [link],
+    meshes: chain.meshes,
     update({ s, opp, dist, hidden, frozen, dtFrames }) {
       // یخ‌زده: آتش خاموش می‌شه؛ ناک‌اوت: کم‌کم می‌میره
       heat = lerp(heat, frozen || s.st === 'thrown' && opp?.ch === 'frost' && s.t > 8 ? 0 : s.st === 'ko' ? 0.25 : 1, 1 - Math.pow(0.9, dtFrames));
-      // زنجیر: نوکش همون‌جاست که sim حساب می‌کنه؛ بعد از گرفتن، روی حریف می‌مونه و با اون برمی‌گرده
-      const lm = !hidden && !frozen && s.st === 'atk' && s.mv === 'lash' ? moveData(s.ch, s.mv) : null;
-      chainOn = !!lm && s.t >= lm.s - 3;
-      if (chainOn) {
-        const end = lm.s + lm.a, caught = opp && (opp.st === 'hit' || opp.st === 'ko' || opp.st === 'fly' || opp.st === 'bstun' || opp.st === 'cbstun');
-        const out = lm.reach[1] * (0.12 + 0.88 * clamp((s.t - lm.s + 1) / lm.a, 0, 1));
-        const stop = dist > 0 ? dist - 0.16 : 9;
-        const back = clamp((s.t - end - 4) / (lm.r - 12), 0, 1);
-        const want = s.t < lm.s ? 0.5 : caught ? stop : s.t < end ? Math.min(out, Math.max(0.5, dist > 0 && dist < out && opp.st !== 'down' ? Math.max(stop, 0.5) : out)) : lerp(reel, 0.35, smooth(back));
-        reel = Math.max(0.35, want);
-        if (caught && s.t > end + 12) reel = Math.max(0.35, stop * (1 - smooth((s.t - end - 12) / 14)));
-        chainOn = reel > 0.36;
-      } else reel = 0;
-      link.isVisible = chainOn;
-      N[KNIFE].scaling.setAll(chainOn ? 1.25 : 0.001);
-      if (chainOn) layChain(s, reel, clamp((s.t - lm.s) / (lm.a + 4), 0, 1));
+      const live = !hidden && !frozen && s.st === 'atk', wm = live && s.mv === 'whirl' ? moveData(s.ch, s.mv) : null;
+      let what = live && s.mv === 'lash' ? throwChain(s, opp, dist) : null;
+      if (wm) { const k = smooth(s.t / wm.s) * smooth((wm.s + wm.a + 14 - s.t) / 12); if (k > 0.05) what = { k: 'whirl', spin: s.f, loose: 0.85 * k }; }
+      if (!live || s.mv !== 'lash') { reel = 0; backAt = -1; }
+      chainOn = !!what && s.mv === 'lash';
+      if (s.st === 'intro') chain.release();
+      chain.update({ what, f: s.f, shown: !hidden, heat, dt: dtFrames });
       // آتش زمین: جای حریف در لحظه‌ی کوبیدن دست
       const pm = !frozen && s.st === 'atk' && s.mv === 'pillar' ? moveData(s.ch, s.mv) : null;
       if (pm) {
@@ -203,7 +180,6 @@ function fireLook({ B, scene, N, outer, lib }, fire) {
         groundT = (s.t - pm.s * 0.45) / (pm.s * 0.55);
       } else groundT = -1;
       // چرخش زنجیر: حلقه‌ی آتش که دور بدن می‌چرخه (دو ضربه، دو طرف)
-      const wm = !hidden && !frozen && s.st === 'atk' && s.mv === 'whirl' ? moveData(s.ch, s.mv) : null;
       if (wm && s.t >= wm.s - 6 && s.t < wm.s + wm.a + 6) {
         const k = clamp((s.t - wm.s + 6) / 6, 0, 1) * clamp((wm.s + wm.a + 6 - s.t) / 6, 0, 1), T = fire.frame();
         for (let i = 0; i < 12; i++) {
@@ -214,6 +190,6 @@ function fireLook({ B, scene, N, outer, lib }, fire) {
       }
       if (!hidden) burn(Math.max(0.004, dtFrames / 60), heat);
     },
-    release() { heat = 1; jetT = -1; link.isVisible = false; },
+    release() { heat = 1; jetT = -1; chain.release(); },
   };
 }
