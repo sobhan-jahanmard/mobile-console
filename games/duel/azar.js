@@ -43,7 +43,7 @@ export const azarKind = (fire) => defineKind('ember', {
 function fireLook({ B, scene, N, outer, lib }, fire) {
   const chain = createChain(B, scene, N);
   const nodes = withParents(N, ['plume_01', 'weapon_r', 'fx_breath_01', 'fx_ground_01', 'lowerarm_l', 'lowerarm_r', 'hand_r', 'pelvis']);      // جاهایی که آتش بهشون وصله
-  let heat = 1, jetT = -1, reel = 0, backAt = -1, chainOn = false, groundX = 0, groundT = -1;
+  let heat = 1, jetT = -1, reel = 0, backAt = -1, heldAt = -1, chainOn = false, groundX = 0, groundT = -1;
 
   // ---------- آتش ----------
   const lag = {}, eye = {}, v = new B.Vector3(), p1 = new B.Vector3(), p2 = new B.Vector3(), ax = new B.Vector3(), d1 = {}, d2 = {};
@@ -141,14 +141,15 @@ function fireLook({ B, scene, N, outer, lib }, fire) {
   // What the chain does in this frame of the throw. Its tip is where the simulation reaches (sim: lash).
   function throwChain(s, opp, dist) {
     const m = moveData(s.ch, s.mv), end = m.s + m.a, t = s.t, at = caughtAt(s, opp, m);
-    if (t < 2) { backAt = -1; return null; }
+    if (t < 2) { backAt = heldAt = -1; return null; }
     if (t < m.s) return { k: 'sling', turn: Math.pow((t - 2) / (m.s - 2), 1.25), loose: smooth((t - 1) / 8) };
     if (at >= 0) {
-      const u = t - at; if (u > 27 || t > 50) return null;
+      heldAt = at; const u = t - at; if (u > 27 || t > 50) return null;
       // taut with a jolt when it bites and when he throws his weight back
       const shake = Math.sin(u * 2.3) * Math.exp(-u * 0.22) + 0.6 * (u > 5 ? Math.sin((u - 5) * 2.6) * Math.exp(-(u - 5) * 0.3) : 0);
       return { k: 'hold', x: s.x + s.f * dist, y: opp.y + CHAIN_AIM, wrap: smooth((u + 1.5) / 4) * (1 - smooth((u - 22) / 5)), shake, loose: 1 };
     }
+    if (heldAt >= 0 && backAt < 0 && (t - heldAt > 22 || t > 45)) return null;        // it caught him and is home again; he only got over the blow
     const bounced = opp && (opp.st === 'bstun' || opp.st === 'cbstun') && dist > 0 && dist < m.reach[1] ? t - opp.t : -1;
     if (backAt < 0 && (bounced >= 0 && t - bounced > 2 || t >= end)) { backAt = t; reel = Math.max(0.6, reel); }
     if (backAt >= 0) {
@@ -169,7 +170,7 @@ function fireLook({ B, scene, N, outer, lib }, fire) {
       const live = !hidden && !frozen && s.st === 'atk', wm = live && s.mv === 'whirl' ? moveData(s.ch, s.mv) : null;
       let what = live && s.mv === 'lash' ? throwChain(s, opp, dist) : null;
       if (wm) { const k = smooth(s.t / wm.s) * smooth((wm.s + wm.a + 14 - s.t) / 12); if (k > 0.05) what = { k: 'whirl', spin: s.f, loose: 0.85 * k }; }
-      if (!live || s.mv !== 'lash') { reel = 0; backAt = -1; }
+      if (!live || s.mv !== 'lash') { reel = 0; backAt = heldAt = -1; }
       chainOn = !!what && s.mv === 'lash';
       if (s.st === 'intro') chain.release();
       chain.update({ what, f: s.f, shown: !hidden, heat, dt: dtFrames });
