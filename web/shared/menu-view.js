@@ -83,7 +83,7 @@ function fighters(s) {
   }).join('') + '<div class="portrait empty"></div>'.repeat(rosterSlots(s.game) - list.length);
   const cols = rosterColumns(s.game);
   // The second colours show while still choosing: whoever locks a fighter first keeps the first outfit
-  const look = pair.map((p, i) => { const o = pair[1 - i]; return { ...p, skin: p.locked ? p.skin : +!!(o && o.locked && o.character === p.character && !o.skin) }; });
+  const look = pair.map((p, i) => { const o = pair[1 - i]; return { ...p, skin: p.locked ? p.skin : list.length === 1 && !p.cpu && o && !o.cpu ? i : +!!(o && o.locked && o.character === p.character && !o.skin) }; });
   return look.map((p, i) => hero(list[p.character], i, p.skin, p.locked ? 'locked' : '') + plate(s, list[p.character], p, i)).join('') +
     `<div class="middle"><h1>${title(s)}</h1><div class="tiles ${cols > 2 ? 'roster' : ''}" style="--cols:${cols}">${cards}</div></div>`;
 }
@@ -219,7 +219,7 @@ function pauseMoves(s, p, right) {
 }
 
 export function layout(s) {
-  return `${backdrop(s)}<section class="scene ${s.screen}" dir="${s.lang === 'en' ? 'ltr' : 'rtl'}">${content(s)}
+  return `${backdrop(s)}<section class="scene ${s.screen} ${s.game ? 'g-' + s.game.id : ''}" dir="${s.lang === 'en' ? 'ltr' : 'rtl'}">${content(s)}
     ${s.notice ? `<div class="notice">${label(s, s.notice)}</div>` : ''}</section>`;
 }
 export const players = s => s.screen === 'sides' ? '' : s.players.filter(p => !p.cpu).map(p =>

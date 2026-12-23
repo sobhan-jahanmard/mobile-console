@@ -308,7 +308,7 @@ export function navigate(s, p, key) {
           const outdated = fighterUpdate() || (!s.cpu && !installed(s, list[other.vote]) ? list[other.vote] : null);
           if (outdated) return get(outdated.pack, [outdated.pack], true);
         }
-        if (fighter) p.skin = +(other.locked && other.character === p.character && !other.skin);
+        if (fighter) p.skin = game.characters.length === 1 && !s.cpu ? p.side : +(other.locked && other.character === p.character && !other.skin);
         p[lock] = true;
         if (!s.cpu && !other[lock]) break;
         if (fighter) go('arenas');

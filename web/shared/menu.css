@@ -129,6 +129,7 @@
 .hero img { width:100%; height:100%; object-fit:cover; object-position:50% 0; filter:drop-shadow(0 0 1.3em color-mix(in srgb,var(--c) 45%,transparent));
   -webkit-mask:linear-gradient(90deg,#000 78%,transparent 99%); mask:linear-gradient(90deg,#000 78%,transparent 99%); }   /* no hard edge toward the middle; mirrored along with the picture */
 .hero.p1 img { transform:scaleX(-1); }
+.g-football .hero.p1 img { transform:none; }      /* a shirt number can't be turned around */
 .hero.locked img { filter:brightness(1.18) contrast(1.05) drop-shadow(0 0 1.7em var(--c)); }
 .hero.far { opacity:.5; }
 .middle { position:relative; z-index:1; width:34%; height:100%; padding:7.5% 0 6%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.7em; }

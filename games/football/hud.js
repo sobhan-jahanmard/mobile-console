@@ -60,7 +60,7 @@ void main() {
     place('clock', ...clock, 120, 54); place('added', ...added, 90, 54);
     const row = low ? 150 : 104, men = phones ? [[150, row], [360, row]] : [[250, h - 62], [w - 250, h - 62]];
     place('manA', ...men[0], 380, 40); place('manB', ...men[1], 380, 40); board.men = men;
-    radar = phones ? { x: w / 2, y: h - 92, s: 1.62 } : { x: w / 2, y: h - 118, s: 2.5 };
+    radar = phones ? { x: w * 0.4, y: h - 92, s: 1.62 } : { x: w / 2, y: h - 118, s: 2.5 };
     place('big', w / 2, h * 0.36, w, 200); place('small', w / 2, h * (phones ? 0.24 : 0.205), w, 80); board.tag = phones ? [w / 2, 200] : [w - 150, 74]; place('tag', ...board.tag, 220, 50); place('card', w / 2 + 24, h * (phones ? 0.24 : 0.205) + 62, 280, 44);
   }
 
