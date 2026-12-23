@@ -24,7 +24,7 @@ const ATK = {
 };
 
 export const frostKind = (ice) => defineKind('frost', {
-  body: 'FrostBody', drape: { f: 0.05, b: 0.14 }, edge: 0.6, atk: ATK, own: 'fz_', idle: 'fz_idle', intro: 'fz_intro', win: 'fz_win', throwing: 'fr31_winter_lock', thrown: 'fr32_locked', before: { throwing: ['fr31_throw_pair', 66], thrown: ['fr32_thrown', 66] }, flips: false, airTime: 47,
+  body: 'FrostBody', drape: { f: 0.05, b: 0.14, thigh: 0.125 }, edge: 0.6, atk: ATK, own: 'fz_', idle: 'fz_idle', intro: 'fz_intro', win: 'fz_win', throwing: 'fr31_winter_lock', thrown: 'fr32_locked', before: { throwing: ['fr31_throw_pair', 66], thrown: ['fr32_thrown', 66] }, flips: false, airTime: 47,
   look: (body) => iceLook(body, ice),
 });
 
