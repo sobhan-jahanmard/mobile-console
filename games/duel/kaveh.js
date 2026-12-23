@@ -1,11 +1,14 @@
-// Kaveh: the old smith whose right arm is iron that never cooled. Slow, heavy, hits hard. He fights with his fists; the forge
-// hammer hangs on his back and the two forge-cut blades on his hips until a move needs them. Model: art/kaveh/game1-4.py
+// Kaveh: the blacksmith of the old legend, who raised his leather apron on a spear and led the people. A giant whose right arm was
+// burnt in the forge and never quite cooled. Slow, heavy, hits hard. He fights with his fists; the sledge hangs on his back and the
+// two forge-cut blades on his hips until a move needs them. His banner stands behind him when he arrives and when he has won.
+// Model: art/kaveh2/make.sh
 import { GETUP, moveData } from './sim.js';
+import { createMane } from './mane.js';
 import { clamp, defineKind, lerp, smooth, withParents } from './rig.js';
 
 const DIR = '/games/duel/assets/kaveh/';
 
-// Shipped with the app: not part of the downloadable packs. His own clips come from art/kaveh/moves_kaveh.py
+// Shipped with the app: not part of the downloadable packs. His own clips come from art/kaveh2/moves_kaveh.py
 export async function loadKaveh() {
   const [glb, cloth, bin, anim] = await Promise.all(['kaveh.glb', 'kaveh2.jpg', 'kaveh_anim.bin', 'kaveh_anim.json'].map(async (f) => {
     const r = await fetch(DIR + f);
@@ -44,12 +47,40 @@ function pose(s, cin) {
 }
 
 export const kavehKind = (fire) => defineKind('kaveh', {
-  body: 'KavehBody', atk: ATK, pose, idle: 'kv00_idle', intro: 'kv01_intro', win: 'kv02_victory',
+  body: 'KavehBody', drape: { f: 0.1, b: 0.14, thigh: 0.125 }, atk: ATK, pose, idle: 'kv00_idle', intro: 'kv01_intro', win: 'kv02_victory',
   throwing: 'kv50_anvil', thrown: 'kv51_struck', airTime: 50,
   look: (body) => smithLook(body, fire),
 });
 
+// Hair and beard: heavy, a little stiff, they come after every turn of the head
+const LOCKS = [
+  { bones: ['hair_b_1', 'hair_b_2', 'hair_b_3'], stiff: [0.10, 0.035], fall: 0.5, damp: 0.90 },
+  { bones: ['hair_l_1', 'hair_l_2', 'hair_l_3'], stiff: [0.12, 0.045], fall: 0.5, damp: 0.89 },
+  { bones: ['hair_r_1', 'hair_r_2', 'hair_r_3'], stiff: [0.12, 0.045], fall: 0.5, damp: 0.89 },
+  { bones: ['beard_1', 'beard_2'], stiff: [0.30, 0.14], fall: 0.4, damp: 0.86 },
+];
+const BODY = [['spine_02', 'neck_01', 0.17], ['upperarm_l', 'upperarm_r', 0.12], ['neck_01', 'head', 0.09]];
+
 function smithLook({ B, N, outer }, fire) {
+  const mane = createMane(B, N, LOCKS, BODY), banner = N.K_Banner, hide = N.K_Cloth;
+  // It faces the camera, whichever way he looks: it hangs in his own mirrored space, turned like the model itself
+  if (banner) { banner.parent = outer; banner.rotationQuaternion = null; banner.rotation.set(0, 0.22, 0); banner.scaling.set(1, 1, -1); hide.rotationQuaternion = null; banner.setEnabled(false); }
+  let raised = 0;
+  // Driven into the floor behind him: it falls the last metre, stands, and shivers from the blow
+  function standard(want, dt, x) {
+    if (!banner) return;
+    const was = raised;
+    raised = clamp(raised + (want ? dt : -dt * 1.5), 0, 60);
+    if (banner.isEnabled() !== raised > 0) banner.setEnabled(raised > 0);
+    if (!raised) return;
+    const u = Math.min(1, raised / 9), shiver = Math.exp(-Math.max(0, raised - 9) / 14) * Math.min(1, raised / 9);
+    banner.position.set(-0.62, 2.9 * (1 - u * u), 0.5);
+    banner.rotation.z = 0.035 + 0.03 * shiver * Math.sin(raised * 0.9);
+    hide.rotation.x = 0.05 * Math.sin(sway * 0.045) + 0.025 * Math.sin(sway * 0.11 + 1) + 0.22 * shiver * Math.sin(raised * 0.42);
+    sway += dt;
+    if (was < 9 && raised >= 9) { fire.spark(x, 0.05, 0.5, 1); fire.puff?.(x, 0.1, 0.5); }
+  }
+  let sway = 0;
   const mounts = withParents(N, ['grip_l', 'grip_r', 'hip_l', 'hip_r', 'sling', 'lowerarm_r', 'hand_r', 'upperarm_r']);
   const arm = (node, home, hand) => ({ node, home: N[home], hand: N[hand], k: 0 });
   const hammer = arm(N.K_Axe, 'sling', 'grip_r'), blades = [arm(N.K_Left, 'hip_l', 'grip_l'), arm(N.K_Right, 'hip_r', 'grip_r')], all = [hammer, ...blades];
@@ -73,7 +104,10 @@ function smithLook({ B, N, outer }, fire) {
   return {
     meshes: [],
     update({ s: me, clip, hidden, frozen, dtFrames, index }) {
-      if (hidden) return;
+      if (hidden) { banner?.setEnabled(false); return; }
+      mane.update(dtFrames / 60, frozen);
+      const won = me.st === 'win' && me.t > 8 || me.mv === 'ult' && clip?.id === 'kv30_mallet' && clip.f > 30;
+      if (!frozen) standard(won || me.st === 'intro' && me.t < 52, me.st === 'intro' && me.t < 4 ? 60 : dtFrames, outer.position.x - me.f * 0.62);
       for (const n of mounts) n.computeWorldMatrix(true);
       const m = me.st === 'atk' ? moveData(me.ch, me.mv) : null, T = fire.frame();
       // In the finisher the hammer comes out for the last blow only
@@ -110,6 +144,6 @@ function smithLook({ B, N, outer }, fire) {
         fire.spark(at.x, at.y, at.z, 0.2 * blow);
       }
     },
-    release() { heat = 1; for (const w of all) w.k = 0; },
+    release() { heat = 1; for (const w of all) w.k = 0; raised = 0; banner?.setEnabled(false); mane.reset(); },
   };
 }

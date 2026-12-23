@@ -92,7 +92,7 @@ export const GRABS = {
       { t: 60, dmg: 5, power: 0.8, heavy: true, fx: ['slam', 0, 0.1], say: [['fall', 'def']], shake: 0.7, stop: 4 },
     ],
   },
-  // Kaveh: lifted by the iron hand, carried round, and struck down like a bar on the anvil
+  // Kaveh: lifted by the burnt hand, carried round, and struck down like a bar on the anvil
   kaveh: {
     len: 96, release: 54, down: 14, swap: [24, 46], gap: [[10, 0.8], [23, 0.7], [47, 0.7], [54, 0.84], [78, 1.4], [96, 1.5]],
     beats: [
