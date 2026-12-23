@@ -1,13 +1,16 @@
-# Makes Football's player: games/football/assets/player.bin. Our own work from the first line to the last: the body is a set of formulas
-# (distance to rounded cones and ellipsoids, melted together), turned into a mesh here, made lighter in three steps, and bound to the
-# joints of games/football/rig.js. No scan, no photo, no other model.
+# Makes Football's player: games/football/assets/player.bin. Clothes, boots, legs and hair are our own formulas (distance to rounded
+# cones and ellipsoids, melted together), turned into meshes here. Head, neck, arms and hands start from the realistic male body of
+# Blender Studio's Human Base Meshes (CC0, docs/asset-licences.md): moved onto our joints, joined to our neck, made lighter. Everything
+# is bound to the joints of games/football/rig.js.
 #
-#   "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup -P scripts/football-body.py
+#   "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup --disable-autoexec -P scripts/football-body.py
 #
-# About 40 seconds. Blender is only used for its mesh decimation.
+# The base mesh is not in the repository. Unpack human-base-meshes-bundle-v1.4.1.zip and give its .blend in HUMAN_BASE, or keep it at
+# the place below. About a minute.
 import json, os, re, struct, sys, time
 import bpy
 import numpy as np
+from mathutils.bvhtree import BVHTree
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RIG = json.loads(re.search(r'JOINTS = (\{.*?\});', open(ROOT + '/games/football/rig.js', encoding='utf8').read(), re.S).group(1))
@@ -51,10 +54,9 @@ ARM = (EL - SH) / np.linalg.norm(EL - SH); FORE = (WR - EL) / np.linalg.norm(WR 
 HIPJ, KN, AN, TOE = J['thighR'], J['shinR'], J['footR'], J['toeR']
 CR = A([0, 1.713, -0.012]); CRR = A([0.0765, 0.087, 0.0965])
 
-def cranium(p): return ball(p, CR, CRR)
-def head(p):
+def simple_head(p):                                                                                 # from far away: a formula, a few triangles are enough
     q = side(p)
-    d = melt(0.03, cranium(q), ball(q, [0, 1.655, 0.020], [0.0605, 0.080, 0.070]))
+    d = melt(0.03, ball(q, CR, CRR), ball(q, [0, 1.655, 0.020], [0.0605, 0.080, 0.070]))
     d = smin(d, cone(q, [0.050, 1.632, -0.004], [0.012, 1.590, 0.066], 0.021, 0.017), 0.026)          # jaw
     d = smin(d, ball(q, [0, 1.589, 0.071], [0.021, 0.015, 0.016]), 0.014)                             # chin
     d = smin(d, ball(q, [0.046, 1.668, 0.050], [0.021, 0.013, 0.021]), 0.018)                         # cheekbones
@@ -69,30 +71,14 @@ def head(p):
     d = smax(d, -ball(q, [0, 1.6252, 0.0990], [0.025, 0.0014, 0.009]), 0.0028)
     ear = ball(q, [0.0800, 1.676, -0.006], [0.0085, 0.0310, 0.0185], turn('y', -0.35)); ear = smax(ear, -ball(q, [0.0890, 1.680, 0.000], [0.0060, 0.0185, 0.0095]), 0.005)
     d = smin(d, ear, 0.008)
+    return smin(d, throat(p), 0.022)
+def throat(p):                                                                                       # neck and shoulders, as far as the collar leaves them free
+    q = side(p)
     n = melt(0.02, cone(q, [0, 1.475, -0.022], [0, 1.62, -0.012], 0.0565, 0.0525), cone(q, [0.052, 1.645, -0.024], [0.014, 1.492, 0.030], 0.013, 0.011))     # neck and its two cords
     n = smin(n, ball(q, [0, 1.553, 0.040], [0.010, 0.013, 0.010]), 0.014)
     n = smin(n, cone(q, [0.02, 1.545, -0.036], [0.150, 1.462, -0.022], 0.034, 0.036), 0.03)
     n = smin(n, cone(q, [0, 1.40, 0.0], [0.12, 1.440, -0.004], 0.075, 0.046), 0.04)                   # what the collar leaves free
-    return smin(d, n, 0.022)
-
-def arm(p):
-    q = side(p); t = lambda s, o=(0, 0, 0): SH + ARM * s + A(o); w = lambda s, o=(0, 0, 0): EL + FORE * s + A(o)
-    d = melt(0.03, cone(q, t(0.02), t(0.27), 0.052, 0.036), ball(q, t(0.145, (0.005, 0.0, 0.016)), [0.036, 0.075, 0.034], turn('z', 0.66)), ball(q, t(0.12, (0, 0, -0.022)), [0.036, 0.085, 0.032], turn('z', 0.66)))
-    d = smin(d, melt(0.02, cone(q, w(-0.01), w(0.08), 0.037, 0.041), cone(q, w(0.08), w(0.235), 0.041, 0.0255)), 0.02)
-    d = smin(d, ball(q, w(0.07, (0.010, 0.006, 0.012)), [0.028, 0.065, 0.030], turn('z', 0.66)), 0.02)
-    return smin(d, hand(q), 0.014)
-def hand(q, thick=0.0):
-    side_ = np.cross(FORE, [0, 0, 1.0]); side_ /= np.linalg.norm(side_); front = np.cross(side_, FORE)     # front: towards the thumb
-    if front[2] < 0: front = -front
-    at = lambda s, f, o=0.0: WR + FORE * s + front * f + side_ * o
-    inn = 1.0 if side_[0] < 0 else -1.0                                                       # the palm looks at the thigh
-    d = melt(0.014, cone(q, at(0.0, 0), at(0.03, 0), 0.0265, 0.025), cone(q, at(0.03, 0.020), at(0.082, 0.026), 0.0165, 0.0125), cone(q, at(0.03, -0.018), at(0.080, -0.026), 0.0165, 0.0115), cone(q, at(0.035, 0), at(0.085, 0), 0.0170, 0.0130))
-    for f, l, r in ((0.029, 0.072, 0.0084), (0.0105, 0.081, 0.0087), (-0.0085, 0.075, 0.0083), (-0.0265, 0.060, 0.0074)):
-        a, b, c = at(0.082, f), at(0.082 + l * 0.52, f * 1.04, inn * 0.010), at(0.082 + l * 0.86, f * 1.02, inn * 0.031)
-        d = smin(d, melt(0.004, cone(q, a, b, r + thick, r * 0.95 + thick), cone(q, b, c, r * 0.95 + thick, r * 0.8 + thick)), 0.006 + thick * 0.8)
-    a, b, c = at(0.012, 0.024, inn * 0.006), at(0.052, 0.047, inn * 0.014), at(0.088, 0.052, inn * 0.024)
-    d = smin(d, melt(0.006, cone(q, a, b, 0.0135 + thick, 0.0105 + thick), cone(q, b, c, 0.0105 + thick, 0.0085 + thick)), 0.012)
-    return d - thick * 0.6
+    return n
 
 def leg(p):
     q = side(p); h, k, a = HIPJ, KN, AN
@@ -144,8 +130,6 @@ def boot(p):
     d = d + 0.0012 * np.cos(np.clip((q[:, 2] - a[2] - 0.028) / 0.012, 0, 6) * 2 * np.pi) * step(0.018, 0.0, np.abs(q[:, 0] - a[0])) * step(0.055, 0.075, q[:, 1])      # laces
     sole = ball(q, o(0.005, 0.016, 0.050), [0.047, 0.012, 0.138]); d = smin(d, sole, 0.008)
     return smax(smax(d, 0.004 - q[:, 1], 0.003), q[:, 1] - 0.116, 0.004)
-def glove(p): return smin(hand(side(p), 0.0052), cone(side(p), WR - FORE * 0.045, WR, 0.036, 0.034), 0.01)
-
 # ---------- Hair ----------
 def hairline(p, back=1.605, front=1.757, temple=1.700):
     # How far above the edge of the hair: high over the forehead, down in front of the ear, lowest in the neck
@@ -160,7 +144,7 @@ def hair(style):
         u = step(1.70, 1.79, p[:, 1]); q = p - CR; a = np.arctan2(p[:, 0], p[:, 2]); strands = lambda f1, w: ridge(np.stack([q[:, 0] * f1 + noise(p * 22) * w, q[:, 1] * 9, q[:, 2] * 14], 1))
         if style == 0: return shell(p, 0.0075 + 0.008 * u) - 0.0022 * noise(p * 95) - 0.0028 * noise(p * 48)
         if style == 2:                                                                              # combed over to one side, longer on top
-            d = shell(p, 0.0065 + 0.010 * u, front=1.762); top = ball(p, [0.010, 1.772, 0.030], [0.066, 0.036, 0.070], turn('z', 0.16)); top = smax(top, -hairline(p, front=1.762), 0.008)
+            d = shell(p, 0.0065 + 0.010 * u, front=1.762); top = ball(p, [0.010, 1.772, 0.030], [0.066, 0.030, 0.070], turn('z', 0.16)); top = smax(top, -hairline(p, front=1.762), 0.008)
             return smin(d, top, 0.018) - 0.0030 * strands(52, 1.4) * step(1.69, 1.76, p[:, 1])
         if style == 3: return shell(p, 0.013 + 0.017 * u + 0.004 * step(0.05, -0.08, p[:, 2])) - 0.0065 * noise(p * 62) - 0.0048 * noise(p * 118 + 4)
         if style == 4:                                                                              # tied at the back
@@ -208,6 +192,92 @@ def onto(f, p, n=3):                                                            
     for _ in range(n): p = p - grad(f, p) * np.clip(f(p), -0.004, 0.004)[:, None]
     return p
 
+# ---------- Head, arms and hands: from the base mesh ----------
+BASE = os.environ.get('HUMAN_BASE', 'C:/Projects/FootballSource/human-base-meshes/human-base-meshes-bundle-v1.4.1/human_base_meshes_bundle.blend')
+def base_mesh():
+    names = ['GEO-body_male_realistic', 'GEO-body_male_realistic.eye.L', 'GEO-body_male_realistic.eye.R']
+    with bpy.data.libraries.load(BASE, link=False) as (_, to): to.objects = list(names)
+    for o in to.objects:
+        bpy.context.scene.collection.objects.link(o)
+        for m in o.modifiers:
+            if m.type == 'MULTIRES': m.levels = 2
+    bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); out = []
+    for o in to.objects:
+        e = o.evaluated_get(dg).to_mesh(); e.calc_loop_triangles(); v = np.empty(len(e.vertices) * 3); e.vertices.foreach_get('co', v); t = np.empty(len(e.loop_triangles) * 3, np.int32); e.loop_triangles.foreach_get('vertices', t)
+        w = np.array(o.matrix_world); v = v.reshape(-1, 3) @ w[:3, :3].T + w[:3, 3]; out.append((v, t.reshape(-1, 3)))
+    mid = (out[1][0].mean(0)[0] + out[2][0].mean(0)[0]) / 2
+    for o in list(to.objects): bpy.data.objects.remove(o)
+    return [(np.stack([v[:, 0] - mid, v[:, 2], -v[:, 1]], 1), t) for v, t in out]                    # y up, looking along z
+def cut(v, t, keep):                                                                                # the triangles whose corners are all kept
+    t = t[keep[t].all(1)]; u, i = np.unique(t, return_inverse=True); return v[u], i.reshape(-1, 3), u
+def piece(v, t, at):                                                                                # what hangs together with the corner nearest to at
+    g = np.arange(len(v))
+    while True:
+        m = g[t].min(1); h = g.copy(); np.minimum.at(h, t.ravel(), np.repeat(m, 3)); h = h[h]
+        if (h == g).all(): break
+        g = h
+    return cut(v, t, g == g[np.linalg.norm(v - A(at), axis=1).argmin()])[:2]
+def normals(v, t):
+    f = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]); n = np.zeros_like(v)
+    for i in range(3): np.add.at(n, t[:, i], f)
+    return n / np.maximum(np.linalg.norm(n, axis=1), 1e-12)[:, None]
+class Grid:
+    """Distance to a mesh, kept on a grid, so it can be used like one of the formulas"""
+    def __init__(self, v, t, h=0.004, room=0.02, sides=False):
+        self.h, self.sides, self.lo = h, sides, v.min(0) - room; n = np.ceil((v.max(0) + room - self.lo) / h).astype(int) + 1; tree = BVHTree.FromPolygons(v.tolist(), t.tolist())
+        q = np.stack(np.meshgrid(*[self.lo[i] + np.arange(n[i]) * h for i in range(3)], indexing='ij'), -1).reshape(-1, 3); d = np.empty(len(q))
+        for i, c in enumerate(q.tolist()):
+            at, no, _, dist = tree.find_nearest(c); d[i] = dist if (c[0] - at[0]) * no[0] + (c[1] - at[1]) * no[1] + (c[2] - at[2]) * no[2] > 0 else -dist
+        self.d = d.reshape(n); self.n = n
+    def __call__(self, p):
+        if self.sides: p = side(p)
+        u = (p - self.lo) / self.h; c = np.clip(u, 0, self.n - 1.001); far = np.linalg.norm(u - c, axis=1) * self.h; i = c.astype(int); f = c - i; r = 0
+        for x in (0, 1):
+            for y in (0, 1):
+                for z in (0, 1): r = r + self.d[i[:, 0] + x, i[:, 1] + y, i[:, 2] + z] * (f[:, 0] if x else 1 - f[:, 0]) * (f[:, 1] if y else 1 - f[:, 1]) * (f[:, 2] if z else 1 - f[:, 2])
+        return r + far
+def frame3(d, up): d = d / np.linalg.norm(d); u = up - d * (up @ d); u /= np.linalg.norm(u); return np.stack([d, u, np.cross(d, u)])       # rows
+BODY, EYE1, EYE2 = base_mesh()
+
+# Head: only moved, 11 cm up and a little back, until the eyes look out of the drawn ones (players.js). Its neck turns into ours
+def lift(v): return v + A([0, 0.111, -0.056])
+def make_head():
+    v, t = lift(BODY[0]), BODY[1]; v, t, _ = cut(v, t, (v[:, 1] > 1.452) & (np.abs(v[:, 0]) < 0.158)); v, t = piece(v, t, [0, 1.80, 0])
+    for _ in range(6): k = step(1.585, 1.515, v[:, 1] - 0.10 * (v[:, 2] - 0.02).clip(0)); v = v - grad(throat, v) * (throat(v) * k * 0.6)[:, None]
+    k = (0.6 * step(1.585, 1.555, v[:, 1] - 0.10 * (v[:, 2] - 0.02).clip(0)))[:, None]; e = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]); many = np.bincount(e[:, 0], minlength=len(v))[:, None]; rim = np.zeros(len(v), bool); c, m = np.unique(np.sort(e, 1), axis=0, return_counts=True); rim[c[m == 1]] = True; k[rim] = 0
+    for _ in range(60):                                                                             # what the move creased in the neck is ironed out
+        a = np.zeros_like(v); np.add.at(a, e[:, 0], v[e[:, 1]]); v = v + (a / np.maximum(many, 1) - v) * k
+    return v, t
+HEAD = make_head(); EYES = [cut(lift(v), t, lift(v)[:, 2] > lift(v)[:, 2].mean() + 0.001)[:2] for v, t in (EYE1, EYE2)]
+def bald():                                                                                         # the skull under the hair: no ears, no face
+    v = HEAD[0].copy(); low = np.interp(v[:, 1], [1.60, 1.70, 1.715], [0.066, 0.0765, 0.12]); v[:, 0] = np.clip(v[:, 0], -low, low); return v, HEAD[1]
+head = Grid(*HEAD); cranium = Grid(*bald())
+
+# Arm: three stiff pieces, turned from the pose of the base mesh into ours and blended at elbow and wrist
+SH0, EL0, WR0 = A([0.160, 1.355, -0.018]), A([0.284, 1.100, -0.003]), A([0.369, 0.885, 0.060])
+def make_arm():
+    v, t = BODY; side_ = np.cross(FORE, [0, 0, 1.0]); side_ /= np.linalg.norm(side_); back = side_ if side_[0] > 0 else -side_; hinge = np.cross(ARM, [0, 0, 1.0]); hinge = hinge if hinge[0] > 0 else -hinge
+    v, t, _ = cut(v, t, (v[:, 0] > np.interp(v[:, 1], [0.73, 0.80, 0.90, 1.0, 1.1, 1.17, 1.24, 1.32], [0.29, 0.27, 0.25, 0.212, 0.193, 0.182, 0.172, 0.160])) & ((v - SH0) @ (EL0 - SH0) / np.linalg.norm(EL0 - SH0) > 0.09)); v, t = piece(v, t, [0.42, 0.78, 0.11])
+    a0, f0 = (EL0 - SH0) / np.linalg.norm(EL0 - SH0), (WR0 - EL0) / np.linalg.norm(WR0 - EL0); out0 = A([0.887, 0.454, 0.091])                                            # out0: away from the back of the hand
+    H0 = v[v[:, 1] < 0.80].mean(0) - WR0
+    def place(d0, u0, o0, d1, u1, o1, long, thick):
+        F0, F1 = frame3(d0, u0), frame3(d1, u1); q = (v - o0) @ F0.T; return (q * A([long, thick, thick])) @ F1 + o1
+    up = place(a0, A([0.9, 0.44, 0]), SH0, ARM, hinge, SH, np.linalg.norm(EL - SH) / np.linalg.norm(EL0 - SH0), 0.93)
+    fo = place(f0, A([0.9, 0.36, 0]), EL0, FORE, back, EL, np.linalg.norm(WR - EL) / np.linalg.norm(WR0 - EL0), 0.93)
+    ha = place(H0, out0, WR0, FORE + back * 0.02, back, WR, 1.0, 1.02)
+    # fingers a little closer together and bent more: a runner's hand, not a stretched one
+    s = (ha - WR) @ FORE; c = (ha - WR) @ back; w = ha - WR - np.outer(s, FORE) - np.outer(c, back); mid = np.median(w[(s > 0.06) & (s < 0.09)], axis=0); k = step(0.05, 0.13, s); w = w - (w - mid) * (0.10 * k)[:, None]
+    bend = np.clip(s - 0.095, 0, 1); a = bend * 7.0; s2 = np.where(bend > 0, 0.095 + np.sin(np.clip(a, 0, 1.2)) / 7.0 + np.maximum(0, a - 1.2) / 7.0 * np.cos(1.2), s); c2 = c - np.where(bend > 0, (1 - np.cos(np.clip(a, 0, 1.2))) / 7.0 + np.maximum(0, a - 1.2) / 7.0 * np.sin(1.2), 0)
+    ha = WR + np.outer(s2, FORE) + np.outer(c2, back) + w
+    e = step(-0.05, 0.05, (v - EL0) @ (a0 + f0) / np.linalg.norm(a0 + f0))[:, None]; h = step(-0.10, 0.015, (v - WR0) @ f0)[:, None]
+    v = up * (1 - e) + fo * e * (1 - h) + ha * h * e; return cut(v, t, (v - SH) @ ARM > 0.140)[:2]
+ARMS = make_arm(); arm = Grid(*ARMS, sides=True)
+def make_glove():
+    v, t = ARMS; v, t, _ = cut(v, t, (v - WR) @ FORE > -0.045); n = normals(v, t); v = v + n * 0.0050
+    for _ in range(3): v = v + normals(v, t) * 0.0004
+    return v, t
+GLOVES = make_glove()
+
 # ---------- Bones ----------
 B = {k: i for i, k in enumerate(NAMES)}
 def weights(kind, p):
@@ -241,7 +311,7 @@ def weights(kind, p):
 
 # ---------- Everything together ----------
 def noskin(f, cut): return lambda p: np.maximum(f(p), cut(p))
-skin_arm = noskin(arm, lambda p: 0.150 - (side(p) - SH) @ ARM); skin_leg = noskin(leg, lambda p: np.maximum(p[:, 1] - 0.672, KN[1] - 0.056 - p[:, 1]))
+skin_leg = noskin(leg, lambda p: np.maximum(p[:, 1] - 0.672, KN[1] - 0.056 - p[:, 1]))
 SUN = [shirt, shorts, boot, sock, head, arm, leg]
 def whole(p): return np.min([f(p) for f in SUN], 0)
 def shade(p, n, f=whole):
@@ -251,26 +321,54 @@ def shade(p, n, f=whole):
 # name, part number, bones, formula, box, grid, triangles in the three meshes
 SKIN, SHIRT, SHORTS, SOCK, BOOT, HAIR, GLOVE, BAND = range(8)
 PARTS = [
-    ('head', SKIN, 'head', head, [-0.20, 1.40, -0.13], [0.20, 1.82, 0.13], 0.0030, (3000, 640, 150)),
-    ('arm', SKIN, 'arm', skin_arm, [0.2, 0.80, -0.12], [0.76, 1.40, 0.13], 0.0036, (1900, 440, 96)),
     ('leg', SKIN, 'leg', skin_leg, [0.02, 0.40, -0.13], [0.24, 0.72, 0.13], 0.005, (620, 180, 56)),
     ('shirt', SHIRT, 'shirt', shirt, [-0.42, 0.84, -0.18], [0.42, 1.56, 0.18], 0.0058, (2300, 620, 190)),
     ('shorts', SHORTS, 'shorts', shorts, [-0.26, 0.60, -0.19], [0.26, 1.05, 0.17], 0.0058, (1300, 360, 104)),
     ('sock', SOCK, 'sock', noskin(sock, lambda p: 0.088 - p[:, 1]), [0.02, 0.05, -0.12], [0.22, 0.48, 0.11], 0.0046, (620, 180, 48)),
     ('boot', BOOT, 'boot', boot, [0.02, -0.01, -0.13], [0.24, 0.13, 0.22], 0.0040, (900, 260, 64)),
-    ('glove', GLOVE, 'glove', noskin(glove, lambda p: -0.045 - (side(p) - WR) @ FORE), [0.42, 0.74, -0.12], [0.76, 1.10, 0.13], 0.0036, (900, 260, 64)),
 ]
 def make(name, part, bones, f, lo, hi, h, goals, ao=whole):
-    pos, quads = polygons(f, lo, hi, h); out = []
-    for goal in goals:
-        pair = lo[0] > 0; p, t = lighter(pos, quads, goal / 2 if pair else goal); p = onto(f, p); n = grad(f, p); a = shade(p, n, ao); w = weights(bones, p)
+    pos, quads = polygons(f, lo, hi, h); return finish(name, part, bones, [lighter(pos, quads, g / 2 if lo[0] > 0 else g) for g in goals], lo[0] > 0, ao, f)
+def finish(name, part, bones, meshes, pair, ao=whole, f=None, high=None):
+    out = []; tree = high and BVHTree.FromPolygons(high[0].tolist(), high[1].tolist()); hn = high and normals(*high)
+    for p, t in meshes:
+        if f: p = onto(f, p); n = grad(f, p)
+        else:                                                                                       # the light falls as on the fine mesh
+            n = np.empty_like(p)
+            for i, c in enumerate(p.tolist()):
+                at, _, k, _ = tree.find_nearest(c); q = high[1][k]; w = 1 / (np.linalg.norm(high[0][q] - A(at), axis=1) + 1e-5); n[i] = (hn[q] * w[:, None]).sum(0)
+            n /= np.linalg.norm(n, axis=1)[:, None]
+        a = shade(p, n, ao); w = weights(bones, p)
+        if name == 'far head': a = np.where((p[:, 2] > 0.04) & (p[:, 1] > 1.58), np.maximum(a, 0.72), a)
+        if part == SKIN and bones == 'head' and not f:                                              # inside the mouth and behind the lids it is dark, the eyes are bright
+            for i, c in enumerate(p.tolist()):
+                if c[2] > 0.045 and 1.59 < c[1] < 1.70 and abs(c[0]) < 0.055 and tree.ray_cast((c[0], c[1], c[2] + 0.0012), (0, 0, 1), 0.05)[0]: a[i] = 0.16; n[i] = (0, 0, 1)
+            mouth = (np.abs(p[:, 0]) < 0.032) & (np.abs(p[:, 1] - 1.6138) < 0.006) & (p[:, 2] > 0.06); n[mouth, 1] *= 0.35; n /= np.linalg.norm(n, axis=1)[:, None]
+            for e in EYES: a[np.linalg.norm(p - e[0].mean(0) + A([0, 0, 0.005]), axis=1) < 0.0135] = 0.9
+        w = weights(bones, p)
         if part in (SHIRT, SHORTS):                                                                 # the open ends are dark inside
             s = (side(p) - SH) @ ARM; low = step(0.875, 0.858, p[:, 1]) if part == SHIRT else step(0.655, 0.630, p[:, 1] + 0.10 * (0.1 - side(p)[:, 0])); dn = -n[:, 1] if part == SHORTS else np.maximum(-n[:, 1] * low, (n * (ARM * np.where(p[:, :1] < 0, A([[-1, 1, 1]]), 1))).sum(1) * step(0.19, 0.20, s)); a *= 1 - 0.85 * step(0.75, 0.95, dn) * (low if part == SHORTS else 1)
         if pair:
             m = A([-1, 1, 1]); w2 = weights(bones, p * m); p, n, a, w, t = np.concatenate([p, p * m]), np.concatenate([n, n * m]), np.concatenate([a, a]), np.concatenate([w, w2]), np.concatenate([t, t[:, ::-1] + len(p)])
         i4 = np.argsort(-w, 1)[:, :4]; w4 = np.take_along_axis(w, i4, 1); w4 /= np.maximum(w4.sum(1, keepdims=True), 1e-9)
         out.append(dict(p=p, n=n, a=a, i=i4, w=w4, t=t, part=np.full(len(p), part)))
-    print(f'{name}: {len(quads) * 2} -> {[len(o["t"]) for o in out]}', flush=True); return out
+    print(f'{name}: {[len(o["t"]) for o in out]}', flush=True); return out
+def light_mesh(v, t, goal, big=None):                                                               # big: the same corners, larger where triangles should stay
+    w = v if big is None else big; p, q = lighter(w, t, goal * 2)
+    if big is None: return p, q
+    tree = BVHTree.FromPolygons(w.tolist(), t.tolist()); o = np.empty_like(p)
+    for i, c in enumerate(p.tolist()):                                                                 # back to the real size
+        at, _, k, _ = tree.find_nearest(c); a, b, c_ = w[t[k]]; e, f, g = b - a, c_ - a, A(at) - a; m = np.linalg.lstsq(np.stack([e, f], 1), g, rcond=None)[0]; o[i] = v[t[k]].T @ A([1 - m.sum(), m[0], m[1]])
+    return o, q
+def join(ms):
+    n = 0; T = []
+    for v, t in ms: T.append(t + n); n += len(v)
+    return np.concatenate([v for v, _ in ms]), np.concatenate(T)
+def scanned(name, part, bones, mesh, goals, pair, big=None, extra=None):
+    ms = []
+    for l, g in enumerate(goals):
+        m = light_mesh(*mesh, g / 2 if pair else g, big); ms.append(join([m] + [light_mesh(*e, 120) for e in extra]) if extra else m)
+    return finish(name, part, bones, ms, pair, high=join([mesh] + extra) if extra else mesh)
 
 def pack(list_):
     base = 0; T = []
@@ -286,6 +384,16 @@ def pack(list_):
 
 t0 = time.time(); only = [a for a in sys.argv if a.startswith('--only=')]
 made = {p[0]: make(*p) for p in PARTS}
+v = HEAD[0]; q = (v - A([0, 1.655, 0.085])) / A([0.055, 0.070, 0.075]); face = np.exp(-(q * q).sum(1))
+mid = A([0, 1.655, 0.0]); big = mid + (v - mid) * (1 + 1.0 * face)[:, None]
+made['head'] = scanned('head', SKIN, 'head', HEAD, (4400,), False, big, EYES)
+centre = [lift(v).mean(0) for v, _ in (EYE1, EYE2)]                                                 # from further away lids and lips are closed and simple
+def far_head(p):                                                                                    # eyes, mouth and nostrils are filled
+    q = side(p); return np.min([head(p), ball(p, centre[0], [0.0122] * 3), ball(p, centre[1], [0.0122] * 3), ball(q, [0, 1.614, 0.068], [0.027, 0.017, 0.0265]), ball(q, [0.0088, 1.6490, 0.098], [0.0070, 0.0065, 0.0110])], 0)
+p, q = polygons(far_head, HEAD[0].min(0) + A([0, 0.006, -0.01]), HEAD[0].max(0) + 0.01, 0.0030); one = piece(p, np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]), [0, 1.80, 0])     # without the crumbs inside
+made['head'] += finish('far head', SKIN, 'head', [light_mesh(*one, 900)], False, f=far_head) + make('simple head', SKIN, 'head', simple_head, [-0.20, 1.40, -0.13], [0.20, 1.82, 0.13], 0.0040, (150,))
+v = ARMS[0]; made['arm'] = scanned('arm', SKIN, 'arm', ARMS, (2700, 480, 100), True, WR + (v - WR) * (1 + 0.9 * step(-0.01, 0.05, (v - WR) @ FORE))[:, None])
+made['glove'] = scanned('glove', GLOVE, 'glove', GLOVES, (1100, 260, 64), True)
 hairs = {s: make('hair%d' % s, HAIR, 'hair', hair(s), [-0.13, 1.54, -0.17], [0.13, 1.85, 0.13], 0.0036, (1000 if s in (3, 5) else 760, 230), lambda p, f=hair(s): np.minimum(np.minimum(f(p), head(p)), shirt(p))) for s in (0, 2, 3, 4, 5)}
 bands = make('band', BAND, 'hair', band, [-0.13, 1.69, -0.14], [0.13, 1.80, 0.13], 0.0036, (420, 130), lambda p: np.minimum(head(p), band(p)))
 for i in (0, 1): hairs[5][i] = None if hairs[5][i] is None else hairs[5][i]

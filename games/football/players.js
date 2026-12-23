@@ -56,6 +56,10 @@ void main() {
   vec4 a, b, c, l0 = cell(${LOOK}.), l1 = cell(${LOOK + 1}.), l2 = cell(${LOOK + 2}.), l3 = cell(${LOOK + 3}.), l4 = cell(${LOOK + 4}.), l5 = cell(${LOOK + 5}.), l6 = cell(${LOOK + 6}.), l7 = cell(${LOOK + 7}.); bend(a, b, c);
   float part = floor(extra.x + .5);
   vec4 q = vec4(position + normal * l2.w * (part > 6.5 || part == 5. ? 0. : part == 0. && position.y > 1.55 ? .3 : 1.), 1.);
+  if (position.y > 1.53 && (part == 0. || part == 5. || part == 7.)) {                                    // no two heads alike: jaw, length, nose
+    float y = position.y, jaw = smoothstep(1.665, 1.585, y) * smoothstep(1.53, 1.565, y), nose = smoothstep(.024, .006, abs(q.x)) * smoothstep(.088, .108, q.z) * smoothstep(1.634, 1.648, y) * smoothstep(1.698, 1.672, y);
+    q.x *= 1. + .075 * l3.w * jaw + .030 * l7.w * smoothstep(1.55, 1.62, y); q.y -= .0060 * l7.w * jaw; q.z += .0065 * l4.w * nose - .003 * l3.w * jaw;
+  }
   p = vec3(dot(a, q), dot(b, q), dot(c, q)); n = vec3(dot(a.xyz, normal), dot(b.xyz, normal), dot(c.xyz, normal)); o = position;
   k = vec4(part, extra.y, l0.w, l1.w); look = vec4(l5.w, l6.w, l7.w, l4.w);
   c1 = l5.rgb; c2 = l6.rgb; c3 = l0.rgb;
@@ -146,20 +150,20 @@ function drawFaces(size) {
   const hair = paint(i => {
     for (const s of [-1, 1]) { line([s * 0.0135, 1.7000, s * 0.029, 1.7075, s * 0.0475, 1.6990], 0.0055, '#fff', 1.6 * k); line([s * 0.0155, 1.7005, s * 0.027, 1.7060, s * 0.040, 1.7030], 0.0060, '#ddd', 1.2 * k); }
     if (i === 1 || i === 3) {                                                                                 // stubble or a full beard
-      const a = i === 3 ? '#cfcfcf' : '#3c3c3c', b = 5 * k; g.filter = `blur(${b}px)`; g.fillStyle = a; g.beginPath(); g.moveTo(X(-0.078), Y(1.675)); g.lineTo(X(-0.062), Y(1.672)); g.quadraticCurveTo(X(-0.045), Y(1.634), X(-0.027), Y(1.640)); g.quadraticCurveTo(X(0), Y(1.650), X(0.027), Y(1.640)); g.quadraticCurveTo(X(0.045), Y(1.634), X(0.062), Y(1.672)); g.lineTo(X(0.078), Y(1.675)); g.lineTo(X(0.07), Y(1.55)); g.lineTo(X(-0.07), Y(1.55)); g.fill(); g.filter = 'none'; el(0, 1.6255, 0.024, 0.0085, '#000', 0, 2 * k);
-    } else if (i === 2) { g.filter = `blur(${7 * k}px)`; g.fillStyle = '#121212'; g.fillRect(X(-0.055), Y(1.638), S(0.11), S(0.05)); g.filter = 'none'; el(0, 1.6255, 0.026, 0.010, '#000', 0, 2 * k); }
+      const a = i === 3 ? '#cfcfcf' : '#3c3c3c', b = 5 * k; g.filter = `blur(${b}px)`; g.fillStyle = a; g.beginPath(); g.moveTo(X(-0.078), Y(1.675)); g.lineTo(X(-0.062), Y(1.672)); g.quadraticCurveTo(X(-0.047), Y(1.622), X(-0.028), Y(1.629)); g.quadraticCurveTo(X(0), Y(1.640), X(0.028), Y(1.629)); g.quadraticCurveTo(X(0.047), Y(1.622), X(0.062), Y(1.672)); g.lineTo(X(0.078), Y(1.675)); g.lineTo(X(0.07), Y(1.55)); g.lineTo(X(-0.07), Y(1.55)); g.fill(); g.filter = 'none'; el(0, 1.6135, 0.027, 0.0100, '#000', 0, 2 * k);
+    } else if (i === 2) { g.filter = `blur(${7 * k}px)`; g.fillStyle = '#121212'; g.fillRect(X(-0.055), Y(1.627), S(0.11), S(0.05)); g.filter = 'none'; el(0, 1.6135, 0.028, 0.011, '#000', 0, 2 * k); }
   });
   const light = paint(i => {
     g.fillStyle = '#ffffff'; g.fillRect(0, 0, size, H); g.globalCompositeOperation = 'multiply';
-    for (const s of [-1, 1]) { el(s * 0.032, 1.688, 0.023, 0.012, '#b99f98', 0, 7 * k); el(s * 0.031, 1.6715, 0.017, 0.004, '#d8c2ba', s * -0.15, 4 * k); line([s * 0.015, 1.655, s * 0.026, 1.648, s * 0.031, 1.632], 0.003, '#d9bcb2', 4 * k); el(s * 0.0065, 1.6495, 0.0045, 0.0024, '#4a2c26', 0, 1.6 * k); el(s * 0.045, 1.655, 0.02, 0.014, '#ffe2da', 0, 9 * k); }
-    el(0, 1.612, 0.013, 0.003, '#cfa79c', 0, 3 * k); line([-0.024, 1.6252, 0, 1.6238, 0.024, 1.6252], 0.0021, '#4d2620', 0.9 * k);
+    for (const s of [-1, 1]) { el(s * 0.032, 1.688, 0.023, 0.012, '#d2bcb5', 0, 7 * k); el(s * 0.031, 1.6715, 0.017, 0.004, '#e6d6cf', s * -0.15, 4 * k); el(s * 0.0085, 1.6420, 0.0050, 0.0026, '#4a2c26', s * 0.3, 1.4 * k); el(s * 0.045, 1.655, 0.02, 0.014, '#ffe2da', 0, 9 * k); }
+    el(0, 1.601, 0.013, 0.003, '#dcbcb2', 0, 3 * k); line([-0.0275, 1.6138, 0, 1.6146, 0.0275, 1.6138], 0.0019, '#4d2620', 0.9 * k);
     g.globalCompositeOperation = 'source-over';
     for (const s of [-1, 1]) {
       g.save(); g.beginPath(); g.moveTo(X(s * 0.0185), Y(1.6822)); g.quadraticCurveTo(X(s * 0.031), Y(1.6925), X(s * 0.0465), Y(1.6845)); g.quadraticCurveTo(X(s * 0.034), Y(1.6775), X(s * 0.0185), Y(1.6822)); g.clip(); g.fillStyle = '#e6e6e6'; g.fillRect(0, 0, size, H); el(s * 0.0325, 1.6850, 0.0062, 0.0066, '#4a4a4a'); el(s * 0.0325, 1.6850, 0.0030, 0.0032, '#080808'); el(s * 0.0325 - 0.002, 1.6872, 0.0013, 0.0013, '#fff'); g.restore();
       line([s * 0.0175, 1.6825, s * 0.031, 1.6935, s * 0.0478, 1.6845], 0.0022, '#160e0c', 0.7 * k); line([s * 0.0200, 1.6812, s * 0.034, 1.6765, s * 0.0462, 1.6842], 0.0010, '#77554c', 0.8 * k);
     }
   });
-  const lips = paint(() => { el(0, 1.6300, 0.0215, 0.0045, '#fff', 0, 1.6 * k); el(0, 1.6200, 0.0185, 0.0055, '#ddd', 0, 2 * k); });
+  const lips = paint(() => { el(0, 1.6182, 0.0245, 0.0044, '#ddd', 0, 1.6 * k); el(0, 1.6088, 0.0215, 0.0054, '#ccc', 0, 1.8 * k); });
   const eyes = paint(() => { for (const s of [-1, 1]) { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(X(s * 0.0180), Y(1.6822)); g.quadraticCurveTo(X(s * 0.031), Y(1.6938), X(s * 0.0475), Y(1.6845)); g.quadraticCurveTo(X(s * 0.034), Y(1.6765), X(s * 0.0180), Y(1.6822)); g.fill(); } });
   const out = new Uint8Array(c.width * H * 4);
   for (let y = 0; y < H; y++) for (let x = 0; x < c.width; x++) { const a = (y * c.width + x) * 4, b = ((H - 1 - y) * c.width + x) * 4; out[b] = hair[a]; out[b + 1] = light[a + 1]; out[b + 2] = lips[a]; out[b + 3] = eyes[a]; }
@@ -179,7 +183,7 @@ export function createPlayers(B, scene, { lang = 'fa' } = {}) {
   const engine = scene.getEngine(), data = new Float32Array(WIDTH * ROWS * 4), raw = (d, w, h, type, sampling, mip = false) => B.RawTexture.CreateRGBATexture(d, w, h, scene, mip, false, sampling, type);
   const bones = raw(data, WIDTH, ROWS, B.Engine.TEXTURETYPE_FLOAT, B.Texture.NEAREST_SAMPLINGMODE); bones.wrapU = bones.wrapV = B.Texture.CLAMP_ADDRESSMODE;
   const prints = new B.DynamicTexture('prints', { width: COLS * 256, height: CELLS * 256 }, scene, true); prints.wrapU = prints.wrapV = B.Texture.CLAMP_ADDRESSMODE; prints.anisotropicFilteringLevel = 4;
-  const F = drawFaces(256), faces = raw(F.data, F.w, F.h, B.Engine.TEXTURETYPE_UNSIGNED_BYTE, B.Texture.TRILINEAR_SAMPLINGMODE, true); faces.wrapU = faces.wrapV = B.Texture.CLAMP_ADDRESSMODE;
+  const F = drawFaces(384), faces = raw(F.data, F.w, F.h, B.Engine.TEXTURETYPE_UNSIGNED_BYTE, B.Texture.TRILINEAR_SAMPLINGMODE, true); faces.wrapU = faces.wrapV = B.Texture.CLAMP_ADDRESSMODE;
   const weave = raw(drawWeave(256), 256, 256, B.Engine.TEXTURETYPE_UNSIGNED_BYTE, B.Texture.TRILINEAR_SAMPLINGMODE, true); weave.wrapU = weave.wrapV = B.Texture.WRAP_ADDRESSMODE;
   const mat = shader(B, scene, 'fbMan', MAN_V, MAN_F, ['position', 'normal', 'extra', 'bone', 'weight', 'who'], ['fine', 'sky'], ['bones', 'prints', 'faces', 'weave']);
   mat.setTexture('bones', bones); mat.setTexture('prints', prints); mat.setTexture('faces', faces); mat.setTexture('weave', weave); mat.setFloat('fine', 1);
@@ -222,8 +226,8 @@ export function createPlayers(B, scene, { lang = 'fa' } = {}) {
     if (next === key) return; key = next; men = [];
     const put = (row, cell, rgb, a) => { const i = (row * WIDTH + LOOK + cell) * 4; data.set(rgb, i); data[i + 3] = a; }, look = (row, kit, m, o) => {
       const [skin, hair, style, , build] = m.look, long = o.keeper ? 1 : 0;
-      put(row, 0, hex(kit.shirt), PATTERN[kit.pattern] || 0); put(row, 1, hex(kit.alt), o.print ?? row); put(row, 2, hex(kit.shorts), clamp((build - 1) * 0.10, -0.006, 0.012)); put(row, 3, hex(kit.socks), 0); put(row, 4, hex(kit.ink), 0);
-      put(row, 5, hex(SKINS[skin]), o.face); put(row, 6, hex(HAIR[hair]), long); put(row, 7, hex(o.boot), 0);
+      put(row, 0, hex(kit.shirt), PATTERN[kit.pattern] || 0); put(row, 1, hex(kit.alt), o.print ?? row); put(row, 2, hex(kit.shorts), clamp((build - 1) * 0.10, -0.006, 0.012)); put(row, 3, hex(kit.socks), Math.sin(row * 2.4 + 1)); put(row, 4, hex(kit.ink), Math.sin(row * 1.7 + 4));
+      put(row, 5, hex(SKINS[skin]), o.face); put(row, 6, hex(HAIR[hair]), long); put(row, 7, hex(o.boot), Math.sin(row * 3.9 + 2));
       men[row] = { tall: m.look[3], hair: file ? style : 1, keeper: !!o.keeper, name: m };
     };
     const BOOTS = ['#16181d', '#f2f2f2', '#ff5a1f', '#16181d', '#2ce0c8', '#e8ff3a', '#16181d', '#ff2f6d'];
@@ -242,7 +246,7 @@ export function createPlayers(B, scene, { lang = 'fa' } = {}) {
     for (let i = 0; i < count; i++) { const [x, , z, off] = spots[i]; if (!off) near.push([tall / Math.max(1, Math.hypot(x - eye.x, eye.y - 1, z - eye.z)), i]); }
     near.sort((a, b) => b[0] - a[0]);
     near.forEach(([px, i], rank) => {
-      const l = quality > 2 ? (px > 150 && rank < 4 ? 0 : px > 26 && rank < 18 ? 1 : 2) : quality > 1 ? (px > 220 && rank < 3 ? 0 : px > 40 ? 1 : 2) : px > 190 && rank < 4 ? 1 : 2, m = men[i];
+      const l = quality > 2 ? (px > 150 && rank < 3 ? 0 : px > 26 && rank < 18 ? 1 : 2) : quality > 1 ? (px > 220 && rank < 3 ? 0 : px > 40 ? 1 : 2) : px > 80 && rank < 8 ? 1 : 2, m = men[i];
       sets['body' + l].add(i); if (l < 2) { if (m.hair !== 1) sets[`hair${m.hair}.${l}`]?.add(i); if (m.keeper) sets['gloves' + l]?.add(i); }
       if (quality >= 2) { cast.add(i); cast.add(i + ROWS); }
     });

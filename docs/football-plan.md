@@ -36,7 +36,7 @@ The job is in [football-11-prompt.md](football-11-prompt.md), the controls in [f
 
 - Commit after each stage with only this job's files and lines. Nothing is pushed, no build, no version change.
 - TV, cable, phones without a TV and online are checked after every stage.
-- Nothing is downloaded without the owner's yes. Until then everything is our own work.
+- Nothing is downloaded without the owner's yes. The one yes so far: Blender Studio's Human Base Meshes (CC0) for head, arms and hands, 2026-12-23.
 
 ## One team for now
 

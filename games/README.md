@@ -51,7 +51,7 @@ How the duel models are made: [docs/art.md](../docs/art.md).
 - The view only reads snapshots: `squads.js` gives each row to `moves.js`, which poses the bones of `rig.js`; `players.js` draws them. The referee and his assistants, the line-up before the match and the replay exist only in the view.
 - One team for now. Another one: a line in `KITS`, `STYLE` and `PLAYERS` (`teams.js`), one in `manifest.json`, then `node scripts/football-pictures.mjs`.
 - After changing the game's numbers: `node scripts/football-matches.mjs` plays 40 computer matches and shows the balance. After changing how much is drawn: `node scripts/football-phones.mjs` measures a real phone while it streams.
-- No outside assets: body, moves, faces, sounds and pictures are made by our own scripts and code ([docs/art.md](../docs/art.md)).
+- One outside asset: head, arms and hands start from a CC0 base mesh ([docs/asset-licences.md](../docs/asset-licences.md)). Clothes, hair, moves, sounds and pictures are made by our own scripts and code ([docs/art.md](../docs/art.md)).
 
 ## Duel moves
 
