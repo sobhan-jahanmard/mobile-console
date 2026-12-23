@@ -7,6 +7,7 @@
   "builtIn": true,
   "genre": 2,
   "guidePages": 4,
+  "columns": true,
   "arenas": [
     { "id": "park", "name": "پارک شب", "nameEn": "Night Park" }
   ],

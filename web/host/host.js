@@ -11,6 +11,7 @@ import { cleanInput, queueInput, nextInputs } from './inputs.js';
 import { createSender, drawFrameCode, RESOLUTIONS } from '/shared/rtc.js';
 import { createLobby, createDataPeer, onlineUrls } from '/shared/online.js';
 import { createGuestStage } from './online-stage.js';
+import { canvasFor } from '/controllers/columns.js';
 import { createTicker, STEP } from './ticker.js';
 import { forget, recovered, remember } from './recover.js';
 
@@ -106,10 +107,13 @@ function noteUplink(p, ms) {
 }
 
 // A TV gets the resolution as it is. Phones are wider: the same number of pixels (so the same work for this phone's
-// GPU and encoder) in the shape of this phone. The other phones fill their screen with it (#stage in shell.css).
+// GPU and encoder) in the shape of this phone,
+// or of the place between the strips of the pad (controllers/columns.js). The other phones fit it into their own (#stage in shell.css).
 function pictureSize() {
   const { w, h } = RESOLUTIONS[S.res];
   if (!handheld()) return { w, h };
+  const box = controller.picture(S.game);
+  if (box) return canvasFor({ w, h }, box);
   const a = Math.max(innerWidth, innerHeight), b = Math.min(innerWidth, innerHeight);
   const shape = Math.max(w / h, Math.min(2.2, a / b || 2)), even = (n) => Math.floor(n / 16) * 16;
   const height = even(Math.sqrt(w * h / shape));
@@ -1382,7 +1386,7 @@ function enterGuestMode() {
   guestUi = null;
   guestLatest = { x: 0, y: 0, b: 0 };
   S.notice = '';
-  if (!guestStage) guestStage = createGuestStage(controller.stage);
+  if (!guestStage) guestStage = createGuestStage(controller.stage, controller.picture);
 }
 function onGuestMessage(msg) {
   if (!msg || typeof msg.t !== 'string') return;
@@ -1469,6 +1473,7 @@ const controller = createController({
   host: true,
   navigate: key => guestMode ? guestNavigate(key) : command(me, key),
   input: value => guestMode ? guestInput(value) : receiveInput(me, value, performance.now()),
+  resized() { if (guestMode) guestStage?.resize(); else if (handheld()) syncPicture(); },
   toggleStats() {
     S.stats = !S.stats;
     localStorage.setItem('mc.stats', S.stats ? '1' : '0');

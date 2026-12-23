@@ -20,7 +20,9 @@ The pad is landscape however the phone is held. When the screen is upright (not 
 
 ## Without a TV
 
-When there is no TV, the game is on the phones, behind the pad: `#console` has the class `phones` and `s.tv` is `false`. Put that look in a `phones.css` next to `style.css` and import it there. Give the pad a transparent background, draw buttons as outlines, and keep the middle and the HUD at the top free. The optional `stats(text)` of a controller shows the FPS and latency line.
+When there is no TV, the game is on the phones, behind the pad: `#console` has the class `phones` and `s.tv` is `false`. Put that look in a `phones.css` next to `style.css` and import it there. Give the pad a transparent background, draw buttons as outlines, and keep the middle and the HUD at the top free. Kombat does this.
+
+A game with `"columns": true` in its manifest gets the match between two strips instead (football). `controllers/columns.js` says how wide the strips are and where the sticks and buttons stand, clear of the notch, the Dynamic Island and the round corners; `#console` and `#stage` then have the class `columns`, the host's canvas takes the shape of the middle, and a guest with another phone sees the whole picture with a dark edge. Someone who only watches gets no strips. The optional `stats(text)` of a controller shows the FPS and latency line.
 
 ## Vibration
 

@@ -10,20 +10,21 @@ const server = spawn(process.execPath, ['scripts/dev-host.mjs'], { env: { ...pro
 await once(server.stdout, 'data');
 const browser = await chromium.launch({ channel: 'chrome' });
 
-async function open(w, h, { tv = true } = {}) {
+async function open(w, h, { tv = true, inset = [0, 0] } = {}) {
   const page = await (await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true })).newPage(), errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.route('**/ctrl.js', r => r.fulfill({ contentType: 'text/javascript', body: '' }));
   await page.goto(`http://127.0.0.1:${port}/`);
-  await page.evaluate(async tv => {
+  await page.evaluate(async ({ tv, inset }) => {
+    for (const i of [0, 1]) document.documentElement.style.setProperty('--side-' + 'ab'[i], inset[i] + 'px');
     const { createController } = await import('/controllers/index.js');
     document.getElementById('overlay').hidden = true;
     window.got = []; window.played = []; window.seen = 0;
     window.pad = createController({ navigate: key => { window.nav = key; }, input: v => { window.got.push(v); for (const g of v.g) if (g[0] > window.seen) { window.seen = g[0]; window.played.push(g[1] + g[2] + g[4]); } } });
     const me = { number: 1, side: 0, character: 0, color: '#ff5a5a' };
-    window.state = { screen: 'game', lang: 'en', tv, number: 1, players: [me], game: { id: 'football', characters: [{ id: 'anar', name: 'انار', nameEn: 'Anar' }] } };
+    window.state = { screen: 'game', lang: 'en', tv, number: 1, players: [me], game: { id: 'football', columns: true, characters: [{ id: 'anar', name: 'انار', nameEn: 'Anar' }] } };
     window.pad.update(window.state);
-  }, tv);
+  }, { tv, inset });
   await page.waitForSelector('.keys .word text');
   await page.waitForTimeout(150);
   const cdp = await page.context().newCDPSession(page), down = new Map();
@@ -44,8 +45,8 @@ async function open(w, h, { tv = true } = {}) {
   };
 }
 
-async function fingers() {
-  const p = await open(844, 390);
+async function fingers(options) {
+  const p = await open(844, 390, options);
   // Running and shooting at the same time: the stick stays where it is
   await p.touch(1, await p.at('walk')); await p.move(1, 40, 0);
   await p.touch(2, await p.at('s')); await p.wait(320);
@@ -127,8 +128,31 @@ async function places([w, h, options]) {
   assert.deepEqual(p.errors, []);
 }
 
+// Without a TV: every control inside its strip, no drawing on the match, not even under a thumb that lands at the edge, and the match takes no touch
+async function strips([w, h, inset]) {
+  const p = await open(w, h, { tv: false, inset }), name = `${w}x${h} ${inset}`;
+  const look = () => p.page.evaluate(() => {
+    const px = n => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(n)), W = document.querySelector('.fpad').clientWidth;
+    const up = innerHeight > innerWidth, r = s => { const q = document.querySelector(s).getBoundingClientRect(); return up ? [q.top, q.bottom, innerWidth - q.right, innerWidth - q.left] : [q.left, q.right, q.top, q.bottom]; };
+    return { a: px('--strip-a'), b: W - px('--strip-b'), W, left: ['.walk .ring', '#pause'].map(r), right: ['.skill .ring', '.key[data-id=s] .shape', '.key[data-id=c] .shape', '.key[data-id=t] .shape', '.key[data-id=p] .shape'].map(r) };
+  });
+  const inside = v => { for (const [x, X] of v.left) assert.ok(x >= 0 && X <= v.a, `${name}: left ${x}..${X} of ${v.a}`); for (const [x, X] of v.right) assert.ok(x >= v.b && X <= v.W, `${name}: right ${x}..${X} from ${v.b}`); };
+  const v = await look(), at = (x, y) => h > w ? [w - y, x] : [x, y], H = Math.min(w, h);
+  inside(v);
+  for (const [x, X, y, Y] of v.right.slice(1)) assert.ok(Math.min(X - x, Y - y) >= 43.5, `${name}: a button of ${X - x} x ${Y - y}`);
+  assert.ok(v.a + v.W - v.b < (inset[0] ? 335 : 320), `${name}: strips ${v.a} + ${v.W - v.b}`);
+  // Both thumbs at the inner edge of their strips
+  await p.touch(1, at(v.a - 4, H * 0.6)); await p.move(1, ...(h > w ? [0, 40] : [40, 0])); await p.touch(2, at(v.b + 4, 80)); await p.wait(40);
+  assert.equal((await p.last()).x, 1, name + ': the stick runs'); inside(await look());
+  await p.lift(1); await p.lift(2); await p.played(); await p.wait(40);
+  const n = await p.page.evaluate(() => window.got.length);
+  await p.touch(1, at((v.a + v.b) / 2, H / 2)); await p.wait(40); await p.lift(1);
+  assert.deepEqual([await p.played(), (await p.last()).x], [[], 0]); assert.ok(n > 0);
+  assert.deepEqual(p.errors, []);
+}
+
 try {
-  const jobs = [fingers(), ...[[844, 390], [667, 375], [932, 430, { tv: false }], [740, 360, { tv: false }], [1180, 820], [390, 844]].map(places)];
+  const jobs = [fingers(), fingers({ tv: false }), ...[[844, 390, [0, 0]], [844, 390, [47, 47]], [852, 393, [59, 59]], [932, 430, [59, 59]], [667, 375, [0, 0]], [915, 412, [30, 0]], [915, 412, [0, 30]], [1024, 768, [0, 0]], [390, 844, [47, 34]]].map(strips), ...[[844, 390], [667, 375], [932, 430, { tv: false }], [740, 360, { tv: false }], [1180, 820], [390, 844]].map(places)];
   const failed = (await Promise.allSettled(jobs)).filter(r => r.status === 'rejected');
   for (const f of failed) console.error(f.reason);
   assert.equal(failed.length, 0);

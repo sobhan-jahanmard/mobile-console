@@ -24,7 +24,12 @@ Two thumbs only, always landscape.
 - Places, shapes and colours never change. Only the words change, without moving anything.
 - Both sticks start where the thumb lands inside their area, so nobody has to look for the centre.
 - A touch belongs to the button it started on until it ends, also when the thumb slides over a neighbour. There is a dead gap of at least 8 CSS px between areas, including between R3 and the top button.
-- Without a TV the match is behind the pad: outlines and words only, as `phones.css` does now.
+- **Without a TV the match is between the thumbs, not behind them** (the owner's wish, 2026-12-23): left strip, match, right strip, nothing overlaps. The pad is solid as on a TV, only smaller.
+  - Left strip: pause at the top, the move stick below. Right strip: R3 directly above the four buttons with sprint in the middle; at the top the host's `ms` button. The word of R3 stands above it.
+  - Sizes: cluster 130 px, move stick 115 px, R3 53 px, no button thinner than 44 px, the 8 px gaps stay. A tablet gets them 1.2 times bigger. The strips are as narrow as that allows (126 + 141 px on a plain phone) and the match gets the rest: 68% of 844 × 390, 71% of 932 × 430.
+  - iPhones report the same safe inset on both sides, so both strips keep clear of the Dynamic Island or notch and turning the phone round changes nothing: 70% on 932 × 430 with an island, 61% on 844 × 390 with a notch.
+  - The touch areas fill the strips and 12 px of the match beside them. The stick starts where the thumb lands; its drawing never leaves the strip.
+  - One place for all of this: `controllers/columns.js`, switched on by `"columns": true` in the game's manifest.
 - Persian labels too. Every word has `fa` and `en`.
 
 ## 2. Three rules that decide everything

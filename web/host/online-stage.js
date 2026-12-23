@@ -3,22 +3,25 @@
 
 import { RESOLUTIONS } from '/shared/rtc.js';
 import { inventory, download } from '/games/duel/packs.js';
+import { canvasFor } from '/controllers/columns.js';
 import { readViewKey, sameScene, viewKey } from '/shared/labels.js';
 
 const even = (n) => Math.floor(n / 16) * 16;
-function pictureSize(res) {
+function pictureSize(res, box) {
   const { w, h } = RESOLUTIONS[res] || RESOLUTIONS['720p'];
+  if (box) return canvasFor({ w, h }, box);
   const a = Math.max(innerWidth, innerHeight), b = Math.min(innerWidth, innerHeight);
   const shape = Math.max(w / h, Math.min(2.2, a / b || 2));
   const height = even(Math.sqrt(w * h / shape));
   return { w: even(height * shape), h: height };
 }
 
-export function createGuestStage(canvasBox) {
+/** picture(game): the free place between the strips of the pad, or null for the whole screen (controllers/index.js) */
+export function createGuestStage(canvasBox, picture = () => null) {
   let view = null, game = null, audio = null, canvas = null;
   let have = '', loading = Promise.resolve();
   const abort = new AbortController();
-  let snap = null, playing = false, audioNew = false, closed = false;
+  let snap = null, last = null, playing = false, audioNew = false, closed = false, manifest = null, wanted = '720p';
 
   function drop() {
     have = '';
@@ -46,7 +49,8 @@ export function createGuestStage(canvasBox) {
     }
     drop();
     canvas = document.createElement('canvas');
-    const { w, h } = pictureSize(res);
+    wanted = res;
+    const { w, h } = pictureSize(res, picture(manifest));
     canvas.width = w; canvas.height = h;
     canvasBox.append(canvas);
     view = mod.createView(canvas, { width: w, height: h, phones: true, ...options });
@@ -65,6 +69,7 @@ export function createGuestStage(canvasBox) {
       if (id && !packs[id]?.installed) await download(id, s.dev, abort.signal, () => {});
     }
     if (closed) return;
+    manifest = s.game;
     const key = viewKey({ ...s, packs: await inventory() });
     if (have !== key && !closed) {
       await build(key);
@@ -88,7 +93,7 @@ export function createGuestStage(canvasBox) {
   }
   function onSnap(m) {
     if (closed) return;
-    snap = m.s;
+    snap = last = m.s;
     if (!audio) return;
     audio.setPaused(false);
     if (audioNew) { audioNew = false; audio.join(m.s); }
@@ -107,11 +112,20 @@ export function createGuestStage(canvasBox) {
 
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* older iOS */ }
 
+  // The phone was turned or its window changed: the canvas gets the new shape, also while the match is paused
+  function resize() {
+    if (closed || !view?.setLayout) return;
+    const { w, h } = pictureSize(wanted, picture(manifest));
+    if (canvas.width === w && canvas.height === h) return;
+    view.setLayout({ width: w, height: h, phones: true });
+    if (last) view.render(last);
+  }
+
   function destroy() {
     closed = true;
     abort.abort();
     snap = null; playing = false;
     drop();
   }
-  return { onState, onSnap, destroy };
+  return { onState, onSnap, resize, destroy };
 }

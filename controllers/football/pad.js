@@ -1,13 +1,16 @@
 // The football pad: two sticks that begin where the thumb lands, four kicks and the sprint button between them. The drawing is
 // the owner's (docs/images/football-pad-*.svg) with the same numbers: a screen of 400 x 230 units. The left group keeps its
 // distance to the left edge and the right group to the right one; on a wider phone only the middle grows.
+// Without a TV the two groups stand in strips beside the match, smaller; those places come from ../columns.js.
 // What a touch means is decided in gestures.js; here is only which finger is on what.
+import { columns, insets } from '../columns.js';
 import { box, listeners, point } from '../kit.js';
 import { BUTTONS, wordOf } from './buttons.js';
 import { createInput, powerAt } from './gestures.js';
 
 const SCREEN = { w: 400, h: 230 }, CLUSTER = { x: 300, y: 144, hub: 25, w: 73.5, h: 76.5 }, SKILL = { x: 300, y: 33, r: 30 }, WALK = { x: 75, y: 128, r: 58 };
 const GAP = 8;                                       // CSS px that belong to nobody between two buttons
+const SLOP = 12;                                     // CSS px of the match beside a strip where a thumb still counts
 const TRAVEL = { walk: 34, skill: 26 };              // CSS px from the middle of a stick to full
 const SHAPE = {                                      // around the middle of the cluster
   top: 'M-59 -69 Q-66 -77 -54 -77 H55 Q67 -77 58 -67 L15 -26 Q1 -36 -13 -26 Z',
@@ -18,11 +21,11 @@ const SHAPE = {                                      // around the middle of the
 const WORD = { top: [0, -57], left: [-51, 0], right: [49, 0], bottom: [0, 57] };
 const arrows = (r, size) => [0, 45, 90, 135, 180, 225, 270, 315].map(a => `<path d="M0 ${-r}l${-size} ${size * 1.75}h${size * 2}Z" transform="rotate(${a})"/>`).join('');
 
-/** Which button is under a point of the screen's 400 x 230 units. scale: CSS px per unit. '' is a gap */
-export function hit(x, y, scale) {
+/** Which button is under a point of the screen's 400 x 230 units. scale: CSS px per unit, reach: units left of the cluster that still count. '' is a gap */
+export function hit(x, y, scale, reach = 6) {
   const gap = GAP / scale, dx = x - CLUSTER.x, dy = y - CLUSTER.y, roof = CLUSTER.y - CLUSTER.h - 0.5;
   if (y < roof) return y < roof - gap && x > SKILL.x - 76 ? 'k' : '';
-  if (dx < -CLUSTER.w - 6) return '';                                       // the right and the lower edge reach to the end of the screen
+  if (dx < -CLUSTER.w - reach) return '';                                       // the right and the lower edge reach to the end of the screen
   const r = Math.hypot(dx, dy);
   if (r <= CLUSTER.hub + 0.5) return 'r';
   if (r < CLUSTER.hub + 0.5 + gap) return '';
@@ -58,18 +61,32 @@ export function mountPad(root, { onInput, onGesture, lang }) {
     const w = pad.clientWidth, h = pad.clientHeight;
     if (!w || !h) return;
     const left = parseFloat(st.paddingLeft) || 0, right = parseFloat(st.paddingRight) || 0, top = parseFloat(st.paddingTop) || 0, bottom = parseFloat(st.paddingBottom) || 0;
+    const c = pad.closest('.columns') && columns(w, h, insets());
+    if (c) {
+      place = { ...c, r, w, h, scale: c.keys[2], half: c.left + SLOP, reach: 6 + SLOP / c.keys[2], cols: c };
+      return settle();
+    }
     const size = px('--size') || 1, max = px('--max') || 2.1;
     const scale = Math.min((h - top - bottom) / SCREEN.h, (w - left - right) / SCREEN.w, max) * size;
     const y0 = h - bottom - SCREEN.h * scale - (size < 1 ? 0 : Math.max(0, (h - top - bottom - SCREEN.h * scale) * 0.25));
-    place = { r, w, h, scale, y0, left, x0: w - right - SCREEN.w * scale, half: Math.min(w * 0.5, w - right - (SCREEN.w - CLUSTER.x + 90) * scale - GAP) };
-    const put = (el, cx, cy, vw, vh) => { Object.assign(el.style, { left: cx - vw * scale / 2 + 'px', top: cy - vh * scale / 2 + 'px', width: vw * scale + 'px', height: vh * scale + 'px' }); };
-    place.walk = [left + WALK.x * scale, y0 + WALK.y * scale]; place.skill = [place.x0 + SKILL.x * scale, y0 + SKILL.y * scale];
-    if (!stickOf('walk')) put(svgs.walk, ...place.walk, 120, 120);
-    if (!stickOf('skill')) put(svgs.skill, ...place.skill, 64, 64);
-    put(svgs.about, place.skill[0] - 69 * scale, place.skill[1], 60, 40);
-    put(svgs.keys, place.x0 + CLUSTER.x * scale, y0 + CLUSTER.y * scale, 152, 158);
-    place.put = put;
-    input.gestures.setHeight(h);
+    const x0 = w - right - SCREEN.w * scale, at = (p, from) => [from + p.x * scale, y0 + p.y * scale, scale];
+    place = { r, w, h, scale, half: Math.min(w * 0.5, w - right - (SCREEN.w - CLUSTER.x + 90) * scale - GAP), walk: at(WALK, left), skill: at(SKILL, x0), keys: at(CLUSTER, x0) };
+    settle();
+  }
+  const put = (el, cx, cy, scale, vw, vh) => { Object.assign(el.style, { left: cx - vw * scale / 2 + 'px', top: cy - vh * scale / 2 + 'px', width: vw * scale + 'px', height: vh * scale + 'px' }); };
+  const VIEW = { walk: [120, 120], skill: [64, 64] };
+  function settle() {
+    const [x, y, scale] = place.skill;
+    for (const id of ['walk', 'skill']) if (!stickOf(id)) put(svgs[id], ...place[id], ...VIEW[id]);
+    if (place.cols) put(svgs.about, x, y - 45 * scale, scale, 60, 40); else put(svgs.about, x - 69 * scale, y, scale, 60, 40);
+    put(svgs.keys, ...place.keys, 152, 158);
+    input.gestures.setHeight(place.h);
+  }
+  /** A stick jumps to the thumb. In a strip its drawing stays inside, so that it never covers the match; the thumb's own middle counts all the same */
+  function under(id, x, y) {
+    const [, , scale] = place[id], r = (id === 'walk' ? 58 : 30) * scale + 3, c = place.cols;
+    if (c) { const [from, to] = id === 'walk' ? [0, c.left] : [place.w - c.right, place.w]; x = Math.max(from + r, Math.min(to - r, x)); y = Math.max(r, Math.min(place.h - r, y)); }
+    put(svgs[id], x, y, scale, ...VIEW[id]);
   }
   const stickOf = name => [...fingers.values()].find(f => f.on === name);
 
@@ -126,13 +143,13 @@ export function mountPad(root, { onInput, onGesture, lang }) {
     if (!place) return;
     place.r = box(pad);
     const at = point(e), z = zoom(), x = (at.x - place.r.left) * z, y = (at.y - place.r.top) * z, t = clock();
-    let id = x < place.half ? 'walk' : hit((x - place.x0) / place.scale, (y - place.y0) / place.scale, place.scale);
+    let id = x < place.half ? 'walk' : hit((x - place.keys[0]) / place.scale + CLUSTER.x, (y - place.keys[1]) / place.scale + CLUSTER.y, place.scale, place.reach);
     if (id === 'k') id = 'skill';
     if (!id || [...fingers.values()].some(f => f.on === id)) return;
     fingers.set(e.pointerId, { on: id, x: at.x, y: at.y });
     try { pad.setPointerCapture(e.pointerId); } catch { /* a finger that is already gone */ }
     if (id === 'walk' || id === 'skill') {
-      place.put(svgs[id], x, y, ...(id === 'walk' ? [120, 120] : [64, 64]));
+      under(id, x, y);
       svgs[id].classList.add('active');
       if (id === 'skill') input.act(t, () => input.gestures.press(t));
       return;
@@ -158,7 +175,7 @@ export function mountPad(root, { onInput, onGesture, lang }) {
     if (f.on === 'walk' || f.on === 'skill') {
       svgs[f.on].classList.remove('active');
       knob[f.on].removeAttribute('transform');
-      place.put(svgs[f.on], ...place[f.on], ...(f.on === 'walk' ? [120, 120] : [64, 64]));
+      put(svgs[f.on], ...place[f.on], ...VIEW[f.on]);
       if (f.on === 'walk') input.walk(0, 0, t);
       else input.act(t, () => { if (lost) input.gestures.cancel('k'); input.live.u = input.live.v = 0; input.gestures.release(t); });
       return;
@@ -203,6 +220,7 @@ export function mountPad(root, { onInput, onGesture, lang }) {
   }
   on(window, 'blur', release);
   on(document, 'visibilitychange', release);
+  on(window, 'orientationchange', () => setTimeout(release, 320));          // turned round: the same size, but the camera may be on the other side now
   const watch = new ResizeObserver(release);
   watch.observe(pad);
   $('.walk .small').textContent = lang === 'en' ? 'MOVE' : 'حرکت';

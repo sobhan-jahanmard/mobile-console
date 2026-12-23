@@ -16,7 +16,7 @@ export function createCamera(B, scene) {
   /** s: snapshot, o: {phones, aspect, replay: {side, k} or null} */
   function update(s, dt, o) {
     const [bx, by, bz] = s.b, aspect = o.aspect;
-    let speed = 4, wide = o.phones ? 30 : 34, next = 'tv', want;           // wide: metres of pitch from left to right at the ball
+    let speed = 4, wide = o.phones ? 24 : 34, next = 'tv', want;           // wide: metres of pitch from left to right at the ball
     if (s.c !== count) { count = s.c; cut = true; }
     // The ball's own speed, smooth: the picture looks ahead of the play
     const vx = last && Math.abs(bx - last) < 2 ? (bx - last) / dt : 0; last = bx;
@@ -29,7 +29,7 @@ export function createCamera(B, scene) {
     const tv = () => {
       const near = clamp((Math.abs(focus.x) - 22) / 14, 0, 1);
       wide -= near * 2;
-      wantAim.set(focus.x, 0.6 + Math.min(by, 12) * 0.16, focus.z * 0.80 + (o.phones ? -2.0 : 0.2));
+      wantAim.set(focus.x, 0.6 + Math.min(by, 12) * 0.16, focus.z * 0.80 + (o.phones ? -1.0 : 0.2));
       wantEye.set(focus.x * 0.80, 17.5, -W - 27 + focus.z * 0.16);
     };
     tv();
@@ -54,14 +54,14 @@ export function createCamera(B, scene) {
       wantEye.set(e * (L + 2.6), 5.0, z * (W + 9)); wantAim.set(e * (L - 4.2), 0.2, z * 13); wide = 0; want = 0.60;
     } else if (s.ph === 'goal' && s.sc >= 0 && s.pt > 34) {
       next = 'joy'; const [x, z, f] = s.a[s.sc], a = f + 0.45 + s.pt * 0.004;
-      wantAim.set(x, 1.15, z); wantEye.set(x + Math.cos(a) * 5.4, 1.75, z + Math.sin(a) * 5.4); wide = 0; want = 0.62; speed = 3.5;
+      wantAim.set(x, 1.15, z); wantEye.set(x + Math.cos(a) * 5.4, 1.75, z + Math.sin(a) * 5.4); wide = 0; want = 0.62; speed = o.phones ? 6 : 3.5;
     } else if (s.ph === 'half' || s.ph === 'end') { next = 'over'; const a = -Math.PI / 2 + Math.sin(s.pt * 0.0016) * 0.7; wantEye.set(Math.cos(a) * 56, 21, Math.sin(a) * 48); wantAim.set(0, 0, 4); wide = 66; speed = 1.4; }
     // A new kind of picture is a cut. From the close picture back to the wide one as well, but the ball must not get lost: after a kick it glides
     if (next !== mode) { if (!(mode === 'close' && next === 'tv' || mode === 'corner' && next === 'tv' || mode === '')) cut = true; else speed = 5; mode = next; }
     if (cut && next === 'tv') { focus.x = fx; focus.z = fz; tv(); }
     const k = cut ? 1 : 1 - Math.exp(-dt * speed);
     B.Vector3.LerpToRef(eye, wantEye, k, eye); B.Vector3.LerpToRef(aim, wantAim, k, aim);
-    const D = B.Vector3.Distance(wantEye, wantAim), f = want ?? 2 * Math.atan(wide / aspect / 2 / D);
+    const D = B.Vector3.Distance(wantEye, wantAim), f = want ? 2 * Math.atan(Math.tan(want / 2) * clamp(1.9 / aspect, 1, 1.7) ** 0.6) : 2 * Math.atan(wide / aspect / 2 / D);       // a narrow picture between the strips sees less to the sides: wider
     fov += (f - fov) * (cut ? 1 : 1 - Math.exp(-dt * 3));
     cut = false;
     const j = s.sk > 0 ? s.sk * 0.004 : 0;

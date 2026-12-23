@@ -1,20 +1,14 @@
-/* Without a TV the match is behind the pad: the same places, a little smaller and lower, outlines and words only.
-   Every line has a dark edge too, so that it stays readable on white lines and bright grass. */
+/* Without a TV the match stands between two strips (../columns.js, #stage.columns in shell.css): the same solid pad, smaller.
+   Pause sits at the top of the left strip, the numbers at the top of the right one. */
 #console.phones .c-football { background:none; }
-.phones .c-football .fpad { --size:.86; --max:1.75; }
-.phones .c-football .fpad .ring, .phones .c-football .fpad .knob circle, .phones .c-football .key .shape {
-  fill:#0000; stroke:#ffffffb8; stroke-width:1.1; filter:drop-shadow(0 0 .7px #000) drop-shadow(0 0 .7px #000);
-}
-.phones .c-football .fpad .knob circle { filter:none; }      /* it moves: no filter to draw again */
-.phones .c-football .fpad .arrows { opacity:0; }
-.phones .c-football .key .shape, .phones .c-football .skill .ring, .phones .c-football .skill .knob circle { stroke:color-mix(in srgb,var(--line,#b69ae3) 45%,#fff); stroke-opacity:.95; stroke-width:1.4; }
-.phones .c-football .fpad text { fill:#fff; font-weight:800; stroke:#05070ccc; stroke-width:2; paint-order:stroke; stroke-linejoin:round; }
-.phones .c-football .fpad .walk text { opacity:.75; }
-.phones .c-football .key.down .shape { fill:var(--fill); fill-opacity:.5; stroke:#fff; stroke-opacity:1; stroke-width:2; }
-.phones .c-football .key.off { opacity:.35; }
-.phones .c-football .hub .bolt { stroke:#05070ccc; stroke-width:1.5; paint-order:stroke; }
-.phones .c-football .hub.on .shape { stroke:#facc15; stroke-width:2.5; stroke-opacity:1; }
-.phones .c-football .walk.active .ring { stroke:var(--player); }
-.phones .c-football #pause, .phones .c-football #statsBtn { background:#0000004d; border:1.5px solid #ffffffb8; width:44px; height:32px; }
-.phones .c-football .who { display:none; }
-.phones .c-football.watching .who { display:flex; top:auto; bottom:18px; left:calc(var(--edge) + 8px); transform:none; flex-direction:row; font-size:14px; text-shadow:0 0 4px #000; }
+.columns .c-football:before, .columns .c-football:after { content:""; position:absolute; top:0; bottom:0; width:1px; background:#33435c; }
+.columns .c-football:before { left:calc(var(--strip-a) - 1px); }
+.columns .c-football:after { right:calc(var(--strip-b) - 1px); }
+.columns .c-football .about text { text-anchor:middle; transform:translateX(-30px); font-size:10px; }
+.columns .c-football .hub .tiny { font-size:9px; }
+.columns .c-football #pause, .columns .c-football #statsBtn { top:max(12px,var(--safe-top)); bottom:auto; width:50px; height:34px; }
+.columns .c-football #pause { left:var(--pause-x,calc(var(--strip-a)/2)); }
+.columns .c-football #statsBtn { left:auto; right:calc(var(--strip-b)/2); transform:translateX(50%); }
+.columns .c-football #live { left:calc(var(--pic-x) + var(--pic-w)/2); bottom:auto; top:44px; }
+.columns .c-football .who { display:none; }
+.columns .c-football.watching .who { display:flex; top:auto; bottom:18px; left:max(32px,calc(var(--strip-a)/2)); flex-direction:column; gap:6px; font-size:12px; }

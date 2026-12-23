@@ -22,6 +22,11 @@ body { position:fixed; inset:0; }
 #stage canvas, #stage video {
   position:absolute; left:0; top:0; width:100%; height:103%; object-fit:cover; object-position:50% 0; pointer-events:none;
 }
+/* A game with "columns" in its manifest: the match between two strips for the thumbs (columns.js). The picture is never cut,
+   and never stretched; one of another phone's shape gets a dark edge. */
+#stage.columns { background:linear-gradient(90deg,#0b1220,#141d2e 50%,#0b1220); }
+#stage.columns canvas, #stage.columns video { left:var(--pic-x); top:var(--pic-y); width:var(--pic-w); height:calc(var(--pic-h)*1.03); }
+#stage.columns.short canvas, #stage.columns.short video { clip-path:inset(0 0 2.92% 0); }
 #console.phones { background:none; }
 .face { position:absolute; inset:0; }
 #overlay { display:grid; place-items:center; text-align:center; background:#000000ed; z-index:4; }

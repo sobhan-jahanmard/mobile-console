@@ -52,15 +52,15 @@ void main() {
   let board = {}, radar = {};
   function layout(o) {
     phones = !!o.phones; w = 1080 * o.width / o.height; h = 1080; unit = o.height / 1080;
-    // The score in the corner: on phones the thumbs lie below, the pause button is in the middle of the top and R3 on the right
-    const x = phones ? 40 : 60, y = phones ? 18 : 44, low = phones && w < 1750;       // low: a tablet, the clock goes under the score
+    // Television has the score in the corner. On phones the picture is narrow and nothing lies on it: score at the top in the middle, radar below
+    const low = phones && w < 1000, x = phones ? (w - (low ? 600 : 726)) / 2 : 60, y = phones ? 18 : 44;       // low: the clock goes under the score
     const clock = low ? [x + 54, y + 87] : [x + 672, y + 27], added = [clock[0] + 96, clock[1]];
     board = { x, y, w: 600, h: 54, clock, added };
     place('nameA', x + 112, y + 27, 190, 54); place('nameB', x + 488, y + 27, 190, 54); place('score', x + 300, y + 27, 180, 54);
     place('clock', ...clock, 120, 54); place('added', ...added, 90, 54);
-    const row = low ? 150 : 104, men = phones ? [[150, row], [360, row]] : [[250, h - 62], [w - 250, h - 62]];
-    place('manA', ...men[0], 380, 40); place('manB', ...men[1], 380, 40); board.men = men;
-    radar = phones ? { x: w * 0.4, y: h - 92, s: 1.62 } : { x: w / 2, y: h - 118, s: 2.5 };
+    const men = phones ? [[170, h - 88], [w - 170, h - 88]] : [[250, h - 62], [w - 250, h - 62]];
+    place('manA', ...men[0], phones ? 300 : 380, 40); place('manB', ...men[1], phones ? 300 : 380, 40); board.men = men;
+    radar = phones ? { x: w / 2, y: h - 112, s: 1.95 } : { x: w / 2, y: h - 118, s: 2.5 };
     place('big', w / 2, h * 0.36, w, 200); place('small', w / 2, h * (phones ? 0.24 : 0.205), w, 80); board.tag = phones ? [w / 2, 200] : [w - 150, 74]; place('tag', ...board.tag, 220, 50); place('card', w / 2 + 24, h * (phones ? 0.24 : 0.205) + 62, 280, 44);
   }
 
