@@ -164,8 +164,12 @@ function content(s) {
       const football = g.id === 'football' && FOOTBALL[s.cursor], pages = football ? FOOTBALL.length : GUIDE.length;
       const id = GUIDE[s.cursor], list = football ? football.list : FIGHTER_MOVES[id];
       const col = (part) => `<dl>${part.map(m => m.g ? `<dt class="g">${m[s.lang]}</dt>` : `<dt>${m[s.lang]}</dt><dd dir="ltr">${s.lang === 'fa' && m.ifa || m.i}</dd>`).join('')}</dl>`;
+      // Football: two columns of the same length, every row with its small drawing
+      const row = m => m.g ? `<dt class="g">${m[s.lang]}</dt>` : `<dt>${m[s.lang]}</dt><dd dir="ltr">${s.lang === 'fa' && m.ifa || m.i}</dd><i>${m.pic}</i>`;
+      const half = football ? Math.ceil(list.length / 2) : 0, cut = football && list[half - 1].g ? half - 1 : half;
+      const columns = football ? [list.slice(0, cut), list.slice(cut)].map(part => `<dl>${part.map(row).join('')}</dl>`).join('') : splitMoves(list).map(col).join('');
       return `<h1>${football ? football[s.lang] : named(s, g.characters.find(c => c.id === id))}</h1><p>${football ? t('Two halves. The stick aims every pass and shot.', 'دو نیمه. جهت دسته، جهت پاس و شوت است.') : t('Win two rounds. Arrows flip when facing left. L1 needs a full meter. Strings go on only when they hit.', 'دو راند ببرید. رو به چپ، جهت‌ها برعکس می‌شوند. برای L1 نوار باید پر باشد. رشته‌ها فقط با برخورد ادامه پیدا می‌کنند.')}</p>
-        <div class="moveCols">${splitMoves(list).map(col).join('')}</div><b class="pages" dir="ltr"><i data-key="left">‹</i>${s.cursor + 1} / ${pages}<i data-key="right">›</i></b>`;
+        <div class="moveCols ${football ? 'ways' : ''}">${columns}</div><b class="pages" dir="ltr"><i data-key="left">‹</i>${s.cursor + 1} / ${pages}<i data-key="right">›</i></b>`;
     }
     case 'gamepads': return heading + img('pad', 'smallPad') + `<p>${t('Pair in the host’s Bluetooth settings. Press a button to join.', 'دسته را در تنظیمات بلوتوث میزبان وصل کنید و یک دکمه بزنید.')}</p>
       <p>${t('Bottom: OK · Right: Back · Start: Pause', 'پایین: تأیید · راست: بازگشت · شروع: توقف')}</p>

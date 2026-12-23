@@ -52,5 +52,5 @@ The owner decided on 2026-12-23: one team first, more later. Both sides play as 
 | 4. Eleven players, laws, restarts | done |
 | 5. Team mates, defence, keepers, computer | done |
 | 6. Player bodies and moves | done |
-| 7. Stadium, light, camera, sound, replay, menus | next |
-| 8. Polish | open |
+| 7. Stadium, light, camera, sound, replay, menus | done |
+| 8. Polish | next |

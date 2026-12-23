@@ -242,7 +242,7 @@ export function createPlayers(B, scene, { lang = 'fa' } = {}) {
     for (let i = 0; i < count; i++) { const [x, , z, off] = spots[i]; if (!off) near.push([tall / Math.max(1, Math.hypot(x - eye.x, eye.y - 1, z - eye.z)), i]); }
     near.sort((a, b) => b[0] - a[0]);
     near.forEach(([px, i], rank) => {
-      const l = quality > 2 ? (px > 150 && rank < 6 ? 0 : px > 26 ? 1 : 2) : quality > 1 ? (px > 220 && rank < 3 ? 0 : px > 40 ? 1 : 2) : px > 190 && rank < 4 ? 1 : 2, m = men[i];
+      const l = quality > 2 ? (px > 150 && rank < 4 ? 0 : px > 26 && rank < 18 ? 1 : 2) : quality > 1 ? (px > 220 && rank < 3 ? 0 : px > 40 ? 1 : 2) : px > 190 && rank < 4 ? 1 : 2, m = men[i];
       sets['body' + l].add(i); if (l < 2) { if (m.hair !== 1) sets[`hair${m.hair}.${l}`]?.add(i); if (m.keeper) sets['gloves' + l]?.add(i); }
       if (quality >= 2) { cast.add(i); cast.add(i + ROWS); }
     });

@@ -4,6 +4,9 @@ import { clamp, lerp } from './maths.js';
 
 const { L, W, GOAL } = PITCH;
 
+/** How long the teams stand in a row, in steps */
+export const LINED = 190;
+
 export function createCamera(B, scene) {
   const V = (x, y, z) => new B.Vector3(x, y, z), cam = new B.FreeCamera('cam', V(0, 18, -60), scene);
   cam.minZ = 0.3; cam.maxZ = 260; cam.inputs.clear();
@@ -37,9 +40,12 @@ export function createCamera(B, scene) {
       if (o.replay.shot === 0) { wantEye.set(e * (L - 17), 3.2, -W + 5); wantAim.set(lerp(bx, e * L, 0.35), 0.9 + by * 0.4, bz * 0.8); wide = 21; } else { wantEye.set(e * (L + 7.5), 4.6, (o.replay.z > 0 ? -1 : 1) * 9); wantAim.set(lerp(bx, e * L, 0.4), 0.8 + by * 0.3, bz * 0.75); wide = 15; }
       speed = 7;
     } else if (s.ph === 'intro') {
-      // Down from the roof, past the line of players, to the middle
-      next = 'intro'; const k = clamp(s.pt / 270, 0, 1), e = k * k * (3 - 2 * k);
+      // Along the row of players, then down from the roof to the middle
+      if (s.lined) { const e = clamp(s.pt / LINED, 0, 1), x = lerp(-10.5, 10.5, e); next = 'row'; wantEye.set(x * 0.9 - 1.6, 1.75, 1.1); wantAim.set(x + 0.5, 1.22, 8); wide = 0; want = 0.62; speed = 60; }
+      else {
+      next = 'intro'; const k = clamp((s.pt - LINED) / (270 - LINED), 0, 1), e = k * k * (3 - 2 * k);
       wantEye.set(lerp(-34, 5, e), lerp(23, 5.5, e), lerp(-44, -24, e)); wantAim.set(lerp(12, 0, e), lerp(6, 1.4, e), lerp(26, 2, e)); wide = lerp(74, 30, e); speed = 60;
+      }
     } else if (s.ph === 'set' && taker && (s.k === 'pen' || s.k === 'free' && L - bx * (s.by < 11 ? s.dr : -s.dr) < 33 && Math.abs(bz) < 24)) {
       next = 'close'; const e = Math.sign(bx) || 1, a = Math.atan2(-bz * 0.85, e * L - bx), d = s.k === 'pen' ? 7.8 : 6.6, side = s.k === 'pen' ? 1.4 : 1.1 * (bz > 0 ? 1 : -1);
       wantEye.set(bx - Math.cos(a) * d - Math.sin(a) * side, s.k === 'pen' ? 2.7 : 2.5, bz - Math.sin(a) * d + Math.cos(a) * side); wantAim.set(e * L, 1.25, 0); wide = 0; want = o.phones ? 0.62 : 0.66;

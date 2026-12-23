@@ -61,7 +61,7 @@ void main() {
     const row = low ? 150 : 104, men = phones ? [[150, row], [360, row]] : [[250, h - 62], [w - 250, h - 62]];
     place('manA', ...men[0], 380, 40); place('manB', ...men[1], 380, 40); board.men = men;
     radar = phones ? { x: w / 2, y: h - 92, s: 1.62 } : { x: w / 2, y: h - 118, s: 2.5 };
-    place('big', w / 2, h * 0.36, w, 200); place('small', w / 2, h * (phones ? 0.24 : 0.205), w, 80); place('tag', phones ? w / 2 : w - 150, phones ? 200 : 74, 220, 50); place('card', w / 2 + 24, h * (phones ? 0.24 : 0.205) + 62, 280, 44);
+    place('big', w / 2, h * 0.36, w, 200); place('small', w / 2, h * (phones ? 0.24 : 0.205), w, 80); board.tag = phones ? [w / 2, 200] : [w - 150, 74]; place('tag', ...board.tag, 220, 50); place('card', w / 2 + 24, h * (phones ? 0.24 : 0.205) + 62, 280, 44);
   }
 
   const kit = [[1, 1, 1], [1, 1, 1]], dark = [0.03, 0.055, 0.10], white = [1, 1, 1];
@@ -76,8 +76,11 @@ void main() {
     if (s.tm !== null) put(...b.clock, 54, 27, dark, 0.86, 10);
     if (s.ad) put(...b.added, 36, 22, [1, 0.82, 0.24], 1, 8);
     set('nameA', s.p[0].n || ''); set('nameB', s.p[1].n || ''); set('score', digits(s.p[0].s) + '  -  ' + digits(s.p[1].s));
+    // After a goal the scorer fills the picture: the words go below him
+    const lowly = s.ph === 'goal' && s.pt > 34, bigY = h * (lowly ? 0.80 : 0.36) - 100, smallY = h * (lowly ? 0.915 : phones ? 0.24 : 0.205) - 40;
+    if (words.big.topInPixels !== bigY) { words.big.topInPixels = bigY; words.small.topInPixels = smallY; }
     set('clock', s.tm === null ? '' : digits(s.tm) + "'"); set('added', s.ad ? '+' + digits(s.ad) : ''); set('big', replay ? '' : s.msg || ''); set('small', replay ? '' : s.sub || ''); set('tag', replay ? say('REPLAY', 'تکرار صحنه') : '');
-    if (replay) { const t = words.tag; put(t.leftInPixels + 110, t.topInPixels + 25, 88, 24, [0.75, 0.08, 0.10], 0.92, 8); }
+    if (replay) put(...b.tag, 88, 24, [0.75, 0.08, 0.10], 0.92, 8);
     // A card or the offside flag beside the words
     if (s.nw && s.nw[0] === 'off') set('card', '');
     if (s.nw && !replay) { const [k, i] = s.nw, y = h * (phones ? 0.24 : 0.205) + 62, x = w / 2 - 130; if (k !== 'off') { put(x, y, 14, 20, k === 'red' ? [0.86, 0.08, 0.1] : [1, 0.82, 0.1], 1, 3); set('card', names(i)); } } else set('card', '');

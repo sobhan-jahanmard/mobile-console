@@ -2,7 +2,7 @@
 // stadium.js the place, squads.js, moves.js and players.js the men, camera.js the camera, hud.js score, names and radar, paint.js the shaders' tools.
 import { frameCodeRects } from '/shared/rtc.js';
 import { PITCH, R } from './ball.js';
-import { createCamera } from './camera.js';
+import { createCamera, LINED } from './camera.js';
 import { createHud } from './hud.js';
 import { clamp, lerp } from './maths.js';
 import { canvasTexture, hex, LIGHTS, mesh, shader, TONE } from './paint.js';
@@ -128,6 +128,12 @@ void main() {
     return { ...s, a: f.a, b: f.b, msg: '', sub: '' };
   }
 
+  // ---------- Before the match both teams stand in a row. Only here: in the match they are already in their places ----------
+  function lineup(s) {
+    if (s.ph !== 'intro' || s.pt > LINED) return s;
+    return { ...s, c: -1, lined: true, b: [0, 0.11, -40, 0, -1, 0], a: s.a.map((r, i) => [(i < 11 ? -1 : 1) * (2.3 + i % 11 * 0.92), 8, -Math.PI / 2, 0, 0, 0, 0]) };
+  }
+
   stadium.grass.setTexture('shade', squads.shade);
   let last = 0, lastPh = '', closed = false, sides = '', flown = 0, danger = 0;
   const colours = ['#ffffff', '#ffffff'], tmp = V(0, 0, 0), out = V(0, 0, 0), right = V(1, 0, 0), up = V(0, 1, 0), vec4 = (a, b, c, d) => new B.Vector4(a, b, c, d), port = new B.Viewport(0, 0, 1, 1), unit = B.Matrix.Identity();
@@ -166,7 +172,7 @@ void main() {
   function render(real) {
     const t = performance.now(), dt = last ? clamp((t - last) / 1000, 0.004, 0.05) : 1 / 60;
     last = t;
-    const s = replay(real), key = s.p.map(p => p.ch + '.' + (p.sk ? 1 : 0)).join('|');
+    const s = lineup(replay(real)), key = s.p.map(p => p.ch + '.' + (p.sk ? 1 : 0)).join('|');
     if (key !== sides) {
       sides = key; const kits = s.p.map(p => kitOf(p.ch, p.sk));
       kits.forEach((k, i) => { colours[i] = k.shirt; }); stadium.fans(...kits);

@@ -205,6 +205,33 @@ void main() {
   });
   const crowd = mesh(B, scene, 'crowd', crowdMat, C);
 
+  // ---------- Big flags in the stands, waved all match and wildly after a goal ----------
+  const flagMat = make('fbFlag', `
+attribute vec3 position, normal; attribute vec2 uv, uv2; uniform mat4 viewProjection; uniform float time, wild; varying vec3 p; varying vec2 t; varying float shade, who;
+void main() {
+  float a = uv2.x * 6.28, s = sin(time * (1.5 + uv2.x) + a) * (.38 + .35 * wild), u = uv.x, wave = sin(u * 5.5 - time * 7. + a) * .16 * u;
+  vec3 side = normal, up = normalize(vec3(0., 1., 0.) + side * s), out1 = normalize(side - vec3(0., 1., 0.) * s), deep = cross(side, vec3(0., 1., 0.));
+  p = position + up * (1.6 + uv.y * 1.7) + out1 * u * 2.6 + deep * (wave * 2. + .3) - vec3(0., 1., 0.) * u * u * .25;
+  t = uv; who = uv2.y; shade = .82 + cos(u * 5.5 - time * 7. + a) * .30 * u; gl_Position = viewProjection * vec4(p, 1.);
+}`, `
+varying vec3 p; varying vec2 t; varying float shade, who; uniform vec3 shirtA, shirtB, altA, altB;
+${TONE}
+void main() {
+  vec3 a = who < 0. ? shirtA : shirtB, b = who < 0. ? altA : altB; float k = abs(who) < 1.5 ? step(.5, fract(t.x * 2.5)) : abs(who) < 2.5 ? step(.5, t.y) : step(abs(t.x - t.y), .22);
+  gl_FragColor = vec4(finish(mix(a, b, k) * shade * .62, p), 1.);
+}`, ['position', 'normal', 'uv', 'uv2'], ['shirtA', 'shirtB', 'altA', 'altB', 'wild'], [], { cull: false });
+  const FL = { positions: [], normals: [], uvs: [], uvs2: [], indices: [] };
+  for (const [n, count] of [[3, 13], [9, 15], [22, 14]]) {
+    const row = rows[n], a = path(row.d), long = a.slice(1).map((q, i) => Math.hypot(q[0] - a[i][0], q[1] - a[i][1])), all = long.reduce((x, y) => x + y, 0);
+    for (let j = 0; j < count; j++) {
+      let at = (j + 0.2 + rnd() * 0.6) / count * all, i = 0; while (i < long.length - 1 && at > long[i]) at -= long[i++];
+      if (open(a, i)) continue;                                                        // never in front of the camera
+      const k = at / long[i], x = a[i][0] + (a[i + 1][0] - a[i][0]) * k, z = a[i][1] + (a[i + 1][1] - a[i][1]) * k, f = FL.positions.length / 3, seed = rnd(), kind = (x < 0 ? -1 : 1) * (1 + Math.floor(rnd() * 3)), dx = (a[i][0] - a[i + 1][0]) / long[i], dz = (a[i][1] - a[i + 1][1]) / long[i];
+      for (let u = 0; u <= 8; u++) for (const v of [0, 1]) { FL.positions.push(x, row.y, z); FL.normals.push(dx, 0, dz); FL.uvs.push(u / 8, v); FL.uvs2.push(seed, kind); if (u < 8 && v === 0) { const q = f + u * 2; FL.indices.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } }
+    }
+  }
+  const flags = mesh(B, scene, 'flags', flagMat, FL);
+
   // ---------- Boards of light: adverts of things that don't exist ----------
   const ADS = [['CONSOLAK', '#071433', '#7fd4ff'], ['VELORA', '#b3101f', '#ffffff'], ['NIMBO COLA', '#ffcf2e', '#15151a'], ['ORBITEL', '#067a4f', '#ffffff'], ['KOMBAT', '#0c0c10', '#ff8a3c'], ['PIXELFOOT', '#43209c', '#ffffff'], ['TARO TEA', '#0b5d66', '#fff3c4'], ['HELIO', '#f2f4f8', '#1a2a6b']];
   const ads = texture('ads', 2048, 512, (g, w, h) => {
@@ -272,15 +299,14 @@ void main() { float d = length(t * vec2(1., 1.15)); float g = pow(max(0., 1. - d
   for (const q of lamps) { const f = Q.positions.length / 3; for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { Q.positions.push(...q); Q.uvs.push(u, v); } Q.indices.push(f, f + 1, f + 2, f, f + 2, f + 3); }
   const glow = mesh(B, scene, 'glow', glowMat, Q);
 
-  for (const m of [pitch, building, crowd, boards, glow, ...nets.map(n => n.net)]) m.freezeWorldMatrix();
+  for (const m of [pitch, building, crowd, flags, boards, glow, ...nets.map(n => n.net)]) m.freezeWorldMatrix();
 
   let cheer = 0, danger = 0, time = 0;
   const colour = c => B.Vector3.FromArray(hex(c));
   return {
     pitch, grass, crowd,
-    /** The colours of the two teams sit in the stands */
     /** Kits of both teams: the stands wear their colours */
-    fans(a, b) { crowdMat.setVector3('shirtA', colour(a.shirt)); crowdMat.setVector3('altA', colour(a.alt)); crowdMat.setVector3('shirtB', colour(b.shirt)); crowdMat.setVector3('altB', colour(b.alt)); },
+    fans(a, b) { for (const m of [crowdMat, flagMat]) { m.setVector3('shirtA', colour(a.shirt)); m.setVector3('altA', colour(a.alt)); m.setVector3('shirtB', colour(b.shirt)); m.setVector3('altB', colour(b.alt)); } },
     /** The ball hit the net */
     score(ball) { const n = nets[ball[0] > 0 ? 1 : 0]; n.t = 0; n.z = ball[2]; n.y = ball[1]; },
     cheer(v) { cheer = Math.max(cheer, v); },
@@ -288,7 +314,7 @@ void main() { float d = length(t * vec2(1., 1.15)); float g = pow(max(0., 1. - d
     update(dt, eye, right, up, o) {
       time += dt; cheer = Math.max(0, cheer - dt / 6); danger += (o.danger - danger) * Math.min(1, dt * 2.5);
       for (const m of materials) { m.setVector3('eye', eye); m.setFloat('time', time % 3600); }
-      crowdMat.setFloat('cheer', Math.min(1, cheer)); crowdMat.setFloat('danger', danger); crowdMat.setFloat('flash', 0.25 + cheer); adMat.setFloat('party', o.party ? 1 : 0);
+      crowdMat.setFloat('cheer', Math.min(1, cheer)); crowdMat.setFloat('danger', danger); flagMat.setFloat('wild', Math.min(1, cheer)); crowdMat.setFloat('flash', 0.25 + cheer); adMat.setFloat('party', o.party ? 1 : 0);
       glowMat.setVector3('right', right); glowMat.setVector3('up', up);
       for (const n of nets) {
         if (n.t > 1.8) continue;

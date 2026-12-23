@@ -21,11 +21,12 @@ export function createSquads(B, scene, opts) {
     // One assistant for each half, level with the last but one defender or the ball
     for (const k of [0, 1]) { const right = k === 1, side = (s.dr > 0) === right ? 1 : 0, x = second(side), far = right ? Math.max(x, bx, 0) : Math.min(x, bx, 0); goals.push([clamp(far, -L, L), right ? -W - 1.1 : W + 1.1]); }
     if (s.ph === 'intro') goals[0] = [0, -7];
+    if (s.lined) [[0, 8], [-0.95, 8], [0.95, 8]].forEach((g, i) => { goals[i] = g; });
     crew.forEach((m, i) => {
       const [gx, gz] = goals[i]; if (cut) { m.x = gx; m.z = gz; m.vx = m.vz = 0; }
       const dx = gx - m.x, dz = gz - m.z, d = Math.hypot(dx, dz), v = d < 0.8 ? 0 : clamp(d * 0.9, 0, i ? 7.2 : 6.6), k = Math.min(1, dt * 3.2);
       m.vx += ((d > 0.1 ? dx / d : 0) * v - m.vx) * k; m.vz += ((d > 0.1 ? dz / d : 0) * v - m.vz) * k; m.x += m.vx * dt; m.z += m.vz * dt;
-      const see = Math.atan2(bz - m.z, bx - m.x), go = Math.atan2(m.vz, m.vx), sp = Math.hypot(m.vx, m.vz), to = sp > 3.4 && i === 0 ? go : see; let a = (to - m.f + Math.PI * 3) % (Math.PI * 2) - Math.PI; if (i && sp < 3) a = ((i === 1 ? -Math.PI / 2 : Math.PI / 2) - m.f + Math.PI * 3) % (Math.PI * 2) - Math.PI;
+      const see = Math.atan2(bz - m.z, bx - m.x), go = Math.atan2(m.vz, m.vx), sp = Math.hypot(m.vx, m.vz), to = sp > 3.4 && i === 0 ? go : see; let a = (to - m.f + Math.PI * 3) % (Math.PI * 2) - Math.PI; if (s.lined) a = (-Math.PI / 2 - m.f + Math.PI * 3) % (Math.PI * 2) - Math.PI; else if (i && sp < 3) a = ((i === 1 ? -Math.PI / 2 : Math.PI / 2) - m.f + Math.PI * 3) % (Math.PI * 2) - Math.PI;
       m.f += a * Math.min(1, dt * 7);
     });
   }
@@ -38,13 +39,13 @@ export function createSquads(B, scene, opts) {
     s.a.forEach((row, i) => {
       const off = Math.abs(row[3]) === OFF; spots[i][3] = off ? 1 : 0; if (off) return;
       const side = i < 11 ? 0 : 1, keeper = i % 11 === 0, d = Math.hypot(row[0] - bx, row[1] - bz), live = s.ph === 'play' || s.ph === 'set', theirs = owner >= 0 && (owner < 11 ? 0 : 1) !== side;
-      c.owner = owner === i; c.keeper = keeper; c.tall = pl.men[i].tall; c.ready = !live ? 0 : keeper ? clamp((34 - d) / 14, 0, 1) : theirs ? clamp((9 - d) / 5, 0, 0.75) : clamp((7 - d) / 10, 0, 0.25); c.sign = '';
+      c.owner = owner === i; c.keeper = keeper; c.tall = pl.men[i].tall; c.ready = !live ? 0 : keeper ? clamp((34 - d) / 14, 0, 1) : theirs ? clamp((9 - d) / 5, 0, 0.75) : clamp((7 - d) / 10, 0, 0.25); c.sign = s.lined ? 'line' + i % 3 : '';
       c.joy = i === s.sc ? (i * 5 + s.p[0].s + s.p[1].s) % 4 : (i * 3) % 4 === 2 ? 0 : 1 + (i % 2) * 2;
       move(men[i], row, c, dt, pl.data, i * pl.WIDTH * 4); spots[i][0] = men[i].x; spots[i][2] = men[i].z;
     });
     crew.forEach((m, k) => {
       const i = REF + k, off = s.nw && s.nw[0] === 'off', card = s.nw && s.nw[0] !== 'off'; c.owner = false; c.keeper = false; c.tall = pl.men[i].tall; c.ready = 0; c.joy = 0;
-      c.sign = k === 0 && notice < 2.4 && (card || off || sign === 'goal') ? 'call' : k > 0 && off && (k === 2) === (bx > 0) ? 'flag' : '';
+      c.sign = s.lined ? 'line0' : k === 0 && notice < 2.4 && (card || off || sign === 'goal') ? 'call' : k > 0 && off && (k === 2) === (bx > 0) ? 'flag' : '';
       move(men[i], [m.x, m.z, m.f, 0, notice * 60, Math.hypot(m.vx, m.vz), Math.atan2(m.vz, m.vx)], c, dt, pl.data, i * pl.WIDTH * 4); spots[i][0] = m.x; spots[i][2] = m.z; spots[i][3] = 0;
     });
     const far = Math.hypot(eye.x - aim.x, eye.y - aim.y, eye.z - aim.z);

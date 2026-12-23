@@ -259,6 +259,14 @@ body #soundGate button { background:#133650; border:1px solid #49e1ff; color:whi
 .guide .moveCols dl { flex:1; margin:0; display:grid; grid-template-columns:1fr auto; gap:0 .8em; align-items:baseline; }
 .guide .moveCols dt.g { grid-column:1/-1; color:var(--cyan); border-bottom:1px solid #86d7ff33; margin-top:.3em; }
 .guide .moveCols dd { margin:0; font-weight:800; white-space:nowrap; unicode-bidi:isolate; }
+.guide .ways { font-size:.78em; }
+.guide .ways dl { grid-template-columns:1fr auto 2em; align-items:center; grid-auto-rows:minmax(1.95em,auto); }
+.guide .ways dt.g { margin-top:0; align-self:end; }
+.guide .ways i { display:flex; justify-content:center; }
+.guide .ways .way { display:block; width:1.75em; height:1.75em; fill:none; stroke:#ffd23c; stroke-width:3; stroke-linecap:round; stroke-linejoin:round; }
+.guide .ways .way .edge { stroke:#86d7ff88; stroke-width:1.6; fill:#0b2a4a; }
+.guide .ways .way .dot { fill:#ffd23c; stroke:none; }
+.phones .guide .ways { font-size:.6em; }
 .phones .guide table { width:100%; font-size:.78em; }
 .phones .guide th,.phones .guide td { padding:.2em .08em; }
 .phones .c-menu.with-help #view .scene { inset:17% auto auto 3%; width:25%; }
