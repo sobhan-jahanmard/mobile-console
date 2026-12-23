@@ -1,7 +1,7 @@
 {
   "format": 1,
-  "version": 7,
-  "revision": "aaa7096956c60ed351f8aaee9e05522a9b77ff05",
+  "version": 8,
+  "revision": "c7be4e6d71ea55a3406cf4f752dafe336dd9d048",
   "packs": {
     "duel": {
       "version": 2,
@@ -324,12 +324,12 @@
       ]
     },
     "shadow": {
-      "version": 3,
+      "version": 4,
       "files": [
         [
           "models/shadow/shadow.glb",
-          6938380,
-          "8e45440998a801156acdd456db87bcfc1dbb4970edb0335ec90e2f63ca5408bc"
+          6932060,
+          "4cbe38ac3d1b0f81fc3f08ca3092483dd35e94c5ed3b119fe3a0d0bd774b5553"
         ],
         [
           "models/shadow/shadow_anim.bin",
@@ -343,8 +343,8 @@
         ],
         [
           "models/shadow/shadow_grey.jpg",
-          469450,
-          "13b1c2f21cc22f491eb9550d87df9d4c9106914e85b616868214fb4cdad7b205"
+          344279,
+          "079087342205eef676a745c6c4dff7eca845204e9bbccc898a97dc3f36188017"
         ]
       ]
     },
