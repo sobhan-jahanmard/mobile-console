@@ -17,6 +17,10 @@ Since 2026-12-15 this branch (`mobile-host`) continues **version 1**, where a ph
 - The only game is the Babylon.js fighter, `duel`, shown to players as «Kombat» (کامبت) since 2026-12-19. The old Unreal game of the same name and the Windows host were deleted on 2026-12-17; don't bring them back.
 - Keep source art in `art/` and finished builds in `dist/` (both not committed). Put temporary files outside the project.
 
+## New Kombat fighters
+
+- When the user asks for a new fighter (“character jadid”), read [docs/new-fighter.md](docs/new-fighter.md) first and follow it: design, buttons and moves, rough balance, cinema, menu pictures, files and checks.
+
 ## Several sessions, one build
 
 Since 2026-12-17 the user gives changes to several sessions and later asks one of them for a build. That build must contain the changes of **all** sessions.
