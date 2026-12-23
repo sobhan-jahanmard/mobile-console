@@ -16,7 +16,7 @@
     { "id": "frost", "nameEn": "Frost", "name": "یخ‌زاد", "pack": "frost", "skill": "تیر یخ، سُر خوردن و یخ زدن حریف", "image": "/games/duel/assets/images/frost.webp", "image2": "/games/duel/assets/images/frost2.webp", "color": "#77dbff" },
     { "id": "ember", "nameEn": "Ember", "name": "آتشبان", "pack": "ember", "skill": "شمشیر آتشین، زنجیر گداخته و تله‌پورت", "image": "/games/duel/assets/images/ember.webp", "image2": "/games/duel/assets/images/ember2.webp", "color": "#ffae54" },
     { "id": "shadow", "nameEn": "Shadow", "pack": "shadow", "name": "شبگرد", "skill": "تیر سایه، غیب شدن و ضربه از پشت", "image": "/games/duel/assets/images/shadow.webp", "image2": "/games/duel/assets/images/shadow2.webp", "color": "#a78bff" },
-    { "id": "kaveh", "nameEn": "Kaveh", "name": "کاوه", "skill": "پتک آهنگری، دست سوخته در کوره و ضربه‌های سنگین", "image": "/games/duel/assets/images/kaveh.webp", "image2": "/games/duel/assets/images/kaveh2.webp", "color": "#d9825a" },
+    { "id": "kaveh", "nameEn": "Kaveh", "name": "کاوه", "skill": "پتک سنگی گداخته، پوست گرگ بر دوش و ضربه‌های سنگین", "image": "/games/duel/assets/images/kaveh.webp", "image2": "/games/duel/assets/images/kaveh2.webp", "color": "#d9825a" },
     { "id": "dancer", "nameEn": "Ember Dancer", "name": "رقصنده‌ی اخگر", "skill": "دو حلقه‌ی سوزان، نفس آتش و چرخش بی‌وقفه", "image": "/games/duel/assets/images/dancer.webp", "image2": "/games/duel/assets/images/dancer2.webp", "color": "#ffc05a" }
   ]
 }

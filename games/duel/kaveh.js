@@ -1,14 +1,14 @@
-// Kaveh: the blacksmith of the old legend, who raised his leather apron on a spear and led the people. A giant whose right arm was
-// burnt in the forge and never quite cooled. Slow, heavy, hits hard. He fights with his fists; the sledge hangs on his back and the
-// two forge-cut blades on his hips until a move needs them. His banner stands behind him when he arrives and when he has won.
-// Model: art/kaveh2/make.sh
+// Kaveh: the blacksmith of the old legend, who raised his leather apron on a spear and led the people. A giant in a wolf's pelt with a
+// hammer of black stone that never cooled. Slow, heavy, hits hard. He fights with his fists; the hammer hangs on his back until a move
+// needs it, two forge-cut blades come out from under the pelt. His banner stands behind him when he arrives and when he has won.
+// Look: the owner's concept sheet. Model: art/kaveh3/make.sh
 import { GETUP, moveData } from './sim.js';
 import { createMane } from './mane.js';
 import { clamp, defineKind, lerp, smooth, withParents } from './rig.js';
 
 const DIR = '/games/duel/assets/kaveh/';
 
-// Shipped with the app: not part of the downloadable packs. His own clips come from art/kaveh2/moves_kaveh.py
+// Shipped with the app: not part of the downloadable packs. His own clips come from art/kaveh3/moves_kaveh.py
 export async function loadKaveh() {
   const [glb, cloth, bin, anim] = await Promise.all(['kaveh.glb', 'kaveh2.jpg', 'kaveh_anim.bin', 'kaveh_anim.json'].map(async (f) => {
     const r = await fetch(DIR + f);
@@ -47,7 +47,7 @@ function pose(s, cin) {
 }
 
 export const kavehKind = (fire) => defineKind('kaveh', {
-  body: 'KavehBody', drape: { f: 0.1, b: 0.14, thigh: 0.125 }, atk: ATK, pose, idle: 'kv00_idle', intro: 'kv01_intro', win: 'kv02_victory',
+  body: 'KavehBody', edge: 0.4, drape: { f: 0.1, b: 0.07, thigh: 0.125, lift: 0.6 }, atk: ATK, pose, idle: 'kv00_idle', intro: 'kv01_intro', win: 'kv02_victory',
   throwing: 'kv50_anvil', thrown: 'kv51_struck', airTime: 50,
   look: (body) => smithLook(body, fire),
 });
@@ -81,10 +81,11 @@ function smithLook({ B, N, outer }, fire) {
     if (was < 9 && raised >= 9) { fire.spark(x, 0.05, 0.5, 1); fire.puff?.(x, 0.1, 0.5); }
   }
   let sway = 0;
-  const mounts = withParents(N, ['grip_l', 'grip_r', 'hip_l', 'hip_r', 'sling', 'lowerarm_r', 'hand_r', 'upperarm_r']);
+  const mounts = withParents(N, ['grip_l', 'grip_r', 'hip_l', 'hip_r', 'sling', 'hand_r']);
   const arm = (node, home, hand) => ({ node, home: N[home], hand: N[hand], k: 0 });
   const hammer = arm(N.K_Axe, 'sling', 'grip_r'), blades = [arm(N.K_Left, 'hip_l', 'grip_l'), arm(N.K_Right, 'hip_r', 'grip_r')], all = [hammer, ...blades];
   for (const w of all) { w.node.rotationQuaternion ??= B.Quaternion.Identity(); w.space = w.node.parent; }
+  for (const b of blades) b.node.setEnabled(false);
   const inv = new B.Matrix(), A = new B.Matrix(), s = new B.Vector3(), p0 = new B.Vector3(), p1 = new B.Vector3(), q0 = new B.Quaternion(), q1 = new B.Quaternion();
 
   // From the place it hangs to the hand and back: k 0 = hung, 1 = held
@@ -99,7 +100,19 @@ function smithLook({ B, N, outer }, fire) {
     B.Quaternion.SlerpToRef(q0, q1, k, w.node.rotationQuaternion);
     w.node.computeWorldMatrix(true);
   }
-  const at = new B.Vector3(), HEAD = new B.Vector3(0, 0.62, 0), EDGE = new B.Vector3(0.05, 0.34, 0);
+  const at = new B.Vector3(), HEAD = new B.Vector3(0.12, 0.585, 0), EDGE = new B.Vector3(0.05, 0.34, 0);
+  const hot = new B.Vector3(), low = new B.Vector3(), SHAFT = new B.Vector3(0, HEAD.y, 0);
+  // The stone lands on the floor, not in it: the haft slides back through his hands
+  function onFloor() {
+    const n = hammer.node;
+    B.Vector3.TransformCoordinatesToRef(SHAFT, n.getWorldMatrix(), low);
+    const fall = (n.getAbsolutePosition().y - low.y) / SHAFT.y;
+    if (low.y >= 0.15 || fall < 0.1) return;
+    const back = Math.min(0.32, (0.15 - low.y) / fall);
+    SHAFT.rotateByQuaternionToRef(n.rotationQuaternion, low);
+    n.position.addInPlace(low.scaleInPlace(-back / SHAFT.y));
+    n.computeWorldMatrix(true);
+  }
   let heat = 1;
   return {
     meshes: [],
@@ -112,13 +125,14 @@ function smithLook({ B, N, outer }, fire) {
       const m = me.st === 'atk' ? moveData(me.ch, me.mv) : null, T = fire.frame();
       // In the finisher the hammer comes out for the last blow only
       const busy = (set) => me.mv === 'ult' && m ? set === HAMMER && clip?.id === 'kv30_mallet' : !!m && set.has(me.mv) && me.t < m.s + m.a + (m.r || 12) * 0.7;
-      if (!frozen) { carry(hammer, busy(HAMMER) || me.st === 'win' || me.st === 'intro' && me.t < 42, dtFrames); for (const b of blades) carry(b, busy(BLADES), dtFrames); }
+      if (!frozen) { carry(hammer, busy(HAMMER) || me.st === 'win' || me.st === 'intro' && me.t < 42, dtFrames); for (const b of blades) { const out = busy(BLADES); carry(b, out, dtFrames); if (b.node.isEnabled() !== b.k > 0) b.node.setEnabled(b.k > 0); } }
+      if (!frozen && hammer.k > 0.5) onFloor();
       heat = lerp(heat, frozen ? 0 : me.st === 'ko' ? 0.3 : m && m.heavy ? 1.5 : 1, 1 - Math.pow(0.88, dtFrames));
       if (heat < 0.05) return;
-      // The arm gives off a low heat; whatever strikes burns brighter
+      // The hammer gives off a low heat; whatever strikes burns brighter
       const blow = m ? smooth((me.t - m.s + 7) / 7) * smooth((m.s + m.a + 8 - me.t) / 8) : 0;
-      const h = N.hand_r.getAbsolutePosition(), e = N.lowerarm_r.getAbsolutePosition();
-      fire.lamp(index, e.x + outer.scaling.x * 0.1, e.y, e.z - 0.2, (0.35 + 0.9 * blow) * heat * fire.flicker());
+      const h = N.hand_r.getAbsolutePosition(), e = B.Vector3.TransformCoordinatesToRef(HEAD, hammer.node.getWorldMatrix(), hot);
+      fire.lamp(index, e.x, e.y, e.z - 0.2 - 0.25 * hammer.k, (0.15 + 0.15 * hammer.k + 0.8 * blow) * heat * fire.flicker());
       if (me.mv === 'bellows' && m) {
         // One long breath out of the open palm, as far as the move reaches
         const k = smooth((me.t - m.s + 3) / 5) * smooth((m.s + m.a + 7 - me.t) / 9);
@@ -144,6 +158,6 @@ function smithLook({ B, N, outer }, fire) {
         fire.spark(at.x, at.y, at.z, 0.2 * blow);
       }
     },
-    release() { heat = 1; for (const w of all) w.k = 0; raised = 0; banner?.setEnabled(false); mane.reset(); },
+    release() { heat = 1; for (const w of all) w.k = 0; for (const b of blades) b.node.setEnabled(false); raised = 0; banner?.setEnabled(false); mane.reset(); },
   };
 }

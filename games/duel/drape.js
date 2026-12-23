@@ -4,7 +4,8 @@
 const TIP = 0.21, R_THIGH = 0.094, R_CALF = 0.066;
 const V = () => [0, 0, 0];
 
-/** N: node name → node of the model · wide: half the width of the cloth that has to clear a leg, { f, b } in metres; thigh: how thick his thigh is with the trousers on */
+/** N: node name → node of the model · wide: half the width of the cloth that has to clear a leg, { f, b } in metres; thigh: how thick his thigh is with the trousers on;
+ *  lift: how far a heavy cloth can fly up from hanging straight, in radians (a leg can still push it higher) */
 export function createDrape(B, N, wide = {}) {
   const chains = [];
   for (const [side, sign] of [['f', 1], ['b', -1]]) {
@@ -22,7 +23,7 @@ export function createDrape(B, N, wide = {}) {
     const dir = len.map((n, i) => [0, 1, 2].map((k) => (at[i + 1][k] - at[i][k]) / n));
     chains.push({ bones, at, rot, len, dir, sign, wide: wide[side] ?? 0.07, P: at.map((a) => [...a]), W: at.map(V), O: at.map(V), q: rot.map(() => new B.Quaternion()) });
   }
-  const pel = N.pelvis, legs = ['l', 'r'].map((s) => [N['thigh_' + s], N['calf_' + s], N['foot_' + s]]);
+  const lift = wide.lift ?? 4, pel = N.pelvis, legs = ['l', 'r'].map((s) => [N['thigh_' + s], N['calf_' + s], N['foot_' + s]]);
   const inv = new B.Matrix(), v = new B.Vector3(), u = new B.Vector3(), down = V(), caps = [0, 1, 2, 3].map((i) => ({ a: V(), b: V(), r: i % 2 ? R_CALF : wide.thigh ?? R_THIGH }));
   const bend = new B.Quaternion(), back = new B.Quaternion();
   let ready = false, left = 0;
@@ -46,7 +47,7 @@ export function createDrape(B, N, wide = {}) {
   // A piece of the chain that would lie in a leg swings up, away from the body, until it is free. In 4 degree steps, then finer.
   function swing(p, a, len, sign, w) {
     const y0 = p[1] - a[1], z0 = (p[2] - a[2]) * sign, x = p[0];
-    let t = Math.atan2(z0, -y0); if (t < -1.6) t = -1.6;
+    let t = Math.atan2(z0, -y0); if (t < -1.6) t = -1.6; else if (t > lift) t = lift;
     const flat = Math.sqrt(Math.max(1e-6, len * len - (x - a[0]) ** 2)), at = (q) => covered(x, a[1] - Math.cos(q) * flat, a[2] + Math.sin(q) * flat * sign, sign, w);
     if (at(t)) {
       let hi = t; while (hi < 2.6 && at(hi)) hi += 0.07;

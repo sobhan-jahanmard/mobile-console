@@ -106,7 +106,7 @@ const LOOK = {
   },
 };
 LOOK.dancer = { ...LOOK.ember, armor2: '#127a80', cloth: '#c98636', trim: '#d9a24a', rim: '#ff9a40' };
-LOOK.kaveh = { ...LOOK.ember, cloth: '#4b3a30', trim: '#b98240', rim: '#ff8a4a' };
+LOOK.kaveh = { ...LOOK.ember, cloth: '#6b1712', trim: '#b98240', rim: '#ff8a4a' };
 const PART_NODE = {
   torso: 'chest', waist: 'spine', pelvis: 'hips', neck: 'neck', head: 'head',
   lsh: 'lsh', rsh: 'rsh', lel: 'lel', rel: 'rel', lhip: 'lhip', rhip: 'rhip',
