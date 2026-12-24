@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { createSim, BTN } from '../games/duel/sim.js';
 import { CHARS, moveData } from '../games/duel/sim.js';
 import { queueInput, nextInputs } from '../web/host/inputs.js';
+import { createStick } from '../controllers/duel/stick.js';
 
 const N = { x: 0, y: 0, b: 0 };
 const F = { x: 1, y: 0, b: 0 }, B = { x: -1, y: 0, b: 0 }, D = { x: 0, y: 1, b: 0 };
@@ -197,6 +198,64 @@ test('a special still comes out while the last direction is held, or just after 
   assert.notDeepEqual(run(fight(), [[B, 6], [F, 60], [btn(F, BTN.FP), 2], [N, 60]]), ['lash']);
 });
 
+// A thumb on the glass, in pixels from where it touched: every point is one frame
+const thumb = (...points) => {
+  const stick = createStick(), out = [];
+  stick.down(0, 0);
+  let [px, py] = [0, 0];
+  for (const [x, y] of points) {
+    for (let i = 1; i <= 5; i++) out.push([{ ...stick.move(px + (x - px) * i / 5, py + (y - py) * i / 5), b: 0 }, 1]);
+    [px, py] = [x, y];
+  }
+  return out;
+};
+const withPress = (steps, b, hold = 3) => { const last = steps.at(-1)[0]; return [...steps, [last, hold], [btn(last, b), 2], [last, 20]]; };
+test('↓ ← 1 without lifting the thumb, however far down it went', () => {
+  for (const down of [20, 40, 60, 80, 120]) for (const side of [20, 30, 45, 70]) {
+    const at = down + ' down, ' + side + ' aside';
+    assert.deepEqual(run(fight('frost'), withPress(thumb([0, down], [-side, down]), BTN.FP)), ['glacier'], at);
+    assert.deepEqual(run(fight('frost'), withPress(thumb([0, down], [side, down]), BTN.FP)), ['shot'], at);
+  }
+  for (const back of [30, 60, 90]) assert.deepEqual(run(fight(), withPress(thumb([-back, 0], [-back + 60, 0]), BTN.FP)), ['lash'], back + ' back');
+});
+
+test('a held direction does not drift: the thumb may wander a little', () => {
+  const stick = createStick();
+  stick.down(0, 0); stick.move(80, 0);
+  assert.ok(stick.move(80, -18).y > -0.55, 'no jump');
+  assert.deepEqual(stick.move(stick.x + 3, stick.y), { x: 0, y: 0 });
+});
+
+test('a slanted ↓ counts when the thumb goes on into a clean ← or →, and only then', () => {
+  const a = { x: -0.55, y: 0.83, b: 0 }, z = { x: 0.55, y: 0.83, b: 0 };
+  assert.deepEqual(run(fight('frost'), [[a, 5], [B, 4], [btn(B, BTN.FP), 2], [N, 20]]), ['glacier']);
+  assert.deepEqual(run(fight('frost'), [[z, 5], [F, 4], [btn(F, BTN.FP), 2], [N, 20]]), ['shot']);
+  assert.deepEqual(run(fight('frost'), [[a, 8], [btn(a, BTN.FP), 2], [N, 20]]), ['cjab'], 'a low jab stays a low jab');
+  assert.deepEqual(run(fight('frost'), [[a, 5], [B, 45], [btn(B, BTN.FP), 2], [N, 20]]), ['axebash'], 'walking back');
+  assert.deepEqual(run(fight(), [[B, 5], [z, 2], [F, 3], [btn(F, BTN.FP), 2], [N, 20]]), ['lash'], '← → through a dip');
+});
+
+test('a motion that arrives in one packet is played whole', () => {
+  const inputs = Object.create(null), sim = fight('frost');
+  for (const v of [D, DB, B, btn(B, BTN.FP)]) queueInput(inputs, 'a', v);
+  sim.step(1 / 60, nextInputs(inputs));
+  assert.equal(sim.snapshot().p[0].mv, 'glacier');
+  assert.deepEqual(nextInputs(inputs).a, btn(B, BTN.FP));
+  // the same without the button, which comes a few steps later
+  const s2 = fight('frost'), late = Object.create(null);
+  for (const v of [D, DB, B]) queueInput(late, 'a', v);
+  for (let i = 0; i < 5; i++) s2.step(1 / 60, nextInputs(late));
+  queueInput(late, 'a', btn(B, BTN.FP)); s2.step(1 / 60, nextInputs(late));
+  assert.equal(s2.snapshot().p[0].mv, 'glacier');
+});
+
+test('a special pressed at the end of another blow is not lost while it waits', () => {
+  const sim = fight('frost');
+  run(sim, [[btn(N, BTN.FP), 2]]);
+  const total = CHARS.frost.moves.jab.s + CHARS.frost.moves.jab.a + CHARS.frost.moves.jab.r;
+  assert.deepEqual(run(sim, [[N, total - 18], [D, 2], [B, 2], [N, 6], [btn(N, BTN.FP), 2], [N, 14]]).at(-1), 'glacier');
+});
+
 const LASH = [[N, 6], [B, 4], [N, 1], [F, 2], [btn(F, BTN.FP), 2]];
 test('the chain pulls the opponent in front of the fist', () => {
   const sim = fight();
@@ -363,11 +422,11 @@ test('between ticks a tap retains its direction and a second tap has its own pre
   const inputs = Object.create(null);
   for (const value of [B, btn(D, BTN.BP), F, P2, N]) queueInput(inputs, 'a', value);
   const first = nextInputs(inputs);
-  assert.deepEqual(first.a, { ...D, b: BTN.BP, pressed: BTN.BP });
+  assert.deepEqual(first.a, { ...D, b: BTN.BP, pressed: BTN.BP, path: [{ x: B.x, y: B.y }] });
   const sim = fight();
   sim.step(1 / 60, first);
   assert.equal(sim.snapshot().p[0].mv, 'upper');
-  assert.deepEqual(nextInputs(inputs).a, { ...P2, pressed: BTN.BP });
+  assert.deepEqual(nextInputs(inputs).a, { ...P2, pressed: BTN.BP, path: [{ x: F.x, y: F.y }] });
   assert.equal(nextInputs(inputs).a.b, 0);
 });
 

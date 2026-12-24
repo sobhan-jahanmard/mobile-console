@@ -542,7 +542,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     Object.assign(f, {
       x: i === 0 ? -START_X : START_X, y: 0, vx: 0, vy: 0, face: i === 0 ? 1 : -1,
       hp: 100, st: 'intro', t: 0, mv: null, hitDone: false, stun: 0,
-      prevB: 0, buf: 0, bufT: 0, bufDir: 5, bufPower: false, bufThrow: false, hist: [], prevDir: 5,
+      prevB: 0, buf: 0, bufT: 0, bufDir: 5, bufPower: false, bufThrow: false, hist: [], bufHist: [], prevDir: 5,
       hidden: false, tw: 0, z: 0, jumpX: 0,
       combo: 0, comboShow: 0, comboDmg: 0, flash: 0, juggle: 0, freezeImm: 0, counterHit: false, ex: false,
       prone: false, route: [], contact: -1, guardAt: -1,
@@ -855,23 +855,27 @@ export function createSim({ players, lang = 'fa', practice = false }) {
 
   // ---------- ورودی: جهت‌ها و حرکت‌های ویژه ----------
   // جهت به شکل شماره‌ی صفحه‌کلید عددی و نسبت به رو به حریف: ۴ عقب ، ۶ جلو ، ۲ پایین ، ۸ بالا ، ۵ رها
+  // `path` in an input: where the stick has been between two steps (web/host/inputs.js)
   function dirOf(f, inp) {
     const x = inp.x > 0.42 ? 1 : inp.x < -0.42 ? -1 : 0;
     const y = inp.y > 0.5 ? -1 : inp.y < -0.55 ? 1 : 0;   // y مثبت = بالا
     const fx = x * f.face;
     return 5 + fx + y * 3;
   }
+  // A thumb seldom goes straight down. In the history a steep diagonal is written as STEEP + direction: it is still
+  // that diagonal, and it also counts as the "down" of a motion that ends in a clean ← or →.
+  const STEEP = 10;
+  const noteDir = (dir, inp) => dir <= 3 && dir !== 2 && inp.y > Math.abs(inp.x) * 1.3 ? dir + STEEP : dir;
   const IS = {
-    B: (d) => d === 4 || d === 1 || d === 7,
-    F: (d) => d === 6 || d === 3 || d === 9,
+    B: (d) => d % STEEP === 4 || d % STEEP === 1 || d === 7,
+    F: (d) => d % STEEP === 6 || d % STEEP === 3 || d === 9,
     D: (d) => d === 2,
-    DD: (d) => d === 1 || d === 2 || d === 3,
-    U: (d) => d >= 7,
+    U: (d) => d >= 7 && d < STEEP,
   };
   // دنباله‌ی جهت‌ها در چند فریم اخیر (به ترتیب). آخرین جزء باید تازه باشه.
   // جواب: ۰ یعنی نه؛ وگرنه هرچی بزرگ‌تر، اول حرکت تازه‌تر (پایین، جلو بعد از عقب رفتن یعنی پایین، جلو)
-  function motion(f, name) {
-    const h = f.hist, n = h.length;
+  function motion(h, name) {
+    const n = h.length;
     const seq = name === 'BF' ? [IS.B, IS.F] : name === 'DF' ? [IS.D, IS.F] : name === 'DB' ? [IS.D, IS.B] : name === 'DU' ? [IS.D, IS.U] : null;
     if (!seq) return 0;
     let k = seq.length - 1, i = n - 1;
@@ -883,9 +887,19 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     while (start > 0 && seq[k](h[start - 1]) && i - start < MOTION_HOLD) start--;
     if (start > 0 && seq[k](h[start - 1])) return 0;        // too long ago: that was walking, not a motion
     k--;
+    const end = i;
     for (i = start - 1; i >= 0 && start - 1 - i < MOTION_WIN && k >= 0; i--) if (seq[k](h[i])) k--;
-    return k < 0 ? i + 2 : 0;
+    const score = (at) => HIST + 1 - n + at;        // n: two histories of different lengths compare
+    if (k < 0) return HIST * 2 + score(i + 1);
+    // No straight ↓, but a steep diagonal that went on into a clean ← or →. Any motion drawn exactly goes before it
+    if (seq[0] !== IS.D || seq[1] === IS.U || h[end] % STEEP > 6 || h[end] % STEEP < 4) return 0;
+    for (i = end; i >= 0 && h[i] === h[end]; i--);
+    if (end - i > MOTION_HOLD) return 0;
+    for (let j = i; j >= 0 && i - j < MOTION_WIN; j--) if (h[j] > STEEP) return score(j);
+    return 0;
   }
+  // The motion counts as it was when the button went down: a press that waits in the buffer must not go stale
+  const motionFor = (f, name) => Math.max(motion(f.hist, name), motion(f.bufHist, name));
   // دو بار زدن جلو/عقب: جهت تازه زده شده، قبلش رها شده، قبل‌ترش همون جهت
   function doubleTap(f, dir) {
     const h = f.hist, n = h.length;
@@ -908,16 +922,21 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     const pressed = inp.pressed ?? (b & ~f.prevB);
     f.prevB = b;
     const dir = dirOf(f, inp);
-    if (!paused || dir !== f.hist[f.hist.length - 1]) {
-      f.hist.push(dir);
+    const note = (at, always) => {
+      const d = noteDir(dirOf(f, at), at);
+      if (!always && d === f.hist[f.hist.length - 1]) return;
+      f.hist.push(d);
       if (f.hist.length > HIST) f.hist.shift();
-    }
+    };
+    if (inp.path) for (const at of inp.path) note(at, false);
+    note(inp, !paused);
     const act = pressed & (ATTACK | THROW | POWER);
     if (act) {
       f.buf = (f.bufT > 0 ? f.buf : 0) | (act & ATTACK);
       f.bufThrow = (f.bufT > 0 && f.bufThrow) || !!(act & THROW);
       f.bufPower = (f.bufT > 0 && f.bufPower) || !!(pressed & POWER);
       f.bufDir = dir; f.bufT = charOf(f).buffer || BUFFER;
+      f.bufHist = f.hist.slice();
     } else if (f.bufT > 0 && !paused && f.st !== 'dashB') {
       // Backdash locks attacks for longer than the buffer. Resume its clock on recovery.
       if (--f.bufT === 0) { f.buf = 0; f.bufThrow = false; f.bufPower = false; }
@@ -958,7 +977,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       if (!chain || (!cur.cast && !cur.proj && !cur.tele && !cur.rise && !cur.vxFrom)) {
         let best = null, at = 0;
         for (const sp of C.specials) {
-          const m = sp.air || !(bb & sp.btn) ? 0 : motion(f, sp.motion);
+          const m = sp.air || !(bb & sp.btn) ? 0 : motionFor(f, sp.motion);
           if (m > at) { best = sp; at = m; }
         }
         if (best) return busy(f, best.move) ? null : best.move;
@@ -1011,7 +1030,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       if (fight && up && !holdBlock) {
         // پایین، بالا: حرکت ویژه‌ی بی‌دکمه (دروازه‌ی شبگرد) به‌جای پرش
         const du = charOf(f).specials.find((s) => s.motion === 'DU');
-        if (du && motion(f, 'DU') && startMove(f, du.move)) { f.route = [du.move]; clearBuf(); f.hist.length = 0; return; }
+        if (du && motion(f.hist, 'DU') && startMove(f, du.move)) { f.route = [du.move]; clearBuf(); f.hist.length = 0; return; }
         f.jumpX = dirX;
         if (charOf(f).jump) { setState(f, 'prejump'); f.vx = 0; } else leap(f);
         return;
@@ -1041,7 +1060,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       if (f.jumpX && !f.vx && f.y - d.y > CLEAR) f.vx = f.jumpX * (charOf(f).jump || JUMP).vx;
       if (fight && f.buf & ATTACK) {
         // حرکت ویژه‌ی هوایی، وگرنه ضربه‌ی هوایی همون دکمه
-        const C = charOf(f), sp = C.specials.find((s) => s.air && f.buf & s.btn && motion(f, s.motion) > 0);
+        const C = charOf(f), sp = C.specials.find((s) => s.air && f.buf & s.btn && motionFor(f, s.motion) > 0);
         const name = sp ? sp.move : C.air[[FP, BP, FK, BK].find((k) => f.buf & k)];
         // Already past the opponent: the attack turns around to them (cross-up)
         if (Math.abs(d.x - f.x) > 0.12) f.face = d.x >= f.x ? 1 : -1;

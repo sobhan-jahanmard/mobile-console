@@ -1,6 +1,8 @@
 // Keep the live stick and held buttons, plus each press the simulation has yet to see.
 // Deleting a player's entry on pause or disconnect also drops any unplayed taps.
 //
+// `path` is where the stick has been since the last step: Wi-Fi often delivers ↓ and ← together, and a motion needs both.
+//
 // A game may send more than x, y and b: a second stick (u, v) and gestures the pad already recognised (g, football's are in
 // controllers/football/gestures.js). A gesture is [number, button, kind, mode, count, value]. The pad repeats the latest ones
 // in every message; a number is played once, and all that arrived before a step are played in that step.
@@ -28,7 +30,13 @@ export function queueInput(inputs, id, { x, y, b, u, v, g }) {
   }
   const pressed = b & ~previous?.b;
   const pending = previous?.pending ?? [];
-  inputs[id] = { x, y, b, pending };
+  // The last place of the stick was not played yet: keep it on the way to this one
+  const path = previous?.path ?? [];
+  if (previous?.unseen && (previous.x !== x || previous.y !== y)) {
+    if (path.length >= 8) path.shift();
+    path.push({ x: previous.x, y: previous.y });
+  }
+  const live = inputs[id] = { x, y, b, pending, path, unseen: true };
   if (!pressed) return false;
 
   // Two fingers building a chord in one tick (e.g. 1+3) count together. A release
@@ -39,7 +47,8 @@ export function queueInput(inputs, id, { x, y, b, u, v, g }) {
     last.pressed |= pressed;
   } else {
     if (pending.length >= 8) pending.shift(); // bound a stalled or flooding connection
-    pending.push({ x, y, b, pressed });
+    pending.push({ x, y, b, pressed, ...(path.length && { path }) });
+    live.path = []; live.unseen = false;            // this step brings the stick here
   }
   return true;
 }
@@ -49,7 +58,10 @@ export function nextInputs(inputs) {
   for (const id in inputs) {
     const live = inputs[id];
     if (live.fresh) { frame[id] = { x: live.x, y: live.y, b: live.b, u: live.u, v: live.v, g: live.fresh.splice(0) }; continue; }
-    frame[id] = live.pending.shift() ?? live;
+    const press = live.pending.shift();
+    if (press) { frame[id] = press; continue; }
+    frame[id] = { x: live.x, y: live.y, b: live.b, ...(live.path.length && { path: live.path }) };
+    live.path = []; live.unseen = false;
   }
   return frame;
 }

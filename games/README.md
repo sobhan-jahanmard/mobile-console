@@ -55,7 +55,7 @@ How the duel models are made: [docs/art.md](../docs/art.md).
 
 ## Duel moves
 
-- Each fighter in `CHARS` (`sim.js`) has its own table: `normals` (rows 5, 2, 4, 6 = no direction, down, back, forward; button bits 1 2 3 4), `air`, `wake` (↑ + button while getting up), `routes` (strings) and `specials` (`sp(motion, button, move, air)`). Motions are `BF` (← →), `DF` (↓ →), `DB` (↓ ←) and `DU` (↓ ↑, no button). When two motions match, the one that started last wins.
+- Each fighter in `CHARS` (`sim.js`) has its own table: `normals` (rows 5, 2, 4, 6 = no direction, down, back, forward; button bits 1 2 3 4), `air`, `wake` (↑ + button while getting up), `routes` (strings) and `specials` (`sp(motion, button, move, air)`). Motions are `BF` (← →), `DF` (↓ →), `DB` (↓ ←) and `DU` (↓ ↑, no button). When two motions match, the one that started last wins. A steep diagonal also counts as the ↓ when the stick goes on into a clean ← or →, and the motion counts as it was when the button went down.
 - A string goes on only when the hit before it landed. A blocked or landed hit can be cancelled into a special. A step pressed with two buttons (`k: BP|BK`) is a chord; the sim waits up to 3 frames for the second button.
 - Every move needs a clip in the fighter's `ATK` table (`azar.js`, `frost.js`, `shadow.js`); `tests/duel.test.mjs` checks this. Any fighter can play any fighter's clip.
 - The move list players see is `controllers/duel/moves.js`: the TV guide shows one fighter per page and the pad shows the player's own fighter while paused. Change it with the tables.

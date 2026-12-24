@@ -5,6 +5,7 @@
 // روی دسکتاپ با کیبورد هم کار می‌کنه (WASD / جهت‌ها + U I J K برای ۱ ۲ ۳ ۴، L دفاع، Q قدرت، E گرفتن).
 import { box, point } from '../kit.js';
 import { drawKeys, hitKeys } from './keys.js';
+import { createStick, RADIUS } from './stick.js';
 
 const KEYS = {
   left: ['KeyU'], top: ['KeyI'], bottom: ['KeyJ', 'Space'], right: ['KeyK'],
@@ -28,13 +29,13 @@ export function mountPad(root, { buttons, onInput, onPress }) {
   const btnEls = [];
   root.querySelectorAll('[data-i]').forEach((el) => { btnEls[+el.dataset.i] = el; });
 
-  // کل مسیر شست از وسط تا آخر، و جای خنثای وسط (لرزش شست نباید مبارز رو راه ببره). اندازه‌ی ظاهرش: .stick در style.css
-  const RADIUS = 30, DEAD = 7;
+  // مسیر شست، جای خنثای وسط و دنبال شست اومدن مرکز: stick.js. اندازه‌ی ظاهرش: .stick در style.css
+  const stick = createStick();
   // اگه صفحه زوم شده باشه و دسته خودش رو کوچیک کرده باشه (ctrl.js)، فاصله‌های لمس باید در این ضریب ضرب بشن
   const k = () => window.__uiScale || 1;
   const capture = (el, id) => { try { el.setPointerCapture(id); } catch (e) { /* ignore */ } };
   const state = { x: 0, y: 0, b: 0 };
-  let stickId = null, ox = 0, oy = 0;
+  let stickId = null, zoneBox = null;
   const touches = new Map();   // pointerId → bitmask دکمه‌های زیر انگشت
   const keys = new Set();
   let last = '';
@@ -48,15 +49,16 @@ export function mountPad(root, { buttons, onInput, onPress }) {
     onInput && onInput(s);
   }
 
-  function setStick(dx, dy) {
-    let len = Math.hypot(dx, dy);
-    if (len > RADIUS) { dx *= RADIUS / len; dy *= RADIUS / len; len = RADIUS; }
-    knob.style.transform = `translate(${dx}px, ${dy}px)`;
-    let nx = dx / RADIUS, ny = dy / RADIUS;
-    if (len < DEAD) { nx = 0; ny = 0; }
-    state.x = nx; state.y = ny;
+  function setStick({ x, y }) {
+    knob.style.transform = `translate(${x * RADIUS}px, ${y * RADIUS}px)`;
+    state.x = x; state.y = y;
     emit();
   }
+  function placeBase() {
+    base.style.left = `${(stick.x - zoneBox.left) * k()}px`;
+    base.style.top = `${(stick.y - zoneBox.top) * k()}px`;
+  }
+  const REST = { x: 0, y: 0 };
 
   // ---------- تشخیص دکمه‌ی زیر انگشت ----------
   // جای دکمه‌ها هر بار که لمسی شروع می‌شه دوباره خونده می‌شه (چرخش صفحه، تغییر اندازه)
@@ -110,13 +112,12 @@ export function mountPad(root, { buttons, onInput, onPress }) {
       // جوی‌استیک (فقط یک انگشت)
       if (stickId !== null) return;
       stickId = e.pointerId;
-      const r = box(zone);
-      ox = at.x; oy = at.y;
+      zoneBox = box(zone);
+      stick.down(at.x, at.y);
       capture(pad, e.pointerId);
-      base.style.left = `${(ox - r.left) * k()}px`;
-      base.style.top = `${(oy - r.top) * k()}px`;
+      placeBase();
       base.classList.add('active');
-      setStick(0, 0);
+      setStick(REST);
       return;
     }
     touches.set(e.pointerId, m);
@@ -125,7 +126,11 @@ export function mountPad(root, { buttons, onInput, onPress }) {
   });
   pad.addEventListener('pointermove', (e) => {
     const at = point(e);
-    if (e.pointerId === stickId) { setStick((at.x - ox) * k(), (at.y - oy) * k()); return; }
+    if (e.pointerId === stickId) {
+      setStick(stick.move(at.x, at.y, k()));
+      placeBase();
+      return;
+    }
     if (!touches.has(e.pointerId)) return;
     const m = hitMask(at.x, at.y);
     if (m === touches.get(e.pointerId)) return;
@@ -137,7 +142,7 @@ export function mountPad(root, { buttons, onInput, onPress }) {
       stickId = null;
       base.classList.remove('active');
       base.style.left = base.style.top = '';
-      setStick(0, 0);
+      setStick(REST);
       return;
     }
     if (touches.delete(e.pointerId)) updateButtons();
@@ -179,7 +184,7 @@ export function mountPad(root, { buttons, onInput, onPress }) {
     stickId = null;
     base.classList.remove('active');
     base.style.left = base.style.top = '';
-    setStick(0, 0);
+    setStick(REST);
   }
   window.addEventListener('blur', release);
   document.addEventListener('visibilitychange', release);
