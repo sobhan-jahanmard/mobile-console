@@ -1,5 +1,5 @@
 // The two serpents on Zahhak's shoulders. Each is a chain of eight links, a head and a jaw in his model (art/zahhak/g4.py), all hanging from
-// spine_03. No clip moves them: here they breathe, look at the rival, draw back and strike on the frame the rules hit on, or wind round a body.
+// spine_03. No clip moves them: here they breathe, look at the rival, draw back and strike on the frame the rules hit on, creep along the floor, or wind round an arm, a leg or a body.
 // The links may stretch: a serpent that lies on a shoulder reaches as far as a spear for a moment. Only for the eye: sim.js knows nothing of it.
 import { clamp, lerp, smooth } from './rig.js';
 
@@ -24,12 +24,15 @@ export function createSerpents(B, N, { fwd, up, gape }) {
   let time = 0;
   const local = (p, o) => { v.set(p[0], p[1], p[2]); B.Vector3.TransformCoordinatesToRef(v, inv, u3); o[0] = u3.x; o[1] = u3.y; o[2] = u3.z; return o; };
   const localDir = (x, y, z, o) => { v.set(x, y, z); B.Vector3.TransformNormalToRef(v, inv, u3); o[0] = u3.x; o[1] = u3.y; o[2] = u3.z; return unit(o); };
-  const H = V(), D = V(), UP = V(), G = V(), T = V(), A = V(), C1 = V(), C2 = V(), S = V();
+  const H = V(), D = V(), UP = V(), G = V(), T = V(), A = V(), C1 = V(), C2 = V(), S = V(), E0 = V(), E1 = V(), E2 = V();
   const basis = (x, y, z, m) => B.Matrix.FromValuesToRef(x[0], x[1], x[2], 0, y[0], y[1], y[2], 0, z[0], z[1], z[2], 0, 0, 0, 0, 1, m);
+
+  /** two directions across the line of a coil */
+  function screw(cl) { for (let q = 0; q < 3; q++) E0[q] = cl.b[q] - cl.a[q]; unit(E0); E1[0] = E0[1]; E1[1] = -E0[0]; E1[2] = 0; if (Math.hypot(E1[0], E1[1]) < 0.1) E1[0] = 1; unit(E1); cross(E0, E1, E2); unit(E2); }
 
   /**
    * after the pose of this frame. dt in frames · still: frozen
-   * look: { x, y, z } what they watch · acts: { l, r }: { k: 0…1 how far out, to: [x, y, z], coil: { x, y, z, r, turns, rise } , draw: 0…1 drawn back, open: 0…1 jaw, rear: 0…1 risen } · limp 0…1
+   * look: { x, y, z } what they watch · acts: { l, r }: { k: 0…1 how far out, to: [x, y, z], coil: { a, b, r, turns, from } wound round the line from a to b, floor: it creeps there along the ground, draw: 0…1 drawn back, open: 0…1 jaw, rear: 0…1 risen } · limp 0…1
    */
   function update({ dt, still, look, acts = {}, limp = 0, f = 1 }) {
     if (!list.length) return;
@@ -45,6 +48,9 @@ export function createSerpents(B, N, { fwd, up, gape }) {
         // it leaves the shoulder upwards and comes down on what it bites
         const L = Math.hypot(target[0] - c.at[2][0], target[1] - c.at[2][1], target[2] - c.at[2][2]);
         for (let i = 0; i < 3; i++) { C1[i] = c.at[2][i] + UP[i] * Math.min(0.42, 0.18 + L * 0.14) + G[i] * L * 0.10; C2[i] = target[i] - G[i] * L * 0.42 + UP[i] * Math.min(0.30, L * 0.13); }
+        // along the ground: down his side first, then flat over the floor
+        if (a.floor) for (let i = 0; i < 3; i++) { const h = (target[0] - c.at[2][0]) * UP[0] + (target[1] - c.at[2][1]) * UP[1] + (target[2] - c.at[2][2]) * UP[2]; C1[i] = c.at[2][i] + UP[i] * h * 0.55 + (i === 0 ? c.m * 0.22 : 0) + G[i] * L * 0.06; C2[i] = target[i] - G[i] * L * 0.55 - UP[i] * 0.03 + (i === 0 ? c.m * 0.16 : 0); }
+        if (a.coil) screw(a.coil);
       }
       for (let i = 0; i <= LINKS; i++) {
         const t = i / LINKS, w = smooth((i - 0.6) / 3.4), p = T, r = c.at[i];
@@ -55,7 +61,8 @@ export function createSerpents(B, N, { fwd, up, gape }) {
           let n = null;
           if (a.coil && i > 3) {
             // the last links go round the body like a screw
-            const cl = a.coil, e = (i - 4) / (LINKS - 4), an = cl.from * c.m + c.m * e * cl.turns * 6.283; A[0] = cl.x + Math.cos(an) * cl.r * f; A[1] = cl.y + cl.rise * (e - 0.4) * (c.m > 0 ? 1 : 0.8) + (c.m > 0 ? 0.05 : -0.05); A[2] = cl.z + Math.sin(an) * cl.r;
+            const cl = a.coil, e = (i - 4) / (LINKS - 4), an = (cl.from || 0) * c.m + c.m * e * cl.turns * 6.283, co = Math.cos(an) * cl.r, si = Math.sin(an) * cl.r;
+            for (let q = 0; q < 3; q++) A[q] = cl.a[q] + (cl.b[q] - cl.a[q]) * e + E1[q] * co + E2[q] * si;
             n = local(A, S);
           } else {
             const u = a.coil ? i / 4 * 0.86 : clamp((i - 2) / (LINKS - 2), 0, 1), g = 1 - u; S[0] = S[1] = S[2] = 0;
