@@ -409,7 +409,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
           // ضربه‌ای که از فاصله‌ی دو نفر بلندتره: بدن کمی عقب‌تر نشون داده می‌شه تا از حریف رد نشه
           let want = 0;
           const strike = c.atk && c.m.reach && !c.m.throw && s.mv !== 'pillar' && dist > 0 && dist < 2.2;
-          if (strike && !c.m.air && !c.m.cast) {
+          if (strike && !c.m.air && !c.m.cast && !c.m.still) {      // still: what strikes is not his body (Zahhak's serpents), so he stays where he stands
             const reach = c.atk.reach || C.reach || 1, over = clamp(reach * BIG * (C.sword ? 0.72 : 1) - (dist - 0.16), kind.own ? -0.36 : -0.22, 0.55);
             want = -over * clamp(s.t / c.m.s, 0, 1) * clamp((c.m.s + c.m.a + (c.m.r || 12) - s.t) / 8, 0, 1);
           } else if (kind.own && !c.atk && dist > 0 && !s.y && ['idle', 'walkF', 'walkB', 'crouch', 'block', 'cblock'].includes(s.st)) {
