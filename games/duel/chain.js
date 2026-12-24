@@ -1,12 +1,12 @@
 // Ember's chain. It lies wound round his right forearm in every pose; for a throw it comes loose from the wrist, flies, winds itself
 // round the other fighter, is hauled in tight and runs back onto the arm. Nothing of it is in the model: the links are instances of
-// one mesh, laid along a curve every frame. The path on the forearm was measured on his leather bracer (art/ninja_ember/wound.py),
+// one mesh, laid along a curve every frame. The path on the forearm was measured on his iron sleeve guard (azar.glb),
 // in the space of the bone lowerarm_r, whose y runs from the elbow to the wrist.
 import { clamp, lerp, smooth } from './rig.js';
 
-const PI = Math.PI, MAX = 190;                       // most links drawn at once
-const COIL = { y0: 0.0954, y1: 0.2279, turns: 2.75, len: 1.1965, r: [0.0757, 0.0715, 0.0667, 0.0671, 0.0762, 0.0863, 0.0898, 0.086, 0.0799, 0.0741, 0.0666, 0.0594, 0.057, 0.0634, 0.0734, 0.0782, 0.0752, 0.0689, 0.0627, 0.059, 0.0578, 0.0563, 0.06, 0.0648, 0.0645] };
-const GAP = 0.062, HANG = 0.075, AIM = 1.24;         // from link to link · how far the end hangs under the wrist · height it flies at (m)
+const PI = Math.PI, MAX = 235;                       // most links drawn at once
+const COIL = { y0: 0.1000, y1: 0.2250, turns: 2.75, len: 1.0999, r: [0.0793, 0.0760, 0.0675, 0.0575, 0.0649, 0.0751, 0.0765, 0.0689, 0.0687, 0.0708, 0.0656, 0.0553, 0.0512, 0.0608, 0.0690, 0.0677, 0.0559, 0.0561, 0.0599, 0.0583, 0.0495, 0.0469, 0.0514, 0.0573, 0.0522] };
+const GAP = 0.050, HANG = 0.075, AIM = 1.24;         // from link to link · how far the end hangs under the wrist · height it flies at (m)
 const SEG = 44, WRAP = 30;                           // points of the curve: the free part, the turns round the other fighter
 
 // round wire along a path; radius may change on the way
@@ -37,8 +37,8 @@ export function createChain(B, scene, N) {
   mat.albedoColor = new B.Color3(0.16, 0.095, 0.075); mat.metallic = 0.85; mat.roughness = 0.42; mat.backFaceCulling = false; mat.maxSimultaneousLights = 4; mat.environmentIntensity = 1.3;
   // a long link, x along the chain
   const L = { p: [], n: [], i: [] }, oval = [];
-  for (let i = 0; i < 12; i++) { const a = (i + 0.5) / 12 * 2 * PI; oval.push([Math.sign(Math.cos(a)) * 0.0215 + 0.0165 * Math.cos(a), 0.0165 * Math.sin(a)]); }
-  tube(oval, 0.0064, 6, true, L);
+  for (let i = 0; i < 12; i++) { const a = (i + 0.5) / 12 * 2 * PI; oval.push([Math.sign(Math.cos(a)) * 0.0175 + 0.0132 * Math.cos(a), 0.0132 * Math.sin(a)]); }
+  tube(oval, 0.0052, 6, true, L);
   // the end: the sun of his chest as a ring, its rays bent into hooks
   const E = { p: [], n: [], i: [] }, ring = [];
   for (let i = 0; i < 20; i++) ring.push([0.05 + 0.04 * Math.cos(i / 20 * 2 * PI), 0.04 * Math.sin(i / 20 * 2 * PI)]);

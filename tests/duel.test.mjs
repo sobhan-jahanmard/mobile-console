@@ -12,7 +12,7 @@ test('a special still comes out while the last direction is held, or just after 
   for (const hold of [2, 20, 35]) {
     assert.deepEqual(run(fight(), [[B, 6], [F, hold], [btn(F, BTN.FP), 2], [N, 60]]), ['lash'], 'held ' + hold);
     assert.deepEqual(run(fight(), [[B, 6], [F, hold], [N, 3], [btn(N, BTN.FP), 2], [N, 60]]), ['lash'], 'let go after ' + hold);
-    assert.deepEqual(run(fight(), [[D, 6], [F, hold], [btn(F, BTN.FP), 2], [N, 60]]), ['pillar'], 'down, held forward ' + hold);
+    assert.deepEqual(run(fight(), [[D, 6], [F, hold], [btn(F, BTN.FP), 2], [N, 60]]), ['coal'], 'down, held forward ' + hold);
   }
   // walking forward for a while is not a motion any more
   assert.notDeepEqual(run(fight(), [[B, 6], [F, 60], [btn(F, BTN.FP), 2], [N, 60]]), ['lash']);
@@ -84,7 +84,7 @@ test('every move has a clip and the clip files are complete', async () => {
   const clips = Object.assign({}, ...anims, ...own);
   const src = ['rig.js', 'azar.js', 'frost.js', 'shadow.js', 'dancer.js', 'kaveh.js', 'zahhak.js', 'rostam.js', 'sohrab.js', 'arash.js', 'hashashin.js', ...ROSTER.map((id) => `roster/${id}.js`), 'roster/common.js'].map((f) => fs.readFileSync(new URL(f, dir), 'utf8')).join('\n');
   const used = new Set([...src.matchAll(/'((?:mv|df|n|ar|ct|cs|sp|th|rx|ul|fr|sh)\d\d[a-z]?_[a-z_]+)'/g)].map((m) => m[1]).filter((n) => n !== 'sp04_hearth_'));
-  assert.ok(used.size > 45);
+  assert.ok(used.size > 20);      // the shared clips that are still named somewhere: fewer with every fighter who has his own
   for (const n of used) assert.ok(clips[n], `missing clip ${n}`);
   // هر حرکت هر مبارز در جدول انیمیشن خودش هست
   const { KINDS } = await import('../games/duel/rig.js');
@@ -176,7 +176,7 @@ test('between ticks a tap retains its direction and a second tap has its own pre
   assert.deepEqual(first.a, { ...D, b: BTN.BP, pressed: BTN.BP, path: [{ x: B.x, y: B.y }] });
   const sim = fight();
   sim.step(1 / 60, first);
-  assert.equal(sim.snapshot().p[0].mv, 'upper');
+  assert.equal(sim.snapshot().p[0].mv, 'liver');
   assert.deepEqual(nextInputs(inputs).a, { ...P2, pressed: BTN.BP, path: [{ x: F.x, y: F.y }] });
   assert.equal(nextInputs(inputs).a.b, 0);
 });
@@ -304,7 +304,7 @@ test('grab contacts use one timer and maintain torso clearance in both direction
       // bodies lean, kneel and fly over each other: there the real torsos were measured (see the test of the paths).
       // While Rostam holds the other over his head (lift), they are above each other instead of side by side.
       const lift = CHARS[ch].grab.lift, over = lift && a[0].t >= lift[0] && a[0].t <= lift[1];
-      if (!CHARS[ch].grab.path && !over) assert.ok(Math.hypot(a[1].x-a[0].x, a[1].z-a[0].z) >= .69);
+      if (!CHARS[ch].grab.path && !over) assert.ok(Math.hypot(a[1].x-a[0].x, a[1].z-a[0].z) >= .69, `${ch} ${a[0].t}: ${Math.hypot(a[1].x-a[0].x, a[1].z-a[0].z)}`);
     }
     assert.ok(paired>=66);
   }
@@ -421,7 +421,7 @@ test('practice: the computer stands still, health never runs out and comes back,
   }
   const s = sim.snapshot();
   assert.equal(s.ph, 'fight');
-  assert.ok(low >= 1 && low < 60, 'lowest ' + low);
+  assert.ok(low >= 1 && low < 80, 'lowest ' + low);
   for (let i = 0; i < 300; i++) sim.step(1 / 60, {});
   assert.equal(sim.snapshot().p[1].hp, 100);
   assert.notEqual(sim.snapshot().p[1].st, 'atk');
