@@ -19,6 +19,7 @@ The host phone runs the server and the simulation in one app. Its WebView opens 
 | `controllers/duel/` | Clash of Elements pad: `pad.js` (multitouch stick and buttons, keyboard), `stick.js` (the floating stick, whose centre follows the thumb), `keys.js` (the four triangles: shape and hit areas), `buttons.js` (labels, places and bit order), `moves.js` (move list shown while paused), `phones.css` (the see-through pad over the game when there is no TV) |
 | `controllers/football/` | Football pad: its own `buttons.js`, `haptics.js`, `moves.js` (controls for the guide and the pause page) and styles on top of the duel pad |
 | `web/shared/labels.js`, `menu-view.js`, `qr.js` | Menu text, the menu screens as HTML and the join QR code, shared by the phones and the TV |
+| `web/shared/menu.css`, `hall.svg` | The look of every menu: dark teal glass, slim outlined buttons, one lit in aqua. Its colours are variables in `base.css`. Blue and green only: `tests/menu.test.mjs` fails on a warm colour |
 | `web/c/ctrl.js` | Automatic guest connection, gesture suppression and input transmission |
 | `web/tv/` | Local menu rendering, join QR, status, results and streamed game video. `wired.js`: draws the game itself on a screen connected with a cable |
 | `web/shared/net.js`, `rtc.js`, `video.js` | Reconnecting WebSocket transport, WebRTC, and the receiver with its live timing (TV and guests' phones) |

@@ -65,6 +65,8 @@ const own = {
 };
 export const label = (s, key) => { const l = own[key + '.' + (s.game && s.game.id)] || labels[key]; return l ? tr(s, ...l) : ''; };
 export const title = s => label(s, s.screen) || (s.game ? named(s, s.game) : 'Consolak');
+// The two fighters who stand for the game on the first page and in its menu (manifest: cover)
+export const cover = g => (g.cover || []).map(id => g.characters.find(c => c.id === id)).filter(Boolean).concat(g.characters).slice(0, 2);
 export const GRAPHICS = ['low', 'medium', 'high'];
 export const SIZES = ['480p', '720p', '1080p'];          // the keys of RESOLUTIONS (rtc.js)
 // What the shared cursor goes through on each screen, top to bottom. host/menu.js acts on these names.

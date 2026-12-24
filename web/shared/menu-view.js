@@ -1,4 +1,4 @@
-import { gameDownloads, GRAPHICS, HOME, installed, itemLabel, label, menuKeys, named, okLabel, rosterColumns, rosterSlots, SIZES, title, transferSize, tr } from './labels.js';
+import { cover, gameDownloads, GRAPHICS, HOME, installed, itemLabel, label, menuKeys, named, okLabel, rosterColumns, rosterSlots, SIZES, title, transferSize, tr } from './labels.js';
 import { FIGHTER_MOVES, splitMoves } from '../../controllers/duel/moves.js';
 import { PAGES as FOOTBALL } from '../../controllers/football/moves.js';
 
@@ -9,24 +9,16 @@ const img = (name, cls = '') => `<img class="${cls}" src="/shared/${name}.webp" 
 const picture = (g, name) => `<img src="/games/${g.id}/assets/images/${name}.webp" alt="">`;
 const art = (s, name) => picture(s.game, name);
 const mb = n => (n / 1048576).toFixed(1) + ' MB';
-// Small line drawings for the items (24 x 24)
+// Small line drawings (24 x 24)
 const PATHS = {
-  online: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18', solo: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM5 20c0-4 3-6 7-6s7 2 7 6',
-  local: 'M9 5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7ZM3 19c0-3.5 2.5-5 6-5s6 1.5 6 5M16 5.5a3.2 3.2 0 0 1 0 6.2M17.5 14.3c2.2.6 3.5 2.2 3.5 4.7',
-  practice: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 12h.01', guide: 'M4 5h6l2 2 2-2h6v13h-6l-2 2-2-2H4ZM12 7v13',
-  resume: 'M8 5l11 7-11 7Z', pause: 'M8 5v14M16 5v14', rematch: 'M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5', check: 'M5 13l4.5 4.5L19 7', close: 'M6 6l12 12M18 6L6 18',
-  repick: 'M4 8h13l-3-3M20 16H7l3 3', mainMenu: 'M5 5h5v5H5ZM14 5h5v5h-5ZM5 14h5v5H5ZM14 14h5v5h-5Z', home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4Z', back: 'M14 6l-6 6 6 6',
-  gamepads: 'M7 7h10c3 0 4 3 4.5 8 .3 3-2.5 3.5-4 1.5L16 15H8l-1.5 1.5c-1.5 2-4.3 1.5-4-1.5C3 10 4 7 7 7ZM8 9.5v3M6.5 11h3M15.5 11h.01M17.5 12h.01',
-  setup: 'M3 5h18v11H3ZM9 20h6M12 16v4', invite: 'M10 5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7ZM4 19c0-3.5 2.5-5 6-5s6 1.5 6 5M19 8v6M16 11h6', download: 'M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14',
-  settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4', phone: 'M8 3h8a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 16 21H8a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 8 3ZM11 18h2',
+  play: 'M8 5l11 7-11 7Z', download: 'M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14',
+  phone: 'M8 3h8a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 16 21H8a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 8 3ZM11 18h2',
 };
-const SAME = { language: 'online', en: 'online', fa: 'online', restart: 'rematch', retry: 'rematch', update: 'download', yes: 'download', accept: 'check',
-  no: 'close', cancel: 'close', decline: 'close', cancelInvite: 'close', disconnect: 'close' };
-const icon = key => `<i class="ico"><svg viewBox="0 0 24 24"><path d="${PATHS[SAME[key] || key] || ''}"/></svg></i>`;
+const icon = key => `<i class="ico"><svg viewBox="0 0 24 24"><path d="${PATHS[key]}"/></svg></i>`;
 // data-tap: what a finger on this item means (touch() in web/host/menu.js) · data-key: the same as that button of the pad
 // value(key): a word at the end of the line, what is set now
 const choices = (s, tap = '', value = () => '') => `<div class="choices">${menuKeys(s).map((key, i) =>
-  `<div class="${s.cursor === i ? 'selected' : ''}" data-tap="${tap}${i}">${icon(key)}<span>${itemLabel(s, key)}</span>${value(key) ? `<em>${value(key)}</em>` : ''}</div>`).join('')}</div>`;
+  `<div class="${s.cursor === i ? 'selected' : ''}" data-tap="${tap}${i}"><span>${itemLabel(s, key)}</span>${value(key) ? `<em>${value(key)}</em>` : ''}</div>`).join('')}</div>`;
 const seats = s => [0, 1].map(side => s.players.find(p => p.side === side));
 const tags = (which, ready) => which.map((p, i) => p ? `<b class="tag p${i}">${p.cpu ? 'CPU' : 'P' + (i + 1)}${ready(p) ? ' ✓' : ''}</b>` : '').join('');
 const networkHint = s => tr(s, 'Connect to Wi-Fi or start a hotspot', 'وای‌فای یا هات‌اسپات را روشن کنید');
@@ -46,9 +38,9 @@ function home(s) {
   const shown = Math.min(3, Math.max(2, s.games.length)), first = Math.max(0, Math.min(s.index - 1, s.games.length - shown));
   const card = (g, i) => {
     const ids = gameDownloads(s, g), size = transferSize(s, ids), update = ids.some(id => s.packs[id] && s.packs[id].update);
-    const status = ids.length ? icon('download') + label(s, update ? 'update' : 'download') + ` <bdi dir="ltr">${mb(size.total - size.done)}</bdi>` : icon('resume') + label(s, 'play');
+    const status = ids.length ? icon('download') + label(s, update ? 'update' : 'download') + ` <bdi dir="ltr">${mb(size.total - size.done)}</bdi>` : icon('play') + label(s, 'play');
     return `<div class="gameCard g-${g.id} ${s.cursor === i ? 'selected' : ''}" data-tap="game${i}">
-      <div class="scenery">${picture(g, g.arenas[0].id)}</div>${(g.characters.length > 1 ? g.characters.slice(0, 2).map(c => c.id) : [g.characters[0].id, g.characters[0].id + '2']).map(id => picture(g, id)).join('')}
+      <div class="scenery">${picture(g, g.arenas[0].id)}</div>${(g.characters.length > 1 ? cover(g).map(c => c.id) : [g.characters[0].id, g.characters[0].id + '2']).map(id => picture(g, id)).join('')}
       <div class="title"><strong dir="auto">${named(s, g)}</strong><small dir="${s.lang === 'en' ? 'ltr' : 'rtl'}">${status}</small></div></div>`;
   };
   return `<div class="dashboard">
@@ -56,7 +48,7 @@ function home(s) {
     <div class="profile">${img('avatar')}<bdi>${esc(s.players[0].name)}</bdi><time>${clock}</time></div>
     <div class="shelf" style="--shown:${shown}">${s.games.map(card).slice(first, first + shown).join('')}</div>
     <div class="connect">${connect}</div>
-    <div class="dock">${HOME.map((key, i) => `<div class="${s.cursor === s.games.length + i ? 'selected' : ''}" data-tap="${key}">${icon(key)}<span dir="auto">${label(s, key)}</span></div>`).join('')}</div>
+    <div class="dock">${HOME.map((key, i) => `<div class="${s.cursor === s.games.length + i ? 'selected' : ''}" data-tap="${key}"><span dir="auto">${label(s, key)}</span></div>`).join('')}</div>
     <div class="hints"><b>A</b>${label(s, 'ok')}<b>Y</b>${label(s, 'settings')}</div>
     </div>`;
 }
@@ -74,13 +66,12 @@ function video(s) {
 }
 
 // ---------------- Kombat: the pages between the game's own menu and the fight ----------------
-const colorOf = (s, p) => s.game.characters[p && p.character || 0].color;
 // A fighter as large as the page, fading out at the inner side and at the floor. i: which side of the picture
 const hero = (c, i, skin = 0, cls = '') => `<div class="hero p${i} ${cls}" style="--c:${c.color}"><img src="${skin ? c.image2 : c.image}" alt=""></div>`;
 const plate = (s, c, p, i) => `<div class="plate p${i}"><b>${p.cpu ? 'CPU' : 'P' + p.number}</b><strong>${named(s, c)}${p.skin ? ' II' : ''}</strong></div>`;
 
 function hub(s) {
-  const [a, b] = s.game.characters;
+  const [a, b] = cover(s.game);
   return `${hero(a, 0)}${hero(b || a, 1, b ? 0 : 1)}<div class="middle"><h1 class="logo">${named(s, s.game)}</h1>${choices(s)}</div>`;
 }
 
@@ -135,14 +126,11 @@ function winner(s) {
     <h2 class="score" dir="ltr">${s.results.scores.map(x => esc(x.score)).join('　:　')}</h2>${choices(s)}</div>`;
 }
 
-// Behind those pages: the arena in the dark, lit by the two fighters' colours
+// Behind those pages: the arena in the dark (its light: menu.css)
 const KOMBAT = ['video', 'hub', 'online', 'sides', 'characters', 'arenas', 'loading', 'results', 'guide'];
 function backdrop(s) {
   if (!KOMBAT.includes(s.screen) || !(s.game && s.game.characters)) return '';
-  const pair = ['characters', 'arenas', 'loading'].includes(s.screen) ? seats(s) : [];
-  const w = s.screen === 'results' && s.results && s.results.winner && s.players.find(p => p.number === s.results.winner.number);
-  const [a, b] = w ? [colorOf(s, w), '#1a2130'] : pair[0] && pair[1] ? pair.map(p => colorOf(s, p)) : s.game.characters.slice(0, 2).map(c => c.color);
-  return `<div class="backdrop" style="--a:${a};--b:${b}">${art(s, s.game.arenas[0].id)}</div>`;
+  return `<div class="backdrop">${art(s, s.game.arenas[0].id)}</div>`;
 }
 
 function content(s) {

@@ -3,7 +3,7 @@ import { connect, getInfo } from '/shared/net.js';
 import { createController } from '/controllers/index.js';
 import { changeScreen, dropPlayer, inMatch, navigate, resetPlayer, roster, screensChanged, returnFromTransfer, touch } from './menu.js';
 import { createSetup } from './setup.js';
-import { GRAPHICS, packOf, sameScene, viewKey, viewOptions, tr } from '../shared/labels.js';
+import { cover, GRAPHICS, packOf, sameScene, viewKey, viewOptions, tr } from '../shared/labels.js';
 import { createFit, measure, phoneName, readChoice, readFit, recommend, saveChoice } from './hardware.js';
 import { checkForUpdates, needsUpdateCheck, inventory, download, discard } from '/games/duel/packs.js';
 import { createMenuAudio } from '../shared/menu-audio.js';
@@ -16,7 +16,7 @@ import { canvasFor } from '/controllers/columns.js';
 import { createTicker, STEP } from './ticker.js';
 import { forget, recovered, remember } from './recover.js';
 
-const PALETTE = ['#c0f86e', '#7dd9ff', '#ffa574', '#d7a0ff'];
+const PALETTE = ['#c0f86e', '#7dd9ff', '#58e6b8', '#a9b8ff'];
 const MAX_PLAYERS = 4;
 const HOST_KEY = 'host';
 const ONLINE = 'online';
@@ -776,7 +776,7 @@ setInterval(() => {
   broadcastState();
 }, 2000);
 
-const colorOf = p => p.cpu ? '#ffaf71' : PALETTE[(p.number - 1) % PALETTE.length];
+const colorOf = p => p.cpu ? '#58e6b8' : PALETTE[(p.number - 1) % PALETTE.length];
 const address = () => S.info ? S.info.ip + ':' + S.info.httpPort : '';
 function state() {
   const { screen, cursor, index, phase, results, notice, res, gfx, adapt, stats } = S;
@@ -784,8 +784,8 @@ function state() {
     screen, cursor, phase, results, notice, res, gfx, adapt, stats, tv: S.tv, phoneAudio: phoneOutput(), cableSound: cableSound(),
     lang: S.lang, packs: S.packs, transfer: S.transfer, arena: S.arena, index,
     // The first page lists every game: only what its cards show
-    games: screen === 'catalog' ? S.games.map(({ id, name, nameEn, builtIn, basePacks, arenas, characters }) =>
-      ({ id, name, nameEn, builtIn, basePacks, arenas: arenas.slice(0, 1), characters: characters.slice(0, 2) })) : undefined,
+    games: screen === 'catalog' ? S.games.map(g =>
+      ({ id: g.id, name: g.name, nameEn: g.nameEn, builtIn: g.builtIn, basePacks: g.basePacks, arenas: g.arenas.slice(0, 1), characters: cover(g) })) : undefined,
     video: screen === 'video' ? S.video : undefined,
     online: publicOnline(),
     offline: S.mode?.[1] === 2, dev: S.info?.platform === 'dev',

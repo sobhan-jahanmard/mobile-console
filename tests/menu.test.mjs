@@ -413,6 +413,16 @@ test('rematch preserves slots, repick unlocks fighters, Home clears slots', () =
   assert.deepEqual(roster(s), [undefined, undefined]);
 });
 
+test('the menus are blue and green: no warm colour in their styles', () => {
+  for (const file of ['web/shared/menu.css', 'web/shared/hall.svg', 'web/host/setup.css', 'controllers/menu/style.css', 'controllers/menu/phones.css']) {
+    const css = readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+    for (const [hex, long, short] of css.matchAll(/#(?:([0-9a-f]{6})(?:[0-9a-f]{2})?|([0-9a-f]{3})[0-9a-f]?)\b/gi)) {
+      const [r, g, b] = (long || [...short].map(c => c + c).join('')).match(/../g).map(x => parseInt(x, 16));
+      assert.ok(r <= Math.max(g, b), `${file}: ${hex}`);
+    }
+  }
+});
+
 test('the menu and every game have their own controller folder with scoped styles', () => {
   const { games } = JSON.parse(readFileSync(new URL('../games/index.json', import.meta.url)));
   for (const id of ['menu', ...games]) {
