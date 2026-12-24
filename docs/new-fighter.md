@@ -75,7 +75,7 @@ Everybody has 100 health and gets up in 30 frames. Pay for every strength with a
 - **Menu picture** 760×912 and one of the second outfit (`<id>.webp`, `<id>2.webp`): waist up, three-quarter view, the weapon or element in the raised hand, light from the side in the fighter's colour, transparent background, nothing important cut off. **Face card** `<id>-face.webp`, 320 wide: readable in the small roster grid (5 columns, 20 places).
 - **Manifest:** Persian and English name, one line in Persian about the skill, colour, both pictures; bring the number of fighters in `description` up to date.
 - **Move list** in Persian and English, short names that belong to one theme (Kaveh: smithy words, Dancer: dance words).
-- Check the roster, the guide on the TV and the pause help in both languages: no text is cut off.
+- Check the roster, the pause page on the TV and on the pad in both languages: no text is cut off.
 
 ## 7. Files to touch
 
@@ -84,7 +84,7 @@ Everybody has 100 health and gets up in 30 frames. Pay for every strength with a
 3. `games/duel/view.js`: import, `LOADERS`, `MAKE_KIND`, `LOOK`, `WARM`.
 4. `games/duel/grabs.js`, `scenes.js`, `cinema.js` (tints), `elements.js`.
 5. `games/duel/manifest.json`, `games/duel/assets/images/`.
-6. `controllers/duel/moves.js`, `GUIDE` in `web/shared/menu-view.js`.
+6. `controllers/duel/moves.js` (the move list while paused).
 7. `scripts/duel-balance.mjs`, `tests/duel.test.mjs`.
 8. `docs/art.md`, `docs/asset-licences.md`.
 

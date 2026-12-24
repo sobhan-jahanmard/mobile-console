@@ -4,7 +4,7 @@ Each screen of the phone has its own controller. A controller owns its layout, b
 
 | Folder | Used for |
 |---|---|
-| `menu/` | Every menu screen: catalog, guide, sides, characters, ready, paused, results |
+| `menu/` | Every menu screen, from the games to the results. A touch only selects; Enter (A) acts |
 | `duel/` | Clash of Elements, while the match is running |
 | `football/` | Football: two sticks and five buttons (`pad.js`), whose taps, holds and swipes become gestures (`gestures.js`); the words follow the match (`hint`) |
 | `<game id>/` | Any other game. The folder name is the game's `id` in `games/` |

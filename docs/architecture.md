@@ -12,9 +12,10 @@ The host phone runs the server and the simulation in one app. Its WebView opens 
 | File | Responsibility |
 |---|---|
 | `web/host/menu.js` | Host-owned navigation, seat locks, ready checks, pause and rematch transitions |
+| `web/host/hardware.js` | What this phone can draw smoothly: the recommended quality and resolution of the page before a game |
 | `web/host/host.js` | Player connections, authoritative state, input validation, fixed 60 Hz simulation, adaptive capture and WebRTC senders |
 | `controllers/` | One folder per controller, used by both the host and guests. `index.js` swaps them. See [its guide](../controllers/README.md) |
-| `controllers/menu/` | Menu pad, the same with and without a TV: the menu itself (`web/shared/menu-view.js`) on the phone, chosen by touch, with Back right next to Enter, plus the player name editor and fullscreen. An item with `data-tap` sends `tap:<id>`, which `touch()` in `web/host/menu.js` turns into a selection. Keyboard and Bluetooth pads still send directions |
+| `controllers/menu/` | Menu pad, the same with and without a TV: the menu itself (`web/shared/menu-view.js`) on the phone, selected by touch, with Back right next to Enter, plus the player name editor and fullscreen. An item with `data-tap` sends `tap:<id>`: `touch()` in `web/host/menu.js` moves the selection there with the select sound, and never does more. Only Enter (A) acts. Keyboard and Bluetooth pads still send directions |
 | `controllers/duel/` | Clash of Elements pad: `pad.js` (multitouch stick and buttons, keyboard), `stick.js` (the floating stick, whose centre follows the thumb), `keys.js` (the four triangles: shape and hit areas), `buttons.js` (labels, places and bit order), `moves.js` (move list shown while paused), `phones.css` (the see-through pad over the game when there is no TV) |
 | `controllers/football/` | Football pad: its own `buttons.js`, `haptics.js`, `moves.js` (controls for the guide and the pause page) and styles on top of the duel pad |
 | `web/shared/labels.js`, `menu-view.js`, `qr.js` | Menu text, the menu screens as HTML and the join QR code, shared by the phones and the TV |
@@ -29,14 +30,15 @@ The host phone runs the server and the simulation in one app. Its WebView opens 
 ## State and messages
 
 ```text
-catalog → sides → characters → ready → loading → game → results
-   ↕                                             ↕        │
-guide, gamepads, invite (no TV)               paused     └→ sides or catalog
-                                                 └→ catalog
+catalog → (transfer) → video → hub → sides → characters → arenas → loading → game → results
+   ↕                            ↕                                             ↕        │
+invite, settings             online, guide (football)                      paused      │
+                                                                              └────────┴→ characters, hub or catalog
 ```
 
 - The host receives relay joins and sends `state` to TVs and a personalized `ui` to each guest. The local controller calls the same navigation function directly. Player names are untrusted text. Use textContent or escape them.
-- Menu commands use `{t:'nav', key, phase}`. The shared cursor controls the catalog, guide, quality, pause menu and results. Side aim and fighter selection belong to individual players. The first confirmation claims a side. A neutral confirmation takes the first free side.
+- Menu commands use `{t:'nav', key, phase}`. The shared cursor controls the catalog, the picture page, the hub, settings, pause menu and results. `menuKeys()` in `labels.js` names the items of each screen in order, and `menu.js` acts on those names.
+- The catalog is one row of games, with Invite and Settings under it. Paused: Resume, Select new fighter (Restart in a game with one team), the game's main menu, Consolak home. Results: Rematch, then the same. Side aim and fighter selection belong to individual players. The first confirmation claims a side. A neutral confirmation takes the first free side.
 - The fighters are a grid of small faces (`web/shared/menu-view.js`, `menu.css`) with room for twenty. A match loads the bodies of its own two fighters only.
 - When the phone ends the page to save memory, both apps open it again with `?recovered`, and `recover.js` puts the players back into their match. A short disconnect while choosing or loading does not leave the screen.
 - `/tv` checks the line itself, goes to the right port and says what is wrong on a browser older than 2019. The iPhone app checks its servers when it comes back from the background and opens them again if needed.
@@ -47,6 +49,17 @@ guide, gamepads, invite (no TV)               paused     └→ sides or catalog
 - Browsers may refuse sound until someone presses a key or clicks on the TV page, again after every reload. `tv.js` tries a silent clip as soon as it opens. While the browser refuses, it covers the page with `#soundGate`, retries on every key, click and second, and sends `{t:'sound', ok:false}`. When no connected TV may play sound, the host pauses a running match, ignores menu commands and sets `soundWait` in `state`, so the phones show what to do. A TV that has not reported counts as allowed.
 - The TV renders menus locally. Only gameplay uses the WebRTC video track. The visible frame excludes the bottom timing strip. The latency sampler still reads it from the original stream. Press D or open `/tv?stats` for diagnostics. F toggles TV fullscreen.
 
+## The picture page before a game
+
+Screen `video`, between the catalog and the game's own menu: quality (`S.gfx`) and resolution (`S.res`), chosen on the host phone or a Bluetooth pad. `openVideo()` in `host.js` fills `S.video` (`{checking, name, gfx, res}`), and Play waits for it. `hardware.js` decides in this order:
+
+1. **What the phone is.** The apps set `window.__device` (`model`, `chip`, `memory` in MB, `hot`, `saver`) on the host page and fire `device` when it changes (`DeviceInfo.java`, `DeviceInfo.swift`). It is not in `/api/info`, because every phone on the network can read that. WebGL gives the name of the graphics chip. `chipClass()` puts known chips in a class from 0 to 4.
+2. **What it can do now.** `measure()` keeps the chip busy for half a second. That decides for unknown chips, and takes a known one a step down when it is two classes slower than it should be. The limits come from the published speed of those chips, not from measuring each phone.
+3. **What it has to do.** One step down each for a picture that is also encoded (a Wi-Fi TV, guests' phones) and for heat or battery saver. Little memory and a small screen set a limit.
+4. **What happened before.** `createFit()` counts the slow seconds of every match and remembers for a month if that step ran well (`mc.fit.<game>.<tv|phone>`). This beats the rest, in both directions.
+
+The recommended pair may still get simpler by itself in a match (`S.adapt`, `auto-` in the view's options). A pair the player chose stays exactly as it is, and is offered again next time (`mc.video.<game>`).
+
 ## No TV: the game on the phones
 
 With no TV and no cable (`handheld()` in `host.js`, `tv: false` in the state) the phones are the screen. It starts by itself, and a TV can come or go at any time, also in the middle of a match.
@@ -56,7 +69,7 @@ With no TV and no cable (`handheld()` in `host.js`, `tv: false` in the state) th
 - **Picture:** the same number of pixels as the chosen quality, in the shape of the host phone (16:9 to 2.2:1, `pictureSize()`). `setLayout({width, height, phones})` of the view moves the HUD between L1 and R1 and lets the camera look a little lower, without loading the scene again. A phone with another shape crops the sides or the floor, never the health bars.
 - **Sound:** only from the host phone (`phoneAudio`). The guests' phones would play it late and over each other.
 - **Pad and menus:** `#console` gets the class `phones`, and each controller's `phones.css` draws the buttons as outlines with no fill; a pressed button is tinted while it is held. The menus are the TV's HTML (`menu-view.js`) with their own layout.
-- **Joining:** the first menu has an extra item with the QR code and the TV address (screen `invite`), because no TV shows them.
+- **Joining:** the first page shows the QR code and the TV address; Invite players (screen `invite`) shows them large.
 - **Paused:** nothing is drawn while paused, so a phone that connects then gets the last state drawn again (`repaints`).
 - **Fairness:** the host sees the game directly and guests see it through the video, so guests see it slightly later. The **ms** button shows how much on their own screen.
 

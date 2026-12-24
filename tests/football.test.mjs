@@ -88,10 +88,13 @@ test('menus: the Football tile opens the game without a download, from the hub t
   const host = (key = 'ok') => navigate(s, players[0], key);
   // What every page looks like for the pads and the TV
   const page = () => layout({ ...s, players: players.concat(s.cpu || []), game: s.game || s.games[s.index] });
-  host('right'); host('right'); host('right'); host();
-  assert.equal(s.screen, 'library');
+  host('right');
+  assert.equal(s.screen, 'catalog');
   assert.equal(s.games[s.index].id, 'football');
   assert.match(page(), /football\/assets\/images\/park\.webp/);
+  host();
+  assert.equal(s.screen, 'video', 'Football is part of the app: nothing to download');
+  assert.doesNotMatch(page(), /games\/duel/);
   host();
   assert.equal(s.screen, 'hub');
   assert.doesNotMatch(page(), /games\/duel/);
@@ -112,7 +115,7 @@ test('menus: the Football tile opens the game without a download, from the hub t
   assert.equal(viewKey(s).split('.').length, 8);
   changeScreen(s, 'results');
   s.results = { winner: null, scores: [{ score: 1 }, { score: 1 }] };
-  assert.ok(menuItems(s).includes('Rematch with new teams'));
+  assert.deepEqual(menuItems(s), ['Rematch', 'Football main menu', 'Consolak home']);
   assert.doesNotMatch(page(), /games\/duel/);
   assert.equal(host(), 'start');
   for (const c of games[1].characters) assert.ok(KITS[c.id], c.id + ' has a kit');

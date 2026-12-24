@@ -99,3 +99,33 @@ test('both hosts pass gamepads to the page in the same form', () => {
   assert.match(java, /@JavascriptInterface\s+public void rumble\(int id, String/);
   assert.match(swift, /name: "rumble"/);
 });
+
+test('both hosts tell the page which phone it is, for the recommended picture', () => {
+  for (const src of [java, swift]) {
+    assert.match(src, /window\.__device=/);
+    assert.match(src, /dispatchEvent\(new Event\('device'\)\)/);
+  }
+  const j = fs.readFileSync(path.join(javaDir, 'DeviceInfo.java'), 'utf8'), s = fs.readFileSync(path.join(swiftDir, 'DeviceInfo.swift'), 'utf8');
+  for (const key of ['model', 'memory', 'hot', 'saver']) {
+    assert.ok(j.includes(`"${key}"`), 'Android: ' + key);
+    assert.ok(s.includes(`"${key}"`), 'iOS: ' + key);
+  }
+  // Other phones on the network read /api/info: the model of this one is not their business
+  assert.doesNotMatch(java.slice(java.indexOf('"/api/info"'), java.indexOf('"/api/info"') + 900), /__device|DeviceInfo/);
+  assert.match(fs.readFileSync(path.join(root, 'web/host/host.js'), 'utf8'), /__device/);
+});
+
+test('both apps are called Consolak and carry the same mark', () => {
+  const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+  assert.match(read('android/app/src/main/AndroidManifest.xml'), /android:label="Consolak"/);
+  assert.match(read('android/app/src/main/AndroidManifest.xml'), /android:icon="@mipmap\/ic_launcher"/);
+  assert.match(read('ios/Info.plist'), /<key>CFBundleDisplayName<\/key>\s*<string>Consolak<\/string>/);
+  assert.match(read('ios/project.yml'), /ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon/);
+  // scripts/app-icons.mjs draws the PNG files from brand.svg; Android has the same shape as a vector
+  const shapes = src => [...src.matchAll(/(?:\sd|pathData)="([^"]+)"/g)].map(m => m[1].replace(/[\s,]+/g, ' ').trim());
+  const svg = shapes(read('web/shared/brand.svg')), android = shapes(read('android/app/src/main/res/drawable/ic_mark.xml'));
+  assert.ok(svg.length);
+  assert.deepEqual(android, svg);
+  const png = fs.readFileSync(path.join(root, 'ios/Assets.xcassets/AppIcon.appiconset/icon-1024.png'));
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20), png[25]], [1024, 1024, 2], 'the App Store takes 1024 x 1024 without transparency');
+});

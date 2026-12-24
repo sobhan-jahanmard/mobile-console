@@ -23,13 +23,14 @@ export function transferSize(s, ids) {
     return { total: size.total + pack.total, done: size.done + pack.done };
   }, { total: 0, done: 0 });
 }
-export const catalogItems = ['home', 'library', 'recent', 'installed', 'downloads', 'settings'];
 const labels = {
-  home: ['Home', 'خانه'], library: ['Games', 'بازی‌ها'], recent: ['Recently played', 'بازی‌های اخیر'],
-  installed: ['Installed', 'نصب‌شده'], downloads: ['Downloads', 'دانلودها'], invite: ['Invite players', 'دعوت بازیکنان'],
+  home: ['Consolak home', 'خانه‌ی کنسولک'], catalog: ['Games', 'بازی‌ها'], invite: ['Invite players', 'دعوت بازیکنان'],
   setup: ['Switch mode', 'تغییر حالت'], settings: ['Settings', 'تنظیمات'], guide: ['How to play', 'راهنمای بازی'],
-  language: ['Language', 'زبان'], gamepads: ['Bluetooth controllers', 'دسته‌های بلوتوثی'], quality: ['Picture quality', 'کیفیت تصویر'], graphics: ['Graphics', 'گرافیک'],
-  auto: ['Auto', 'خودکار'], low: ['Low', 'پایین'], medium: ['Medium', 'متوسط'], high: ['High · cinematic', 'بالا · سینمایی'],
+  language: ['Language', 'زبان'], gamepads: ['Bluetooth controllers', 'دسته‌های بلوتوثی'], video: ['Picture', 'تصویر'], gfx: ['Video quality', 'کیفیت تصویر'], res: ['Resolution', 'وضوح تصویر'],
+  low: ['Low', 'پایین'], medium: ['Medium', 'متوسط'], high: ['High', 'بالا'], recommended: ['Recommended', 'پیشنهادی'],
+  'about.low': ['Smoothest and coolest', 'روان‌ترین و خنک‌ترین'], 'about.medium': ['Shadows and glow', 'سایه و درخشش'], 'about.high': ['Cinematic light', 'نور سینمایی'],
+  'about.480p': ['Fastest', 'سبک‌ترین'], 'about.720p': ['HD', 'اچ‌دی'], 'about.1080p': ['Full HD · sharpest', 'فول اچ‌دی · واضح‌ترین'],
+  checkingPhone: ['Checking this phone…', 'در حال بررسی این گوشی…'],
   play: ['Play', 'اجرا'], online: ['Online Multiplayer', 'چندنفره آنلاین'], local: ['Local Multiplayer', 'چندنفره محلی'], solo: ['Single Player', 'تک‌نفره'], practice: ['Practice', 'تمرین'],
   inviteMatch: ['Invite', 'دعوت'], accept: ['Accept', 'پذیرفتن'], decline: ['Decline', 'رد کردن'], disconnect: ['Disconnect', 'قطع اتصال'],
   cancelInvite: ['Cancel', 'لغو'], connecting: ['Connecting…', 'در حال اتصال…'], onlineOffline: ['Server unreachable. Tap your name to edit the server address.', 'سرور در دسترس نیست. برای تغییر آدرس روی نام خود بزنید.'],
@@ -41,7 +42,7 @@ const labels = {
   yes: ['Yes', 'بله'], no: ['No', 'خیر'],
   sides: ['Choose sides', 'انتخاب سمت'], characters: ['Choose fighters', 'انتخاب مبارز'], arenas: ['Vote for an arena', 'انتخاب میدان'],
   loading: ['Loading…', 'در حال بارگذاری…'], paused: ['Paused', 'توقف بازی'], results: ['Match over', 'پایان بازی'],
-  resume: ['Resume', 'ادامه'], rematch: ['Rematch', 'بازی دوباره'], repick: ['Rematch with new fighters', 'بازی دوباره با مبارزان جدید'],
+  resume: ['Resume', 'ادامه'], rematch: ['Rematch', 'بازی دوباره'], restart: ['Restart match', 'شروع دوباره‌ی بازی'], repick: ['Select new fighter', 'انتخاب مبارز جدید'],
   pause: ['Pause', 'توقف'], cancel: ['Cancel download', 'لغو دانلود'], retry: ['Retry', 'تلاش دوباره'],
   download: ['Download', 'دانلود'], progress: ['Downloading', 'در حال دانلود'], failed: ['Download failed', 'دانلود ناموفق بود'],
   update: ['Update', 'به‌روزرسانی'], required: ['Update required', 'به‌روزرسانی لازم است'],
@@ -52,7 +53,6 @@ const labels = {
   recovered: ['The phone was short of memory. Your match is back.', 'حافظه‌ی گوشی کم آمد. بازی شما برگشت.'],
   recoveredLow: ['Short of memory again: graphics set to Low.', 'حافظه باز هم کم آمد: گرافیک روی پایین رفت.'],
   storage: ['Storage unavailable. Free up space and retry.', 'فضای ذخیره‌سازی را بررسی کنید.'],
-  soon: ['Coming soon', 'به‌زودی'], empty: ['No games here yet', 'هنوز بازی‌ای اینجا نیست'],
   ready: ['Ready', 'آماده'], back: ['Back', 'بازگشت'], ok: ['OK', 'تأیید'],
   spectator: ['Spectator', 'تماشاچی'], setupWait: ['Finish setup on the host phone', 'تنظیمات را روی گوشی میزبان کامل کنید'],
   phoneAudio: ['Audio on host phone', 'پخش صدا از گوشی میزبان'],
@@ -61,23 +61,45 @@ const labels = {
 // Words of one game only: '<label>.<game>'
 const own = {
   'characters.football': ['Choose teams', 'انتخاب تیم'], 'arenas.football': ['Choose a pitch', 'انتخاب زمین'],
-  'repick.football': ['Rematch with new teams', 'بازی دوباره با تیم‌های جدید'],
+  'repick.football': ['Select new team', 'انتخاب تیم جدید'],
 };
 export const label = (s, key) => { const l = own[key + '.' + (s.game && s.game.id)] || labels[key]; return l ? tr(s, ...l) : ''; };
 export const title = s => label(s, s.screen) || (s.game ? named(s, s.game) : 'Consolak');
-export const settings = ['language', 'quality', 'graphics', 'gamepads', 'setup'];
-export const GRAPHICS = ['auto', 'low', 'medium', 'high'];
-export function menuItems(s) {
-  const keys = {
-    catalog: catalogItems, settings, hub: ['online', 'local', 'solo', 'practice', 'guide'],
-    paused: ['resume', 'home'], results: ['rematch', 'repick', 'home'],
-    transfer: s.transfer && s.transfer.status === 'confirm' ? (s.transfer.update ? ['update', 'back'] : ['yes', 'no']) :
-      [{ progress: 'pause', failed: 'retry', paused: 'resume' }[s.transfer && s.transfer.status], 'cancel'],
-    online: !s.online ? [] : s.online.incoming ? ['accept', 'decline'] : s.online.outgoing ? ['cancelInvite'] : s.online.peer ? ['disconnect'] : [],
-  }[s.screen];
-  if (s.screen === 'language') return ['English', 'فارسی'];
-  return keys && keys.map(key => label(s, key) + (key === 'quality' ? ' · ' + s.res : key === 'graphics' ? ' · ' + label(s, s.gfx || 'auto') : ''));
+export const GRAPHICS = ['low', 'medium', 'high'];
+export const SIZES = ['480p', '720p', '1080p'];          // the keys of RESOLUTIONS (rtc.js)
+// What the shared cursor goes through on each screen, top to bottom. host/menu.js acts on these names.
+export function menuKeys(s) {
+  const game = s.game || s.games[s.index], choice = game && game.characters.length > 1;
+  switch (s.screen) {
+    case 'settings': return ['language', 'gamepads', 'setup'];
+    case 'language': return ['en', 'fa'];
+    case 'hub': return ['online', 'local', 'solo', 'practice'].concat(game.guidePages ? 'guide' : []);
+    case 'paused': return ['resume', choice ? 'repick' : 'restart', 'mainMenu', 'home'];
+    case 'results': return ['rematch'].concat(choice ? 'repick' : [], 'mainMenu', 'home');
+    case 'transfer':
+      if (s.transfer.status === 'confirm') return s.transfer.update ? ['update', 'back'] : ['yes', 'no'];
+      return [{ progress: 'pause', failed: 'retry', paused: 'resume' }[s.transfer.status], 'cancel'];
+    case 'online':
+      if (!s.online) return [];
+      return s.online.incoming ? ['accept', 'decline'] : s.online.outgoing ? ['cancelInvite'] : s.online.peer ? ['disconnect'] : [];
+  }
+  return [];
 }
+export function itemLabel(s, key) {
+  if (key === 'en') return 'English';
+  if (key === 'fa') return 'فارسی';
+  if (key === 'mainMenu') { const name = named(s, s.game || s.games[s.index]); return tr(s, name + ' main menu', 'منوی اصلی ' + name); }
+  return label(s, key);
+}
+// The word on A (Enter): what it does on this screen
+export function okLabel(s) {
+  const o = s.online;
+  if (s.screen === 'online' && o && o.players.length && !o.incoming && !o.outgoing && !o.peer) return label(s, 'inviteMatch');
+  return label(s, { sides: 'ready', video: 'play' }[s.screen] || 'ok');
+}
+export const menuItems = s => menuKeys(s).map(key => itemLabel(s, key));
+// Below the games on the first page
+export const HOME = ['invite', 'settings'];
 
 export function viewOptions(s) {
   const arena = s.arena || 'temple';
@@ -86,7 +108,9 @@ export function viewOptions(s) {
   // A game that loads its fighters one by one (manifest: castView) gets the two of this match, left one first
   const fighters = s.game.castView ? [...s.players, s.cpu].filter(p => p && p.side !== null && p.side !== undefined)
     .sort((a, b) => a.side - b.side).map(p => s.game.characters[p.character]).filter(Boolean).map(c => c.id) : [];
-  return { arena, shadow: !!shadow, lang: s.lang, gfx: s.gfx || 'auto', content, fighters };
+  // adapt: the host's recommendation was taken, so the picture may get simpler by itself when the phone can't keep up
+  const gfx = (s.adapt ? 'auto-' : '') + (s.gfx || 'high');
+  return { arena, shadow: !!shadow, lang: s.lang, gfx, content, fighters };
 }
 export function viewKey(s) {
   const { arena, shadow, lang, gfx, content, fighters } = viewOptions(s);

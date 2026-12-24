@@ -14,10 +14,10 @@ Everything is built headless in Blender 5.2 (no GUI). The outputs are committed 
 
 ## Graphics levels
 
-- Settings → Graphics: Auto (default, follows the phone's speed), Low, Medium, High. Saved as `mc.gfx` on the host and passed to every view (`viewOptions` in `web/shared/labels.js`).
+- Low, Medium or High is chosen on the page before each game, next to the resolution. The one that suits the phone is marked as recommended ([how](architecture.md#the-picture-page-before-a-game)). It reaches the view as `opts.gfx`: `high` when the player chose it, `auto-high` when it is the recommendation (`viewOptions` in `web/shared/labels.js`).
 - Fight cinema: `games/duel/scenes.js` holds each finisher as plain data (length, hits, clips, positions, shots); `sim.js` plays its rules and `rig.js` its clips. `cinema.js` draws what goes with it: camera shots, scene light and effects, and for the whole match the edge light on the fighters, swing trails, impact rings and contact shadows.
 - Clip changes blend by inertia (`startBlend()` in `rig.js`): the new clip plays at once at full speed, and the distance to the old pose fades out on top of it.
-- `view.js` levels: 1 Low (FXAA, no bloom, no floor mirror), 2 Medium (bloom, blurred mirror, mist), 3 High = cinematic (MSAA, full mirror, colour grade, film grain, sharpen, and a lens kick of colour split and push-in on heavy hits and the finisher). A fixed level never changes during a match; Auto can drop to 0 (no post-processing).
+- `view.js` levels: 1 Low (FXAA, no bloom, no floor mirror), 2 Medium (bloom, blurred mirror, mist), 3 High = cinematic (MSAA, full mirror, colour grade, film grain, sharpen, and a lens kick of colour split and push-in on heavy hits and the finisher). A level the player chose never changes during a match. A recommended one is where the view starts: it can drop, down to 0 (no post-processing), and come back up to where it began.
 
 ## Bodies and moves since 2026-12-22
 
@@ -70,7 +70,7 @@ The sections below describe the older pipeline. The shared clips, the effects an
   - Rostam the pahlavan (`art/rostam/`, not in git): id `rostam`, after the owner's concept sheet, with brown eyes. Grey mane and beard, lion pelt, gilded leather, blue sash and a spiked mace with a lion's head. `rostam.py` is the design (`ACT=0..3` the poses, `TWO=1` the second outfit), `hero.py` and `pack_hero.py` make the menu pictures.
   - `sh make.sh [1-5]` in that folder goes from the design to `games/duel/assets/rostam/`, the same five steps as Zahhak. His clips are key poses in `art/moves11/rostam.py`; after a change in `sim.js` run `node art/moves11/timing-rostam.mjs` and `sh bake.sh rostam`.
   - He is 20 % bigger than the others, in the picture (`size` in `rostam.js`) and in the rules (`size` in `CHARS.rostam`: hurt height, width and distance). The model is exported at normal size and scaled in the game. Ducking, he is no taller than the others, so high blows still pass over him.
-  - `games/duel/earth.js` draws his dust, stones and cracks in the floor (three draw calls).
+  - `games/duel/earth.js` draws his dust, stones and cracks in the floor (three draw calls). His gold energy is Zahhak's silk of light in another colour (`GOLD` in `redlight.js`, round the fists by `fistlight.js`); `games/duel/rostam.js` winds it up the mace and decides when it appears, and `GOLDEN` there lists the blows that burst into gold.
 
 ## Ice fighter
 

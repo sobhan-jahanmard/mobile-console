@@ -13,7 +13,7 @@ import { createFire, radialTexture } from './fire.js';
 import { createIce } from './ice.js';
 import { createElements } from './elements.js';
 import { clipLibrary, createFighters } from './rig.js';
-import { createContacts, createGrabFx, createImpacts, createSceneFx, grabCamera, createTrails, sceneCamera, sceneLight, sceneName } from './cinema.js';
+import { createContacts, createGrabFx, createImpacts, createSceneFx, grabCamera, createTrails, levelCamera, sceneCamera, sceneLight, sceneName } from './cinema.js';
 import { azarKind, loadAzar } from './azar.js';
 import { dancerKind, loadDancer } from './dancer.js';
 import { kavehKind, loadKaveh } from './kaveh.js';
@@ -633,8 +633,9 @@ export function createView(canvas, opts = {}) {
   key.shadowMinZ = 1; key.shadowMaxZ = 25;
 
   // پس‌پردازش: bloom برای آتش و جلوه‌ها، tone mapping سینمایی، vignette، MSAA
-  // Graphics setting: auto follows the phone's speed; low / medium / high stay fixed. High is the cinematic look.
-  const FIXED = { low: 1, medium: 2, high: 3 }[opts.gfx] ?? null;
+  // Graphics setting: low / medium / high stay as they are (high is the cinematic look). "auto-high" and so on, what the
+  // host recommends for a phone, start there too, but may go down and back up with the phone's speed.
+  const [, AUTO, LEVEL] = /^(auto)?-?(\w*)$/.exec(opts.gfx || 'auto'), TOP = { low: 1, medium: 2, high: 3 }[LEVEL] ?? 3, FIXED = AUTO ? null : TOP;
   const EXPOSURE = ARENA ? 1.2 : 1.05, CONTRAST = ARENA ? 1.18 : 1.1;
   let pp = null, curves = null;
   if (!opts.lowQuality) {
@@ -844,9 +845,6 @@ export function createView(canvas, opts = {}) {
 
   // ---- پله‌های کیفیت (برای GPU گوشی). میزبان وقتی استریم عقب می‌افته اول کیفیت رو کم می‌کنه، بعد نرخ فریم ----
   // 3: کامل (MSAA×4، bloom، بازتاب زمین) · 2: FXAA، بازتاب با تاری کمتر · 1: بدون بازتاب و bloom · 0: بدون پس‌پردازش
-  // نسخه‌ی ۳: کیفیت‌هایی که منطق قبلی بی‌دلیل کم کرده بود برمی‌گردن. A picture made for phones keeps its own level: what
-  // the TV's encoder needed must not lower a game played on the phone, where only a TV or guest report raises it again.
-  const QKEY = (ARENA ? 'mc.q3.duel' : 'mc.q3.rift') + (phones ? '.phone' : '');
   let quality = 3, ppOn = true, cinematic = false;
   function applyQuality(q) {
     quality = q;
@@ -883,14 +881,10 @@ export function createView(canvas, opts = {}) {
     if (arena) arena.setMirror(q >= 3 ? 2 : q >= 2 ? 1 : 0);
     if (fire) { fire.setLinear(!!pp && q >= 1); fire.setLights(q >= 1); ice.setLinear(!!pp && q >= 1); trails.setLinear(!!pp && q >= 1); redlight.setLinear(!!pp && q >= 1); earth.setLinear(!!pp && q >= 1); }
   }
-  if (pp) {
-    const saved = parseInt(localStorage.getItem(QKEY), 10);
-    applyQuality(FIXED ?? (saved >= 0 && saved <= 3 ? saved : 3));
-  }
+  if (pp) applyQuality(TOP);
   function setQuality(q) {
-    if (!pp || FIXED !== null || q < 0 || q > 3 || q === quality) return false;
+    if (!pp || FIXED !== null || q < 0 || q > TOP || q === quality) return false;
     applyQuality(q);
-    try { localStorage.setItem(QKEY, String(q)); } catch (e) { /* ignore */ }
     console.log('duel quality ->', q);
     return true;
   }
@@ -1423,6 +1417,7 @@ export function createView(canvas, opts = {}) {
     cam.setTarget(curTgt);
     if (phones && !s.cin) cam.rotation.x += 0.085;                  // look a little lower: the fighters stand above the buttons
     roll = lerp(roll, shot ? shot.roll : 0, 1 - Math.pow(0.8, dtFrames)); if (Math.abs(roll) > 0.0005) cam.rotation.z += roll;
+    levelCamera(B, cam);
     if (cinematic) {
       // Lens kick: a short colour split and a slight push-in that follow the hit shake and finisher zoom
       kick = Math.max(kick * Math.pow(0.86, dtFrames), s.sk || 0, s.cin ? 0.35 : 0);

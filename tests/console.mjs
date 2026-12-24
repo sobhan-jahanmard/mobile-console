@@ -45,7 +45,10 @@ async function wiredScreen(host, tv, guest, tap) {
   await screen.waitForSelector('.dashboard .qr svg');
   await tv.close();
   await host.waitForFunction(() => window.__mc.S.tvs.size === 1 && !window.__mc.view);
-  for (const key of ['ok', 'ok', 'down', 'ok']) await tap(host, key);
+  await tap(host, 'ok');
+  await menu(screen, 'video');
+  await host.waitForFunction(() => window.__mc.S.video && !window.__mc.S.video.checking);
+  for (const key of ['ok', 'down', 'ok']) await tap(host, key);
   await menu(screen, 'sides');
   await tap(host, 'left'); await tap(host, 'ok');
   await tap(guest, 'right'); await tap(guest, 'ok');
@@ -195,9 +198,9 @@ async function phonesOnly(host, guest, lastScreen, tap) {
   await tv.close();
   await host.waitForFunction(() => window.__mc.S.screen === 'paused');
   await onGuest();
-  await tap(guest, 'down'); await tap(guest, 'ok');
+  await tap(guest, 'up'); await tap(guest, 'ok');               // the last item: Consolak home
   await guest.waitForSelector('#view .dashboard .qr svg');
-  await tap(guest, 'left');
+  await guest.tap('#view [data-tap="invite"]'); await tap(guest, 'ok');
   await guest.waitForSelector('#view .invite .qr svg');
   await tap(guest, 'back');
 }
@@ -238,7 +241,10 @@ try {
   };
   const selected = index => tv.waitForSelector('.choices div.selected:nth-child(' + index + ')');
   if (host) {
+    await host.tap('[data-option="1"]');            // a language is only selected, Continue takes it
+    await host.waitForSelector('#setup[dir=rtl] [data-option="1"].chosen');
     await host.tap('[data-option="0"]');
+    await host.tap('[data-option="9"]');
     // Offline allows a phone-only solo match, no Bluetooth controller required.
     await host.tap('[data-option="5"]');
     await host.waitForSelector('[data-option="1"].chosen');
@@ -269,10 +275,13 @@ try {
   await b.fill('#newName', 'Guest');
   await b.tap('#save');
   await tv.getByText('Guest', { exact: true }).waitFor();
-  await tap(b, 'down');
-  await selected(2);
+  await tap(b, 'right');                                       // a guest moves the same selection
+  await tv.waitForSelector('.gameCard.g-football.selected');
+  await b.tap('#view [data-tap="game0"]');                     // a finger selects, and opens nothing
+  await tv.waitForSelector('.gameCard.g-duel.selected');
+  await menu('catalog');
   await tap(a, 'ok');
-  await menu('library');
+  await menu('transfer');                                      // Kombat is not on this phone yet
   if (host) {
     // Interrupt one file and retry with the files already stored.
     await host.route('**/assets/models/azar/azar.glb', route => route.abort(), { times: 1 });
@@ -283,9 +292,20 @@ try {
     assert.ok(await host.evaluate(() => __mc.S.packs.duel.done > 0));
     await tap(a, 'ok');
   }
+  await menu('video');
+  await tv.waitForFunction(() => document.querySelectorAll('.pick em').length === 2);      // one quality and one resolution are recommended
+  if (host) {
+    await host.waitForFunction(() => window.__mc.S.video && !window.__mc.S.video.checking);
+    await host.tap('#view [data-tap="gfx0"]'); await host.tap('#view [data-tap="res1"]');      // the software GPU here is slow
+    assert.deepEqual(await host.evaluate(() => { const { gfx, res, screen } = window.__mc.S; return [gfx, res, screen]; }), ['low', '720p', 'video']);
+  }
+  await tap(a, 'ok');
   await menu('hub');
-  assert.deepEqual(await tv.locator('.hub .choices > div').allTextContents(), ['Online Multiplayer','Local Multiplayer','Single Player','Practice','How to play']);
+  assert.deepEqual(await tv.locator('.hub .choices > div span').allTextContents(), ['Online Multiplayer','Local Multiplayer','Single Player','Practice']);
   await b.tap('#view .choices > div:nth-child(2)');
+  await selected(2);
+  await menu('hub');
+  await tap(b, 'ok');
   await menu('sides');
   assert.equal(await tv.locator('.queue .device').count(), 2);
   await tap(a, 'right');
@@ -303,7 +323,8 @@ try {
     await tv.getByText('Download Shadow?').waitFor();
     await tap(b, 'back');
     await menu('characters');
-    for (let i = 0; i < 5; i++) await tap(b, 'right');      // round to the first of the seven again
+    const others = await host.evaluate(() => window.__mc.S.games[0].characters.length - 2);
+    for (let i = 0; i < others; i++) await tap(b, 'right');      // round to the first one again
   }
   await tap(a, 'left');
   await tap(b, 'right');
@@ -396,8 +417,10 @@ try {
   await tv.waitForSelector('#game.on');
   await tap(a, 'pause');
   await menu('paused');
-  await tap(a, 'down');
-  await selected(2);
+  assert.deepEqual(await tv.locator('.pauseMid .choices span').allTextContents(), ['Resume', 'Select new fighter', 'Kombat main menu', 'Consolak home']);
+  await b.tap('#view .choices > div:nth-child(4)');
+  await selected(4);
+  await menu('paused');
   await tap(b, 'ok');
   await menu('catalog');
   if (host) await phonesOnly(host, b, await wiredScreen(host, tv, b, tap), tap);

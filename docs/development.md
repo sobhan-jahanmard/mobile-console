@@ -15,7 +15,7 @@ For two players on one PC, leave the server running and use two separate PowerSh
 | Player 1 | `npm run dev` | http://127.0.0.1:8080/host |
 | Player 2 | `$env:PORT='8090'; npm run dev` | http://127.0.0.1:8090/host |
 
-Choose Phones for the display, enter Kombat and select **Online Multiplayer** on each host. Rename players using the name button. Tap an opponent to invite them (or use arrow keys and **A / Invite**). The opponent can accept or decline. **B** cancels a pending invitation. Both players pick sides, fighters and an arena. **Local Multiplayer** uses the existing local room and works without the Axum process.
+Choose Phones for the display, enter Kombat and select **Online Multiplayer** on each host. Rename players using the name button. Select an opponent (tap, or arrow keys) and press **A** to invite them. The opponent can accept or decline. **B** cancels a pending invitation. Both players pick sides, fighters and an arena. **Local Multiplayer** uses the existing local room and works without the Axum process.
 
 Each host defaults to its own hostname on port 8787 with path `/ws`. For separate devices, point both hosts to the same reachable lobby. For example, append `?online=ws://192.168.1.20:8787/ws` to the host URL, replacing the address with the development PC's LAN address. On the phone, open Online Multiplayer, tap your player name and enter the PC address in **Lobby server**. A bare IP uses port 8787 and path `/ws`. Save to reconnect, or clear the field to restore automatic selection. A query setting takes priority. If the server is unreachable, open `http://<PC-IP>:8787/health` from the phone to check LAN access. HTTPS hosts need a secure WebSocket endpoint.
 
@@ -33,7 +33,7 @@ Each host defaults to its own hostname on port 8787 with path `/ws`. For separat
 | `controllers/` | One folder per controller: `menu/`, and one for each game with the game's id |
 | `web/` | The console itself: `host/` (host phone), `tv/`, `c/` (guest phone), `shared/`, `vendor/` (Babylon.js, QR) |
 | `android/`, `ios/` | The two native apps |
-| `scripts/` | Dev server, builds, version, `duel-shots.mjs` (review pictures and films of the fighters, usage at its top), `phone-budget.mjs` (how heavy a fighter may be: open the printed address in a phone's browser), `football-phones.mjs` (the same for football: 10 and 22 players while streaming), `football-pictures.mjs` (football's menu pictures), and `blender/` (arena and simple fighter models) |
+| `scripts/` | Dev server, builds, version, `duel-shots.mjs` (review pictures and films of the fighters, usage at its top), `phone-budget.mjs` (how heavy a fighter may be: open the printed address in a phone's browser), `football-phones.mjs` (the same for football: 10 and 22 players while streaming), `football-pictures.mjs` (football's menu pictures), `app-icons.mjs` (every PNG of the app icon, from `web/shared/brand.svg`), and `blender/` (arena and simple fighter models) |
 | `tests/`, `docs/` | Tests and these guides |
 | `art/`, `dist/` | Art sources and finished builds. Not committed, only on the main PC |
 

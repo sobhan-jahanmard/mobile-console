@@ -4,6 +4,8 @@
 <dict>
     <key>CFBundleDisplayName</key>
     <string>Consolak</string>
+    <key>CFBundleName</key>
+    <string>Consolak</string>
 
     <!-- Asked once by iOS: the app runs a server on the local network so the TV and controllers can connect -->
     <key>NSLocalNetworkUsageDescription</key>

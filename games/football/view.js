@@ -93,7 +93,8 @@ void main() {
 
   // ---------- Quality ----------
   // 0: round shadows, simple bodies · 1: round shadows · 2: real shadows · 3: sharper ones and the finest bodies
-  const QKEY = 'mc.q1.football' + (phones ? '.phone' : ''), FIXED = LEVELS[opts.gfx] ?? null;
+  // "low", "medium" and "high" stay as they are; "auto-high" and so on start there and may go down and back up
+  const AUTO = /^auto/.test(opts.gfx || 'auto'), TOP = LEVELS[(opts.gfx || '').replace('auto-', '')] ?? 3;
   let quality = -1;
   function applyQuality(q) {
     if (q === quality) return;
@@ -101,15 +102,12 @@ void main() {
     squads.quality?.(q);
     blobMat.setFloat('ink', q < 2 ? 0.62 : 0.34);
   }
-  function setQuality(q, keep = true) {
-    if (FIXED !== null || q < 0 || q > 3) return false;
+  function setQuality(q) {
+    if (!AUTO || q < 0 || q > TOP) return false;
     applyQuality(q);
-    if (keep) try { localStorage.setItem(QKEY, q); } catch (e) { /* private mode */ }
     return true;
   }
-  let saved = null;
-  try { saved = localStorage.getItem(QKEY); } catch (e) { /* private mode */ }
-  applyQuality(FIXED ?? (saved === null ? 3 : clamp(+saved || 0, 0, 3)));
+  applyQuality(TOP);
 
   // ---------- Replay: the last seconds before a goal, from another place ----------
   const KEEP = 300, film = []; let goalAt = -1, playing = null;

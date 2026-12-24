@@ -2,6 +2,7 @@
 // evolving instrumental bed. No audio downloads and no per-controller echoes.
 const cues = {
   move: [[740, .065, .046], [1481, .1, .012, .013]],
+  select: [[880, .07, .06], [1320, .12, .024, .02], [1760, .09, .01, .03]],
   ok: [[440, .23, .065], [659, .29, .038, .045], [988, .4, .022, .075]],
   back: [[587, .18, .045], [392, .24, .05, .05]],
   open: [[165, .5, .055], [494, .31, .04, .035], [740, .42, .03, .08], [1110, .63, .013, .12]],
@@ -12,7 +13,7 @@ const chords = [[45,52,59,61,68], [42,49,56,57,64], [38,45,52,57,61], [40,47,54,
 const hz = n => 440 * 2 ** ((n - 69) / 12);
 
 export function createMenuAudio() {
-  let ctx, bus, delay, feedback, timer, chord = 0, active = false, stop;
+  let ctx, bus, delay, feedback, timer, chord = 0, active = false, bed = false, stop;
   function note(f, seconds, gain, offset = 0, attack = .006, drift = 1) {
     const osc = ctx.createOscillator(), env = ctx.createGain(), t = ctx.currentTime + offset;
     osc.frequency.setValueAtTime(f, t);
@@ -32,9 +33,17 @@ export function createMenuAudio() {
     note(hz(tones[3] + 12), 4, .004, 3.25, .35);
     note(hz(tones[4] + 12), 3.5, .003, 4.7, .18);
   }
-  function enable(on) {
+  function setBed(on) {
+    if (bed === on) return;
+    bed = on;
+    clearInterval(timer);
+    if (on) { music(); timer = setInterval(music, 7300); }
+  }
+  // withMusic false: only the sounds of the buttons (a paused match)
+  function enable(on, withMusic = true) {
     if (active === on) {
       if (on && ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
+      if (on) setBed(withMusic);
       return;
     }
     if (!ctx) {
@@ -52,10 +61,9 @@ export function createMenuAudio() {
     bus.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, .065);
     if (on) {
       ctx.resume().catch(() => {});
-      music();
-      timer = setInterval(music, 7300);
+      setBed(withMusic);
     } else {
-      clearInterval(timer);
+      setBed(false);
       stop = setTimeout(() => {
         ctx.close().catch(() => {});
         ctx = null;

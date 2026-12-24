@@ -4,6 +4,7 @@ import { createController } from '/controllers/index.js';
 import { changeScreen, dropPlayer, inMatch, navigate, resetPlayer, roster, screensChanged, returnFromTransfer, touch } from './menu.js';
 import { createSetup } from './setup.js';
 import { GRAPHICS, packOf, sameScene, viewKey, viewOptions, tr } from '../shared/labels.js';
+import { createFit, measure, phoneName, readChoice, readFit, recommend, saveChoice } from './hardware.js';
 import { checkForUpdates, needsUpdateCheck, inventory, download, discard } from '/games/duel/packs.js';
 import { createMenuAudio } from '../shared/menu-audio.js';
 import { createGamepads, createGestureInputs, gameButtons, rumble, watchGamepads } from './gamepads.js';
@@ -23,11 +24,13 @@ const me = resetPlayer({ key: HOST_KEY, number: 1, name: localStorage.getItem('m
   connId: null, local: true, connected: true, rtt: 0 });
 const S = {
   screen: 'setup', games: [], game: null, cursor: 0, index: 0, phase: 0,
-  lang: localStorage.getItem('mc.lang'), recent: localStorage.getItem('mc.recent'),
+  lang: localStorage.getItem('mc.lang'),
   mode: null, packs: {}, transfer: null, arena: 'temple',
   players: [me], tvs: new Set(), info: null, results: null, online: null,
   res: RESOLUTIONS[localStorage.getItem('mc.res')] ? localStorage.getItem('mc.res') : '720p',
-  gfx: GRAPHICS.includes(localStorage.getItem('mc.gfx')) ? localStorage.getItem('mc.gfx') : 'auto',
+  gfx: GRAPHICS.includes(localStorage.getItem('mc.gfx')) ? localStorage.getItem('mc.gfx') : 'medium',
+  // The recommended picture of this phone (hardware.js); adapt: it was taken, so it may get simpler when a match runs slowly
+  video: null, adapt: true,
   stats: localStorage.getItem('mc.stats') === '1',
   get tv() { return this.mode?.[0] !== 2 && (this.mode?.[1] === 2 ? wired.size > 0 : this.tvs.size > 0); },
 };
@@ -61,7 +64,8 @@ const to = (target, msg) => {
   net.send({ t: 'to', to: target, msg });
 };
 const menuAudio = createMenuAudio();
-const menuActive = () => !['loading', 'game', 'paused'].includes(S.screen);
+const menuActive = () => !['loading', 'game'].includes(S.screen);       // sounds of the menu
+const menuMusic = () => S.screen !== 'paused';
 function cue(id) {
   if (phoneOutput() || S.screen === 'setup') menuAudio.play(id);
   else to('tv', { t: 'cue', id });
@@ -69,7 +73,8 @@ function cue(id) {
 window.addEventListener('pointerdown', e => {
   if (S.screen === 'setup') {
     menuAudio.enable(true);
-    cue(e.target.closest('[data-option="10"]') ? 'back' : 'ok');
+    const option = e.target.closest('[data-option]')?.dataset.option;
+    if (option) cue({ 9: 'ok', 10: 'back' }[option] || 'select');
   }
 }, true);
 
@@ -167,12 +172,6 @@ function blankCanvas() {
 function getMediaStream() {
   if (!mediaStream) { if (streamCv && streamView) useCanvas(streamCv); else blankCanvas(); }
   return mediaStream;
-}
-
-function applyResolution() {
-  for (const snd of senders.values()) snd.setMaxBitrate(RESOLUTIONS[S.res].bitrate);
-  const id = streamViewId;
-  if (id) { streamViewId = null; ensureStreamView(id).catch(console.error); } else blankCanvas();
 }
 
 function pushFrame() {
@@ -413,10 +412,50 @@ function renderStreamFrame(snap) {
   for (const id of receivers) to(id, vf);
 }
 
-// Auto graphics follows this WebView's render cadence, even with no WebRTC feedback.
+// ---------- The picture for this phone (the page before a game, screen "video") ----------
+let gpu = null, fit = null;            // the chip, measured once while the app is open · how this match runs
+const encodes = () => S.tv ? hasStreamTv() || !wired.size : S.players.some(p => p.connId && p.connId !== ONLINE);
+function advise() {
+  const short = Math.min(screen.width, screen.height) * (window.devicePixelRatio || 1);
+  return { name: phoneName(gpu, window.__device), ...recommend({
+    gpu, device: window.__device, memory: (navigator.deviceMemory || 0) * 1024,
+    stream: encodes(), short: handheld() ? short : 0, fit: readFit(S.games[S.index].id, encodes()),
+  }) };
+}
+async function openVideo() {
+  const phase = S.phase;
+  S.video = { checking: true };
+  refresh();
+  if (!gpu) {
+    const [found] = await Promise.all([measure(), new Promise(r => setTimeout(r, 700))]);
+    gpu = found;
+    console.log('hardware', JSON.stringify({ ...gpu, device: window.__device || null }));
+  }
+  S.video = advise();
+  if (phase !== S.phase) return;
+  const { gfx, res } = readChoice(S.games[S.index].id) || S.video;
+  Object.assign(S, { gfx, res });
+  refresh();
+}
+// A TV came or went, or the phone got hot, while the page is open: the mark moves, and a choice nobody changed goes with it
+function renewAdvice() {
+  if (S.screen !== 'video' || !S.video || S.video.checking) return;
+  const old = S.video, same = S.gfx === old.gfx && S.res === old.res;
+  S.video = advise();
+  if (same) Object.assign(S, { gfx: S.video.gfx, res: S.video.res });
+}
+window.addEventListener('device', () => { renewAdvice(); refresh(); });
+function takeVideo() {
+  saveChoice(S.games[S.index].id, S.gfx, S.res, S.video);
+  S.adapt = S.gfx === S.video.gfx && S.res === S.video.res;
+  localStorage.setItem('mc.gfx', S.gfx);
+  localStorage.setItem('mc.res', S.res);
+}
+
+// A recommended picture follows this WebView's render cadence, even with no WebRTC feedback.
 const graphics = { view: null, phase: -1, target: 0, seconds: 0, slow: 0, good: 0, wait: 30, raisedAt: 0 };
 function adjustRenderQuality(fps, avg, target, active) {
-  if (!active || document.hidden || S.gfx !== 'auto' || !streamView?.lowerQuality || !streamView.raiseQuality) {
+  if (!active || document.hidden || !S.adapt || !streamView?.lowerQuality || !streamView.raiseQuality) {
     graphics.view = null;
     return;
   }
@@ -429,6 +468,7 @@ function adjustRenderQuality(fps, avg, target, active) {
     if (++graphics.slow < 3) return;
     graphics.slow = 0;
     if (streamView.lowerQuality()) {
+      fit?.lowered();
       if (graphics.raisedAt && graphics.seconds - graphics.raisedAt < 20) graphics.wait = Math.min(graphics.wait * 2, 240);
       graphics.raisedAt = 0;
       console.log(`quality -> ${streamView.quality()} (${Math.round(fps)}/${target} render fps)`);
@@ -460,6 +500,9 @@ setInterval(async () => {
   const target = handheld() ? 60 : CAP_LEVELS[cap.level].fps;
   const active = S.screen === 'game' && (handheld() || pushed > 0);
   adjustRenderQuality(fps, avg, target, active);
+  if (active && !document.hidden && cap.gameSecs > WARMUP_SECS && !window.__device?.hot && !window.__device?.saver) {
+    fit?.second(fps < target * 0.85 || cap.level > 1);       // a picture that can't be recorded fast enough is too heavy too
+  }
   for (const snd of senders.values()) {
     if (snd.pc.connectionState !== 'connected') continue;
     try {
@@ -736,16 +779,20 @@ setInterval(() => {
 const colorOf = p => p.cpu ? '#ffaf71' : PALETTE[(p.number - 1) % PALETTE.length];
 const address = () => S.info ? S.info.ip + ':' + S.info.httpPort : '';
 function state() {
-  const { screen, cursor, index, phase, results, notice, res, gfx, stats } = S;
+  const { screen, cursor, index, phase, results, notice, res, gfx, adapt, stats } = S;
   return {
-    screen, cursor, phase, results, notice, res, gfx, stats, tv: S.tv, phoneAudio: phoneOutput(), cableSound: cableSound(),
-    lang: S.lang, packs: S.packs, transfer: S.transfer, arena: S.arena, category: S.category, recent: S.recent,
+    screen, cursor, phase, results, notice, res, gfx, adapt, stats, tv: S.tv, phoneAudio: phoneOutput(), cableSound: cableSound(),
+    lang: S.lang, packs: S.packs, transfer: S.transfer, arena: S.arena, index,
+    // The first page lists every game: only what its cards show
+    games: screen === 'catalog' ? S.games.map(({ id, name, nameEn, builtIn, basePacks, arenas, characters }) =>
+      ({ id, name, nameEn, builtIn, basePacks, arenas: arenas.slice(0, 1), characters: characters.slice(0, 2) })) : undefined,
+    video: screen === 'video' ? S.video : undefined,
     online: publicOnline(),
     offline: S.mode?.[1] === 2, dev: S.info?.platform === 'dev',
     // Paused: the seat on the right stands on the left of the picture right now. The TV puts each move list on its side.
     flip: S.screen === 'paused' && !!lastSnap && lastSnap.p[0].x > lastSnap.p[1].x,
     joinUrl: address() && (S.info.platform === 'dev' || S.info.ip !== '127.0.0.1') ? 'http://' + address() + '/' : '',
-    game: S.game || S.games[index], count: S.games.length,
+    game: S.game || S.games[index],
     players: S.players.filter(p => S.mode?.[1] !== 2 || p.local || p.pad || p.online).concat(S.cpu || []).map(p => ({
       number: p.number, name: p.name, connected: p.connected, rtt: p.rtt, color: colorOf(p),
       pad: !!p.pad, local: !!p.local, side: p.side, aim: p.aim, character: p.character, locked: p.locked, ready: p.ready,
@@ -774,7 +821,8 @@ function refresh() {
     gamepads.screenChanged();
   }
   syncPhoneAudio();
-  menuAudio.enable(menuActive() && (phoneOutput() || S.screen === 'setup') && !document.hidden);
+  renewAdvice();
+  menuAudio.enable(menuActive() && (phoneOutput() || S.screen === 'setup') && !document.hidden, menuMusic());
   const ui = state();
   for (const p of S.players) {
     if (p.online) {
@@ -829,7 +877,7 @@ async function transfer(effect) {
   refresh();
 }
 
-const CONTENT_SCREENS = ['library', 'installed', 'recent', 'downloads', 'hub', 'characters', 'arenas', 'results'];
+const checksContent = () => S.screen === 'catalog' ? S.cursor < S.games.length : ['hub', 'characters', 'arenas', 'results'].includes(S.screen);
 let updateCheck;
 function command(p, key, checked = false) {
   if (guestMode || (S.online?.peer && !p.local && !p.online)) return;
@@ -837,7 +885,8 @@ function command(p, key, checked = false) {
     onlineHostLost(onlineCtl);
     return;
   }
-  if (String(key).startsWith('tap:')) {
+  const tapped = String(key).startsWith('tap:');
+  if (tapped) {
     if (updateCheck?.phase === S.phase) return;
     key = touch(S, p, key.slice(4));
     if (!key) return;
@@ -846,7 +895,7 @@ function command(p, key, checked = false) {
     if ((p.local || p.pad) && S.games.length) { setup.navigate(key); cue(key === 'ok' ? 'ok' : 'move'); }
     return;
   }
-  if (!checked && CONTENT_SCREENS.includes(S.screen)) {
+  if (!checked && checksContent()) {
     const phase = S.phase;
     if (updateCheck?.phase === phase && key !== 'back') {
       if (key === 'ok') updateCheck.players.add(p);
@@ -876,8 +925,9 @@ function command(p, key, checked = false) {
   }
   const before = S.screen;
   const effect = navigate(S, p, key);
-  if (menuActive() || S.screen === 'loading') cue(S.notice ? 'error' : key === 'back' ? 'back' :
+  if (before !== 'game') cue(S.notice ? 'error' : tapped ? 'select' : key === 'back' ? 'back' :
     before !== S.screen ? 'open' : key === 'ok' ? 'ok' : 'move');
+  if (before === 'video' && S.screen === 'hub') takeVideo();
   if (effect === 'language') saveLanguage();
   if (effect === 'online') openOnline();
   else if (effect === 'online-close') closeOnline();
@@ -887,24 +937,15 @@ function command(p, key, checked = false) {
   else if (effect === 'online-decline') onlineDecline();
   else if (effect === 'online-leave') onlineLeave();
   else if (['download', 'pause', 'close', 'cancel'].includes(effect)) transfer(effect);
-  if (effect === 'stop') { stopLoop(); sim = null; for (const a of matchAudio()) a.stopMusic(0); }
+  if (effect === 'stop' || effect === 'restart') { stopLoop(); sim = null; for (const a of matchAudio()) a.stopMusic(0); }
   if (onlineCtl?.peer && (S.screen === 'catalog' || S.screen === 'hub')) {
     stopLoop(); sim = null;
     for (const a of matchAudio()) a.stopMusic(0);
     closeOnline();
   }
-  if (effect === 'resolution') {
-    const keys = Object.keys(RESOLUTIONS);
-    S.res = keys[(keys.indexOf(S.res) + 1) % keys.length];
-    localStorage.setItem('mc.res', S.res);
-    if (streamView && S.game) applyResolution();
-  }
-  if (effect === 'graphics') {
-    S.gfx = GRAPHICS[(GRAPHICS.indexOf(S.gfx) + 1) % GRAPHICS.length];
-    localStorage.setItem('mc.gfx', S.gfx);
-  }
+  if (S.screen === 'video' && before !== 'video') openVideo();
   refresh();
-  if (effect === 'start') startGame();
+  if (effect === 'start' || effect === 'restart') startGame();
 }
 
 async function startGame() {
@@ -945,12 +986,12 @@ async function startGame() {
   S.results = null;
   lastSnap = null;
   changeScreen(S, roster(S).every(p => p?.connected) ? 'game' : 'paused');
-  S.recent = g.id;
   localStorage.setItem('mc.recent', g.id);
   refresh();
   const ticker = createTicker();
   let last = performance.now(), overAt = 0;
   stopLoop();
+  if (handheld() || hasStreamTv()) fit = createFit(g.id, encodes(), S.gfx, S.res);
   loopTimer = startLoop(() => {
     const now = performance.now();
     for (const a of matchAudio()) a.setPaused(S.screen === 'paused');
@@ -1012,7 +1053,11 @@ function startLoop(tick) {
     stop() { alive = false; cancelAnimationFrame(raf); clearInterval(backup); },
   };
 }
-function stopLoop() { if (loopTimer) { loopTimer.stop(); loopTimer = null; } }
+function stopLoop() {
+  if (loopTimer) { loopTimer.stop(); loopTimer = null; }
+  fit?.end();
+  fit = null;
+}
 
 function handleEvents(events) {
   for (const a of matchAudio()) a.events(events);
@@ -1404,8 +1449,9 @@ function onGuestMessage(msg) {
     if (!guestMode) enterGuestMode();
     if (guestUi && guestUi.phase !== msg.phase) guestLatest = { x: 0, y: 0, b: 0 };
     guestUi = msg;
-    const ui = { ...msg, category: -1, tv: false, dev: S.info.platform === 'dev', game: S.games.find(g => g.id === msg.gameId) || S.game || S.games[0], lang: S.lang, res: S.res, gfx: S.gfx };
+    const ui = { ...msg, tv: false, dev: S.info.platform === 'dev', game: S.games.find(g => g.id === msg.gameId) || S.game || S.games[0], lang: S.lang, res: S.res, gfx: S.gfx, adapt: S.adapt };
     controller.update(ui);
+    menuAudio.enable(!['loading', 'game'].includes(ui.screen) && !document.hidden, false);
     const ctl = onlineCtl;
     guestStage?.onState(ui).then(() => {
       if (ui.screen === 'loading' && onlineCtl === ctl) ctl.peer?.send({ t: 'ready', phase: ui.phase, rules: rulesOf(ui.game) });
@@ -1425,6 +1471,7 @@ function onGuestMessage(msg) {
 }
 function guestNavigate(key) {
   if (!guestMode || !guestUi) return;
+  menuAudio.play(key.startsWith('tap:') ? 'select' : ['ok', 'back'].includes(key) ? key : 'move');
   onlineCtl?.peer?.send({ t: 'nav', key, phase: guestUi.phase });
 }
 function guestActive() {
@@ -1507,7 +1554,7 @@ const controller = createController({
     refresh();
   },
 });
-document.addEventListener('visibilitychange', () => menuAudio.enable(!guestMode && !document.hidden && menuActive() && (phoneOutput() || S.screen === 'setup')));
+document.addEventListener('visibilitychange', () => menuAudio.enable(!guestMode && !document.hidden && menuActive() && (phoneOutput() || S.screen === 'setup'), menuMusic()));
 refresh();
 watchGamepads(list => gamepads.update(list));
 window.__hostReady = true;
@@ -1520,6 +1567,7 @@ async function load() {
   const index = await (await fetch('/games/index.json', { cache: 'no-store' })).json();
   S.games = await Promise.all(index.games.map(async id =>
     (await fetch('/games/' + id + '/manifest.json', { cache: 'no-store' })).json()));
+  S.index = Math.max(0, S.games.findIndex(g => g.id === localStorage.getItem('mc.recent')));
   refresh();
   comeBack();
 }
@@ -1529,7 +1577,11 @@ function comeBack() {
   if (!game || !m.mode) return;
   S.mode = m.mode;
   S.index = S.games.indexOf(game);
-  if (m.tries > 1 && S.gfx !== 'low') { S.gfx = 'low'; localStorage.setItem('mc.gfx', 'low'); }
+  if (m.tries > 1 && S.gfx !== 'low') {
+    S.gfx = 'low';
+    localStorage.setItem('mc.gfx', 'low');
+    saveChoice(game.id, 'low', S.res);
+  }
   changeScreen(S, 'hub');
   S.game = game;
   const start = m.solo && m.tries < 4;

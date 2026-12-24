@@ -10,6 +10,8 @@ targets:
     platform: iOS
     sources:
       - path: Sources/Consolak
+      # The app icon: scripts/app-icons.mjs draws it
+      - path: Assets.xcassets
       # Folder reference: copied as-is to <App>.app/web, where ConsoleServer looks for it
       - path: web
         type: folder
@@ -19,6 +21,7 @@ targets:
         PRODUCT_NAME: Consolak
         PRODUCT_BUNDLE_IDENTIFIER: com.yourname.consolak
         INFOPLIST_FILE: Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # Merge Info.plist with the keys Xcode generates (bundle id, executable, version, launch screen)
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES

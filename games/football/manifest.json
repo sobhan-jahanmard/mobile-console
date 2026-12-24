@@ -5,7 +5,6 @@
   "name": "فوتبال",
   "nameEn": "Football",
   "builtIn": true,
-  "genre": 2,
   "guidePages": 4,
   "columns": true,
   "arenas": [

@@ -32,7 +32,10 @@ async function player(port, name) {
   for (const id of [2, 9, 9]) await page.tap('[data-option="' + id + '"]');
   await screen(page, 'catalog');
   await tap(page, 'ok');
-  await screen(page, 'library');
+  await screen(page, 'transfer');                         // the game itself is a download: asked first
+  await tap(page, 'ok');
+  await screen(page, 'video');
+  await page.waitForFunction(() => __mc.S.video && !__mc.S.video.checking);
   await tap(page, 'ok');
   await screen(page, 'hub');
   await tap(page, 'ok');

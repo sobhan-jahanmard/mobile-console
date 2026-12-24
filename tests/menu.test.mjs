@@ -10,20 +10,23 @@ import { hitKeys } from '../controllers/duel/keys.js';
 import { hitPattern, PRESS, pressPattern } from '../controllers/duel/haptics.js';
 import { forMotor, onOff } from '../controllers/kit.js';
 import { FIGHTER_MOVES } from '../controllers/duel/moves.js';
-import { installed, menuItems, viewKey, viewOptions } from '../web/shared/labels.js';
+import { GRAPHICS, installed, menuItems, menuKeys, okLabel, SIZES, viewKey, viewOptions } from '../web/shared/labels.js';
 
-const game = JSON.parse(readFileSync(new URL('../games/duel/manifest.json', import.meta.url)));
+const read = id => JSON.parse(readFileSync(new URL(`../games/${id}/manifest.json`, import.meta.url)));
+const game = read('duel'), football = read('football');
 function room() {
   const players = [1, 2, 3].map(number => resetPlayer({ number, connected: true, local: number === 1 }));
   const packs = Object.fromEntries(['duel', 'ember', 'frost', 'shadow', 'temple'].map(id => [id, { installed: true }]));
-  const s = { phase: 0, index: 0, games: [game], players, packs };
+  const s = { phase: 0, index: 0, games: [game], players, packs, gfx: 'medium', res: '720p' };
   changeScreen(s, 'catalog');
   return [s, ...players.map(p => (key = 'ok') => navigate(s, p, key))];
 }
 
 test('guests share catalog navigation, then own only their side and fighter', () => {
   const [s, host, a, b] = room();
-  a('down'); host(); b(); host('down'); host();
+  a('down'); a('up'); host(); assert.equal(s.screen, 'video');
+  b(); assert.equal(s.screen, 'hub');
+  host('down'); host();
   assert.equal(s.screen, 'sides');
   a('right'); b('right');
   assert.equal(s.notice, 'taken');
@@ -47,57 +50,103 @@ test('guests share catalog navigation, then own only their side and fighter', ()
   assert.equal(s.screen, 'loading');
 });
 
-test('invite closes on TV connection, settings allow a host to change quality and language', () => {
+test('the first page is the games, with invite and settings under them', () => {
   const [s, host, a] = room();
+  s.games = [game, football];
+  host('right'); assert.deepEqual([s.cursor, s.index], [1, 1]);
+  host('right'); assert.deepEqual([s.cursor, s.index], [2, 1]);       // below the row: the game stays the same
+  host('up'); assert.equal(s.cursor, 1);
+  host(); assert.equal(s.screen, 'video');
+  host('back'); assert.deepEqual([s.screen, s.cursor], ['catalog', 1]);
   s.tv = false;
-  a('left');
+  a('down'); a();
   assert.equal(s.screen, 'invite');
   s.tv = true;
   screensChanged(s);
-  assert.deepEqual([s.screen, s.cursor], ['catalog', 0]);
-  a('up'); a(); a('down');
-  assert.equal(host(), 'resolution');
-  host('up'); host(); host('down');
+  assert.deepEqual([s.screen, s.cursor], ['catalog', 1]);
+});
+
+test('settings: language, gamepads and the setup; a guest may only look at the gamepads', () => {
+  const [s, host, a] = room();
+  s.lang = 'en';
+  a('options');
+  assert.deepEqual([s.screen, menuItems(s)], ['settings', ['Language', 'Bluetooth controllers', 'Switch mode']]);
+  a(); assert.equal(s.notice, 'hostOnly');
+  host(); assert.equal(s.screen, 'language');
+  host('down'); assert.equal(s.lang, 'en', 'moving to a language does not take it yet');
   assert.equal(host(), 'language');
   assert.equal(s.lang, 'fa');
+  assert.equal(s.screen, 'settings');
+  host('back'); assert.equal(s.screen, 'catalog');
+});
+
+test('the picture page before a game: two rows, chosen by the host only, and Play waits for the check', () => {
+  const [s, host, a] = room();
+  s.lang = 'en';
+  assert.deepEqual(SIZES, Object.keys(RESOLUTIONS));
+  host(); assert.equal(s.screen, 'video');
+  assert.equal(okLabel(s), 'Play');
+  a('right'); assert.deepEqual([s.gfx, s.notice], ['medium', 'hostOnly']);
+  host('right'); host('right'); assert.equal(s.gfx, 'high', 'the row ends at the best one');
+  host('down'); host('left'); assert.deepEqual([s.gfx, s.res], ['high', '480p']);
+  assert.equal(touch(s, s.players[1], 'gfx0'), null);
+  assert.equal(touch(s, s.players[0], 'gfx0'), 'select');
+  assert.deepEqual([s.gfx, s.cursor, s.screen], ['low', 0, 'video']);
+  s.video = { checking: true };
+  host(); assert.equal(s.screen, 'video');
+  s.video = { gfx: 'high', res: '720p', name: 'Phone' };
+  s.game = game; s.players.forEach(p => Object.assign(p, { name: 'P', color: '#fff' }));
+  const page = layout(s);
+  assert.equal(page.match(/<em>Recommended<\/em>/g).length, 2);
+  assert.match(page, /class="chosen" data-tap="gfx0"/);
+  assert.match(page, /data-tap="gfx2"><b[^>]*>High<\/b><small>[^<]*<\/small><em>Recommended/);
+  host(); assert.equal(s.screen, 'hub');
 });
 
 // A finger on the menu itself: the id is the data-tap of an item, exactly as the host receives it.
-const tapper = s => (p, id) => { const key = touch(s, p, id); return key ? navigate(s, p, key) : null; };
+const tapper = s => (p, id) => { const key = touch(s, p, id); return key && key !== 'select' ? navigate(s, p, key) : key; };
 
-test('touch opens menu items, picks sides, fighters and arenas, and respects who may do what', () => {
-  const [s] = room(), [host, a, b] = s.players, tap = tapper(s);
-  tap(host, 'game'); assert.equal(s.screen, 'library');
-  tap(host, '0'); assert.equal(s.screen, 'hub');
-  tap(a, '1'); assert.equal(s.screen, 'sides');
-  tap(a, '1'); assert.deepEqual([a.aim, a.side], [1, null]);        // first touch: selected, not confirmed
+test('touch only selects, on every page; Enter does it', () => {
+  const [s] = room(), [host, a, b] = s.players, tap = tapper(s), ok = p => navigate(s, p, 'ok');
+  assert.equal(tap(host, 'settings'), 'select'); assert.deepEqual([s.screen, s.cursor], ['catalog', 2]);
+  assert.equal(tap(host, 'game0'), 'select'); assert.equal(tap(host, 'game0'), 'select');
+  assert.equal(tap(host, 'game5'), null);
+  assert.equal(s.screen, 'catalog', 'a second touch opens nothing either');
+  ok(host); ok(host); assert.equal(s.screen, 'hub');
+  tap(a, '1'); tap(a, '1'); assert.deepEqual([s.screen, s.cursor], ['hub', 1]);
+  ok(a); assert.equal(s.screen, 'sides');
+  tap(a, '1'); tap(a, '1'); assert.deepEqual([a.aim, a.side], [1, null]);
   tap(b, '1'); assert.equal(s.notice, 'taken');
-  tap(a, '1'); assert.equal(a.side, 1);                             // second touch confirms
-  tap(b, '0'); navigate(s, b, 'ok'); assert.equal(s.screen, 'characters');
+  ok(a); assert.equal(a.side, 1);
+  tap(b, '0'); ok(b); assert.equal(s.screen, 'characters');
   tap(host, '2'); assert.equal(host.character, 0, 'a spectator picks nothing');
-  tap(b, '2'); assert.deepEqual([b.character, b.locked], [2, false]);
-  tap(b, '2'); assert.equal(b.locked, true);
-  tap(b, '0'); assert.equal(b.character, 2, 'a locked pick stays');
-  tap(a, '9'); tap(a, 'x'); assert.equal(a.character, 1);
-  navigate(s, a, 'ok'); assert.equal(s.screen, 'arenas');
-  tap(b, '0'); assert.equal(tap(a, '0'), 'start');
+  tap(b, '2'); tap(b, '2'); assert.deepEqual([b.character, b.locked], [2, false]);
+  ok(b); assert.equal(b.locked, true);
+  assert.equal(tap(b, '0'), null); assert.equal(b.character, 2, 'a locked pick stays');
+  tap(a, '99'); tap(a, 'x'); assert.equal(a.character, 1);
+  ok(a); assert.equal(s.screen, 'arenas');
+  tap(b, '0'); tap(a, '0'); assert.equal(s.screen, 'arenas');
+  ok(b); assert.equal(ok(a), 'start');
   changeScreen(s, 'paused');
-  assert.equal(tap(b, '1'), 'stop');
+  const home = String(menuKeys(s).indexOf('home'));
+  assert.equal(tap(b, home), 'select'); assert.equal(s.screen, 'paused');
+  assert.equal(ok(b), 'stop'); assert.equal(s.screen, 'catalog');
 });
 
 test('every item that can be touched is on the page, and an invitation is never answered by a touch meant for the list', () => {
   const [s] = room(), tap = tapper(s), host = s.players[0];
-  Object.assign(s, { lang: 'en', res: '480p', gfx: 'auto', tv: true, game, joinUrl: 'http://10.0.0.2/' });
+  Object.assign(s, { lang: 'en', tv: true, joinUrl: 'http://10.0.0.2/', games: [game, football] });
   s.players.forEach((p, i) => Object.assign(p, { name: 'P' + i, color: '#fff' }));
-  assert.match(layout(s), /data-tap="invite"[\s\S]*data-tap="5"[\s\S]*data-tap="genre3"[\s\S]*data-tap="game"/);
-  tap(host, 'invite'); assert.equal(s.screen, 'invite');
+  assert.match(layout(s), /data-tap="game0"[\s\S]*data-tap="game1"[\s\S]*data-tap="invite"[\s\S]*data-tap="settings"/);
+  tap(host, 'invite'); assert.deepEqual([s.screen, s.cursor], ['catalog', 2]);
   changeScreen(s, 'online'); s.game = game;
   s.online = { status: 'ready', players: [{ id: 71, name: 'Ali' }] };
   assert.match(layout(s), /data-tap="id71"/);
   s.online.incoming = { from: { id: 5, name: 'Sara' } };
   assert.equal(tap(host, 'id71'), null);
   assert.match(layout(s), /data-tap="in0"/);
-  assert.equal(tap(host, 'in0'), 'online-accept');
+  assert.equal(tap(host, 'in0'), 'select');
+  assert.equal(navigate(s, host, 'ok'), 'online-accept');
 });
 
 test('a second player on the same fighter sees the second colours before locking in', () => {
@@ -117,23 +166,41 @@ test('picture sizes go up from 480p in shapes a video encoder takes, each with a
   sizes.forEach((r, i) => { assert.equal(r.w % 16, 0); assert.ok(!i || r.bitrate > sizes[i - 1].bitrate); });
 });
 
-test('graphics setting is host-only, shows its level and rebuilds the game view', () => {
-  const [s, host, a] = room();
-  s.lang = 'en'; s.res = '720p';
-  host('up'); host();
-  assert.equal(s.screen, 'settings');
-  host('down'); host('down');
-  assert.equal(a(), undefined);
-  assert.equal(s.notice, 'hostOnly');
-  assert.equal(host(), 'graphics');
-  assert.match(menuItems(s)[2], /Graphics · Auto/);
-  s.gfx = 'high';
-  assert.match(menuItems(s)[2], /High/);
-  s.game = game;
-  assert.equal(viewOptions(s).gfx, 'high');
+test('the picture settings rebuild the game view; only the recommended ones may get simpler by themselves', () => {
+  const [s] = room();
+  Object.assign(s, { lang: 'en', game, gfx: 'high', adapt: true });
+  assert.equal(viewOptions(s).gfx, 'auto-high');
   const key = viewKey(s);
-  s.gfx = 'low';
+  s.adapt = false;
+  assert.equal(viewOptions(s).gfx, 'high');
   assert.notEqual(viewKey(s), key);
+  for (const [k, v] of [['gfx', 'low'], ['res', '1080p']]) { const before = viewKey(s); s[k] = v; assert.notEqual(viewKey(s), before); }
+  assert.deepEqual(GRAPHICS, ['low', 'medium', 'high']);
+});
+
+test('the way out of a match: resume first, then another fighter, the game’s menu, and the home page last', () => {
+  const [s, a, b] = room();
+  s.lang = 'en';
+  const pausedAt = item => { changeScreen(s, 'paused'); s.cursor = menuKeys(s).indexOf(item); return a(); };
+  seats(a, b);
+  changeScreen(s, 'paused');
+  assert.deepEqual(menuItems(s), ['Resume', 'Select new fighter', 'Kombat main menu', 'Consolak home']);
+  assert.equal(pausedAt('repick'), 'stop'); assert.equal(s.screen, 'characters');
+  assert.deepEqual(roster(s).map(p => p.locked), [false, false]);
+  assert.equal(pausedAt('mainMenu'), 'stop'); assert.equal(s.screen, 'hub');
+  assert.equal(pausedAt('home'), 'stop'); assert.equal(s.screen, 'catalog');
+  // Practice keeps its dummy when another fighter is chosen
+  a(); a(); s.cursor = 3; a(); assert.equal(s.practice, true);
+  assert.equal(pausedAt('repick'), 'stop');
+  assert.deepEqual([s.screen, s.practice, !!s.cpu], ['characters', true, true]);
+  // A game with one team has nothing to choose again: it can start over
+  s.games = [football]; changeScreen(s, 'hub'); s.cursor = 2; a();
+  changeScreen(s, 'paused');
+  assert.deepEqual(menuItems(s), football.characters.length > 1 ? ['Resume', 'Select new team', 'Football main menu', 'Consolak home'] :
+    ['Resume', 'Restart match', 'Football main menu', 'Consolak home']);
+  if (football.characters.length === 1) { assert.equal(pausedAt('restart'), 'restart'); assert.equal(s.screen, 'loading'); }
+  changeScreen(s, 'results');
+  assert.equal(menuKeys(s)[0], 'rematch'); assert.equal(menuKeys(s).at(-1), 'home');
 });
 
 function seats(a, b) {
@@ -228,8 +295,8 @@ test('practice: the fourth hub item seats the computer as a dummy; leaving the h
   h2(); h2(); h2('down'); h2('down'); h2();
   assert.equal(t.practice, false, 'single player is not practice');
   const [u, h3] = room();
-  h3(); h3(); h3('down'); h3('down'); h3('down'); h3('down'); h3();
-  assert.equal(u.screen, 'guide');
+  h3(); h3(); h3('down'); h3('down'); h3('down'); h3('down'); h3('down'); h3();
+  assert.equal(u.screen, 'sides', 'after the fourth comes the first again, Kombat has no page about itself');
 });
 
 test('online hub item opens the online screen and handles list, invite and prompt navigation', () => {
@@ -237,7 +304,7 @@ test('online hub item opens the online screen and handles list, invite and promp
   s.lang = 'en';
   host(); host();
   assert.equal(s.screen, 'hub');
-  assert.deepEqual(menuItems(s), ['Online Multiplayer', 'Local Multiplayer', 'Single Player', 'Practice', 'How to play']);
+  assert.deepEqual(menuItems(s), ['Online Multiplayer', 'Local Multiplayer', 'Single Player', 'Practice']);
   assert.equal(host(), 'online');
   assert.equal(s.screen, 'online');
   s.online = { status: 'ready', id: 1, players: [{ id: 2, name: 'Ali', ping: null }, { id: 3, name: 'Sara', ping: 24 }],
@@ -315,7 +382,7 @@ test('pause, reconnect, resume and exit preserve control of the match', () => {
   s.players[1].connected = true;
   b('back');
   assert.equal(s.screen, 'game');
-  a('pause'); b('down');
+  a('pause'); b('up');                      // the last item: home
   assert.equal(a(), 'stop');
   assert.equal(s.screen, 'catalog');
 });

@@ -203,6 +203,14 @@ export function sceneCamera(cin, pos, tgt) {
   pos.set(tgt.x + Math.sin(ang) * c.r, Math.max(0.28, c.h), -Math.cos(ang) * c.r);
   return { roll: c.roll * f, fov: c.fov, cut: c.cut };
 }
+/**
+ * Call after the camera was turned, every frame. Babylon turns its "up" along only on a frame where rotation.z changes, so
+ * the frame in which the roll of a grab or a finisher ended left its own "up" behind, and the picture stayed tilted.
+ */
+export function levelCamera(B, cam) {
+  const r = cam.rotation, sx = Math.sin(r.x), cx = Math.cos(r.x), sy = Math.sin(r.y), cy = Math.cos(r.y), sz = Math.sin(r.z), cz = Math.cos(r.z);
+  cam.upVector.set(cz * sx * sy - sz * cy, cz * cx, cz * sx * cy + sz * sy);
+}
 export const sceneName = (k, en) => (SCENES[k] ? SCENES[k].name[en ? 'en' : 'fa'] : '');
 
 /** Light during a scene: how dark the arena gets and the tint of the element */

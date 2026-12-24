@@ -36,6 +36,7 @@ struct HostWebView: UIViewRepresentable {
         }
         if isPad {
             context.coordinator.sound = SoundOutput(webView: webView)
+            context.coordinator.device = DeviceInfo(webView: webView)
             context.coordinator.gamepads = Gamepads(webView: webView)
         }
         webView.load(URLRequest(url: url))
@@ -54,6 +55,7 @@ struct HostWebView: UIViewRepresentable {
         private let haptics: Haptics?
         private let recovery: URL?
         var sound: SoundOutput?
+        var device: DeviceInfo?
         var gamepads: Gamepads?
 
         init(haptics: Haptics?, recovery: URL?) {
@@ -74,6 +76,7 @@ struct HostWebView: UIViewRepresentable {
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             sound?.tell()
+            device?.tell()
             gamepads?.tell(again: true)
         }
 

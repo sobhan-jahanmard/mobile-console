@@ -2,6 +2,7 @@ version: 1
 # Must be globally unique for your Apple ID. Change "yourname" to something of your own.
 bundleID: com.yourname.consolak
 infoPath: Info.plist
+iconPath: Assets.xcassets/AppIcon.appiconset/icon-1024.png
 # ios/web is put together from the root web/, games/ and controllers/.
 # Run `npm run sync:ios` before each build to refresh it.
 resources:

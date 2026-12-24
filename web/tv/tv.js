@@ -4,7 +4,7 @@
 import { connect } from '/shared/net.js';
 import { createVideo } from '/shared/video.js';
 import { esc, layout, players } from '/shared/menu-view.js';
-import { label, tr } from '/shared/labels.js';
+import { label, okLabel, tr } from '/shared/labels.js';
 import { qrSvg } from '/shared/qr.js';
 import { createClock } from '/shared/clock.js';
 import { createMenuAudio } from '/shared/menu-audio.js';
@@ -121,8 +121,8 @@ function show(id, msg, why = '') {
 let lastMenu = '';
 function onState(m) {
   state = m;
-  menuAudio.enable(m.tv && !m.phoneAudio && !['setup','loading','game','paused'].includes(m.screen)
-    && (WIRED ? m.cableSound : !m.offline && !soundBlocked));
+  menuAudio.enable(m.tv && !m.phoneAudio && !['setup','loading','game'].includes(m.screen)
+    && (WIRED ? m.cableSound : !m.offline && !soundBlocked), m.screen !== 'paused');
   document.documentElement.lang = m.lang || 'fa';
   document.documentElement.dir = m.lang === 'en' ? 'ltr' : 'rtl';
   $('soundGate').hidden = !soundBlocked || !m.tv || !m.phoneAudio;
@@ -157,7 +157,7 @@ function onState(m) {
   $('players').innerHTML = players(m);
   $('menu').classList.toggle('offline', m.offline || !m.joinUrl);
   $('joinText').textContent = tr(m, 'Scan to join as a controller', 'اسکن برای اتصال دسته');
-  $('tips').innerHTML = `<span><b>A</b>${label(m, m.screen === 'sides' ? 'ready' : 'ok')}</span>
+  $('tips').innerHTML = `<span><b>A</b>${okLabel(m)}</span>
     <span><b class="back">B</b>${label(m, 'back')}</span>`;
   const invite = $('content').querySelector('.qr');
   if (invite && m.joinUrl) qrSvg(m.joinUrl).then(svg => { invite.innerHTML = svg; });

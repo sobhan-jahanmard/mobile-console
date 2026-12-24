@@ -51,6 +51,7 @@ public class MainActivity extends Activity {
     private ConsoleServer server;
     private ExternalDisplay externalDisplay;
     private SoundOutput soundOutput;
+    private DeviceInfo deviceInfo;
     private Gamepads gamepads;
     private WifiManager.WifiLock wifiLock;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -92,7 +93,7 @@ public class MainActivity extends Activity {
         setContentView(root);
         hideSystemUi();
 
-        addDiag("Mobile Console " + appVersion() + " | Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")");
+        addDiag("Consolak " + appVersion() + " | Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")");
         addDiag("WebView: " + webViewVersion());
 
         // --- servers
@@ -102,6 +103,7 @@ public class MainActivity extends Activity {
         addDiag(server.status());
         externalDisplay = new ExternalDisplay(this, server::httpPort);
         soundOutput = new SoundOutput(this, web);
+        deviceInfo = new DeviceInfo(this, web);
         gamepads = new Gamepads(this, web);
 
         // --- WebView
@@ -139,6 +141,7 @@ public class MainActivity extends Activity {
             public void onPageFinished(WebView view, String url) {
                 addDiag("page loaded: " + url);
                 soundOutput.tell();
+                deviceInfo.tell();
                 gamepads.tell(true);
             }
 
@@ -283,6 +286,7 @@ public class MainActivity extends Activity {
         if (wifiLock != null && wifiLock.isHeld()) wifiLock.release();
         server.stop();
         soundOutput.stop();
+        deviceInfo.stop();
         gamepads.stop();
         web.destroy();
         super.onDestroy();

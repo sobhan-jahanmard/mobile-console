@@ -1,18 +1,32 @@
-import { gameDownloads, installed, label, menuItems, named, packOf, rosterColumns, rosterSlots, title, transferSize, tr } from './labels.js';
+import { gameDownloads, GRAPHICS, HOME, installed, itemLabel, label, menuKeys, named, okLabel, rosterColumns, rosterSlots, SIZES, title, transferSize, tr } from './labels.js';
 import { FIGHTER_MOVES, splitMoves } from '../../controllers/duel/moves.js';
 import { PAGES as FOOTBALL } from '../../controllers/football/moves.js';
-const GUIDE = ['ember', 'frost', 'shadow', 'kaveh', 'dancer', 'zahhak', 'rostam'];
 
 export function esc(s) {
   return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 }
 const img = (name, cls = '') => `<img class="${cls}" src="/shared/${name}.webp" alt="">`;
-const art = (s, name, cls = '') => `<img class="${cls}" src="/games/${s.game.id}/assets/images/${name}.webp" alt="">`;
+const picture = (g, name) => `<img src="/games/${g.id}/assets/images/${name}.webp" alt="">`;
+const art = (s, name) => picture(s.game, name);
 const mb = n => (n / 1048576).toFixed(1) + ' MB';
-const mark = (s, i) => s.cursor === i && !(s.category >= 0) ? 'selected' : '';
+// Small line drawings for the items (24 x 24)
+const PATHS = {
+  online: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18', solo: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM5 20c0-4 3-6 7-6s7 2 7 6',
+  local: 'M9 5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7ZM3 19c0-3.5 2.5-5 6-5s6 1.5 6 5M16 5.5a3.2 3.2 0 0 1 0 6.2M17.5 14.3c2.2.6 3.5 2.2 3.5 4.7',
+  practice: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 12h.01', guide: 'M4 5h6l2 2 2-2h6v13h-6l-2 2-2-2H4ZM12 7v13',
+  resume: 'M8 5l11 7-11 7Z', pause: 'M8 5v14M16 5v14', rematch: 'M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5', check: 'M5 13l4.5 4.5L19 7', close: 'M6 6l12 12M18 6L6 18',
+  repick: 'M4 8h13l-3-3M20 16H7l3 3', mainMenu: 'M5 5h5v5H5ZM14 5h5v5h-5ZM5 14h5v5H5ZM14 14h5v5h-5Z', home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4Z', back: 'M14 6l-6 6 6 6',
+  gamepads: 'M7 7h10c3 0 4 3 4.5 8 .3 3-2.5 3.5-4 1.5L16 15H8l-1.5 1.5c-1.5 2-4.3 1.5-4-1.5C3 10 4 7 7 7ZM8 9.5v3M6.5 11h3M15.5 11h.01M17.5 12h.01',
+  setup: 'M3 5h18v11H3ZM9 20h6M12 16v4', invite: 'M10 5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7ZM4 19c0-3.5 2.5-5 6-5s6 1.5 6 5M19 8v6M16 11h6', download: 'M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14',
+  settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4', phone: 'M8 3h8a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 16 21H8a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 8 3ZM11 18h2',
+};
+const SAME = { language: 'online', en: 'online', fa: 'online', restart: 'rematch', retry: 'rematch', update: 'download', yes: 'download', accept: 'check',
+  no: 'close', cancel: 'close', decline: 'close', cancelInvite: 'close', disconnect: 'close' };
+const icon = key => `<i class="ico"><svg viewBox="0 0 24 24"><path d="${PATHS[SAME[key] || key] || ''}"/></svg></i>`;
 // data-tap: what a finger on this item means (touch() in web/host/menu.js) · data-key: the same as that button of the pad
-const choices = (s, items = menuItems(s), tap = '') => `<div class="choices">${items.map((t, i) =>
-  `<div class="${mark(s, i)}" data-tap="${tap}${i}">${t}</div>`).join('')}</div>`;
+// value(key): a word at the end of the line, what is set now
+const choices = (s, tap = '', value = () => '') => `<div class="choices">${menuKeys(s).map((key, i) =>
+  `<div class="${s.cursor === i ? 'selected' : ''}" data-tap="${tap}${i}">${icon(key)}<span>${itemLabel(s, key)}</span>${value(key) ? `<em>${value(key)}</em>` : ''}</div>`).join('')}</div>`;
 const seats = s => [0, 1].map(side => s.players.find(p => p.side === side));
 const tags = (which, ready) => which.map((p, i) => p ? `<b class="tag p${i}">${p.cpu ? 'CPU' : 'P' + (i + 1)}${ready(p) ? ' ✓' : ''}</b>` : '').join('');
 const networkHint = s => tr(s, 'Connect to Wi-Fi or start a hotspot', 'وای‌فای یا هات‌اسپات را روشن کنید');
@@ -21,34 +35,42 @@ const badge = (s, id) => {
   const { update, total, done } = s.packs[id];
   return `<em>${update ? label(s, 'update') : '⇩'} <bdi dir="ltr">${mb(total - done)}</bdi></em>`;
 };
-// The arena with the first two fighters or teams in front of it
-const cover = s => `<div class="coverTile">${art(s, s.game.arenas[0].id)}${s.game.characters.slice(0, 2).map(c => art(s, c.id)).join('')}<strong>${named(s, s.game)}</strong></div>`;
 
+// The first page: the games, and nothing to go through before them
 function home(s) {
-  const genres = tr(s, ['Fighting', 'Racing', 'Football', 'Adventure'], ['مبارزه‌ای', 'مسابقه‌ای', 'فوتبال', 'ماجراجویی']);
-  const names = tr(s, ['Home','Library','Recent','Installed','Downloads','Settings'],
-    ['خانه','بازی‌ها','اخیر','نصب‌شده','دانلودها','تنظیمات']);
-  const recent = s.recent === s.game.id;
   const clock = new Date().toLocaleTimeString(s.lang, { hour: '2-digit', minute: '2-digit' });
   const connect = !s.joinUrl || s.offline ? `<div class="networkHint">${networkHint(s)}</div>` :
     `<div class="tvLink"><b>${tr(s, 'Connect to TV at:', 'اتصال تلویزیون:')}</b><code dir="ltr">${esc(s.joinUrl)}tv</code></div>
      <div class="joinTile" data-tap="invite"><div class="qr"></div><span>${tr(s, 'Scan to join <br>as a controller', 'اسکن برای اتصال دسته')}</span></div>`;
-  const focus = s.category >= 0 ? s.category : s.cursor === 0 ? 0 : -1;
+  // Three cards fit. With more games the row moves along with the selection.
+  const shown = Math.min(3, Math.max(2, s.games.length)), first = Math.max(0, Math.min(s.index - 1, s.games.length - shown));
+  const card = (g, i) => {
+    const ids = gameDownloads(s, g), size = transferSize(s, ids), update = ids.some(id => s.packs[id] && s.packs[id].update);
+    const status = ids.length ? icon('download') + label(s, update ? 'update' : 'download') + ` <bdi dir="ltr">${mb(size.total - size.done)}</bdi>` : icon('resume') + label(s, 'play');
+    return `<div class="gameCard g-${g.id} ${s.cursor === i ? 'selected' : ''}" data-tap="game${i}">
+      <div class="scenery">${picture(g, g.arenas[0].id)}</div>${(g.characters.length > 1 ? g.characters.slice(0, 2).map(c => c.id) : [g.characters[0].id, g.characters[0].id + '2']).map(id => picture(g, id)).join('')}
+      <div class="title"><strong dir="auto">${named(s, g)}</strong><small dir="${s.lang === 'en' ? 'ltr' : 'rtl'}">${status}</small></div></div>`;
+  };
   return `<div class="dashboard">
-    ${img('wordmark','wordmark')}
-    <div class="profile">${img('tools')}${img('avatar')}<bdi>${esc(s.players[0].name)}</bdi>⌄<time>${clock}</time>${img('wifi')}</div>
-    <div class="rail">${connect}${choices(s, names.map((text, i) => `<i style="--icon:${i}"></i>${text}`))}</div>
-    <div class="shelves">
-      <div class="genres">${genres.map((text, i) => `<div class="${focus === i ? 'selected' : ''}" data-tap="genre${i}">
-        ${img('genre' + i)}${s.lang === 'fa' ? `<strong>${text}</strong>` : ''}</div>`).join('')}</div>
-      <div class="collection">
-        <h2>${label(s, recent ? 'recent' : 'library')}<small>${tr(s,'View All','همه بازی‌ها')} ›</small></h2>
-        <div class="cards"><div class="${s.category === 4 ? 'selected' : ''}" data-tap="game">${cover(s)}</div>
-        ${recent ? '' : [1,2,3].map(i => `<div>${img('preview' + i)}<small>${label(s,'soon')}</small></div>`).join('')}</div>
-      </div>
-    </div>
-    <div class="hints"><b>A</b>${label(s, 'play')}<b>B</b>${label(s,'back')}<b>X</b>${tr(s,'Game Info','اطلاعات بازی')}<b>Y</b>${tr(s,'Options','تنظیمات')}</div>
+    ${img('wordmark', 'wordmark')}
+    <div class="profile">${img('avatar')}<bdi>${esc(s.players[0].name)}</bdi><time>${clock}</time></div>
+    <div class="shelf" style="--shown:${shown}">${s.games.map(card).slice(first, first + shown).join('')}</div>
+    <div class="connect">${connect}</div>
+    <div class="dock">${HOME.map((key, i) => `<div class="${s.cursor === s.games.length + i ? 'selected' : ''}" data-tap="${key}">${icon(key)}<span dir="auto">${label(s, key)}</span></div>`).join('')}</div>
+    <div class="hints"><b>A</b>${label(s, 'ok')}<b>Y</b>${label(s, 'settings')}</div>
     </div>`;
+}
+
+// Before a game: how good its picture should be. host/hardware.js knows what this phone can take.
+function video(s) {
+  const v = s.video || {}, t = (en, fa) => tr(s, en, fa);
+  const row = (id, list, at) => `<div class="pick ${s.cursor === at ? 'selected' : ''}"><h2>${label(s, id)}</h2><div>${list.map((value, i) =>
+    `<div class="${s[id] === value && !v.checking ? 'chosen' : ''}" data-tap="${id}${i}"><b dir="auto">${label(s, value) || value}</b><small>${label(s, 'about.' + value)}</small>${
+      v[id] === value ? `<em>${label(s, 'recommended')}</em>` : ''}</div>`).join('')}</div></div>`;
+  return `<h1>${named(s, s.game)}</h1>
+    <p class="phoneName ${v.checking ? 'checking' : ''}">${icon('phone')}${v.checking ? label(s, 'checkingPhone') : `<bdi dir="ltr">${esc(v.name || t('This phone', 'این گوشی'))}</bdi>`}</p>
+    ${row('gfx', GRAPHICS, 0)}${row('res', SIZES, 1)}
+    <p>${t(`Choose, then press ${okLabel(s)}.`, `انتخاب کنید، سپس «${okLabel(s)}» را بزنید.`)}</p>`;
 }
 
 // ---------------- Kombat: the pages between the game's own menu and the fight ----------------
@@ -114,7 +136,7 @@ function winner(s) {
 }
 
 // Behind those pages: the arena in the dark, lit by the two fighters' colours
-const KOMBAT = ['hub', 'online', 'sides', 'characters', 'arenas', 'loading', 'results', 'guide'];
+const KOMBAT = ['video', 'hub', 'online', 'sides', 'characters', 'arenas', 'loading', 'results', 'guide'];
 function backdrop(s) {
   if (!KOMBAT.includes(s.screen) || !(s.game && s.game.characters)) return '';
   const pair = ['characters', 'arenas', 'loading'].includes(s.screen) ? seats(s) : [];
@@ -132,18 +154,8 @@ function content(s) {
     case 'setup': return '';
     case 'hub': return hub(s);
     case 'catalog': return home(s);
-    case 'library': case 'installed': case 'recent': {
-      const pack = packOf(s, g);
-      if (s.screen === 'installed' && !pack.installed && !pack.present || s.screen === 'recent' && !s.recent) return heading + `<p>${label(s, 'empty')}</p>`;
-      const ids = gameDownloads(s, g), { total, done } = transferSize(s, ids);
-      const more = s.count > 1 ? `<b class="pages" dir="ltr"><i data-key="left">‹</i>${named(s, g)}<i data-key="right">›</i></b>` : '';
-      return `${heading}${cover(s)}${more}
-        ${choices(s, [ids.length ? `${label(s, pack.update ? 'update' : done ? 'resume' : 'download')} · ${mb(total - done)}` : label(s, 'play')])}`;
-    }
-    case 'downloads': {
-      const ids = gameDownloads(s, g), { total, done } = transferSize(s, ids);
-      return heading + choices(s, [`${named(s, g)}　${ids.length ? '⇩ ' + mb(total - done) : '✓'}`]);
-    }
+    case 'video': return video(s);
+    case 'settings': return heading + choices(s, '', key => key === 'language' ? tr(s, 'English', 'فارسی') : key === 'gamepads' ? String(s.players.filter(p => p.pad && p.connected).length || '') : '');
     case 'transfer': {
       const { id, ids, status, update } = s.transfer, { done, total } = transferSize(s, ids);
       if (status === 'confirm') {
@@ -160,16 +172,12 @@ function content(s) {
         <p dir="ltr">${Math.floor(done * 100 / total)}%　${mb(done)} / ${mb(total)}</p>${choices(s)}`;
     }
     case 'guide': {
-      // هر صفحه حرکات یک مبارز، در دو ستون (هر گروه کامل در یک ستون)
-      const football = g.id === 'football' && FOOTBALL[s.cursor], pages = football ? FOOTBALL.length : GUIDE.length;
-      const id = GUIDE[s.cursor], list = football ? football.list : FIGHTER_MOVES[id];
-      const col = (part) => `<dl>${part.map(m => m.g ? `<dt class="g">${m[s.lang]}</dt>` : `<dt>${m[s.lang]}</dt><dd dir="ltr">${s.lang === 'fa' && m.ifa || m.i}</dd>`).join('')}</dl>`;
-      // Football: two columns of the same length, every row with its small drawing
+      // Football's controls: two columns of the same length, every row with its small drawing
+      const page = FOOTBALL[s.cursor], list = page.list, half = Math.ceil(list.length / 2), cut = list[half - 1].g ? half - 1 : half;
       const row = m => m.g ? `<dt class="g">${m[s.lang]}</dt>` : `<dt>${m[s.lang]}</dt><dd dir="ltr">${s.lang === 'fa' && m.ifa || m.i}</dd><i>${m.pic}</i>`;
-      const half = football ? Math.ceil(list.length / 2) : 0, cut = football && list[half - 1].g ? half - 1 : half;
-      const columns = football ? [list.slice(0, cut), list.slice(cut)].map(part => `<dl>${part.map(row).join('')}</dl>`).join('') : splitMoves(list).map(col).join('');
-      return `<h1>${football ? football[s.lang] : named(s, g.characters.find(c => c.id === id))}</h1><p>${football ? t('Two halves. The stick aims every pass and shot.', 'دو نیمه. جهت دسته، جهت پاس و شوت است.') : t('Win two rounds. Arrows flip when facing left. L1 needs a full meter. Strings go on only when they hit.', 'دو راند ببرید. رو به چپ، جهت‌ها برعکس می‌شوند. برای L1 نوار باید پر باشد. رشته‌ها فقط با برخورد ادامه پیدا می‌کنند.')}</p>
-        <div class="moveCols ${football ? 'ways' : ''}">${columns}</div><b class="pages" dir="ltr"><i data-key="left">‹</i>${s.cursor + 1} / ${pages}<i data-key="right">›</i></b>`;
+      return `<h1>${page[s.lang]}</h1><p>${t('Two halves. The stick aims every pass and shot.', 'دو نیمه. جهت دسته، جهت پاس و شوت است.')}</p>
+        <div class="moveCols ways">${[list.slice(0, cut), list.slice(cut)].map(part => `<dl>${part.map(row).join('')}</dl>`).join('')}</div>
+        <b class="pages" dir="ltr"><i data-key="left">‹</i>${s.cursor + 1} / ${FOOTBALL.length}<i data-key="right">›</i></b>`;
     }
     case 'gamepads': return heading + img('pad', 'smallPad') + `<p>${t('Pair in the host’s Bluetooth settings. Press a button to join.', 'دسته را در تنظیمات بلوتوث میزبان وصل کنید و یک دکمه بزنید.')}</p>
       <p>${t('Bottom: OK · Right: Back · Start: Pause', 'پایین: تأیید · راست: بازگشت · شروع: توقف')}</p>
@@ -177,9 +185,9 @@ function content(s) {
     case 'invite': return heading + (s.offline ? `<p>${t('Switch to Wi-Fi or hotspot to invite phones.', 'برای دعوت، حالت وای‌فای یا هات‌اسپات را انتخاب کنید.')}</p>` : qr(s));
     case 'online': {
       const o = s.online || {};
-      if (o.incoming) return heading + `<p><b>${esc(o.incoming.from.name)}</b> ${label(s, 'invitedYou')}</p>${choices(s, undefined, 'in')}`;
-      if (o.outgoing) return heading + `<p>${label(s, 'waitingReply')} <b>${esc(o.outgoing.name)}</b></p>${choices(s, undefined, 'out')}`;
-      if (o.peer) return heading + `<p>${label(s, o.peer.state === 'connected' ? 'connectedWith' : 'connectingPeer')} <b>${esc(o.peer.name)}</b></p>${choices(s, undefined, 'peer')}`;
+      if (o.incoming) return heading + `<p><b>${esc(o.incoming.from.name)}</b> ${label(s, 'invitedYou')}</p>${choices(s, 'in')}`;
+      if (o.outgoing) return heading + `<p>${label(s, 'waitingReply')} <b>${esc(o.outgoing.name)}</b></p>${choices(s, 'out')}`;
+      if (o.peer) return heading + `<p>${label(s, o.peer.state === 'connected' ? 'connectedWith' : 'connectingPeer')} <b>${esc(o.peer.name)}</b></p>${choices(s, 'peer')}`;
       if (o.status !== 'ready') {
         const offline = o.status === 'offline' || o.status === 'error';
         return heading + `<p class="onlineStatus">${label(s, offline ? 'onlineOffline' : 'connecting')}</p>`;

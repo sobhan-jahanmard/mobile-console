@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The C of the Consolak wordmark: the same shapes as web/shared/brand.svg, inside the part of the icon no launcher cuts off -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="1000" android:viewportHeight="1000">
+    <group android:pivotX="500" android:pivotY="500" android:scaleX="0.56" android:scaleY="0.56">
+        <path android:pathData="M468 173H838L797 381H431Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:startX="431" android:startY="0" android:endX="838" android:endY="0" android:startColor="#12B4FF" android:endColor="#16D3FF" />
+            </aapt:attr>
+        </path>
+        <path android:pathData="M468.5 173L232 305L165 647L402 527L431.5 381Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:startX="378" android:startY="173" android:endX="226" android:endY="647" android:startColor="#0A7DFF" android:endColor="#14B9FF" />
+            </aapt:attr>
+        </path>
+        <path android:pathData="M165 687L380 577L465 639H782L764 827H385Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:startX="165" android:startY="577" android:endX="782" android:endY="827" android:startColor="#25E6FF" android:endColor="#06BDF6" />
+            </aapt:attr>
+        </path>
+    </group>
+</vector>

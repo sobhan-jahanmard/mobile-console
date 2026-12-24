@@ -26,7 +26,8 @@ export function createSetup(root, s, wired, finish, language) {
     const [screen, network, pad] = choice;
     if (page === 'language') {
       el.innerHTML = `<img class="orbit" src="/shared/orbit.webp"><h1>Choose your language　·　انتخاب زبان</h1>
-        <div dir="ltr">${button(0, 'English')}${button(1, 'فارسی')}</div>`;
+        <div dir="ltr">${button(0, 'English', s.lang !== 'fa')}${button(1, 'فارسی', s.lang === 'fa')}</div>
+        <div>${button(9, s.lang === 'fa' ? 'ادامه' : 'Continue', true)}</div>`;
       return;
     }
     const offline = network === 2;
@@ -66,9 +67,9 @@ export function createSetup(root, s, wired, finish, language) {
   }
   function select(id) {
     if (page === 'language') {
-      s.lang = id === 1 ? 'fa' : 'en';
+      if (id === 9) { if (!s.lang) s.lang = 'en'; page = 'options'; } else s.lang = id === 1 ? 'fa' : 'en';
+      cursor = id;
       language();
-      page = 'options'; cursor = 9;
     } else if (id === 10) {
       if (page === 'options' && switching) return finish(null);
       page = page === 'options' ? 'language' : 'options';

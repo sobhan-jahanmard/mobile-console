@@ -1,4 +1,4 @@
-import { catalogItems, gameDownloads, installed, menuItems, packOf, rosterColumns, settings } from '../shared/labels.js';
+import { gameDownloads, GRAPHICS, HOME, installed, menuKeys, rosterColumns, SIZES } from '../shared/labels.js';
 
 export const roster = s => [0, 1].map(side => side === 1 && s.cpu ? s.cpu : s.players.find(p => p.side === side));
 export const inMatch = s => ['game', 'paused'].includes(s.screen);
@@ -9,11 +9,10 @@ export function resetPlayer(p) {
 export function changeScreen(s, screen) {
   s.screen = screen;
   s.phase++;
-  s.cursor = 0;
+  s.cursor = screen === 'catalog' ? s.index : 0;              // back on the game you came from
   s.notice = '';
-  s.category = -1;
   if (screen !== 'results' && screen !== 'transfer') s.results = null;
-  if (['catalog', 'sides', 'setup', 'hub'].includes(screen)) {
+  if (['catalog', 'video', 'sides', 'setup', 'hub'].includes(screen)) {
     s.cpu = null;
     s.practice = false;
     if (screen !== 'sides') s.game = null;
@@ -35,7 +34,6 @@ export function changeScreen(s, screen) {
 }
 export function screensChanged(s) {
   if (s.screen === 'invite' && s.tv) changeScreen(s, 'catalog');
-  if (s.screen === 'catalog') { s.cursor = 0; s.category = -1; }
 }
 export function dropPlayer(s, p) {
   if (p.side === null) return;
@@ -67,28 +65,33 @@ export function returnFromTransfer(s) {
   s.phase++;
 }
 
-// A finger on the menu itself. Moves the selection to what was touched and returns the key that finishes the job:
-// 'ok' to open it, 'select' when only the selection moved (a fighter is confirmed with Enter or a second touch).
-// id: the data-tap of the item (web/shared/menu-view.js). Null: nothing there for this player.
+// A finger on the menu itself only moves the selection to what was touched: Enter (or A) does it. Returns the key that
+// finishes the move for navigate(), 'select' when nothing is left to do, or null when there is nothing for this player.
+// id: the data-tap of the item (web/shared/menu-view.js).
 export function touch(s, p, id) {
   if (!p.connected || !s.games.length) return null;
-  const n = /^\d$/.test(id) ? +id : -1, seated = p.side !== null;
-  const pick = size => { if (n < 0 || n >= size) return null; s.cursor = n; return 'ok'; };
+  const n = /^\d$/.test(id) ? +id : -1, seated = p.side !== null, host = p.local || p.pad;
+  const pick = size => { if (n < 0 || n >= size) return null; s.cursor = n; return 'select'; };
   switch (s.screen) {
     case 'catalog': {
-      if (id === 'invite') { s.category = -1; return 'left'; }
-      if (id === 'game') { s.category = 4; return 'ok'; }
-      if (/^genre[0-3]$/.test(id)) { s.category = +id.slice(5); return 'ok'; }
-      if (n >= 0 && n < catalogItems.length) s.category = -1;
-      return pick(catalogItems.length);
+      const at = HOME.indexOf(id), game = /^game(\d+)$/.exec(id);
+      if (at >= 0) s.cursor = s.games.length + at;
+      else if (game && s.games[game[1]]) s.cursor = s.index = +game[1];
+      else return null;
+      return 'select';
     }
-    case 'library': case 'installed': case 'recent': case 'downloads': return n === 0 ? 'ok' : null;
-    case 'transfer': return p.local || p.pad || s.transfer.requester === p.number ? pick(2) : null;
-    case 'hub': return pick(menuItems(s).length);
-    case 'settings': return pick(settings.length);
-    case 'language': return p.local || p.pad ? pick(2) : null;
+    case 'video': {
+      const [, row, i] = /^(gfx|res)([0-2])$/.exec(id) || [];
+      if (!row || !host) return null;
+      s.cursor = +(row === 'res');
+      s[row] = (row === 'gfx' ? GRAPHICS : SIZES)[i];
+      return 'select';
+    }
+    case 'transfer': return host || s.transfer.requester === p.number ? pick(2) : null;
+    case 'hub': case 'settings': return pick(menuKeys(s).length);
+    case 'language': return host ? pick(2) : null;
     case 'online': {
-      // The names carry what was on the screen: an invitation that pops up under the finger is never answered by it
+      // The names carry what was on the screen: a finger meant for the list never selects in an invitation that pops up
       const on = s.online, [, kind, value] = /^(in|out|peer|id)(\d+)$/.exec(id) || [];
       if (!on || !p.local || !kind) return null;
       const now = on.incoming ? 'in' : on.outgoing ? 'out' : on.peer ? 'peer' : 'id';
@@ -96,19 +99,17 @@ export function touch(s, p, id) {
       const at = kind === 'id' ? (on.players || []).findIndex(x => x.id === +value) : +value;
       if (at < 0 || kind === 'in' && at > 1) return null;
       s.cursor = at;
-      return 'ok';
-    }
-    case 'sides': return seated || n < 0 || n > 1 ? null : p.aim === n ? 'ok' : ['left', 'right'][n];
-    case 'characters': case 'arenas': {
-      const fighter = s.screen === 'characters', field = fighter ? 'character' : 'vote';
-      const list = s.games[s.index][fighter ? 'characters' : 'arenas'];
-      if (!seated || n < 0 || n >= list.length || p[fighter ? 'locked' : 'ready']) return null;
-      if (p[field] === n) return 'ok';
-      p[field] = n;
       return 'select';
     }
-    case 'paused': return seated || p.local ? pick(2) : null;
-    case 'results': return seated || p.local ? pick(menuItems(s).length) : null;
+    case 'sides': return seated || n < 0 || n > 1 ? null : p.aim === n ? 'select' : ['left', 'right'][n];
+    case 'characters': case 'arenas': {
+      const fighter = s.screen === 'characters';
+      const list = s.games[s.index][fighter ? 'characters' : 'arenas'];
+      if (!seated || n < 0 || n >= list.length || p[fighter ? 'locked' : 'ready']) return null;
+      p[fighter ? 'character' : 'vote'] = n;
+      return 'select';
+    }
+    case 'paused': case 'results': return seated || p.local ? pick(menuKeys(s).length) : null;
   }
   return null;
 }
@@ -124,7 +125,7 @@ export function navigate(s, p, key) {
   function get(id, ids = [id], continueAfter = false) {
     if (!p.local && !p.pad && !seated) { s.notice = 'hostOnly'; return; }
     const update = ids.some(pack => s.packs[pack].update);
-    const confirm = update || ['characters', 'arenas', 'results'].includes(s.screen);
+    const confirm = update || s.screen !== 'hub';
     s.transfer = { id, ids, update, continue: update || continueAfter, from: s.screen,
       cursor: s.cursor, requester: p.number, status: confirm ? 'confirm' : 'progress' };
     go('transfer');
@@ -133,47 +134,38 @@ export function navigate(s, p, key) {
   const gamePacks = () => gameDownloads(s, game);
   const fighterUpdate = () => roster(s).filter(Boolean).map(player => game.characters[player.character])
     .find(item => !installed(s, item));
+  // The ways out of a match, the same while paused and after it. 'stop' ends the match that may still be there.
+  function leave(item) {
+    if (item === 'home') go('catalog');
+    else if (item === 'mainMenu') go('hub');
+    else go(roster(s).every(x => x?.connected) ? 'characters' : s.cpu ? 'hub' : 'sides');
+    return 'stop';
+  }
   s.notice = '';
   switch (s.screen) {
     case 'catalog': {
-      if (key === 'info') return go('library');
+      const count = s.games.length;
       if (key === 'options') return go('settings');
-      if (s.category >= 0) {
-        if (back || key === 'left' && !s.category) s.category = -1;
-        else if (key === 'down') s.category = 4;
-        else if (key === 'up') s.category = s.category === 4 ? 0 : -1;
-        else if (delta) s.category = s.category === 4 ? -1 : wrap(s.category + delta, 4);
-        else if (ok && s.category === 4) go('library');
-        else if (ok && s.games.some(g => (g.genre ?? 0) === s.category)) {
-          s.index = s.games.findIndex(g => (g.genre ?? 0) === s.category);
-          go('library');
-        }
-        else if (ok) s.notice = 'soon';
-        break;
-      }
-      if (key === 'left') return go('invite');
-      if (key === 'right') { s.category = 0; break; }
-      move(catalogItems.length);
-      if (back) s.cursor = 0;
-      if (ok) {
-        const item = catalogItems[s.cursor];
-        go(item === 'home' ? 'library' : item);
-      }
+      if (key === 'up') s.cursor = s.index;
+      else if (key === 'down') s.cursor = Math.max(s.cursor, count);
+      else move(count + HOME.length);
+      if (s.cursor < count) s.index = s.cursor;
+      if (!ok) break;
+      if (s.cursor >= count) return go(HOME[s.cursor - count]);
+      if (gamePacks().length) return get(game.id, gamePacks(), true);
+      go('video');
       break;
     }
-    case 'library': case 'installed': case 'recent':
+    // The picture: one row for the quality, one for the resolution. host.js marks what suits this phone (s.video).
+    case 'video': {
       if (back) return go('catalog');
-      if (delta) s.index = wrap(s.index + delta, s.games.length);
-      if (ok && (s.screen !== 'recent' || s.recent === game.id) &&
-          (s.screen !== 'installed' || packOf(s, game).installed || packOf(s, game).present)) {
-        if (gamePacks().length) return get(game.id, gamePacks(), true);
-        go('hub');
+      if (key === 'up' || key === 'down') move(2);
+      else if (delta) {
+        if (!p.local && !p.pad) { s.notice = 'hostOnly'; break; }
+        const [row, list] = s.cursor ? ['res', SIZES] : ['gfx', GRAPHICS];
+        s[row] = list[Math.min(list.length - 1, Math.max(0, list.indexOf(s[row]) + delta))];
       }
-      break;
-    case 'downloads': {
-      if (back) return go('catalog');
-      if (ok && gamePacks().length) return get(game.id, gamePacks(), true);
-      if (ok) go('hub');
+      if (ok && !s.video?.checking) go('hub');
       break;
     }
     case 'transfer':
@@ -183,20 +175,22 @@ export function navigate(s, p, key) {
       if (ok && s.transfer.status === 'confirm') return s.cursor ? 'close' : 'download';
       if (ok) return s.cursor ? 'cancel' : s.transfer.status === 'progress' ? 'pause' : 'download';
       break;
-    case 'hub':
-      move(menuItems(s).length);
-      if (back) return go('library');
-      if (ok && s.cursor === 4) return go('guide');
-      if (ok && s.cursor === 0 && !p.local) { s.notice = 'hostOnly'; break; }
+    case 'hub': {
+      const keys = menuKeys(s);
+      move(keys.length);
+      const item = keys[s.cursor];
+      if (back) return go('video');
+      if (ok && item === 'guide') return go('guide');
+      if (ok && item === 'online' && !p.local) { s.notice = 'hostOnly'; break; }
       if (ok && gamePacks().length) return get(game.id, gamePacks(), true);
-      if (ok && s.cursor === 0) {
+      if (ok && item === 'online') {
         s.game = game;
         go('online');
         return 'online';
       }
       // تک‌نفره و تمرین: نفر دوم کامپیوتره؛ در تمرین هیچ کاری نمی‌کنه و جان‌ها تموم نمی‌شن
-      if (ok && (s.cursor === 2 || s.cursor === 3)) {
-        const practice = s.cursor === 3;
+      if (ok && (item === 'solo' || item === 'practice')) {
+        const practice = item === 'practice';
         s.game = game;
         p.side = p.aim = 0;
         s.cpu = { ...resetPlayer({ key: 'cpu', name: 'CPU', number: 0, connected: true }), side: 1, cpu: true };
@@ -206,6 +200,7 @@ export function navigate(s, p, key) {
       }
       if (ok) { s.game = game; go('sides'); }
       break;
+    }
     case 'online': {
       const on = s.online;
       if (!on || !p.local) break;
@@ -234,13 +229,11 @@ export function navigate(s, p, key) {
       break;
     }
     case 'settings':
-      move(settings.length);
+      move(menuKeys(s).length);
       if (back) return go('catalog');
       if (ok) {
-        const item = settings[s.cursor];
+        const item = menuKeys(s)[s.cursor];
         if (!p.local && !p.pad && item !== 'gamepads') { s.notice = 'hostOnly'; break; }
-        if (item === 'quality') return 'resolution';
-        if (item === 'graphics') return 'graphics';
         go(item);
         if (item === 'language') s.cursor = +(s.lang === 'fa');
       }
@@ -251,8 +244,8 @@ export function navigate(s, p, key) {
       if (ok && (p.local || p.pad)) { s.lang = s.cursor ? 'fa' : 'en'; go('settings'); return 'language'; }
       break;
     case 'guide':
-      move(game.guidePages ?? game.characters.length);
-      if (back || ok && s.cursor === (game.guidePages ?? game.characters.length) - 1) go('hub');
+      move(game.guidePages);
+      if (back || ok && s.cursor === game.guidePages - 1) go('hub');
       else if (ok) s.cursor++;
       break;
     case 'gamepads': case 'invite':
@@ -323,26 +316,31 @@ export function navigate(s, p, key) {
     case 'game':
       if (key === 'pause' && (seated || p.local)) go('paused');
       break;
-    case 'paused':
+    case 'paused': {
       if (!seated && !p.local) break;
-      move(2);
-      if (ok && s.cursor === 1) { go('catalog'); return 'stop'; }
-      if ((ok || back || key === 'pause') && roster(s).every(x => x?.connected)) go('game');
-      break;
-    case 'results':
+      const keys = menuKeys(s);
+      move(keys.length);
+      const item = ok ? keys[s.cursor] : back || key === 'pause' ? 'resume' : '';
+      if (!item) break;
+      if (item !== 'resume' && item !== 'restart') return leave(item);
+      if (!roster(s).every(x => x?.connected)) break;
+      if (item === 'resume') { go('game'); break; }
+      go('loading');
+      return 'restart';
+    }
+    case 'results': {
       if (!seated && !p.local) break;
-      move(menuItems(s).length);
-      if (back || ok && s.cursor === 2) go('catalog');
-      else if (ok && !roster(s).every(x => x?.connected)) go(s.cpu ? 'hub' : 'sides');
-      else if (ok && s.cursor === 1) go('characters');
-      else if (ok) {
-        if (gamePacks().length) return get(game.id, gamePacks(), true);
-        const arena = game.arenas.find(item => item.id === s.arena);
-        const outdated = fighterUpdate() || (!installed(s, arena) ? arena : null);
-        if (outdated) return get(outdated.pack, [outdated.pack], true);
-        go('loading');
-        return 'start';
-      }
-      break;
+      const keys = menuKeys(s);
+      move(keys.length);
+      const item = ok ? keys[s.cursor] : back ? 'mainMenu' : '';
+      if (!item) break;
+      if (item !== 'rematch' || !roster(s).every(x => x?.connected)) return leave(item);
+      if (gamePacks().length) return get(game.id, gamePacks(), true);
+      const arena = game.arenas.find(item => item.id === s.arena);
+      const outdated = fighterUpdate() || (!installed(s, arena) ? arena : null);
+      if (outdated) return get(outdated.pack, [outdated.pack], true);
+      go('loading');
+      return 'start';
+    }
   }
 }
