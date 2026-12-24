@@ -1,7 +1,7 @@
 {
   "format": 1,
-  "version": 11,
-  "revision": "c4f0567bd234ac8ae3ab72d1f4ea3c09cbb4cc11",
+  "version": 12,
+  "revision": "21498220bb6d171469e5512d806c1071426cbfee",
   "packs": {
     "duel": {
       "version": 2,
@@ -214,12 +214,12 @@
       ]
     },
     "ember": {
-      "version": 5,
+      "version": 6,
       "files": [
         [
           "models/azar/azar.glb",
-          7285128,
-          "6c353d82da33e9f49451ac67c959129e6e2e7a3debb6e9484708df924b6eb578"
+          5759408,
+          "ebedec1b3406dff2e043d180d1fe61ef5ff793441ffe26c7abc473bd50d90bc2"
         ],
         [
           "models/azar/azar_anim.bin",
@@ -233,8 +233,8 @@
         ],
         [
           "models/azar/azar_red.jpg",
-          356594,
-          "26bdfe77804e2521713077c64e679d64f4391b6ebcadd70ae59050cc6e60e193"
+          702004,
+          "5f4b5f153d69f8d1d52bdfc28f206b93d9e25cfc0f3976adbeb76f7c2fc63f8a"
         ],
         [
           "models/azar/fire.json",
@@ -279,7 +279,7 @@
       ]
     },
     "frost": {
-      "version": 5,
+      "version": 6,
       "files": [
         [
           "models/frost/cold.jpg",
@@ -293,8 +293,8 @@
         ],
         [
           "models/frost/frost.glb",
-          7683604,
-          "c3f4c1b41cf6bc84c585a60adb083641ea6f630b187b2d8b1f7aa979e4401cf3"
+          5728120,
+          "b866ad033488566235c77bdf8570d82a24924aa20e7151dff8416b388ea7ef88"
         ],
         [
           "models/frost/frost_anim.bin",
@@ -308,8 +308,8 @@
         ],
         [
           "models/frost/frost_light.jpg",
-          546459,
-          "6ce577ec10b211dd3d75f656e2e2c15c078d94f55fe544bbfd7e40ee091d72a3"
+          773705,
+          "6fd29afcfeb91ca02cd7e9da4faf35ce30b582a095601becb62b07594b56819c"
         ],
         [
           "models/frost/ice.jpg",
@@ -324,12 +324,12 @@
       ]
     },
     "shadow": {
-      "version": 4,
+      "version": 5,
       "files": [
         [
           "models/shadow/shadow.glb",
-          6932060,
-          "4cbe38ac3d1b0f81fc3f08ca3092483dd35e94c5ed3b119fe3a0d0bd774b5553"
+          5571408,
+          "9d4fcd197d0c367f57650111c61d10af1bc42386d4ef3cbd08615f76ac8abb38"
         ],
         [
           "models/shadow/shadow_anim.bin",
@@ -343,8 +343,8 @@
         ],
         [
           "models/shadow/shadow_grey.jpg",
-          344279,
-          "079087342205eef676a745c6c4dff7eca845204e9bbccc898a97dc3f36188017"
+          837390,
+          "af2e7caea611822d97255d7845a37c01ccf3b1b5921c3c3f16d5bdd62e319232"
         ]
       ]
     },
