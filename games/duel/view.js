@@ -1399,7 +1399,7 @@ export function createView(canvas, opts = {}) {
       lastCut = shot.cut;
       kf = 1 - Math.pow(0.72, dtFrames);
     } else if ([a, b].some((g) => g.st === 'throwing' && GRABS[g.ch].shots && g.gl === GRABS[g.ch].len)) {
-      shot = grabCamera(a.st === 'throwing' ? a : b, camPos, camTgt);
+      shot = grabCamera(a.st === 'throwing' ? a : b, camPos, camTgt, a.st === 'throwing' ? b : a);
     } else if ([a, b].some((g) => g.st === 'throwing' && g.ch === 'ember')) {
       // گرفتن: نزدیک می‌شه و آروم دورشون می‌چرخه
       const g = a.st === 'throwing' ? a : b, v = g === a ? b : a, k = ease(g.t / 40), out = ease((g.t - 150) / 30);

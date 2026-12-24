@@ -11,9 +11,11 @@
 //   path       both walk along recorded lines, all turning is in the clips (roster/path-<id>.js, made together with the clips)
 //   gap, swap  a distance that changes over time and half a turn around the middle between the two frames of swap
 //   turns      with swap: whole turns on top of the half one (2 = two and a half times round before they are on the other sides)
+//   share      with swap: [[frame, k], …], how much of the distance is on the attacker's side of the middle (0.5 without it; 0 = he stands in the
+//              middle and the other goes round him). They move to where the throw has room while they turn
 //   light      edge: times the light from behind the fighters · hall: times the light of the arena, during this grab
 //   hide       attacker not there: [from, to, …] · twin: Shadow's second body is there: [from, to]
-//   shots      the camera, as in scenes.js; x is counted from the middle between the two at the start, towards the victim
+//   shots      the camera, as in scenes.js; x is counted from the middle between the two, towards where the victim stood at the start
 import { each } from './roster/index.js';
 
 export const GRABS = each('grab');
@@ -25,6 +27,13 @@ export function onPath(G, who, t) {
 }
 /** The x where a grab with a path has its middle, read back from the attacker's place */
 export const middleOf = (G, p) => p.x - p.f * onPath(G, 'att', p.t)[0];
+/** The attacker's part of the distance at frame t (see `share`) */
+export function shareAt(G, t) {
+  const S = G.share; if (!S) return 0.5;
+  let i = 0; while (i < S.length - 1 && t >= S[i + 1][0]) i++;
+  if (t <= S[0][0] || i === S.length - 1) return S[t <= S[0][0] ? 0 : i][1];
+  const u = (t - S[i][0]) / (S[i + 1][0] - S[i][0]); return S[i][1] + (S[i + 1][1] - S[i][1]) * u * u * (3 - 2 * u);
+}
 /** How far the bodies reach from the middle: [behind the attacker, behind the victim] */
 export function reach(G) {
   const xs = [...G.path.att, ...G.path.def].map((q) => q[0]);

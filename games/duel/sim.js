@@ -12,7 +12,7 @@
 //   لیستی که بازیکن می‌بینه: controllers/duel/moves.js · تمرین: createSim({practice}) — کامپیوتر بی‌حرکت، جان تموم نمی‌شه
 
 import { SCENES, placeAt, within } from './scenes.js';
-import { GRABS, onPath, reach } from './grabs.js';
+import { GRABS, onPath, reach, shareAt } from './grabs.js';
 import { BTN, COMMON, METER_MAX } from './roster/common.js';
 import { FIGHTERS, ROSTER, each } from './roster/index.js';
 
@@ -842,12 +842,17 @@ export function createSim({ players, lang = 'fa', practice = false }) {
           t0 = t1; g0 = g1;
         }
         // نزدیک دیوار جا نیست: به‌جای حریف، خودش عقب می‌ره
-        const center = Math.max(-WALL + gap/2, Math.min(WALL - gap/2, (f.x + d.x)/2));
+        let center = Math.max(-WALL + gap/2, Math.min(WALL - gap/2, (f.x + d.x)/2));
         // Half a turn around the middle: x and depth (z) follow a circle, the models turn with it (tw, see rig.js)
         const [s0, s1] = G.swap, u = Math.max(0, Math.min(1, (t - s0) / (s1 - s0))), tw = Math.PI * (1 + 2 * (G.turns || 0)) * u * u * (3 - 2 * u);
         f.tw = d.tw = tw;
-        f.x = center - f.face * Math.cos(tw) * gap/2; d.x = center + f.face * Math.cos(tw) * gap/2;
-        f.z = f.face * Math.sin(tw) * gap/2; d.z = -f.z;
+        const mine = shareAt(G, t);
+        if (G.share) {
+          const far = gaps[gaps.length - 1][1] * (1 - G.share[G.share.length - 1][1]), side = -f.face, edge = side * f.grabX + far;
+          center = f.grabX - side * Math.max(0, edge - WALL) * u * u * (3 - 2 * u);
+        }
+        f.x = center - f.face * Math.cos(tw) * gap * mine; d.x = center + f.face * Math.cos(tw) * gap * (1 - mine);
+        f.z = f.face * Math.sin(tw) * gap * mine; d.z = -f.face * Math.sin(tw) * gap * (1 - mine);
         // بعد از چرخوندن، پشت حریف به مهاجمه
         d.face = !G.turn || t < (G.turn[0] + G.turn[1]) / 2 ? -f.face : f.face;
       }
