@@ -60,7 +60,7 @@ test('arash: a guard at the last moment catches the arm in the string', () => {
     return { hp: sim.snapshot().p.map((p) => p.hp), seen: [...seen] };
   };
   const late = play(3), early = play(20);
-  assert.deepEqual(late.seen, ['riposte']); assert.equal(late.hp[0], 100 - CHARS.arash.moves.riposte.dmg); assert.equal(late.hp[1], 100);
+  assert.deepEqual(late.seen, ['riposte']); assert.equal(late.hp[0], 100 - Math.round(CHARS.arash.moves.riposte.dmg)); assert.equal(late.hp[1], 100);
   assert.deepEqual(early.seen, []); assert.equal(early.hp[0], 100);
 });
 

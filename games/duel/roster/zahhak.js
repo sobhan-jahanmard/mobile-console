@@ -25,59 +25,59 @@ export const char = {
   moves: {
     ult: FINISHER,
     // Two fingers lift, and the left serpent bites; the other hand, and the right one does
-    jab:       { s: 7,  a: 3, r: 13, dmg: 4, reach: [0.2, 1.1],  h: 'high', hs: 14, bs: 8,  push: 0.6, ...snake },
+    jab:       { s: 7,  a: 3, r: 13, dmg: 3.5, reach: [0.2, 1.1],  h: 'high', hs: 14, bs: 8,  push: 0.6, ...snake },
     jab2:      { s: 8,  a: 3, r: 15, dmg: 3,   reach: [0.2, 1.15], h: 'high', hs: 16, bs: 8,  push: 0.6, ...snake, k: FP },
-    hook:      { s: 11, a: 4, r: 23, dmg: 7.5, reach: [0.2, 1.3],  h: 'mid',  hs: 21, bs: 12, push: 1.5, ...snake, heavy: true, k: BP },
+    hook:      { s: 11, a: 4, r: 23, dmg: 7, reach: [0.2, 1.3],  h: 'mid',  hs: 21, bs: 12, push: 1.5, ...snake, heavy: true, k: BP },
     // The back of the hand, slow and full of contempt
-    cross:     { s: 12, a: 3, r: 18, dmg: 7.5,   reach: [0.2, 1.1],  h: 'mid',  hs: 19, bs: 11, push: 0.9 },
-    crossEnd:  { s: 12, a: 4, r: 24, dmg: 8,   reach: [0.2, 1.25], h: 'mid',  hs: 0,  bs: 14, push: 1.7, kd: 'knock', fire: true, heavy: true, k: FP },
-    kick:      { s: 11, a: 4, r: 18, dmg: 7.5, reach: [0.25, 1.3], h: 'mid',  hs: 19, bs: 11, push: 1.5 },
+    cross:     { s: 12, a: 3, r: 18, dmg: 7,   reach: [0.2, 1.1],  h: 'mid',  hs: 19, bs: 11, push: 0.9 },
+    crossEnd:  { s: 12, a: 4, r: 24, dmg: 7.5,   reach: [0.2, 1.25], h: 'mid',  hs: 0,  bs: 14, push: 1.7, kd: 'knock', fire: true, heavy: true, k: FP },
+    kick:      { s: 11, a: 4, r: 18, dmg: 7, reach: [0.25, 1.3], h: 'mid',  hs: 19, bs: 11, push: 1.5 },
     // He turns his back: nobody sees them come over his shoulders
-    round:     { s: 14, a: 4, r: 24, dmg: 8.5, reach: [0.2, 1.5],  h: 'mid',  hs: 20, bs: 12, push: 1.7, ...snake, heavy: true },
+    round:     { s: 14, a: 4, r: 24, dmg: 8, reach: [0.2, 1.5],  h: 'mid',  hs: 20, bs: 12, push: 1.7, ...snake, heavy: true },
     cjab:      { s: 6,  a: 3, r: 12, dmg: 3,   reach: [0.2, 1.05], h: 'mid',  hs: 14, bs: 7,  push: 0.5, ...snake, crouch: true },
-    upper:     { s: 11, a: 5, r: 29, dmg: 10,  reach: [0.1, 1.1],  h: 'mid',  hs: 0,  bs: 16, push: 0.4, kd: 'launch', ...snake, heavy: true },
-    lowkick:   { s: 9,  a: 3, r: 14, dmg: 5,   reach: [0.25, 1.4], h: 'low',  hs: 15, bs: 8,  push: 0.4, ...snake, crouch: true },
+    upper:     { s: 11, a: 5, r: 29, dmg: 9.5,  reach: [0.1, 1.1],  h: 'mid',  hs: 0,  bs: 16, push: 0.4, kd: 'launch', ...snake, heavy: true },
+    lowkick:   { s: 9,  a: 3, r: 14, dmg: 4.5,   reach: [0.25, 1.4], h: 'low',  hs: 15, bs: 8,  push: 0.4, ...snake, crouch: true },
     // Reins round the ankles
-    sweep:     { s: 14, a: 5, r: 27, dmg: 7,   reach: [0.25, 1.5], h: 'low',  hs: 0,  bs: 13, push: 0.3, kd: 'trip', ...snake, crouch: true, heavy: true },
-    shin:      { s: 10, a: 4, r: 16, dmg: 5,   reach: [0.25, 1.2], h: 'low',  hs: 17, bs: 9,  push: 0.4 },
-    verdict:   { s: 20, a: 4, r: 21, dmg: 9,   reach: [0.2, 1.3],  h: 'over', hs: 21, bs: 14, push: 0.8, fire: true, heavy: true },
-    verdictEnd:{ s: 13, a: 5, r: 27, dmg: 7.5, reach: [0.1, 1.3],  h: 'mid',  hs: 0,  bs: 15, push: 0.4, kd: 'launch', ...snake, heavy: true, k: BP },
-    stepkick:  { s: 12, a: 4, r: 17, dmg: 6.5, reach: [0.25, 1.35], h: 'mid', hs: 19, bs: 11, push: 1.0, vx: 2.2 },
-    stepEnd:   { s: 13, a: 4, r: 27, dmg: 8,   reach: [0.2, 1.6],  h: 'mid',  hs: 0,  bs: 12, push: 1.8, kd: 'knock', ...snake, heavy: true, k: BK },
+    sweep:     { s: 14, a: 5, r: 27, dmg: 6.5,   reach: [0.25, 1.5], h: 'low',  hs: 0,  bs: 13, push: 0.3, kd: 'trip', ...snake, crouch: true, heavy: true },
+    shin:      { s: 10, a: 4, r: 16, dmg: 4.5,   reach: [0.25, 1.2], h: 'low',  hs: 17, bs: 9,  push: 0.4 },
+    verdict:   { s: 20, a: 4, r: 21, dmg: 8.5,   reach: [0.2, 1.3],  h: 'over', hs: 21, bs: 14, push: 0.8, fire: true, heavy: true },
+    verdictEnd:{ s: 13, a: 5, r: 27, dmg: 7, reach: [0.1, 1.3],  h: 'mid',  hs: 0,  bs: 15, push: 0.4, kd: 'launch', ...snake, heavy: true, k: BP },
+    stepkick:  { s: 12, a: 4, r: 17, dmg: 6, reach: [0.25, 1.35], h: 'mid', hs: 19, bs: 11, push: 1.0, vx: 2.2 },
+    stepEnd:   { s: 13, a: 4, r: 27, dmg: 7.5,   reach: [0.2, 1.6],  h: 'mid',  hs: 0,  bs: 12, push: 1.8, kd: 'knock', ...snake, heavy: true, k: BK },
     // Seated in the air on his own serpents
-    trample:   { s: 15, a: 4, r: 24, dmg: 8,   reach: [0.25, 1.4], h: 'mid',  hs: 20, bs: 12, push: 2.1, fire: true, heavy: true },
+    trample:   { s: 15, a: 4, r: 24, dmg: 7.5,   reach: [0.25, 1.4], h: 'mid',  hs: 20, bs: 12, push: 2.1, fire: true, heavy: true },
     // The serpents alone: further than any fist
     fang:      { s: 18, a: 4, r: 29, dmg: 2.5,   reach: [0.25, 1.6], h: 'mid',  hs: 14, bs: 7,  push: 0.6, ...snake },
     fang2:     { s: 12, a: 4, r: 27, dmg: 3.5, reach: [0.25, 1.75], h: 'mid', hs: 20, bs: 6,  push: 0.7, ...snake, k: FP },
-    bothfangs: { s: 13, a: 5, r: 34, dmg: 5, reach: [0.2, 1.8],  h: 'mid',  hs: 0,  bs: 5,  push: 1.7, kd: 'knock', ...snake, heavy: true, k: BK },
-    rearing:   { s: 14, a: 5, r: 28, dmg: 8,   reach: [0.1, 1.35], h: 'mid',  hs: 0,  bs: 16, push: 0.4, kd: 'launch', ...snake, heavy: true },
-    apunch:    { ...COMMON.apunch, reach: [0.15, 1.0] },
-    abite:     { s: 8,  a: 7, r: 0,  dmg: 7.5, reach: [0.15, 1.45], h: 'air', hs: 18, bs: 10, push: 0.9, air: true, fire: true, heavy: true },
-    akick:     { ...COMMON.akick, dmg: 8 },
-    wakeRise:  { ...wakeHigh, dmg: 8, ...snake }, wakeLow: { ...wakeLow, dmg: 7, ...snake },
-    dashatk:   { ...COMMON.dashatk, s: 7, r: 20, dmg: 8, reach: [0.2, 1.5], ...snake, heavy: true },
-    dashkick:  { s: 9,  a: 4, r: 21, dmg: 8,   reach: [0.2, 1.35], h: 'mid',  hs: 21, bs: 12, push: 1.4, vx: 3, heavy: true },
+    bothfangs: { s: 13, a: 5, r: 34, dmg: 4.5, reach: [0.2, 1.8],  h: 'mid',  hs: 0,  bs: 5,  push: 1.7, kd: 'knock', ...snake, heavy: true, k: BK },
+    rearing:   { s: 14, a: 5, r: 28, dmg: 7.5,   reach: [0.1, 1.35], h: 'mid',  hs: 0,  bs: 16, push: 0.4, kd: 'launch', ...snake, heavy: true },
+    apunch:    { ...COMMON.apunch, reach: [0.15, 1.0], dmg: 5.5 },
+    abite:     { s: 8,  a: 7, r: 0,  dmg: 7, reach: [0.15, 1.45], h: 'air', hs: 18, bs: 10, push: 0.9, air: true, fire: true, heavy: true },
+    akick:     { ...COMMON.akick, dmg: 7.5 },
+    wakeRise:  { ...wakeHigh, dmg: 7.5, ...snake }, wakeLow: { ...wakeLow, dmg: 6.5, ...snake },
+    dashatk:   { ...COMMON.dashatk, s: 7, r: 20, dmg: 7.5, reach: [0.2, 1.5], ...snake, heavy: true },
+    dashkick:  { s: 9,  a: 4, r: 21, dmg: 7.5,   reach: [0.2, 1.35], h: 'mid',  hs: 21, bs: 12, push: 1.4, vx: 3, heavy: true },
     // R2 at the last moment: he bends down to him, hands behind his back; one serpent holds the wrist, the other strikes the face
-    riposte:   { s: 15, a: 5, r: 24, dmg: 8,   reach: [0, 1.7],    h: 'mid',  hs: 0,  bs: 12, push: 1.6, kd: 'knock', ...snake, heavy: true, stop: 11, inv: [0, 15] },
+    riposte:   { s: 15, a: 5, r: 24, dmg: 7.5,   reach: [0, 1.7],    h: 'mid',  hs: 0,  bs: 12, push: 1.6, kd: 'knock', ...snake, heavy: true, stop: 11, inv: [0, 15] },
     // The third serpent: drawn out of his shoulder like a falcon from its hood, and sent off
     loose:     { s: 19, a: 1, r: 27, proj: 'naja' },
     // One serpent flies out to the length of a spear. While it is out, the king stands open
-    strike:    { ...palm, s: 22, a: 9, r: 36, dmg: 4.5, hs: 20, bs: 11, push: 0.5, chip: 1, reach: [0.3, 3], fy: 1.35, ...snake },
-    charge:    { ...base.comet, s: 24, r: 28, dmg: 8.5, reach: [0.2, 1.4], vx: 7.2, vxFrom: 7 },
+    strike:    { ...palm, s: 22, a: 9, r: 36, dmg: 4, hs: 20, bs: 11, push: 0.5, chip: 1, reach: [0.3, 3], fy: 1.35, ...snake },
+    charge:    { ...base.comet, s: 24, r: 28, dmg: 8, reach: [0.2, 1.4], vx: 7.2, vxFrom: 7 },
     // Two pillars of the red light out of the floor under the rival
-    fountain:  { ...pillar, s: 24, a: 9, r: 34, dmg: 8, bs: 12, chip: 1, reach: [0.2, 5.4], fire: true },
+    fountain:  { ...pillar, s: 24, a: 9, r: 34, dmg: 7.5, bs: 12, chip: 1, reach: [0.2, 5.4], fire: true },
     // The light runs out of his sleeve along the floor
-    crawl:     { ...pillar, s: 26, a: 12, r: 36, dmg: 6, bs: 10, chip: 1, reach: [0.2, 3.1], h: 'low', kd: 'trip', crouch: true, fire: true },
+    crawl:     { ...pillar, s: 26, a: 12, r: 36, dmg: 5.5, bs: 10, chip: 1, reach: [0.2, 3.1], h: 'low', kd: 'trip', crouch: true, fire: true },
     // Both serpents draw the circle, on every side of him
-    crescent:  { s: 17, a: 8, r: 30, dmg: 10, reach: [0, 1.75], h: 'mid', hs: 0, bs: 13, push: 1.5, kd: 'knock', around: true, chip: 1, ...snake, heavy: true },
-    wrath:     { ...rise, dmg: 8.5, vx: 0.9, reach: [0, 1.15], fire: true },
-    plunge:    { s: 10, a: 27, r: 0, dmg: 8.5, reach: [0.05, 1.2], h: 'air', hs: 0, bs: 14, push: 0.7, kd: 'knock', air: true, dive: -5.5, vx: 3.4, vxFrom: 10, fire: true, heavy: true },
+    crescent:  { s: 17, a: 8, r: 30, dmg: 9.5, reach: [0, 1.75], h: 'mid', hs: 0, bs: 13, push: 1.5, kd: 'knock', around: true, chip: 1, ...snake, heavy: true },
+    wrath:     { ...rise, dmg: 8, vx: 0.9, reach: [0, 1.15], fire: true },
+    plunge:    { s: 10, a: 27, r: 0, dmg: 8, reach: [0.05, 1.2], h: 'air', hs: 0, bs: 14, push: 0.7, kd: 'knock', air: true, dive: -5.5, vx: 3.4, vxFrom: 10, fire: true, heavy: true },
   },
 };
 
 // body: height counted from the thrower · grav: arc · unblock: no guard stops it · own: drawn by the fighter's own module
 export const proj = {
-  naja: { speed: 9.5, y: 1.22, dmg: 4, hs: 20, bs: 12, push: 0.9, h: 'mid', life: 66, stop: 6, own: true },
+  naja: { speed: 9.5, y: 1.22, dmg: 3.5, hs: 20, bs: 12, push: 0.9, h: 'mid', life: 66, stop: 6, own: true },
 };
 
 // Zahhak: he never touches them. The serpents take arms and legs and lift; he walks underneath and looks up; they strike the rival

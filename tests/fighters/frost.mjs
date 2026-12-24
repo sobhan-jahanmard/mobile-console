@@ -1,7 +1,7 @@
 // frost: what only this fighter does. Loaded by tests/duel.test.mjs; alone: node --test tests/fighters/frost.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BTN, PROJ } from '../../games/duel/sim.js';
+import { BTN, CHARS, PROJ } from '../../games/duel/sim.js';
 import { N, F, B, D, DB, btn, run, P1, P2, K1, K2, ICE, SLIDE, GUARD, LOW, repeatShot, iceFight, lost, DMG, near, fight, grabRun } from './kit.mjs';
 
 test('ice fighter: dash, meter, motion specials', () => {
@@ -73,9 +73,9 @@ test('slide: a little over 2 m, low, knocks down; a blocked slide stops in front
   const went = sim.snapshot().p[0].x - x0;
   assert.ok(went > 2 && went <= 2.6, 'went ' + went);
   sim = iceFight(2.4); run(sim, [...SLIDE, [N, 28]]);
-  assert.equal(sim.snapshot().p[1].st, 'down'); assert.equal(lost(sim), 5);
+  assert.equal(sim.snapshot().p[1].st, 'down'); assert.equal(lost(sim), CHARS.frost.moves.slide.dmg);
   sim = iceFight(2.4); run(sim, [...SLIDE, [N, 28]], GUARD);
-  assert.equal(lost(sim), 5, 'a standing guard does not stop it');
+  assert.equal(lost(sim), CHARS.frost.moves.slide.dmg, 'a standing guard does not stop it');
   sim = iceFight(2.4); run(sim, [...SLIDE, [N, 24]], LOW);
   const [a, b] = sim.snapshot().p;
   assert.equal(a.st, 'recoil'); assert.equal(lost(sim), 0); assert.ok(b.x - a.x > 0.8);
@@ -113,7 +113,7 @@ test('ice fighter: jump is 4 frames of take-off, 2 m high, one attack per jump',
 test('ice fighter: the counter breaks the sheet of ice into the face of the attacker', () => {
   const sim = near(fight('frost', 'arash'), 0.85), moves = new Set();
   for (let i = 0; i < 70; i++) { sim.step(1 / 60, { a: i >= 3 && i < 9 ? GUARD : N, b: i < 2 ? P1 : N }); const p = sim.snapshot().p[0]; if (p.st === 'atk') moves.add(p.mv); }
-  assert.deepEqual([...moves], ['riposte']); assert.equal(lost(sim), 6); assert.equal(sim.snapshot().p[0].hp, 100);
+  assert.deepEqual([...moves], ['riposte']); assert.equal(lost(sim), CHARS.frost.moves.riposte.dmg); assert.equal(sim.snapshot().p[0].hp, 100);
 });
 
 test('ice fighter: he is the only one who freezes, and only with the shard', () => {

@@ -22,56 +22,56 @@ export const char = {
   specials: [sp('DF', FP, 'shot'), sp('BF', FK, 'slide'), sp('DF', BK, 'rift'), sp('DB', FP, 'glacier'),
     sp('DB', FK, 'spire'), sp('DF', BP, 'breath'), sp('DB', BP, 'icicles'), sp('DB', BP, 'stake', true)],
   moves: {
-    ult: FINISHER, throw: STRIKES.throw, dashatk: { ...COMMON.dashatk, dmg: 8, reach: [0.2, 1.35] },
+    ult: FINISHER, throw: STRIKES.throw, dashatk: { ...COMMON.dashatk, dmg: 9, reach: [0.2, 1.35] },
     // Spear hand, palm from the hip, the side kick that stays out for a moment, the front leg that falls like a gate
-    jab:      { ...STRIKES.jab },
-    straight: { ...STRIKES.straight, dmg: 5 },
-    fkick:    { ...STRIKES.fkick, reach: [0.25, 1.35] },
-    round:    { s: 16, a: 4, r: 22, dmg: 6, reach: [0.25, 1.35], h: 'over', hs: 21, bs: 13, push: 1.0, stop: 6, heavy: true },
-    cjab:     { ...COMMON.cjab, h: 'low', s: 6 },
-    upper:    { ...STRIKES.upper },
-    lowkick:  { ...STRIKES.lowkick },
-    sweep:    { ...STRIKES.sweep, r: 24, reach: [0.25, 1.4], k: BK },
-    chop:     { s: 10, a: 3, r: 16, dmg: 5,   reach: [0.2, 1.1],   h: 'mid',  hs: 19, bs: 11, push: 0.7, stop: 4 },
-    gate:     { s: 13, a: 4, r: 26, dmg: 7.5, reach: [0.15, 1.1],  h: 'mid',  hs: 0,  bs: 16, push: 0.4, stop: 6, kd: 'launch', heavy: true },
-    skate:    { s: 9,  a: 3, r: 15, dmg: 4,   reach: [0.25, 1.2],  h: 'low',  hs: 17, bs: 10, push: 0.5, stop: 3 },
-    crescent: { s: 13, a: 4, r: 18, dmg: 6,   reach: [0.25, 1.35], h: 'mid',  hs: 19, bs: 12, push: 0.9, stop: 5, heavy: true, k: BK },
-    avalanche:{ ...COMMON.hammer, reach: [0.2, 1.2], stop: 5 },
-    lunge:    { s: 13, a: 4, r: 18, dmg: 6,   reach: [0.3, 1.45],  h: 'mid',  hs: 20, bs: 12, push: 1.8, stop: 5, vx: 2.2, heavy: true },
-    apunch:   { ...STRIKES.apunch, dmg: 5 },
-    shears:   { ...STRIKES.apunch, s: 8, a: 5, dmg: 6, reach: [0.1, 1.1], heavy: true },
-    akick:    { ...STRIKES.akick },
-    wakePalms:{ ...wakeHigh, dmg: 7 }, wakeSpin: { ...wakeLow, a: 6, r: 26, dmg: 5.5 },
+    jab:      { ...STRIKES.jab, dmg: 3.5 },
+    straight: { ...STRIKES.straight, dmg: 5.5 },
+    fkick:    { ...STRIKES.fkick, reach: [0.25, 1.35], dmg: 5.5 },
+    round:    { s: 16, a: 4, r: 22, dmg: 6.5, reach: [0.25, 1.35], h: 'over', hs: 21, bs: 13, push: 1.0, stop: 6, heavy: true },
+    cjab:     { ...COMMON.cjab, h: 'low', s: 6, dmg: 3.5 },
+    upper:    { ...STRIKES.upper, dmg: 9.5 },
+    lowkick:  { ...STRIKES.lowkick, dmg: 4.5 },
+    sweep:    { ...STRIKES.sweep, r: 24, reach: [0.25, 1.4], k: BK, dmg: 7 },
+    chop:     { s: 10, a: 3, r: 16, dmg: 5.5,   reach: [0.2, 1.1],   h: 'mid',  hs: 19, bs: 11, push: 0.7, stop: 4 },
+    gate:     { s: 13, a: 4, r: 26, dmg: 8.5, reach: [0.15, 1.1],  h: 'mid',  hs: 0,  bs: 16, push: 0.4, stop: 6, kd: 'launch', heavy: true },
+    skate:    { s: 9,  a: 3, r: 15, dmg: 4.5,   reach: [0.25, 1.2],  h: 'low',  hs: 17, bs: 10, push: 0.5, stop: 3 },
+    crescent: { s: 13, a: 4, r: 18, dmg: 6.5,   reach: [0.25, 1.35], h: 'mid',  hs: 19, bs: 12, push: 0.9, stop: 5, heavy: true, k: BK },
+    avalanche:{ ...COMMON.hammer, reach: [0.2, 1.2], stop: 5, dmg: 9 },
+    lunge:    { s: 13, a: 4, r: 18, dmg: 6.5,   reach: [0.3, 1.45],  h: 'mid',  hs: 20, bs: 12, push: 1.8, stop: 5, vx: 2.2, heavy: true },
+    apunch:   { ...STRIKES.apunch, dmg: 5.5 },
+    shears:   { ...STRIKES.apunch, s: 8, a: 5, dmg: 6.5, reach: [0.1, 1.1], heavy: true },
+    akick:    { ...STRIKES.akick, dmg: 7 },
+    wakePalms:{ ...wakeHigh, dmg: 7.5 }, wakeSpin: { ...wakeLow, a: 6, r: 26, dmg: 6 },
     // Ends of his strings, and strikes out of a dash
-    door:     { s: 12, a: 5, r: 24, dmg: 7.5, reach: [0.2, 1.35],  h: 'mid',  hs: 0,  bs: 14, push: 1.5, stop: 7, kd: 'knock', heavy: true, k: BK },
-    skyfall:  { s: 15, a: 5, r: 25, dmg: 8,   reach: [0.25, 1.4],  h: 'over', hs: 0,  bs: 14, push: 1.3, stop: 8, kd: 'knock', heavy: true, k: BK },
-    bowl:     { s: 12, a: 5, r: 26, dmg: 7,   reach: [0.1, 1.25],  h: 'mid',  hs: 0,  bs: 15, push: 0.4, stop: 7, kd: 'launch', heavy: true, k: BP },
-    beam:     { s: 10, a: 5, r: 19, dmg: 7,   reach: [0.2, 1.4],   h: 'mid',  hs: 21, bs: 12, push: 1.3, stop: 5, vx: 3, heavy: true },
-    axel:     { s: 16, a: 5, r: 22, dmg: 8,   reach: [0.2, 1.4],   h: 'over', hs: 0,  bs: 13, push: 1.4, stop: 7, kd: 'knock', vx: 2.6, heavy: true },
+    door:     { s: 12, a: 5, r: 24, dmg: 8.5, reach: [0.2, 1.35],  h: 'mid',  hs: 0,  bs: 14, push: 1.5, stop: 7, kd: 'knock', heavy: true, k: BK },
+    skyfall:  { s: 15, a: 5, r: 25, dmg: 9,   reach: [0.25, 1.4],  h: 'over', hs: 0,  bs: 14, push: 1.3, stop: 8, kd: 'knock', heavy: true, k: BK },
+    bowl:     { s: 12, a: 5, r: 26, dmg: 7.5,   reach: [0.1, 1.25],  h: 'mid',  hs: 0,  bs: 15, push: 0.4, stop: 7, kd: 'launch', heavy: true, k: BP },
+    beam:     { s: 10, a: 5, r: 19, dmg: 7.5,   reach: [0.2, 1.4],   h: 'mid',  hs: 21, bs: 12, push: 1.3, stop: 5, vx: 3, heavy: true },
+    axel:     { s: 16, a: 5, r: 22, dmg: 9,   reach: [0.2, 1.4],   h: 'over', hs: 0,  bs: 13, push: 1.4, stop: 7, kd: 'knock', vx: 2.6, heavy: true },
     // The counter: the blow sticks in the sheet of ice, and he breaks the sheet into the face behind it
-    riposte:  { s: 14, a: 4, r: 24, dmg: 6, reach: [0, 1.5],     h: 'mid',  hs: 0,  bs: 14, push: 1.7, stop: 10, kd: 'knock', heavy: true },
+    riposte:  { s: 14, a: 4, r: 24, dmg: 6.5, reach: [0, 1.5],     h: 'mid',  hs: 0,  bs: 14, push: 1.7, stop: 10, kd: 'knock', heavy: true },
     // A shard as long as an arm, that turns as it flies: whoever it hits stands frozen
     shot:     { s: 18, a: 1, r: 32, proj: 'shard' },
     // The breath of winter over a flat palm
-    breath:   { ...palm, push: 2 },
+    breath:   { ...palm, push: 2, dmg: 9 },
     // The pillar that carries him up while he turns
-    spire:    { ...rise, vy: 6.6 },
-    glacier:  { ...pillar, s: 21 },
+    spire:    { ...rise, vy: 6.6, dmg: 12 },
+    glacier:  { ...pillar, s: 21, dmg: 11 },
     // The heel comes down and the floor splits towards the rival (low: guard it crouched)
     rift:     { s: 16, a: 1, r: 26, proj: 'rift' },
     icicles:  { s: 14, a: 1, r: 30, proj: 'needle', volley: [0, 7, 14] },
     stake:    { s: 9,  a: 1, r: 0,  proj: 'stake', air: true },
     // On one heel over a little more than 2 m; a hit or a guard stops him there
-    slide:    { s: 12, a: 18, r: 26, dmg: 5, reach: [0, 0.8],    h: 'low',  hs: 0,  bs: 18, push: 1.0, stop: 6, kd: 'trip', vx: 6.5, vxFrom: 12, recoil: 30, crouch: true, heavy: true },
+    slide:    { s: 12, a: 18, r: 26, dmg: 5.5, reach: [0, 0.8],    h: 'low',  hs: 0,  bs: 18, push: 1.0, stop: 6, kd: 'trip', vx: 6.5, vxFrom: 12, recoil: 30, crouch: true, heavy: true },
   },
 };
 
 // body: height counted from the thrower · grav: arc · unblock: no guard stops it · own: drawn by the fighter's own module
 export const proj = {
   shard:  { speed: 10, y: 1.42, dmg: 2, hs: 18, bs: 12, push: 0.7, h: 'high', freeze: 46, life: 60, stop: 6, own: true },
-  needle: { speed: 11, y: 1.3, dmg: 2.5, hs: 14, bs: 8, push: 0.3, h: 'mid', life: 45, stop: 3, own: true },
-  rift:   { speed: 7, y: 0.3, dmg: 7, hs: 0, bs: 14, push: 0.4, h: 'low', kd: 'launch', life: 70, stop: 6, own: true },
-  stake:  { speed: 5.5, vy: -5, grav: 6, y: 0.9, body: true, dmg: 7, hs: 22, bs: 14, push: 0.8, h: 'air', stop: 6, own: true },
+  needle: { speed: 11, y: 1.3, dmg: 3, hs: 14, bs: 8, push: 0.3, h: 'mid', life: 45, stop: 3, own: true },
+  rift:   { speed: 7, y: 0.3, dmg: 7.5, hs: 0, bs: 14, push: 0.4, h: 'low', kd: 'launch', life: 70, stop: 6, own: true },
+  stake:  { speed: 5.5, vy: -5, grav: 6, y: 0.9, body: true, dmg: 7.5, hs: 22, bs: 14, push: 0.8, h: 'air', stop: 6, own: true },
 };
 
 // The ring: 9 the palm on the chest, the feet freeze to the floor · 32–104 he skates one and a half times round and draws the ring ·

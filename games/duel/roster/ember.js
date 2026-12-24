@@ -25,57 +25,57 @@ export const char = {
     // The back of the fist flicks out of the guard and is home again; then the same arm comes back as an elbow, edge first
     jab:      { ...COMMON.jab, r: 11, reach: [0.2, 0.96] },
     jab2:     { s: 7,  a: 3, r: 13, dmg: 3.5, reach: [0.1, 0.95], h: 'high', hs: 16, bs: 8,  push: 0.5, k: FP, fy: 1.6 },
-    elbow:    { s: 9,  a: 3, r: 16, dmg: 6,   reach: [0.1, 0.98], h: 'mid',  hs: 18, bs: 10, push: 0.8, fy: 1.55 },
-    hook:     { s: 9,  a: 3, r: 20, dmg: 7.5, reach: [0.1, 1.02], h: 'mid',  hs: 22, bs: 12, push: 1.4, heavy: true, k: BP, fy: 1.5 },
+    elbow:    { s: 9,  a: 3, r: 16, dmg: 5.5,   reach: [0.1, 0.98], h: 'mid',  hs: 18, bs: 10, push: 0.8, fy: 1.55 },
+    hook:     { s: 9,  a: 3, r: 20, dmg: 7, reach: [0.1, 1.02], h: 'mid',  hs: 22, bs: 12, push: 1.4, heavy: true, k: BP, fy: 1.5 },
     // Knees that step in, and the leap that ends his strings
-    knee:     { s: 11, a: 4, r: 17, dmg: 6.5, reach: [0.1, 1.05], h: 'mid',  hs: 19, bs: 11, push: 0.8, vx: 2.2 },
-    knee2:    { s: 10, a: 4, r: 18, dmg: 5,   reach: [0.1, 1.05], h: 'mid',  hs: 20, bs: 11, push: 0.6, vx: 1.2, k: FK },
-    drive:    { s: 12, a: 5, r: 25, dmg: 7,   reach: [0.1, 1.25], h: 'mid',  hs: 0,  bs: 13, push: 1.5, kd: 'knock', vx: 2, fire: true, heavy: true, k: FK, fy: 1.25 },
+    knee:     { s: 11, a: 4, r: 17, dmg: 6, reach: [0.1, 1.05], h: 'mid',  hs: 19, bs: 11, push: 0.8, vx: 2.2 },
+    knee2:    { s: 10, a: 4, r: 18, dmg: 4.5,   reach: [0.1, 1.05], h: 'mid',  hs: 20, bs: 11, push: 0.6, vx: 1.2, k: FK },
+    drive:    { s: 12, a: 5, r: 25, dmg: 6.5,   reach: [0.1, 1.25], h: 'mid',  hs: 0,  bs: 13, push: 1.5, kd: 'knock', vx: 2, fire: true, heavy: true, k: FK, fy: 1.25 },
     // The shin, not the foot, from low to high with the whole hip behind it. It burns
-    shin:     { s: 14, a: 4, r: 22, dmg: 7, reach: [0.25, 1.35], h: 'mid', hs: 21, bs: 13, push: 1.3, fire: true, heavy: true, fy: 1.2 },
-    shin2:    { s: 12, a: 4, r: 23, dmg: 7.5, reach: [0.2, 1.3],  h: 'mid',  hs: 0,  bs: 13, push: 1.5, kd: 'knock', fire: true, heavy: true, k: BK, fy: 1.5 },
+    shin:     { s: 14, a: 4, r: 22, dmg: 6.5, reach: [0.25, 1.35], h: 'mid', hs: 21, bs: 13, push: 1.3, fire: true, heavy: true, fy: 1.2 },
+    shin2:    { s: 12, a: 4, r: 23, dmg: 7, reach: [0.2, 1.3],  h: 'mid',  hs: 0,  bs: 13, push: 1.5, kd: 'knock', fire: true, heavy: true, k: BK, fy: 1.5 },
     dig:      { ...COMMON.cjab },
-    liver:    { s: 11, a: 3, r: 20, dmg: 8.5, reach: [0.1, 1.0],  h: 'mid',  hs: 24, bs: 13, push: 0.8, crouch: true, heavy: true, k: BP },
-    chop:     { s: 8,  a: 3, r: 13, dmg: 4.5, reach: [0.2, 1.2],  h: 'low',  hs: 15, bs: 8,  push: 0.5, crouch: true },
-    reap:     { ...COMMON.sweep, s: 12, r: 27, dmg: 6.5, reach: [0.25, 1.35] },
+    liver:    { s: 11, a: 3, r: 20, dmg: 8, reach: [0.1, 1.0],  h: 'mid',  hs: 24, bs: 13, push: 0.8, crouch: true, heavy: true, k: BP },
+    chop:     { s: 8,  a: 3, r: 13, dmg: 4, reach: [0.2, 1.2],  h: 'low',  hs: 15, bs: 8,  push: 0.5, crouch: true },
+    reap:     { ...COMMON.sweep, s: 12, r: 27, dmg: 6, reach: [0.25, 1.35] },
     // Back turned, and the elbow comes round behind it
-    spin:     { s: 13, a: 3, r: 20, dmg: 7,   reach: [0.1, 1.02], h: 'high', hs: 22, bs: 12, push: 0.7, heavy: true },
-    horns:    { s: 11, a: 4, r: 27, dmg: 8.5, reach: [0.1, 1.05], h: 'mid',  hs: 0,  bs: 16, push: 0.4, kd: 'launch', fire: true, heavy: true, k: BP, fy: 1.55 },
-    press:    { s: 10, a: 3, r: 16, dmg: 5,   reach: [0.25, 1.2], h: 'low',  hs: 16, bs: 9,  push: 0.7 },
-    scythe:   { s: 14, a: 4, r: 25, dmg: 7,   reach: [0.25, 1.35], h: 'low', hs: 0,  bs: 14, push: 0.6, kd: 'trip', heavy: true },
-    crown:    { s: 18, a: 4, r: 20, dmg: 8,   reach: [0.1, 1.1],  h: 'over', hs: 20, bs: 12, push: 0.7, vx: 1.6, heavy: true, fy: 1.6 },
-    flyknee:  { s: 15, a: 6, r: 21, dmg: 8,   reach: [0.1, 1.15], h: 'mid',  hs: 21, bs: 12, push: 1.2, vx: 3.4, heavy: true, fy: 1.25 },
-    calf:     { s: 9,  a: 3, r: 15, dmg: 4.5, reach: [0.25, 1.25], h: 'low', hs: 15, bs: 9,  push: 0.5 },
-    aelbow:   { ...COMMON.apunch, s: 5, dmg: 6.5 },
-    afist:    { s: 7,  a: 7, r: 0,  dmg: 7.5, reach: [0.1, 1.05], h: 'air',  hs: 18, bs: 10, push: 0.9, air: true, heavy: true },
-    aknee:    { ...COMMON.akick, reach: [0.1, 1.1], dmg: 8.5 },
-    wakeRise: { ...wakeHigh, dmg: 8, fire: true }, wakeLow: { ...wakeLow, dmg: 6.5 },
-    dashatk:  { ...COMMON.dashatk, s: 7, reach: [0.1, 1.15], heavy: true },
-    dashknee: { s: 9,  a: 5, r: 19, dmg: 8,   reach: [0.1, 1.2],  h: 'mid',  hs: 21, bs: 12, push: 1.3, vx: 3.2, heavy: true },
+    spin:     { s: 13, a: 3, r: 20, dmg: 6.5,   reach: [0.1, 1.02], h: 'high', hs: 22, bs: 12, push: 0.7, heavy: true },
+    horns:    { s: 11, a: 4, r: 27, dmg: 8, reach: [0.1, 1.05], h: 'mid',  hs: 0,  bs: 16, push: 0.4, kd: 'launch', fire: true, heavy: true, k: BP, fy: 1.55 },
+    press:    { s: 10, a: 3, r: 16, dmg: 4.5,   reach: [0.25, 1.2], h: 'low',  hs: 16, bs: 9,  push: 0.7 },
+    scythe:   { s: 14, a: 4, r: 25, dmg: 6.5,   reach: [0.25, 1.35], h: 'low', hs: 0,  bs: 14, push: 0.6, kd: 'trip', heavy: true },
+    crown:    { s: 18, a: 4, r: 20, dmg: 7.5,   reach: [0.1, 1.1],  h: 'over', hs: 20, bs: 12, push: 0.7, vx: 1.6, heavy: true, fy: 1.6 },
+    flyknee:  { s: 15, a: 6, r: 21, dmg: 7.5,   reach: [0.1, 1.15], h: 'mid',  hs: 21, bs: 12, push: 1.2, vx: 3.4, heavy: true, fy: 1.25 },
+    calf:     { s: 9,  a: 3, r: 15, dmg: 4, reach: [0.25, 1.25], h: 'low', hs: 15, bs: 9,  push: 0.5 },
+    aelbow:   { ...COMMON.apunch, s: 5, dmg: 6 },
+    afist:    { s: 7,  a: 7, r: 0,  dmg: 7, reach: [0.1, 1.05], h: 'air',  hs: 18, bs: 10, push: 0.9, air: true, heavy: true },
+    aknee:    { ...COMMON.akick, reach: [0.1, 1.1], dmg: 8 },
+    wakeRise: { ...wakeHigh, dmg: 7.5, fire: true }, wakeLow: { ...wakeLow, dmg: 6 },
+    dashatk:  { ...COMMON.dashatk, s: 7, reach: [0.1, 1.15], heavy: true, dmg: 8.5 },
+    dashknee: { s: 9,  a: 5, r: 19, dmg: 7.5,   reach: [0.1, 1.2],  h: 'mid',  hs: 21, bs: 12, push: 1.3, vx: 3.2, heavy: true },
     // R2 at the last moment: he slips under the blow and comes up beside it, fist first, and the fist goes off
-    riposte:  { s: 14, a: 4, r: 22, dmg: 7.5, reach: [0, 1.3], h: 'mid', hs: 0, bs: 10, push: 1.1, kd: 'knock', inv: [0, 14], fire: true, heavy: true, fy: 1.6 },
+    riposte:  { s: 14, a: 4, r: 22, dmg: 7, reach: [0, 1.3], h: 'mid', hs: 0, bs: 10, push: 1.1, kd: 'knock', inv: [0, 14], fire: true, heavy: true, fy: 1.6 },
     // ---- specials
     // A lump of coal out of the pot at his hip, hurled overarm like a stone. It bursts where it lands
     coal:     { s: 24, a: 1, r: 33, proj: 'coal', heavy: true },
     // The molten chain reaches nearly to the end of the arena and hauls the other in front of the elbows. Blocked or missed it comes home very late
-    lash:     { ...base.lash },
+    lash:     { ...base.lash, dmg: 4.5 },
     // Runs in low with the blade out and cuts through him
-    comet:    { ...base.comet, s: 19, r: 29, dmg: 9.5, reach: [0.2, 1.4], vx: 7, vxFrom: 6, fy: 1.35 },
+    comet:    { ...base.comet, s: 19, r: 29, dmg: 9, reach: [0.2, 1.4], vx: 7, vxFrom: 6, fy: 1.35 },
     // Straight up, one knee before him, fire under the other foot
-    phoenix:  { ...rise, dmg: 9.5, vx: 1.2, vy: 6.0, fire: true },
+    phoenix:  { ...rise, dmg: 9, vx: 1.2, vy: 6.0, fire: true },
     // He digs both hands into the floor and hauls the fire up under the other's feet
-    pillar:   { ...base.pillar, s: 23, r: 28 },
+    pillar:   { ...base.pillar, s: 23, r: 28, dmg: 7.5 },
     // Breathes in, and out through the slots of the mask
-    breath:   { ...base.palm, s: 18, a: 14, r: 29, dmg: 7, reach: [0.2, 2.1], fy: 1.4 },
+    breath:   { ...base.palm, s: 18, a: 14, r: 29, dmg: 6.5, reach: [0.2, 2.1], fy: 1.4 },
     // Closes up behind his forearms and throws them open: fire on both sides
-    burst:    { s: 17, a: 6, r: 30, dmg: 8, reach: [0, 1.25], h: 'mid', hs: 0, bs: 14, push: 1.6, kd: 'knock', around: true, inv: [8, 17], fire: true, chip: 1, heavy: true },
-    meteor:   { s: 9,  a: 28, r: 0, dmg: 8, reach: [0, 1.0], h: 'air', hs: 0, bs: 14, push: 0.8, kd: 'knock', air: true, dive: -6, vx: 3.4, vxFrom: 9, fire: true, heavy: true },
+    burst:    { s: 17, a: 6, r: 30, dmg: 7.5, reach: [0, 1.25], h: 'mid', hs: 0, bs: 14, push: 1.6, kd: 'knock', around: true, inv: [8, 17], fire: true, chip: 1, heavy: true },
+    meteor:   { s: 9,  a: 28, r: 0, dmg: 7.5, reach: [0, 1.0], h: 'air', hs: 0, bs: 14, push: 0.8, kd: 'knock', air: true, dive: -6, vx: 3.4, vxFrom: 9, fire: true, heavy: true },
   },
 };
 
 // body: height counted from the thrower · grav: arc · unblock: no guard stops it · own: drawn by the fighter's own module
 export const proj = {
-  coal:     { speed: 9.5, y: 1.3, dmg: 5, hs: 17, bs: 12, push: 0.9, h: 'mid', life: 64, stop: 6, own: true },
+  coal:     { speed: 9.5, y: 1.3, dmg: 4.5, hs: 17, bs: 12, push: 0.9, h: 'mid', life: 64, stop: 6, own: true },
 };
 
 // The clinch: both hands behind the neck, two knees, half a turn with the head held down, two quicker knees, and then both palms on the belly go off
