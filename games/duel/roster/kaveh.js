@@ -1,39 +1,70 @@
 // kaveh: his whole table. char: buttons, strings, blows · proj: what he throws · grab: R1 · scene: L1. What each field means: ../sim.js, ../grabs.js, ../scenes.js
-import { BTN, FINISHER, COMMON, wakeLow, sp, rise, pillar, routes, base, STAGGER } from './common.js';
+import { BTN, FINISHER, COMMON, wakeHigh, wakeLow, sp, rise, pillar, routes, base } from './common.js';
 
 const { FP, BP, FK, BK } = BTN;
 
-// Kaveh: the slowest and the heaviest. Every blow costs time, and the hammer costs the most; what lands hurts and pushes far
+// Kaveh: everything he does he learnt at the anvil. The hammer hangs from a straight arm until it falls; it comes round late and hard, and
+// between its blows he works with fist, forearm, shoulder and boot. The slowest to come back; what lands hurts and pushes far
+export const remade = true;
+
 export const char = {
   name: 'کاوه', nameEn: 'Kaveh', walkF: 2.2, walkB: 1.65, link: [2, 12],
   normals: {
     5: { [FP]: 'jab', [BP]: 'cross', [FK]: 'kick', [BK]: 'round' },
     2: { [FP]: 'cjab', [BP]: 'upper', [FK]: 'lowkick', [BK]: 'sweep' },
-    4: { [FP]: 'anvil', [BP]: 'rivet', [FK]: 'shin' },
+    4: { [FP]: 'tap', [BP]: 'rivet', [FK]: 'shin' },
     6: { [BP]: 'mallet', [FK]: 'stepkick', [BK]: 'boot' },
   },
-  air: { [FP]: 'apunch', [BP]: 'astab', [FK]: 'akick' },
+  air: { [FP]: 'apunch', [BP]: 'ahammer', [FK]: 'akick' },
   wake: { [BP]: 'wakeRise', [FK]: 'wakeLow' },
-  routes: routes(['jab jab2 hook', 'cross crossJab crossEnd', 'anvil anvilEnd', 'mallet malletEnd', 'stepkick stepEnd', 'jab cross hook']),
-  specials: [sp('DF', FP, 'bellows'), sp('BF', FP, 'shears'), sp('DF', BP, 'quake'), sp('BF', BP, 'ram'), sp('DF', BK, 'mill'), sp('DB', BP, 'temper'), sp('DB', FK, 'dropforge', true)],
+  routes: routes(['jab jab2 hook', 'jab cross hook', 'cross crossJab crossEnd', 'tap tap2 tapEnd', 'mallet malletEnd', 'stepkick stepEnd', 'kick round', 'shin hook']),
+  specials: [sp('DF', FP, 'horseshoe'), sp('BF', FP, 'bellows'), sp('DF', BP, 'quake'), sp('BF', BP, 'ram'), sp('DF', BK, 'mill'), sp('DB', BP, 'temper'), sp('DB', FK, 'dropforge', true)],
   moves: {
-    ...Object.fromEntries('jab2 hook crossJab stepkick shin astab wakeLow dashatk'.split(' ').map((k) => [k, base[k]])),
-    ult: FINISHER, jab: { ...COMMON.jab, s: 7, r: 12, dmg: 3.5 }, cross: { ...COMMON.cross, s: 10, r: 17, dmg: 7.5, push: 1.2 },
-    crossEnd: { ...base.emberFist }, wakeRise: { ...base.wakeBlade }, boot: { ...COMMON.kick, s: 13, r: 20, dmg: 8, push: 2.2, heavy: true },
-    anvil:     { s: 12, a: 4, r: 19, dmg: 7,  reach: [0.2, 1.4],  h: 'mid',  hs: 19, bs: 11, push: 0.8, fire: true },
-    anvilEnd:  { s: 13, a: 4, r: 25, dmg: 9,  reach: [0.2, 1.45], h: 'mid',  hs: 0,  bs: 13, push: 1.5, kd: 'knock', fire: true, heavy: true, k: FP },
-    rivet:     { ...base.risesword, s: 14, r: 30, dmg: 9 },
-    mallet:    { s: 20, a: 4, r: 22, dmg: 10, reach: [0.2, 1.5],  h: 'over', hs: 22, bs: 15, push: 0.9, fire: true, heavy: true },
-    malletEnd: { s: 15, a: 5, r: 28, dmg: 9,  reach: [0.2, 1.6],  h: 'mid',  hs: 0,  bs: 14, push: 2.0, kd: 'knock', fire: true, heavy: true, k: BP },
-    stepEnd:   { ...base.cinder, dmg: 9 },
-    // The arm is opened like a furnace: a short, hot breath out of the palm
-    bellows:   { ...base.palm, s: 21, r: 50, dmg: 5, bs: 10, chip: 1, reach: [0.2, 1.9] },
-    // Both blades cross like shears
-    shears:    { s: 13, a: 5, r: 24, dmg: 10, reach: [0.2, 1.55], h: 'mid',  hs: 23, bs: 13, push: 1.4, fire: true, heavy: true },
+    ult: FINISHER,
+    // Bare fist, forearm, shoulder
+    jab:       { ...COMMON.jab, s: 7, r: 12, dmg: 3.5 },
+    jab2:      { s: 8,  a: 3, r: 13, dmg: 3,   reach: [0.2, 1.0],  h: 'high', hs: 16, bs: 8,  push: 0.6, k: FP },
+    cross:     { ...COMMON.cross, s: 10, r: 17, dmg: 7, push: 1.2 },
+    crossJab:  { s: 8,  a: 3, r: 14, dmg: 4,   reach: [0.1, 1.0],  h: 'mid',  hs: 17, bs: 8,  push: 0.6, k: FP },
+    cjab:      { ...COMMON.cjab, s: 6 },
+    stepkick:  { s: 13, a: 4, r: 17, dmg: 7,   reach: [0.1, 1.15], h: 'mid',  hs: 19, bs: 11, push: 1.0, vx: 2.6 },
+    dashatk:   { ...COMMON.dashatk, s: 8, r: 18, reach: [0.1, 1.2], heavy: true },
+    // The hammer in one hand, the other holds the iron
+    hook:      { s: 11, a: 3, r: 21, dmg: 8,   reach: [0.2, 1.3],  h: 'mid',  hs: 22, bs: 12, push: 1.4, fire: true, heavy: true, k: BP },
+    crossEnd:  { s: 11, a: 4, r: 22, dmg: 7.5, reach: [0.2, 1.3],  h: 'mid',  hs: 0,  bs: 13, push: 1.6, kd: 'knock', fire: true, heavy: true, k: BP },
+    // Two light strokes and a full one, the rhythm of the smithy
+    tap:       { s: 11, a: 3, r: 18, dmg: 4.5, reach: [0.2, 1.45],  h: 'mid',  hs: 18, bs: 9,  push: 0.6, fire: true },
+    tap2:      { s: 9,  a: 3, r: 18, dmg: 3.5, reach: [0.2, 1.45],  h: 'mid',  hs: 19, bs: 9,  push: 0.6, fire: true, k: FP },
+    tapEnd:    { s: 14, a: 4, r: 27, dmg: 8.5, reach: [0.2, 1.55], h: 'mid',  hs: 0,  bs: 13, push: 1.5, kd: 'knock', fire: true, heavy: true, k: FP },
+    rivet:     { s: 14, a: 4, r: 30, dmg: 9,   reach: [0.1, 1.2],  h: 'mid',  hs: 0,  bs: 16, push: 0.4, kd: 'launch', fire: true, heavy: true },
+    // The hammer goes once round the shoulder on a straight arm, and swings back up from below
+    mallet:    { s: 19, a: 4, r: 23, dmg: 10,  reach: [0.2, 1.65],  h: 'over', hs: 22, bs: 15, push: 0.9, fire: true, heavy: true },
+    malletEnd: { s: 15, a: 5, r: 28, dmg: 9,   reach: [0.2, 1.65], h: 'mid',  hs: 0,  bs: 14, push: 2.0, kd: 'knock', fire: true, heavy: true, k: BP },
+    upper:     { ...COMMON.upper, s: 12, r: 30, dmg: 11, reach: [0.1, 1.15], fire: true },
+    lowkick:   { s: 10, a: 4, r: 16, dmg: 4.5, reach: [0.25, 1.35], h: 'low', hs: 15, bs: 8,  push: 0.7, crouch: true },
+    sweep:     { ...COMMON.sweep, s: 13, a: 4, r: 28, dmg: 7.5, reach: [0.3, 1.45] },
+    ahammer:   { s: 8,  a: 7, r: 0,  dmg: 8,   reach: [0.15, 1.3], h: 'air',  hs: 18, bs: 11, push: 0.9, air: true, fire: true, heavy: true },
+    apunch:    { ...COMMON.apunch, s: 5 },
+    wakeRise:  { ...wakeHigh, s: 8, r: 25, dmg: 9, reach: [0.1, 1.25], fire: true },
+    wakeLow:   { ...wakeLow, s: 9, r: 23, dmg: 7, reach: [0.2, 1.45] },
+    // Boots
+    kick:      { ...COMMON.kick, s: 11, a: 4, r: 18, dmg: 7, push: 1.4 },
+    round:     { s: 14, a: 4, r: 22, dmg: 9,   reach: [0.25, 1.25], h: 'mid', hs: 21, bs: 12, push: 0.9, heavy: true },
+    akick:     { ...COMMON.akick, s: 8 },
+    shin:      { s: 10, a: 3, r: 16, dmg: 5,   reach: [0.25, 1.25], h: 'low', hs: 16, bs: 9,  push: 0.6 },
+    stepEnd:   { s: 12, a: 4, r: 24, dmg: 9,   reach: [0.25, 1.4], h: 'mid',  hs: 0,  bs: 14, push: 1.7, kd: 'knock', heavy: true, k: BK },
+    boot:      { ...COMMON.kick, s: 14, a: 4, r: 21, dmg: 8, push: 2.4, heavy: true },
+    // R2 at the last moment: the blow rings on the hammer, the haft comes up under the chin
+    riposte:   { s: 15, a: 4, r: 24, dmg: 8,   reach: [0, 1.6], h: 'mid', hs: 0, bs: 10, push: 0.5, kd: 'launch', fire: true, heavy: true, inv: [0, 15] },
+    // ---- specials
+    // A white-hot horseshoe, tossed up and struck away
+    horseshoe: { s: 24, a: 1, r: 26, proj: 'horseshoe', heavy: true },
+    // The palm on the end of the haft, and the fire that sleeps in the stone comes out of it
+    bellows:   { ...base.palm, s: 18, a: 13, r: 30, dmg: 7, bs: 11, chip: 1, reach: [0.2, 2.0] },
     // The hammer on the floor: a low wave runs forward
-    quake:     { ...pillar, s: 28, r: 42, dmg: 6, bs: 9, chip: 1, reach: [0.1, 2.9], h: 'low', kd: 'trip' },
-    // Head down behind the iron shoulder: what is thrown at head height goes over him
-    ram:       { ...base.comet, s: 16, r: 28, dmg: 14, vx: 7.8, crouch: true, fire: false },
+    quake:     { ...pillar, s: 26, r: 37, dmg: 7, bs: 9, chip: 1, reach: [0.1, 2.9], h: 'low', kd: 'trip' },
+    // A heavy run, then the shoulder. What is thrown at head height goes over him
+    ram:       { ...base.comet, s: 20, r: 27, dmg: 12.5, reach: [0.1, 1.25], vx: 6.8, vxFrom: 5, crouch: true, fire: false },
     mill:      { ...base.whirl, s: 20, r: 32, dmg: 6, push: 1.0 },
     temper:    { ...rise, dmg: 11, vx: 0.9, fire: true },
     dropforge: { s: 11, a: 26, r: 0, dmg: 9, reach: [0.05, 1.15], h: 'air', hs: 0, bs: 15, push: 0.6, kd: 'knock', air: true, dive: -6, fire: true, heavy: true },
@@ -41,33 +72,51 @@ export const char = {
 };
 
 // body: height counted from the thrower · grav: arc · unblock: no guard stops it · own: drawn by the fighter's own module
-export const proj = {};
+export const proj = {
+  horseshoe: { speed: 9, y: 1.24, dmg: 6, hs: 20, bs: 12, push: 0.9, h: 'mid', life: 66, stop: 6, own: true },
+};
 
-// Kaveh: lifted by one hand, carried round, and struck down like a bar on the anvil
+// Kaveh: glowing tongs close round the waist, half a turn, and the rival lies on an anvil that has come up out of the floor.
+// Two light blows, two taps beside them, and the third sends them off
 export const grab = {
-  len: 96, release: 54, down: 14, swap: [24, 46], gap: [[10, 0.8], [23, 0.7], [47, 0.7], [54, 0.84], [78, 1.4], [96, 1.5]],
+  len: 160, release: 122, down: 14, swap: [14, 42], gap: [[10, 0.95], [44, 0.95], [122, 0.95], [146, 2.5], [160, 2.6]], share: [[122, 0.5], [146, 0.19], [160, 0.183]],
   beats: [
-    { t: 28, dmg: 4, power: 0.6, el: 'fire', gain: true, fx: ['heavy', 0.1, 1.2], shake: 0.3, stop: 4 },
-    { t: 48, swing: 2 },
-    { t: 54, dmg: 11, power: 1, heavy: true, el: 'fire', echo: true, fx: ['heavy', -0.25, 0.25], say: [['fall', 'def']], shake: 0.9, zoom: 0.4, stop: 8 },
-    { t: 56, fx: ['dust', -0.25, 0.05] },
+    { t: 10, power: 0.4, fx: ['hit', 0, 1.0], say: [['grab', 'att']], shake: 0.2, stop: 3 },
+    { t: 18, swing: 1 },
+    { t: 47, dmg: 2, power: 0.7, el: 'fire', echo: true, fx: ['heavy', 0, 0.72], shake: 0.4, stop: 5 },
+    { t: 70, dmg: 2, power: 0.6, el: 'fire', echo: true, gain: true, fx: ['heavy', -0.05, 0.95], shake: 0.35, stop: 5 },
+    { t: 88, dmg: 2, power: 0.7, el: 'fire', echo: true, fx: ['heavy', -0.05, 0.95], shake: 0.4, stop: 6 },
+    { t: 112, swing: 2 },
+    { t: 122, dmg: 8, power: 1, heavy: true, el: 'fire', echo: true, fx: ['heavy', 0, 0.95], say: [['fall', 'def']], shake: 1, zoom: 0.5, stop: 11 },
+    { t: 146, power: 0.4, fx: ['dust', 0, 0.05], say: [['fall', 'def']], shake: 0.4 },
+  ],
+  // from the tongs round to the anvil, low while the hammer goes up, and after the victim
+  shots: [
+    { t: 0, from: { at: [0.0, 1.2], ang: 0.1, r: 4.2, h: 1.4 }, to: { at: [0.05, 1.1], ang: 0.4, r: 3.0, h: 1.0 } },
+    { t: 24, from: { at: [0.05, 1.1], ang: 0.4, r: 3.0, h: 1.0 }, to: { at: [0.0, 1.0], ang: -0.4, r: 3.1, h: 1.35 } },
+    { t: 56, from: { at: [0.0, 1.0], ang: -0.4, r: 3.1, h: 1.35 }, to: { at: [0.0, 1.05], ang: -0.55, r: 2.9, h: 1.2 } },
+    { t: 92, from: { at: [0.0, 1.05], ang: -0.55, r: 2.9, h: 1.2 }, to: { at: [0.05, 1.4], ang: -0.3, r: 3.7, h: 0.4, roll: 0.04 } },
+    { t: 122, from: { at: [0.05, 1.3], ang: -0.3, r: 3.7, h: 0.4, roll: 0.04 }, to: { at: [-0.6, 1.05], ang: 0, r: 4.7, h: 1.4 } },
   ],
 };
 
-// Strike while hot: two blows of the iron fist, a third from below, and the hammer comes down
+// While the iron is hot: haft, shoulder, two swings of the hammer that follow each other, one on the bent back, then he turns once with the
+// whole weight at the end of his arms and sends the rival away; the banner comes down beside him
 export const scene = {
-  name: { en: 'Strike while hot', fa: 'تا تنور داغ است' }, len: 170,
-  hits: [[24, 0.7, 5], [56, 0.8, 6], [88, 1, 8], [134, 1.5, 12]],
-  att: [[0, 24, 'kv11_iron', 0, 11, 5], [24, 44, 'kv11_iron', 11, 30, 0], [44, 56, 'kv13_fall', 2, 13, 6], [56, 72, 'kv13_fall', 13, 32, 0],
-    [72, 88, 'kv14_upper', 0, 12, 6], [88, 106, 'kv14_upper', 12, 32, 0], [106, 134, 'kv30_mallet', 0, 22, 8], [134, 170, 'kv30_mallet', 22, 52, 0]],
-  def: [[0, 134, STAGGER, 0, 'loop', 4], [134, 170, 'rx04_hit_overhead', 0, 32, 2]],
-  move: { att: [[0, -0.5, 0, 0], [170, -0.42, 0, 0]], def: [[0, 0.5, 0, 0], [88, 0.62, 0, 0], [170, 0.62, 0, 0]] },
+  name: { en: 'While the iron is hot', fa: 'تا تنور داغ است' }, len: 190,
+  hits: [[16, 0.6, 5], [38, 0.7, 6], [62, 0.9, 7], [80, 0.9, 7], [106, 1.1, 9], [154, 1.6, 14]],
+  att: [[0, 190, 'kh_forge', 0, 190, 4]], def: [[0, 190, 'kh_iron', 0, 190, 4]],
+  move: {
+    att: [[0, -0.5, 0, 0], [16, -0.42, 0, 0], [30, -0.42, 0, 0], [38, -0.2, 0, 0], [52, -0.3, 0, 0], [106, -0.3, 0, 0], [122, -0.42, 0, 0], [154, -0.3, 0, 0], [190, -0.3, 0, 0]],
+    def: [[0, 0.5, 0, 0], [16, 0.5, 0, 0], [37, 0.52, 0, 0], [54, 0.72, 0, 0], [106, 0.72, 0, 0], [153, 0.72, 0, 0], [172, 1.7, 1.15, 0], [190, 2.5, 0.7, 0]],
+  },
   hide: {}, turn: [],
   shots: [
-    { t: 0, cut: true, from: { at: [0, 1.2], ang: 0.7, r: 2.6, h: 0.9 }, to: { at: [0.15, 1.2], ang: 0.35, r: 2.3, h: 1.1 } },
-    { t: 52, cut: true, from: { at: [0.2, 1.2], ang: -0.7, r: 2.4, h: 1.3, roll: 0.05 }, to: { at: [0.3, 1.25], ang: -0.4, r: 2.2, h: 1.1 } },
-    { t: 104, cut: true, from: { at: [0, 1.5], ang: 0.55, r: 3.2, h: 0.45 }, to: { at: [0.2, 1.25], ang: 0.3, r: 2.8, h: 0.6 } },
-    { t: 136, from: { at: [0.3, 0.9], ang: 0.1, r: 3.0, h: 0.9 }, to: { at: [0.2, 1.1], ang: -0.2, r: 3.5, h: 0.8 } },
+    { t: 0, cut: true, from: { at: [0.1, 1.15], ang: 0.75, r: 2.5, h: 1.1 }, to: { at: [0.15, 1.2], ang: 0.45, r: 2.4, h: 1.2 } },
+    { t: 48, cut: true, from: { at: [0.2, 1.2], ang: -0.65, r: 2.9, h: 0.8, roll: 0.05 }, to: { at: [0.25, 1.2], ang: -0.35, r: 2.8, h: 0.95 } },
+    { t: 92, cut: true, from: { at: [0.2, 1.25], ang: 0.6, r: 2.9, h: 0.45 }, to: { at: [0.3, 1.0], ang: 0.35, r: 2.7, h: 0.5 } },
+    { t: 118, cut: true, from: { at: [0.0, 1.1], ang: -0.3, r: 3.6, h: 1.5 }, to: { at: [0.2, 1.1], ang: 0.1, r: 3.5, h: 0.7, roll: -0.04 } },
+    { t: 156, from: { at: [0.3, 1.25], ang: 0.1, r: 3.6, h: 0.5 }, to: { at: [0.35, 1.35], ang: 0.3, r: 4.2, h: 0.55 } },
   ],
   blow: { dmg: 30, kd: 'launch', push: 1 },
 };

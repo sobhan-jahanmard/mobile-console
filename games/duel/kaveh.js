@@ -1,55 +1,46 @@
 // Kaveh: the blacksmith of the old legend, who raised his leather apron on a spear and led the people. A giant in a wolf's pelt with a
-// hammer of black stone that never cooled. Slow, heavy, hits hard. He fights with his fists; the hammer hangs on his back until a move
-// needs it, two forge-cut blades come out from under the pelt. His banner stands behind him when he arrives and when he has won.
-// Look: the owner's concept sheet. Model: art/kaveh3/make.sh
+// hammer of black stone that never cooled. It hangs from his straight arm until it falls. What he makes he makes of white-hot iron: the
+// horseshoe he strikes away, the tongs and the anvil of his grab. His banner stands behind him when he arrives and when he has won.
+// Look: the owner's concept sheet. Model: art/kaveh3/make.sh · moves: art/moves11/kaveh.py
+import { ownTable } from './moves.js';
 import { GETUP, moveData } from './sim.js';
 import { createMane } from './mane.js';
 import { clamp, defineKind, lerp, smooth, withParents } from './rig.js';
 
-const DIR = '/games/duel/assets/kaveh/';
+const DIR = '/games/duel/assets/kaveh/', PI = Math.PI;
+const SHAFT = 0.585, LOW = 0.17, POMMEL = 0.46, TOP = 0.74;      // the hammer, from his grip: middle of the head, half its thickness, the lower end, the end of the head
 
-// Shipped with the app: not part of the downloadable packs. His own clips come from art/kaveh3/moves_kaveh.py
+// Shipped with the app: not part of the downloadable packs
 export async function loadKaveh() {
-  const [glb, cloth, bin, anim] = await Promise.all(['kaveh.glb', 'kaveh2.jpg', 'kaveh_anim.bin', 'kaveh_anim.json'].map(async (f) => {
+  const [glb, cloth] = await Promise.all(['kaveh.glb', 'kaveh2.jpg'].map(async (f) => {
     const r = await fetch(DIR + f);
     if (!r.ok) throw new Error(f + ' ' + r.status);
-    return f.endsWith('.json') ? r.json() : r.arrayBuffer();
+    return r.arrayBuffer();
   }));
-  return { glb, cloth, bin, anim };
+  return { glb, cloth };
 }
 
-// Move → clip (see azar.js for the fields)
-const ATK = {
-  jab: { clip: 'kv10_jab' }, jab2: { clip: 'kv12_body' }, hook: { clip: 'kv13_fall' },
-  cross: { clip: 'kv11_iron' }, crossJab: { clip: 'kv12_body' }, crossEnd: { clip: 'kv13_fall' },
-  kick: { clip: 'n07_hinge_kick' }, round: { clip: 'n11_step_kick' }, boot: { clip: 'kv20_boot' },
-  cjab: { clip: 'n03_crouch_jab' }, upper: { clip: 'kv14_upper', reach: 0.75 }, lowkick: { clip: 'n10_crouch_side_kick' }, sweep: { clip: 'n12_low_sweep' },
-  stepkick: { clip: 'n09_advancing_kick' }, stepEnd: { clip: 'cs08_advance_finish' }, shin: { clip: 'n13_shin_strike' }, dashatk: { clip: 'kv11_iron' },
-  anvil: { clip: 'kv40_cut', reach: 1.05 }, anvilEnd: { clip: 'kv43_back', reach: 1.1 },
-  mallet: { clip: 'kv30_mallet', reach: 1.15 }, malletEnd: { clip: 'kv31_side', reach: 1.2 }, rivet: { clip: 'kv35_rivet', reach: 1.0 },
-  apunch: { clip: 'ar01_air_hook' }, astab: { clip: 'ar02_air_stab' }, akick: { clip: 'ar03_air_kick' },
-  wakeRise: { clip: 'kv15_temper', reach: 0.75 }, wakeLow: { clip: 'ct02_recovery_sweep' },
-  throw: { clip: 'kv50_anvil', map: (m) => [[0, 0], [m.s, 7], [m.s + m.a, 11], [m.s + m.a + m.r, 0]] },
-  // Specials
-  bellows: { clip: 'kv16_bellows', mute: true }, shears: { clip: 'kv41_shears', reach: 1.0 }, quake: { clip: 'kv32_quake' }, ram: { clip: 'kv42_ram' },
-  mill: { clip: 'kv33_mill' }, temper: { clip: 'kv15_temper' }, dropforge: { clip: 'kv34_drop' },
-  ult: { clip: 'kv11_iron' },
-};
-// Which weapon a move needs. Everything else is fists and feet
-export const HAMMER = new Set(['mallet', 'malletEnd', 'rivet', 'quake', 'mill', 'dropforge', 'ult']);
-export const BLADES = new Set(['anvil', 'anvilEnd', 'shears', 'astab']);
+const ATK = ownTable('kh_', 'jab jab2 hook cross crossJab crossEnd kick round boot cjab upper lowkick sweep stepkick stepEnd shin dashatk tap tap2 tapEnd rivet mallet malletEnd '
+  + 'apunch ahammer akick wakeRise wakeLow horseshoe bellows quake mill temper dropforge riposte', {
+  ram: { clip: 'kh_ram', run: [5, 17] }, ult: { clip: 'kh_ult', run: [2, 40] },
+  throw: { clip: 'kh_grab', map: (m) => [[0, 0], [m.s, 7], [m.s + m.a, 10], [m.s + m.a + m.r, 0]] },
+});
+/** Blows with the hammer; everything else is fist, shoulder and boot */
+const HAMMER = new Set('hook crossEnd tap tap2 tapEnd rivet mallet malletEnd upper lowkick sweep ahammer wakeRise wakeLow horseshoe quake mill temper dropforge riposte'.split(' '));
+// Blows whose head ends on the floor, and how hard
+const FLOOR = { mallet: 0.4, tapEnd: 0.3, quake: 1, dropforge: 0.9 };
 
 // He doesn't flip up like the others: he rolls onto his feet and stands up out of a crouch, one heavy push
 function pose(s, cin) {
   if (s.st !== 'getup' || cin) return null;
-  const e = (a, b) => smooth((s.t - a) / (b - a)), sg = s.pn ? -1 : 1, up = clamp((s.t - 17) / (GETUP - 17), 0, 1);
-  return { id: 'mv05_jump', f: s.t < 17 ? 30 : 46 + 18 * up, b: 4, yaw: s.pn ? Math.PI * (1 - e(8, 21)) : 0, pitch: sg * 90 * (1 - e(4, 18)), rise: 0.16 * Math.sin(Math.PI * clamp((s.t - 4) / 15, 0, 1)) };
+  const e = (a, b) => smooth((s.t - a) / (b - a)), sg = s.pn ? -1 : 1;
+  return { id: 'kh_crouchIn', f: 12 * (1 - 0.98 * e(17, GETUP)), b: 4, yaw: s.pn ? PI * (1 - e(8, 21)) : 0, pitch: sg * 90 * (1 - e(4, 18)), rise: 0.16 * Math.sin(PI * clamp((s.t - 4) / 15, 0, 1)) };
 }
 
-export const kavehKind = (fire) => defineKind('kaveh', {
-  body: 'KavehBody', edge: 0.4, drape: { f: 0.1, b: 0.07, thigh: 0.125, lift: 0.6 }, atk: ATK, pose, idle: 'kv00_idle', intro: 'kv01_intro', win: 'kv02_victory',
-  throwing: 'kv50_anvil', thrown: 'kv51_struck', airTime: 50,
-  look: (body) => smithLook(body, fire),
+export const kavehKind = (fire, earth) => defineKind('kaveh', {
+  body: 'KavehBody', edge: 0.4, drape: { f: 0.1, b: 0.07, thigh: 0.125, lift: 0.6 }, atk: ATK, pose, own: 'kh_', idle: 'kh_idle', intro: 'kh_intro', win: 'kh_win',
+  throwing: 'kh_grab', thrown: 'kh_held', airTime: 50, tips: [['weapon_r', 0.14, SHAFT]],
+  look: (body) => smithLook(body, fire, earth),
 });
 
 // Hair and beard: heavy, a little stiff, they come after every turn of the head
@@ -61,11 +52,50 @@ const LOCKS = [
 ];
 const BODY = [['spine_02', 'neck_01', 0.17], ['upperarm_l', 'upperarm_r', 0.12], ['neck_01', 'head', 0.09]];
 
-function smithLook({ B, N, outer }, fire) {
-  const mane = createMane(B, N, LOCKS, BODY), banner = N.K_Banner, hide = N.K_Cloth;
+// ---------------------------------------------------------------- White-hot iron
+// Horseshoe, tongs and anvil share one material that is only light; how hot a place is stands in the colours of the vertices
+const RAMP = [[0, [0.02, 0.008, 0.005]], [0.3, [0.22, 0.02, 0.006]], [0.55, [0.95, 0.16, 0.015]], [0.8, [1.5, 0.62, 0.10]], [1, [2.0, 1.45, 0.72]]];
+function glow(h) {
+  h = clamp(h, 0, 1); let i = 0; while (i < RAMP.length - 2 && h > RAMP[i + 1][0]) i++;
+  const [a, p] = RAMP[i], [b, q] = RAMP[i + 1], k = (h - a) / (b - a); return [0, 1, 2].map((j) => lerp(p[j], q[j], k));
+}
+const grain = (x, y, z) => Math.sin(x * 31 + y * 17) * Math.sin(y * 43 - z * 29) * 0.5 + Math.sin(x * 71 + z * 53) * 0.25;
+/** Closed skin over rings of points, all with the same number */
+function skin(B, scene, name, mat, rings, heat, caps = true) {
+  const P = [], I = [], C = [], n = rings[0].length, add = (p) => { P.push(...p); C.push(...glow(heat(...p)), 1); };
+  for (const r of rings) r.forEach(add);
+  for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < n; j++) { const a = i * n + j, b = i * n + (j + 1) % n; I.push(a, b, a + n, b, b + n, a + n); }
+  if (caps) for (const i of [0, rings.length - 1]) { const c = P.length / 3; add([0, 1, 2].map((k) => rings[i].reduce((s, p) => s + p[k], 0) / n)); for (let j = 0; j < n; j++) I.push(c, i * n + j, i * n + (j + 1) % n); }
+  const m = new B.Mesh(name, scene), v = new B.VertexData(); v.positions = P; v.indices = I; v.colors = C; v.normals = P.map((_, i) => (i % 3 === 1 ? 1 : 0)); v.applyToMesh(m);
+  Object.assign(m, { material: mat, isPickable: false, alwaysSelectAsActiveMesh: true, hasVertexAlpha: false }); m.rotationQuaternion = B.Quaternion.Identity(); m.setEnabled(false); return m;
+}
+function hotIron(B, scene) {
+  const mat = new B.StandardMaterial('kaveh hot iron', scene); mat.disableLighting = true; mat.emissiveColor = B.Color3.White(); mat.diffuseColor = mat.specularColor = B.Color3.Black(); mat.backFaceCulling = false;
+  const bar = (way, across, w, h, n) => Array.from({ length: n }, (_, i) => { const p = way(i / (n - 1)), a = across(i / (n - 1)); return [[1, 1], [1.25, 0], [1, -1], [-1, -1], [-1.25, 0], [-1, 1]].map(([u, v]) => [p[0] + a[0] * u * w, p[1] + v * h, p[2] + a[2] * u * w]); });
+  // in its own space it lies flat, open towards -x
+  const arc = (u) => { const w = (u - 0.5) * 2 * 2.35, r = 0.098 + 0.018 * Math.abs(u - 0.5); return [Math.cos(w) * r * 1.12, 0, Math.sin(w) * r]; }, out = (u) => { const w = (u - 0.5) * 4.7; return [Math.cos(w), 0, Math.sin(w)]; };
+  const shoe = skin(B, scene, 'kaveh horseshoe', mat, bar(arc, out, 0.021, 0.011, 26), (x, y, z) => 0.90 + 0.16 * grain(x * 3, y, z * 3) + (Math.hypot(x, z) < 0.095 ? 0.08 : -0.06));
+  // round the waist, open on the far side
+  const ring = (u) => { const w = (u - 0.5) * 2 * 2.55; return [Math.cos(w) * 0.205, 0, Math.sin(w) * 0.18]; };
+  const jaws = skin(B, scene, 'kaveh jaws', mat, bar(ring, (u) => { const w = (u - 0.5) * 5.1; return [Math.cos(w), 0, Math.sin(w)]; }, 0.013, 0.024, 30), (x, y, z) => 0.80 + 0.16 * grain(x * 2, y, z * 2) - 0.4 * clamp((x - 0.16) / 0.05, 0, 1));
+  // two bars that cross, from his hand (y 0) to the jaws (y 1)
+  const reins = [1, -1].map((g) => skin(B, scene, 'kaveh reins', mat, Array.from({ length: 9 }, (_, i) => { const u = i / 8, x = g * 0.05 * Math.cos(u * PI); return [0, 1, 2, 3, 4, 5].map((k) => [x + Math.cos(k * 1.047) * 0.011, -0.25 + 1.25 * u, Math.sin(k * 1.047) * 0.011]); }), (x, y) => 0.16 + 0.55 * clamp((y - 0.35) / 0.65, 0, 1) + 0.05 * Math.sin(y * 30)));
+  // foot, waist, face; the horn looks along +x
+  const RINGS = [[0, 0.30, 0.26, 0.17], [0.07, 0.29, 0.25, 0.165], [0.13, 0.20, 0.17, 0.11], [0.24, 0.14, 0.13, 0.085], [0.33, 0.16, 0.15, 0.09], [0.41, 0.31, 0.27, 0.115], [0.45, 0.33, 0.33, 0.12], [0.55, 0.33, 0.34, 0.125], [0.575, 0.325, 0.335, 0.12]];
+  const block = RINGS.map(([y, a, b, z]) => { const r = []; for (let i = 0; i < 10; i++) r.push([lerp(a, -b, i / 10), y, z]); for (let i = 0; i < 5; i++) r.push([-b, y, lerp(z, -z, i / 5)]); for (let i = 0; i < 10; i++) r.push([lerp(-b, a, i / 10), y, -z]); for (let i = 0; i < 5; i++) r.push([a, y, lerp(-z, z, i / 5)]); return r; });
+  const hot = (x, y, z) => 0.16 + 0.56 * smooth((y - 0.16) / 0.42) + 0.16 * grain(x, y, z) + (y > 0.56 ? 0.10 : 0);
+  const anvil = skin(B, scene, 'kaveh anvil', mat, block, hot);
+  const horn = skin(B, scene, 'kaveh horn', mat, Array.from({ length: 8 }, (_, i) => { const u = i / 7, r = 0.085 * Math.sqrt(1 - u * u * 0.96); return Array.from({ length: 10 }, (_, k) => [0.32 + 0.30 * u, 0.485 + 0.02 * u + Math.sin(k * 0.6283) * r * 0.85, Math.cos(k * 0.6283) * r]); }), hot);
+  horn.parent = anvil; horn.setEnabled(true);
+  return { shoe, jaws, reins, anvil, meshes: [shoe, jaws, ...reins, anvil, horn] };
+}
+
+function smithLook({ B, scene, N, outer }, fire, earth) {
+  const mane = createMane(B, N, LOCKS, BODY), banner = N.K_Banner, hide = N.K_Cloth, iron = hotIron(B, scene);
   // It faces the camera, whichever way he looks: it hangs in his own mirrored space, turned like the model itself
   if (banner) { banner.parent = outer; banner.rotationQuaternion = null; banner.rotation.set(0, 0.22, 0); banner.scaling.set(1, 1, -1); hide.rotationQuaternion = null; banner.setEnabled(false); }
-  let raised = 0;
+  for (const n of [N.K_Left, N.K_Right]) n?.setEnabled(false);       // the two blades of his first look
+  let raised = 0, sway = 0;
   // Driven into the floor behind him: it falls the last metre, stands, and shivers from the blow
   function standard(want, dt, x) {
     if (!banner) return;
@@ -80,84 +110,158 @@ function smithLook({ B, N, outer }, fire) {
     sway += dt;
     if (was < 9 && raised >= 9) { fire.spark(x, 0.05, 0.5, 1); fire.puff?.(x, 0.1, 0.5); }
   }
-  let sway = 0;
-  const mounts = withParents(N, ['grip_l', 'grip_r', 'hip_l', 'hip_r', 'sling', 'hand_r']);
-  const arm = (node, home, hand) => ({ node, home: N[home], hand: N[hand], k: 0 });
-  const hammer = arm(N.K_Axe, 'sling', 'grip_r'), blades = [arm(N.K_Left, 'hip_l', 'grip_l'), arm(N.K_Right, 'hip_r', 'grip_r')], all = [hammer, ...blades];
-  for (const w of all) { w.node.rotationQuaternion ??= B.Quaternion.Identity(); w.space = w.node.parent; }
-  for (const b of blades) b.node.setEnabled(false);
-  const inv = new B.Matrix(), A = new B.Matrix(), s = new B.Vector3(), p0 = new B.Vector3(), p1 = new B.Vector3(), q0 = new B.Quaternion(), q1 = new B.Quaternion();
 
-  // From the place it hangs to the hand and back: k 0 = hung, 1 = held
-  function carry(w, out, dt) {
-    w.k = clamp(w.k + (out ? 0.2 : -0.09) * dt, 0, 1);
-    w.space.getWorldMatrix().invertToRef(inv);
-    w.home.getWorldMatrix().multiplyToRef(inv, A); A.decompose(s, q0, p0);
-    w.hand.getWorldMatrix().multiplyToRef(inv, A); A.decompose(s, q1, p1);
-    const k = smooth(w.k);
-    B.Vector3.LerpToRef(p0, p1, k, w.node.position);
-    w.node.position.y += 0.12 * Math.sin(Math.PI * k);          // over the shoulder, not through it
-    B.Quaternion.SlerpToRef(q0, q1, k, w.node.rotationQuaternion);
-    w.node.computeWorldMatrix(true);
+  // ---- the hammer
+  const hammer = N.K_Axe, space = hammer.parent, head = N.mace_head = new B.TransformNode('kaveh hammer head', scene);      // cinema.js draws the streak behind it
+  head.parent = hammer; head.position.set(0, SHAFT, 0); hammer.rotationQuaternion ??= B.Quaternion.Identity();
+  const nodes = withParents(N, ['weapon_r', 'grip_r', 'hand_l', 'hand_r', 'middle_01_l', 'upperarm_l', 'upperarm_r', 'pelvis', 'ball_l', 'ball_r']);
+  const v3 = () => new B.Vector3(), inv = new B.Matrix(), g = v3(), d = v3(), x = v3(), z = v3(), loose = v3(), ball = v3(), was = v3(), kept = new B.Vector3(0, 1, 0), face = new B.Vector3(1, 0, 0), a0 = v3(), a1 = v3(), UP = B.Axis.Y;
+  let held = 1, slip = 0, last = '', fresh = true, walked = [0, 0], heat = 1, seen = 0, stage = 0, spin = 0;
+  const past = [], toss = { x: 0, y: 0, z: 0 };
+
+  /** The clip says where the hammer points. The clips he shares with the others (being hit, falling, lying) know nothing of it: there it hangs
+   *  from his fist. The head never sinks into the floor, and one of its two faces always looks the way it flies. */
+  function carry(own, dt, stands) {
+    held = clamp(held + (own ? 0.17 : -0.14) * dt, 0, 1); if (fresh) held = own ? 1 : 0;
+    N.grip_r.getWorldMatrix().getTranslationToRef(g);
+    const a = N.upperarm_l.getAbsolutePosition(), b = N.upperarm_r.getAbsolutePosition(), l = Math.hypot(b.x - a.x, b.z - a.z) || 1, f = Math.sign(outer.scaling.x);
+    loose.set((b.x - a.x) / l * 0.5 - f * 0.45, -1, (b.z - a.z) / l * 0.5).normalize();
+    const lag = fresh ? 1 : 1 - Math.pow(0.8, dt), k = smooth(held);
+    kept.x += (loose.x - kept.x) * lag; kept.y += (loose.y - kept.y) * lag; kept.z += (loose.z - kept.z) * lag; kept.normalize();
+    B.Vector3.TransformNormalToRef(UP, N.weapon_r.getWorldMatrix(), d); if (d.lengthSquared() < 1e-9) d.copyFrom(kept); d.normalize();
+    if (k < 1) { d.scaleInPlace(k); d.addInPlaceFromFloats(kept.x * (1 - k), kept.y * (1 - k), kept.z * (1 - k)); if (d.lengthSquared() < 0.01) d.set(-f, 0.2, 0); d.normalize(); }
+    // standing on its head: his hands slide up the haft until it reaches the floor
+    slip = lerp(slip, stands ? clamp(g.y - TOP, -0.1, 0.40) : 0, 1 - Math.pow(0.86, dt));
+    g.addInPlace(a0.copyFrom(d).scaleInPlace(slip));
+    const lowest = (LOW - 0.02 * Math.abs(d.y) - g.y) / SHAFT, highest = Math.max(lowest, (g.y - 0.03) / POMMEL), want = clamp(d.y, Math.min(0.98, lowest), Math.max(-0.98, highest));
+    if (Math.abs(want - d.y) > 1e-4) { const h = Math.hypot(d.x, d.z) || 1e-6, r = Math.sqrt(Math.max(0, 1 - want * want)) / h; if (h < 1e-3) d.set(f * r * h, want, 0); else d.set(d.x * r, want, d.z * r); }
+    was.copyFrom(ball); ball.set(g.x + d.x * SHAFT, g.y + d.y * SHAFT, g.z + d.z * SHAFT);
+    if (!own) kept.copyFrom(d);
+    // the face looks along the flight
+    x.copyFrom(ball).subtractInPlace(was); const v = x.length();
+    if (!fresh && dt > 0 && v > 0.03 && v < 0.9) { x.scaleInPlace(1 / v); if (B.Vector3.Dot(x, face) < 0) x.scaleInPlace(-1); B.Vector3.LerpToRef(face, x, 1 - Math.pow(1 - 0.5 * smooth((v - 0.03) / 0.12), dt), face); }
+    face.subtractInPlace(z.copyFrom(d).scaleInPlace(B.Vector3.Dot(face, d))); if (face.lengthSquared() < 1e-6) { face.set(d.y, -d.x, 0.01); face.subtractInPlace(z.copyFrom(d).scaleInPlace(B.Vector3.Dot(face, d))); } face.normalize();
+    space.getWorldMatrix().invertToRef(inv);
+    B.Vector3.TransformCoordinatesToRef(g, inv, hammer.position); B.Vector3.TransformNormalToRef(d, inv, d); B.Vector3.TransformNormalToRef(face, inv, x); d.normalize();
+    x.subtractInPlace(z.copyFrom(d).scaleInPlace(B.Vector3.Dot(x, d))).normalize(); B.Vector3.CrossToRef(x, d, z); B.Quaternion.RotationQuaternionFromAxisToRef(x, d, z, hammer.rotationQuaternion);
+    hammer.computeWorldMatrix(true); head.computeWorldMatrix(true);
+    fresh = false;
   }
-  const at = new B.Vector3(), HEAD = new B.Vector3(0.12, 0.585, 0), EDGE = new B.Vector3(0.05, 0.34, 0);
-  const hot = new B.Vector3(), low = new B.Vector3(), SHAFT = new B.Vector3(0, HEAD.y, 0);
-  // The stone lands on the floor, not in it: the haft slides back through his hands
-  function onFloor() {
-    const n = hammer.node;
-    B.Vector3.TransformCoordinatesToRef(SHAFT, n.getWorldMatrix(), low);
-    const fall = (n.getAbsolutePosition().y - low.y) / SHAFT.y;
-    if (low.y >= 0.15 || fall < 0.1) return;
-    const back = Math.min(0.32, (0.15 - low.y) / fall);
-    SHAFT.rotateByQuaternionToRef(n.rotationQuaternion, low);
-    n.position.addInPlace(low.scaleInPlace(-back / SHAFT.y));
-    n.computeWorldMatrix(true);
+
+  // ---- iron
+  const part = (t, a, b) => clamp((t - a) / (b - a), 0, 1), swell = (t, a, b, c, e) => smooth(part(t, a, b)) * (1 - smooth(part(t, c, e))), rnd = Math.random;
+  /** Puts a mesh at p with its Y along `up` and its X along `out` */
+  function lay(mesh, p, up, out, k = 1) {
+    d.copyFrom(up).normalize(); x.copyFrom(out); x.subtractInPlace(z.copyFrom(d).scaleInPlace(B.Vector3.Dot(x, d))); if (x.lengthSquared() < 1e-6) { x.set(d.y, -d.x, 0.01); x.subtractInPlace(z.copyFrom(d).scaleInPlace(B.Vector3.Dot(x, d))); } x.normalize();
+    B.Vector3.CrossToRef(x, d, z); B.Quaternion.RotationQuaternionFromAxisToRef(x, d, z, mesh.rotationQuaternion); mesh.position.copyFrom(p); mesh.scaling.setAll(k); mesh.setEnabled(true);
   }
-  let heat = 1;
+  /** The anvil: k 0 = under the floor, 1 = stands there */
+  function stand(px, f, k, T) {
+    const m = iron.anvil; if (k <= 0.001) { if (m.isEnabled()) m.setEnabled(false); return; }
+    m.setEnabled(true); m.position.set(px, -0.63 * (1 - k), 0); m.scaling.setAll(1.12); B.Quaternion.RotationAxisToRef(UP, f > 0 ? 0 : PI, m.rotationQuaternion);
+    fire.lamp(1, px, 0.75 * k, -0.6, 4.2 * k * fire.flicker());
+    for (let i = 0; i < 4; i++) fire.flame('torch', px + (i - 1.5) * 0.2, 0.01, i & 1 ? 0.16 : -0.17, 0, 1, 0, 0.24 + 0.08 * Math.sin(i * 2.7), 0, 0.05, 0, T + i * 21, 0.55 * k, i & 1);
+    if (k < 0.98) { fire.spark(px + 0.3, 0.05, -0.1, 0.8); fire.spark(px - 0.3, 0.05, -0.1, 0.8); }
+  }
+  /** What the hammer leaves behind it: fire along the way of its head */
+  function wake(power, size, T) {
+    for (let i = 0; i < Math.min(6, past.length - 1); i++) {
+      const p = past[i], o = past[i + 1], l = Math.hypot(p[0] - o[0], p[1] - o[1], p[2] - o[2]); if (l < 0.04) continue;
+      const k = power * (1 - i / 6.5) * clamp(l * 6, 0, 1);
+      fire.flame('torch', (p[0] + o[0]) / 2, (p[1] + o[1]) / 2 - 0.02, (p[2] + o[2]) / 2, (o[0] - p[0]) / l, (o[1] - p[1]) / l + 0.25, (o[2] - p[2]) / l, size * (1.1 - i * 0.12), 0, 0.05, 0, T + i * 17, k, i & 1);
+    }
+  }
+
   return {
-    meshes: [],
-    update({ s: me, clip, hidden, frozen, dtFrames, index }) {
-      if (hidden) { banner?.setEnabled(false); return; }
+    meshes: iron.meshes,
+    update({ s: me, opp, rival, clip, hidden, frozen, dtFrames, index, pr }) {
+      for (const m of [iron.shoe, iron.jaws, ...iron.reins]) if (m.isEnabled()) m.setEnabled(false);
+      if (hidden) { banner?.setEnabled(false); iron.anvil.setEnabled(false); return; }
       mane.update(dtFrames / 60, frozen);
-      const won = me.st === 'win' && me.t > 8 || me.mv === 'ult' && clip?.id === 'kv30_mallet' && clip.f > 30;
-      if (!frozen) standard(won || me.st === 'intro' && me.t < 52, me.st === 'intro' && me.t < 4 ? 60 : dtFrames, outer.position.x - me.f * 0.62);
-      for (const n of mounts) n.computeWorldMatrix(true);
-      const m = me.st === 'atk' ? moveData(me.ch, me.mv) : null, T = fire.frame();
-      // In the finisher the hammer comes out for the last blow only
-      const busy = (set) => me.mv === 'ult' && m ? set === HAMMER && clip?.id === 'kv30_mallet' : !!m && set.has(me.mv) && me.t < m.s + m.a + (m.r || 12) * 0.7;
-      if (!frozen) { carry(hammer, busy(HAMMER) || me.st === 'win' || me.st === 'intro' && me.t < 42, dtFrames); for (const b of blades) { const out = busy(BLADES); carry(b, out, dtFrames); if (b.node.isEnabled() !== b.k > 0) b.node.setEnabled(b.k > 0); } }
-      if (!frozen && hammer.k > 0.5) onFloor();
+      const id = clip?.id || '', T = fire.frame(), f = me.f, t = me.t, lead = clip?.f ?? t, forge = id === 'kh_forge', holds = id === 'kh_grab' && me.st === 'throwing';
+      const own = id.startsWith('kh_') && id !== 'kh_held' && id !== 'kh_iron' && me.st !== 'getup', m = me.st === 'atk' ? moveData(me.ch, me.mv) : null;
+      if (!frozen) standard(me.st === 'win' && t > 20 || forge && lead > 151 || me.st === 'intro' && t < 52, me.st === 'intro' && t < 4 ? 60 : dtFrames, outer.position.x - f * 0.62);
+      for (const n of nodes) n.computeWorldMatrix(true);
+      if (Math.abs(me.x - seen) > 0.6) { fresh = true; past.length = 0; } seen = me.x;
+      if (!frozen) carry(own, dtFrames, id === 'kh_win' && lead > 88 || holds && lead > 136);
+      if (dtFrames > 0 && !frozen) { past.unshift([ball.x, ball.y, ball.z]); if (past.length > 9) past.pop(); }
+      spin += dtFrames;
       heat = lerp(heat, frozen ? 0 : me.st === 'ko' ? 0.3 : m && m.heavy ? 1.5 : 1, 1 - Math.pow(0.88, dtFrames));
+
+      // ---- the horseshoe: out of the belt, up, and away
+      const shoe = m && me.mv === 'horseshoe' && t < m.s ? m : null, fly = (pr || []).find((p) => p.o === index && p.k === 'horseshoe');
+      if (shoe) {
+        const free = Math.round(shoe.s * 0.44), h = N.middle_01_l.getAbsolutePosition();
+        if (t > 3) {
+          if (t <= free) { a0.copyFrom(h); a0.y += 0.05; toss.x = a0.x; toss.y = a0.y; toss.z = a0.z; } else { const u = part(t, free, shoe.s); a0.set(lerp(toss.x, me.x + f * 0.86, u), lerp(toss.y, 1.24, u) + 2.0 * u * (1 - u), lerp(toss.z, -0.02, u)); }
+          const w = t <= free ? 0.6 : 0.6 + (t - free) * 0.42; lay(iron.shoe, a0, a1.set(Math.sin(w) * f, Math.cos(w), -0.55), loose.set(Math.cos(w), -Math.sin(w) * f, 0.1), 1.25);
+          fire.flame('torch', a0.x, a0.y - 0.03, a0.z + 0.02, 0, 1, 0, 0.30, 0, 0, 0, T, 0.6, false); fire.spark(a0.x, a0.y, a0.z, 0.35); fire.lamp(1, a0.x, a0.y, a0.z - 0.3, 2.4 * fire.flicker());
+        }
+      }
+      if (fly) {
+        a0.set(fly.x, fly.y, 0); const w = fly.a * 0.55; lay(iron.shoe, a0, a1.set(0.18, 0.35, -1), loose.set(Math.cos(w), Math.sin(w), 0), 1.45);
+        fire.flame('ball', fly.x + fly.f * 0.10, fly.y, 0.05, fly.f, 0, 0, 0.42, 0, 0, 0, T, 0.75, false);
+        for (let i = 0; i < 3; i++) fire.flame('torch', fly.x - fly.f * (0.10 + i * 0.20), fly.y - 0.03 + 0.03 * Math.sin(T * 0.5 + i * 2), 0.02, -fly.f, 0.22, 0, 0.42 - i * 0.08, 0, 0, 0, T + i * 19, 0.7 - i * 0.17, i & 1);
+        fire.spark(fly.x - fly.f * 0.1, fly.y, 0, 0.7); fire.lamp(1, fly.x, fly.y, -0.45, 4.2 * fire.flicker());
+      }
+      // ---- the tongs round the waist, and the anvil
+      let risen = 0;
+      if (holds) {
+        if (rival && lead > 3 && lead < 101) {
+          const w = rival.spine_01 || rival.pelvis; w.computeWorldMatrix(true); const c = w.getAbsolutePosition(), up = (rival.spine_03 || rival.head).getAbsolutePosition(), h = N.middle_01_l.getAbsolutePosition(), k = 1.45 - 0.42 * smooth(part(lead, 5, 10));
+          a0.copyFrom(c); lay(iron.jaws, a0, a1.copyFrom(up).subtractInPlace(c), loose.copyFrom(h).subtractInPlace(c), k); const near = B.Vector3.TransformCoordinates(new B.Vector3(0.2, 0, 0), iron.jaws.computeWorldMatrix(true));
+          a1.copyFrom(near).subtractInPlace(h); const long = Math.max(0.05, a1.length()); for (const r of iron.reins) { lay(r, h, a1, kept.set(0, 0, 1)); r.scaling.y = long; }
+          kept.set(0, -1, 0); fire.lamp(1, c.x, c.y, c.z - 0.4, 2.2 * fire.flicker()); if (lead < 48) fire.spark(near.x, near.y, near.z, 0.25);
+        }
+        risen = opp ? smooth(part(lead, 24, 42)) * (1 - smooth(part(lead, 130, 152))) : 0; if (lead < 44 && opp) stage = opp.x;
+      } else if (me.st === 'intro') { risen = 1 - smooth(part(t, 33, 54)); stage = me.x + f * 1.0; }
+      if (me.st === 'intro' || holds) stand(stage + (holds ? (stage > me.x ? 0.16 : -0.16) : 0), stage > me.x ? 1 : -1, risen, T); else if (iron.anvil.isEnabled()) iron.anvil.setEnabled(false);
       if (heat < 0.05) return;
-      // The hammer gives off a low heat; whatever strikes burns brighter
-      const blow = m ? smooth((me.t - m.s + 7) / 7) * smooth((m.s + m.a + 8 - me.t) / 8) : 0;
-      const h = N.hand_r.getAbsolutePosition(), e = B.Vector3.TransformCoordinatesToRef(HEAD, hammer.node.getWorldMatrix(), hot);
-      fire.lamp(index, e.x, e.y, e.z - 0.2 - 0.25 * hammer.k, (0.15 + 0.15 * hammer.k + 0.8 * blow) * heat * fire.flicker());
+
+      // ---- a low heat always in the stone, a blaze in a blow
+      const e = m ? m.s + m.a : 0; let blow = m && HAMMER.has(me.mv) ? swell(t, m.s * 0.3, m.s, e + 1, e + 10) * (m.heavy || m.cast ? 1 : 0.6) : 0;
+      if (forge) blow = Math.max(swell(lead, 54, 62, 65, 70), swell(lead, 74, 80, 83, 88), swell(lead, 96, 106, 108, 114), swell(lead, 122, 134, 164, 182));
+      else if (holds) blow = Math.max(0.7 * swell(lead, 62, 70, 72, 76), 0.8 * swell(lead, 80, 88, 90, 95), swell(lead, 108, 121, 126, 136));
+      else if (me.st === 'win') blow = 0.8 * swell(t, 12, 28, 66, 90);
+      const running = id === 'kh_run' || me.mv === 'ram' && m && t < e; if (running) blow = Math.max(blow, 0.55);
+      fire.lamp(index, ball.x, ball.y, ball.z - 0.35, (0.2 + 1.1 * blow) * heat * fire.flicker());
+      if (blow > 0.05) {
+        fire.flame('torch', ball.x, ball.y - 0.05, ball.z, 0, 1, 0, 0.36 * blow, -f * 0.1 * blow, 0, 0, T, 0.75 * blow, false); fire.spark(ball.x, ball.y, ball.z, 0.2 * blow);
+        const swung = m && HAMMER.has(me.mv) && t > m.s - 5 && t < e + 4 && me.mv !== 'riposte' || forge && blow > 0.5 || holds && blow > 0.6; if (swung) wake(blow * 0.8, m?.cast || forge ? 0.5 : 0.36, T);
+      }
+      // ---- each special
       if (me.mv === 'bellows' && m) {
-        // One long breath out of the open palm, as far as the move reaches
-        const k = smooth((me.t - m.s + 3) / 5) * smooth((m.s + m.a + 7 - me.t) / 9);
-        if (k > 0.02) {
-          fire.flame('jet', h.x + me.f * 0.12, h.y, h.z - 0.03, me.f, -0.04, 0, 2.2 * k, 0, 0.1, 0, Math.max(0, (me.t - m.s) * 1.6), 1.1 * k, false);
-          fire.lamp(1, h.x + me.f * 0.7, h.y, h.z - 0.3, 6 * k); fire.spark(h.x + me.f * 0.9, h.y, h.z, 0.5);
+        // One long breath out of the stone, as far as the move reaches
+        const k = smooth((t - m.s + 3) / 5) * smooth((e + 7 - t) / 9);
+        if (k > 0.02) { fire.flame('jet', ball.x + f * 0.10, ball.y, ball.z - 0.03, f, -0.04, 0, 1.75 * k, 0, 0.1, 0, Math.max(0, (t - m.s) * 1.6), 1.15 * k, false); fire.lamp(1, ball.x + f * 0.5, ball.y, ball.z - 0.4, 6 * k); fire.spark(ball.x + f * 0.6, ball.y, ball.z, 0.6); }
+        else if (t < m.s) fire.spark(ball.x, ball.y, ball.z, 0.5 * part(t, 4, m.s));
+      } else if (me.mv === 'quake' && m) {
+        // The wave runs from the hammer to the end of the reach, low flames stand up along it one after the other
+        for (let i = 0; i < 7; i++) {
+          const u = t - m.s - i * 1.4, k = smooth(u / 3) * smooth((15 - u) / 9), px = me.x + f * (0.95 + i * 0.33); if (k < 0.02) continue;
+          fire.flame('torch', px, -0.03, i & 1 ? 0.12 : -0.13, f * 0.3, 1, 0, (0.72 - i * 0.05) * k, 0, 0.1, 0, T + i * 23, k, i & 1); if (u < 4) fire.spark(px, 0.05, 0, 0.6); if (i === 3) fire.lamp(1, px, 0.35, -0.4, 5 * k);
         }
-      }
-      if (me.mv === 'quake' && m) {
-        // The crack runs from the hammer to the end of the reach, low flames stand up along it one after the other
-        for (let i = 0; i < 6; i++) {
-          const u = me.t - m.s - i * 1.5, k = smooth(u / 3) * smooth((15 - u) / 9), x = me.x + me.f * (0.95 + i * 0.38);
-          if (k < 0.02) continue;
-          fire.flame('torch', x, -0.03, i & 1 ? 0.1 : -0.12, me.f * 0.25, 1, 0, (0.85 - i * 0.05) * k, 0, 0.1, 0, T + i * 23, k, i & 1);
-          if (u < 4) fire.spark(x, 0.05, 0, 0.6);
-          if (i === 2) fire.lamp(1, x, 0.35, -0.4, 5 * k);
-        }
-      }
-      if (blow > 0.05 && me.mv !== 'bellows') {
-        const w = HAMMER.has(me.mv) && hammer.k > 0.5 ? [hammer, HEAD] : BLADES.has(me.mv) ? [blades[1], EDGE] : null;
-        if (w) B.Vector3.TransformCoordinatesToRef(w[1], w[0].node.getWorldMatrix(), at); else at.copyFrom(h);
-        fire.flame('torch', at.x, at.y - 0.03, at.z, 0, 1, 0, (w ? 0.4 : 0.26) * blow, -outer.scaling.x * 0.12 * blow, 0, 0, T, 0.75 * blow, false);
-        fire.spark(at.x, at.y, at.z, 0.2 * blow);
-      }
+      } else if (me.mv === 'riposte' && m) {
+        // The blow rings on the stone: a ring of fire opens round it, and once more under the chin
+        for (const [at, y, r1] of [[1, 1.32, 0.75], [m.s, 1.5, 0.5]]) { const u = (t - at) / 13; if (u <= 0 || u >= 1) continue; const r = r1 * (1 - (1 - u) ** 2.4), k = (1 - u) ** 1.2; for (let i = 0; i < 11; i++) { const w = i / 11 * 6.283 + 0.3; fire.flame('torch', me.x + f * 0.5 + Math.cos(w) * r * 0.55, y + Math.sin(w) * r, -0.12, Math.cos(w) * 0.8, Math.sin(w), 0, 0.26 + 0.1 * k, 0, 0, 0, T + i * 13, 0.95 * k, i & 1); } fire.lamp(1, me.x + f * 0.5, y, -0.6, 6.5 * k); if (u < 0.4) fire.spark(me.x + f * 0.5, y, -0.1, 1); }
+      } else if (me.mv === 'temper' && m && t > m.s - 2) {
+        const k = swell(t, m.s - 2, m.s + 2, e, e + 12); for (let i = 0; i < 5; i++) fire.flame('torch', me.x + f * (0.30 + 0.1 * Math.sin(i * 2 + T * 0.3)), Math.max(0, me.y) * (i / 5) + 0.2 + i * 0.28, -0.08, 0, 1, 0, (0.75 - i * 0.05) * k, 0, 0.1, 0, T * 1.2 + i * 17, 0.8 * k, i & 1); fire.lamp(1, me.x + f * 0.4, me.y + 1, -0.6, 5 * k);
+      } else if (running) { const p = past[3]; fire.spark(ball.x, ball.y - 0.1, ball.z, 0.9); if (p) for (let i = 0; i < 3; i++) fire.flame('torch', ball.x - f * i * 0.16, ball.y - 0.05, ball.z, -f, 0.35, 0, 0.42 - i * 0.07, 0, 0, 0, T + i * 19, 0.7 - 0.15 * i, i & 1); }
+
+      // ---- once a frame of the fight, however long a blow stops the time
+      const key = `${me.st}:${me.mv}:${forge || holds ? Math.floor(lead) : t}`, now = key !== last; last = key; if (!now || frozen) return;
+      const at = (n) => (forge || holds ? Math.floor(lead) : t) === n;
+      if (!earth) return;
+      if (me.st === 'walkF' || me.st === 'walkB' || id === 'kh_run') ['ball_l', 'ball_r'].forEach((n, i) => { const p = N[n].getAbsolutePosition(), up = p.y > 0.085; if (walked[i] && !up) { earth.puff(p.x, 0.05, p.z, { vy: 0.12, size: id === 'kh_run' ? 0.16 : 0.08, grow: 0.25, life: 26, thick: 0.32 }); } walked[i] = up; });
+      if (me.st === 'land' && at(1)) earth.slam(me.x, 0, 0.45, 2);
+      if (me.st === 'win' && at(100) || holds && at(152)) earth.slam(ball.x, ball.z, 0.4, 2);
+      if (holds && at(26)) earth.slam(opp ? opp.x : me.x, 0, 0.7, 5);
+      if (forge && at(106)) earth.slam(ball.x, ball.z, 0.7, 5);
+      if (forge && at(154)) { fire.puff?.(ball.x, ball.y, 0.9); earth.slam(ball.x, 0, 1.1, 8); }
+      if (m && FLOOR[me.mv] && t === (me.mv === 'dropforge' ? -1 : me.mv === 'quake' ? m.s : e)) { earth.slam(ball.x, ball.z, FLOOR[me.mv], 6); if (me.mv === 'quake') earth.crack(me.x + f * 0.95, 0, f, 2.1, m.a, 90); }
+      if (me.mv === 'dropforge' && m && me.y <= 0.05 && t > m.s && stage !== -99) { stage = -99; earth.slam(ball.x, 0, 0.9, 8); fire.puff?.(ball.x, 0.2, 0.6); } else if (me.mv !== 'dropforge' || me.y > 0.05) { if (stage === -99) stage = 0; }
+      if (me.mv === 'ram' && m && t > 6 && t < e && t % 2 === 0) earth.puff(me.x - f * 0.3, 0.08, (rnd() - 0.5) * 0.3, { vx: -f, vy: 0.35, size: 0.16, grow: 0.45, life: 30, thick: 0.42 });
     },
-    release() { heat = 1; for (const w of all) w.k = 0; for (const b of blades) b.node.setEnabled(false); raised = 0; banner?.setEnabled(false); mane.reset(); },
+    release() { heat = 1; held = 1; slip = 0; fresh = true; last = ''; past.length = 0; walked = [0, 0]; raised = 0; for (const n of [iron.shoe, iron.jaws, ...iron.reins, iron.anvil]) n.setEnabled(false); banner?.setEnabled(false); mane.reset(); },
   };
 }

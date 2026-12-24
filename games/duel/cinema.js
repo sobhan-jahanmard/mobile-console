@@ -309,7 +309,7 @@ export function createSceneFx(B, scene, fire, ice, impacts) {
       if (at(158)) { fire.puff(v.x, 0.2, 1.1); impacts.slam(v.x, 1.2, [1.6, 0.65, 0.15]); }
       const after = span(158, 186);
       if (after > 0.02) { fire.flame('pillar', v.x, 0, 0.12, 0, 1, 0, 2.6 * after, 0, 0, 0, T * 1.4, 0.8 * after, false); fire.lamp(1, v.x, 0.8, -0.5, 9 * after); }
-    } else if (c.k === 'kaveh' && at(134)) fire.puff(v.x, 1.4, 0.9);
+    } else if (c.k === 'kaveh' && at(154)) impacts.slam(v.x, 1.1, [1.6, 0.6, 0.15]);
     else if (c.k === 'zahhak') { if (at(30)) impacts.slam(v.x, 0.6, [1.5, 0.12, 0.16]); if (at(160)) impacts.slam(v.x, 1.4, [1.5, 0.14, 0.18]); }
     else if (c.k === 'rostam') { if (at(124)) impacts.slam(v.x, 0.7, [1.5, 0.85, 0.14]); if (at(160)) impacts.slam(v.x, 1.3, [1.5, 0.88, 0.16]); }
     else if (c.k === 'sohrab') { if (at(108)) impacts.slam(v.x, 0.8, [0.12, 0.45, 1.6]); if (at(166)) impacts.slam(v.x, 1.2, [0.14, 0.5, 1.7]); }

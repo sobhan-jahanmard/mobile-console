@@ -73,7 +73,6 @@ test('every move has a clip and the clip files are complete', async () => {
     assert.equal(fs.statSync(new URL(`assets/models/${n}/${n}_anim.bin`, dir)).size, bytes);
     return anim.clips;
   });
-  const smith = JSON.parse(fs.readFileSync(new URL('assets/kaveh/kaveh_anim.json', dir), 'utf8'));
   const movers = ROSTER.filter((n) => fs.existsSync(new URL(`assets/moves/${n}.json`, dir)));      // fighters with a move file of their own
   assert.ok(movers.length >= 9);
   const own = movers.map((n) => {
@@ -82,12 +81,11 @@ test('every move has a clip and the clip files are complete', async () => {
     assert.equal(fs.statSync(new URL(`assets/moves/${n}.bin`, dir)).size, size, n);
     return anim.clips;
   });
-  const clips = Object.assign({}, ...anims, smith.clips, ...own);
+  const clips = Object.assign({}, ...anims, ...own);
   const src = ['rig.js', 'azar.js', 'frost.js', 'shadow.js', 'dancer.js', 'kaveh.js', 'zahhak.js', 'rostam.js', 'sohrab.js', 'arash.js', 'hashashin.js', ...ROSTER.map((id) => `roster/${id}.js`), 'roster/common.js'].map((f) => fs.readFileSync(new URL(f, dir), 'utf8')).join('\n');
-  const used = new Set([...src.matchAll(/'((?:mv|df|n|ar|ct|cs|sp|th|rx|ul|fr|sh|kv)\d\d[a-z]?_[a-z_]+)'/g)].map((m) => m[1]).filter((n) => n !== 'sp04_hearth_'));
+  const used = new Set([...src.matchAll(/'((?:mv|df|n|ar|ct|cs|sp|th|rx|ul|fr|sh)\d\d[a-z]?_[a-z_]+)'/g)].map((m) => m[1]).filter((n) => n !== 'sp04_hearth_'));
   assert.ok(used.size > 45);
   for (const n of used) assert.ok(clips[n], `missing clip ${n}`);
-  for (const n of Object.keys(smith.clips)) assert.ok(used.has(n), `clip ${n} is never shown`);
   // هر حرکت هر مبارز در جدول انیمیشن خودش هست
   const { KINDS } = await import('../games/duel/rig.js');
   (await import('../games/duel/azar.js')).azarKind(null);
@@ -548,7 +546,6 @@ test('finisher scenes: every clip exists, the bodies keep their sides and stay i
   const { SCENES } = await import('../games/duel/scenes.js');
   const clips = {};
   for (const ch of ['azar', 'frost', 'shadow']) Object.assign(clips, JSON.parse(fs.readFileSync(new URL(`../games/duel/assets/models/${ch}/${ch}_anim.json`, import.meta.url))).clips);
-  Object.assign(clips, JSON.parse(fs.readFileSync(new URL('../games/duel/assets/kaveh/kaveh_anim.json', import.meta.url))).clips);
   for (const id of ROSTER) { const own = new URL(`../games/duel/assets/moves/${id}.json`, import.meta.url); if (fs.existsSync(own)) Object.assign(clips, JSON.parse(fs.readFileSync(own)).clips); }
   for (const ch of Object.keys(CHARS)) {
     const S = SCENES[ch];

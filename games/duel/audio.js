@@ -160,6 +160,7 @@ export function createAudio({ monitor = false } = {}) {
       case 'block':
         play('block', { vol: 0.75 });
         if (e.counter === 'rostam') { play('throw_grab', { vol: 0.9, rate: 0.75 }); play('whoosh_heavy', { vol: 0.8, rate: 0.6, delay: 0.3 }); }      // the hand closes, then the forehead comes
+        if (e.counter === 'kaveh') { play('block', { vol: 0.9, rate: 0.5 }); play('fire_whoosh', { vol: 0.8, rate: 0.8, delay: 0.25 }); }      // the haft rings like an anvil, then the head comes up hot
         break;
       case 'breaker': play('block', { vol: 1, rate: 0.7 }); play('ult_charge', { vol: 0.7, rate: 1.5 }); play('whoosh_heavy', { vol: 0.8, rate: 0.75 }); break;
       case 'cast':

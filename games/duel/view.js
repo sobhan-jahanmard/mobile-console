@@ -37,9 +37,9 @@ let MODELS = null;
 // that every match uses, so those parts are always here.
 let BODIES = null;
 const LOADERS = { ember: loadAzar, frost: loadFrost, shadow: loadShadow, dancer: loadDancer, kaveh: loadKaveh, zahhak: loadZahhak, rostam: loadRostam, sohrab: loadSohrab, arash: loadArash, hashashin: loadHashashin };
-const PARTS = new Set(['ember', 'frost', 'shadow', 'dancer', 'zahhak', 'rostam', 'sohrab', 'arash', 'hashashin']);       // loaders that split clips and body
-const OWN_MOVES = new Set(['ember', 'frost', 'shadow', 'dancer', 'zahhak', 'rostam', 'sohrab', 'arash', 'hashashin']);   // fighters with a move file of their own (moves.js)
-const MAKE_KIND = { ember: (fire) => azarKind(fire), frost: (fire, ice) => frostKind(ice), shadow: (fire, ice, data, red, earth, wind, blue, gold, moon, grave) => shadowKind(fire, grave), dancer: (fire) => dancerKind(fire), kaveh: (fire) => kavehKind(fire), zahhak: (fire, ice, data, red) => zahhakKind(fire, red), rostam: (fire, ice, data, red, earth, wind, blue, gold) => rostamKind(earth, fire, gold), sohrab: (fire, ice, data, red, earth, wind, blue) => sohrabKind(wind, earth, fire, blue), arash: (fire, ice, data, red, earth, wind, blue, gold) => arashKind(gold, earth, fire), hashashin: (fire, ice, data, red, earth, wind, blue, gold, moon) => hashashinKind(moon, earth, fire) };
+const PARTS = new Set(['ember', 'frost', 'shadow', 'dancer', 'kaveh', 'zahhak', 'rostam', 'sohrab', 'arash', 'hashashin']);       // loaders that split clips and body
+const OWN_MOVES = new Set(['ember', 'frost', 'shadow', 'dancer', 'kaveh', 'zahhak', 'rostam', 'sohrab', 'arash', 'hashashin']);   // fighters with a move file of their own (moves.js)
+const MAKE_KIND = { ember: (fire) => azarKind(fire), frost: (fire, ice) => frostKind(ice), shadow: (fire, ice, data, red, earth, wind, blue, gold, moon, grave) => shadowKind(fire, grave), dancer: (fire) => dancerKind(fire), kaveh: (fire, ice, data, red, earth) => kavehKind(fire, earth), zahhak: (fire, ice, data, red) => zahhakKind(fire, red), rostam: (fire, ice, data, red, earth, wind, blue, gold) => rostamKind(earth, fire, gold), sohrab: (fire, ice, data, red, earth, wind, blue) => sohrabKind(wind, earth, fire, blue), arash: (fire, ice, data, red, earth, wind, blue, gold) => arashKind(gold, earth, fire), hashashin: (fire, ice, data, red, earth, wind, blue, gold, moon) => hashashinKind(moon, earth, fire) };
 async function loadBodies(ids) {
   for (const id in BODIES) if (!ids.includes(id)) { delete BODIES[id].glb; delete BODIES[id].cloth; if (!PARTS.has(id)) delete BODIES[id]; }
   await Promise.all(ids.map(async (id) => {
@@ -526,7 +526,7 @@ function makeFighter(scene, B, ch, shadow, spark, skinNo = 0) {
         if (mv && s.t < mv.s) spinY = PI * 2 * ease(s.t / mv.s);
       }
       // گرفته شده: مهاجم می‌چرخوندش (sim جهت رو وسط چرخش عوض می‌کنه و مدل آینه می‌شه، پس زاویه از π برمی‌گرده)
-      const [g0, g1] = GRABS.ember.turn;
+      const [g0, g1] = GRABS.ember.turn || [36, 56];
       if (s.st === 'thrown' && s.t > g0 && s.t < g1) spinY = PI * Math.abs(ease((s.t - g0) / (g1 - g0)) - (s.t < (g0 + g1) / 2 ? 0 : 1));
       // با صورت افتاده: پشتش به حریفه، موقع بلند شدن برمی‌گرده
       if (s.pn) spinY = s.st === 'getup' ? PI * (1 - ease((s.t - 8) / 13)) : PI;
@@ -1487,7 +1487,7 @@ export function createView(canvas, opts = {}) {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   let stop = false;                                // صحنه بسته شد یا مسابقه‌ی واقعی شروع شد
   // A move that shows the fighter's own effects, and its frame
-  const WARM = { ember: ['lash', 20], frost: ['shot', 12], shadow: ['wail', 14], dancer: ['crown', 20], kaveh: ['mallet', 20], zahhak: ['crescent', 20], rostam: ['quake', 30], sohrab: ['wheel', 22], arash: ['dawn', 38], hashashin: ['vow', 24] };
+  const WARM = { ember: ['lash', 20], frost: ['shot', 12], shadow: ['wail', 14], dancer: ['crown', 20], kaveh: ['horseshoe', 20], zahhak: ['crescent', 20], rostam: ['quake', 30], sohrab: ['wheel', 22], arash: ['dawn', 38], hashashin: ['vow', 24] };
   const calm = () => { ice?.calm(); fire?.calm(); redlight?.calm(); bluelight?.calm(); goldlight?.calm(); moonlight?.calm(); gravelight?.calm(); earth?.calm(); wind?.calm(); };
   let warming = 0;
   async function warmUp() {
