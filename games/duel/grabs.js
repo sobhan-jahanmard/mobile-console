@@ -126,6 +126,18 @@ export const GRABS = {
       { t: 70, fx: ['dust', 0, 0.05] },
     ],
   },
+  // Sohrab: the shaft goes behind the knee, half a turn with the rival on one leg, down flat, and the spear pins them to the floor
+  sohrab: {
+    len: 114, release: 56, pin: 84, down: 14, swap: [20, 47], gap: [[10, 0.88], [24, 0.8], [47, 0.8], [56, 0.98], [84, 1.05], [114, 1.3]],
+    beats: [
+      { t: 10, power: 0.4, fx: ['hit', 0, 0.5], say: [['grab', 'att']], shake: 0.2 },
+      { t: 24, swing: 1 },
+      { t: 56, dmg: 5, power: 0.8, heavy: true, echo: true, gain: true, fx: ['slam', 0, 0.1], say: [['fall', 'def']], shake: 0.6, stop: 6 },
+      { t: 80, swing: 2 },
+      { t: 84, dmg: 9, power: 1, heavy: true, echo: true, fx: ['heavy', 0.2, 0.35], shake: 0.9, zoom: 0.5, stop: 10 },
+      { t: 86, fx: ['dust', 0.2, 0.05] },
+    ],
+  },
 };
 
 /** Place of a body on its path at frame t → [x towards the victim, depth] */

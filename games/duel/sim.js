@@ -51,6 +51,7 @@ const DRAG = 0.86;          // کم شدن سرعت در هر فریم بعد ا
 // s: شروع ، a: فعال ، r: برگشت (فریم) · h: ارتفاع ضربه — high (از روی نشسته رد می‌شه) ، mid ،
 // low (باید نشسته دفاع کرد) ، over/air (باید ایستاده دفاع کرد) · hs/bs: گیجی بعد از خوردن/دفاع
 // k: دکمه‌ی این ضربه وسط رشته (دو بیت = دو دکمه با هم) · crouch: بدن پایینه · around: دو طرف رو می‌زنه
+// up: the frame a `rise` leaves the floor, when that is before it hits · about: the frame he turns round in the air
 // hits: فریم‌هایی که ضربه‌ی بعدی همون حرکت باز می‌شه · hang: تا این فریم تو هوا می‌مونه · dive: سرعت شیرجه
 const COMMON = {
   jab:     { s: 6,  a: 3, r: 10, dmg: 3,  reach: [0.2, 1.0],  h: 'high', hs: 14, bs: 8,  push: 0.6 },
@@ -438,9 +439,62 @@ CHARS.rostam = {
     mountain:  { s: 12, a: 26, r: 0, dmg: 10, reach: [0.05, 1.4], h: 'air', hs: 0, bs: 15, push: 0.6, kd: 'knock', air: true, dive: -6.5, heavy: true },
   },
 };
+// Sohrab: Rostam's young son. The spear keeps everybody at the length of its shaft, but every thrust is thin and leaves him open:
+// whoever gets past the point has the better of him. `about`: the frame in the air in which he turns to face the rival again
+CHARS.sohrab = {
+  name: 'سهراب', walkF: 2.4, walkB: 1.8, link: [2, 12],
+  normals: {
+    5: { [FP]: 'jab', [BP]: 'cross', [FK]: 'kick', [BK]: 'round' },
+    2: { [FP]: 'cjab', [BP]: 'upper', [FK]: 'lowkick', [BK]: 'sweep' },
+    4: { [FP]: 'poke', [BP]: 'gaff', [FK]: 'shin' },
+    6: { [BP]: 'chop', [FK]: 'stepkick', [BK]: 'heel' },
+  },
+  air: { [FP]: 'apunch', [BP]: 'alance', [FK]: 'akick' },
+  wake: { [BP]: 'wakeRise', [FK]: 'wakeLow' },
+  dash: { [FK]: 'dashkick' },
+  routes: routes(['jab jab2 butt', 'jab cross topple', 'cross crossEnd', 'kick round', 'poke poke2 poke3', 'poke poke2 topple', 'chop chopEnd', 'stepkick stepEnd', 'shin butt', 'heel poke2 poke3']),
+  specials: [sp('DF', FP, 'javelin'), sp('BF', FP, 'gallop'), sp('DF', BP, 'rearup'), sp('DF', FK, 'hooves'), sp('BF', BP, 'wheel'), sp('DB', FP, 'vault'), sp('DB', FK, 'falcon', true)],
+  moves: {
+    ...Object.fromEntries('stepkick shin wakeLow dashkick'.split(' ').map((k) => [k, base[k]])),
+    ...Object.fromEntries('cjab lowkick apunch akick'.split(' ').map((k) => [k, COMMON[k]])),
+    ult: FINISHER, jab: { ...COMMON.jab, r: 11 }, round: { ...COMMON.round, r: 21, dmg: 8 },
+    jab2:      { s: 8,  a: 3, r: 14, dmg: 3,   reach: [0.2, 1.05], h: 'mid',  hs: 16, bs: 8,  push: 0.6, k: FP },
+    // The butt of the shaft, and the point
+    butt:      { s: 11, a: 4, r: 24, dmg: 8.5,   reach: [0.2, 1.2],  h: 'mid',  hs: 0,  bs: 13, push: 1.6, kd: 'knock', heavy: true, k: BP, fire: true },
+    cross:     { s: 11, a: 3, r: 19, dmg: 6, reach: [0.2, 1.3],  h: 'mid',  hs: 18, bs: 9,  push: 0.8, fire: true },
+    crossEnd:  { s: 12, a: 4, r: 25, dmg: 7.5, reach: [0.2, 1.55], h: 'mid',  hs: 0,  bs: 12, push: 1.7, kd: 'knock', heavy: true, k: BP, fire: true },
+    topple:    { s: 13, a: 4, r: 28, dmg: 6.5, reach: [0.2, 1.5],  h: 'low',  hs: 0,  bs: 12, push: 0.7, kd: 'trip', heavy: true, k: BK, fire: true },
+    poke:      { s: 15, a: 3, r: 27, dmg: 4, reach: [0.25, 1.5], h: 'mid',  hs: 17, bs: 8,  push: 0.6, fire: true },
+    poke2:     { s: 10, a: 3, r: 23, dmg: 2.5,   reach: [0.25, 1.5], h: 'high', hs: 18, bs: 8,  push: 0.6, k: FP, fire: true },
+    poke3:     { s: 12, a: 4, r: 28, dmg: 5.5, reach: [0.25, 1.55], h: 'mid',  hs: 0,  bs: 11, push: 1.7, kd: 'knock', heavy: true, k: FP, fire: true },
+    gaff:      { s: 13, a: 4, r: 28, dmg: 8,   reach: [0.1, 1.3],  h: 'mid',  hs: 0,  bs: 15, push: 0.4, kd: 'launch', heavy: true, fire: true },
+    chop:      { s: 19, a: 4, r: 21, dmg: 8,   reach: [0.2, 1.5],  h: 'over', hs: 21, bs: 13, push: 0.8, heavy: true, fire: true },
+    chopEnd:   { s: 13, a: 5, r: 28, dmg: 7,   reach: [0.1, 1.35], h: 'mid',  hs: 0,  bs: 14, push: 0.4, kd: 'launch', heavy: true, k: BP, fire: true },
+    kick:      { ...COMMON.kick, r: 17, dmg: 6 },
+    upper:     { ...COMMON.upper, s: 11, r: 29, dmg: 10, reach: [0.15, 1.15], fire: true },
+    sweep:     { ...COMMON.sweep, s: 13, r: 27, reach: [0.25, 1.55] },
+    stepEnd:   { ...base.cinder, dmg: 8 },
+    heel:      { ...COMMON.kick, s: 13, r: 20, dmg: 6.5, push: 1.6, heavy: true },
+    alance:    { s: 8,  a: 7, r: 0,  dmg: 7.5, reach: [0.15, 1.45], h: 'air', hs: 18, bs: 10, push: 0.9, air: true, heavy: true, fire: true },
+    wakeRise:  { ...wakeHigh, dmg: 8, reach: [0.1, 1.3], fire: true },
+    dashatk:   { ...COMMON.dashatk, s: 8, r: 20, dmg: 8, reach: [0.2, 1.5], fire: true },
+    // The spear flies out and comes home on its ribbon: one hit on each way. Meanwhile his hands are empty
+    javelin:   { ...palm, s: 24, a: 31, r: 34, dmg: 2.2, hs: 14, bs: 11, push: 0.8, hits: [40], chip: 1, reach: [0, 3.1], returning: true },
+    gallop:    { ...base.comet, s: 17, r: 29, dmg: 10.5, reach: [0.2, 1.55], vx: 7.6 },
+    // A horse that rears: he goes up behind the point
+    rearup:    { ...rise, s: 7, r: 32, dmg: 9.5, vx: 1.1, vy: 5.6 },
+    hooves:    { s: 17, a: 5, r: 28, dmg: 7, reach: [0, 1.7], h: 'low', hs: 0, bs: 12, push: 0.7, kd: 'trip', around: true, crouch: true, heavy: true, fire: true },
+    // The spear turns in front of him so fast that nothing flies through it
+    wheel:     { s: 15, a: 22, r: 28, dmg: 4, reach: [0, 1.45], h: 'mid', hs: 20, bs: 12, push: 0.7, hits: [27], chip: 1, ward: 1.3, heavy: true, fire: true },
+    // Over the rival on the shaft; the point comes from behind
+    vault:     { s: 43, a: 11, r: 20, dmg: 8, reach: [0, 1.3], h: 'mid', hs: 0, bs: 13, push: 1.1, kd: 'knock', rise: true, up: 9, vy: 8, vx: 4.8, vxFrom: 11, about: 34, around: true, heavy: true, fire: true },
+    falcon:    { s: 10, a: 27, r: 0, dmg: 8.5, reach: [0.05, 1.25], h: 'air', hs: 0, bs: 14, push: 0.7, kd: 'knock', air: true, dive: -5.5, vx: 4.6, vxFrom: 10, heavy: true, fire: true },
+  },
+};
+
 for (const ch in CHARS) CHARS[ch].grab = GRABS[ch];
-export const ROSTER = ['frost', 'ember', 'shadow', 'kaveh', 'dancer', 'zahhak', 'rostam'];
-const BURNS = new Set(['ember', 'dancer', 'kaveh', 'zahhak']);      // their blows are fire (his: red light that burns the same way)
+export const ROSTER = ['frost', 'ember', 'shadow', 'kaveh', 'dancer', 'zahhak', 'rostam', 'sohrab'];
+const BURNS = new Set(['ember', 'dancer', 'kaveh', 'zahhak', 'sohrab']);      // their blows are fire (Zahhak's and Sohrab's: red and blue light that burns the same way)
 // دکمه‌ی هر ضربه وسط رشته: ضربه‌های ایستاده‌ی بی‌جهت، یا k خود حرکت
 for (const C of Object.values(CHARS)) {
   C.key = {};
@@ -1074,9 +1128,10 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       if (mv.hits && mv.hits.includes(f.t)) f.hitDone = false;       // ضربه‌ی بعدی همون حرکت
       if (mv.hang && f.t <= mv.hang) { f.vy = 0; f.vx = 0; }       // تو هوا می‌مونه
       if (mv.dive && f.t >= mv.s && f.t < mv.s + mv.a) f.vy = mv.dive;   // شیرجه با زاویه‌ی ثابت
-      if (mv.vx && f.t >= (mv.vxFrom || mv.s) && f.t < mv.s + mv.a && !(mv.vxFrom && f.hitDone)) f.vx = f.face * mv.vx;
+      if (mv.about && f.t === mv.about) f.face = d.x >= f.x ? 1 : -1;      // over the rival: from here on he faces them again
+      if (mv.vx && f.t >= (mv.vxFrom || mv.s) && f.t < (mv.about || mv.s + mv.a) && !(mv.vxFrom && f.hitDone)) f.vx = f.face * mv.vx;
       else if (mv.vxFrom) f.vx *= 0.8;          // هجوم بعد از ضربه ترمز می‌کنه
-      if (mv.rise && f.t === mv.s) { f.vy = mv.vy; f.y = 0.01; }
+      if (mv.rise && f.t === (mv.up || mv.s)) { f.vy = mv.vy; f.y = 0.01; }
       if (mv.tele) {
         f.hidden = f.t >= (mv.hide || 4) && f.t < mv.tele;
         if (f.t === mv.hide) { addFx('vanish', f.x, 1.0, { ch: f.ch }); events.push({ type: 'tele', id: f.id, ch: f.ch }); }
@@ -1124,7 +1179,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
           setState(f, J ? 'land' : 'idle'); if (J) { f.stun = J.land; f.contact = f.contact >= 0 ? 1 : -1; events.push({ type: 'land', id: f.id }); }
         }
       } else if (mv.rise) {
-        if (grounded(f) && f.t > mv.s + 4) { setState(f, 'land'); f.stun = mv.r; events.push({ type: 'land', id: f.id }); }
+        if (grounded(f) && f.t > (mv.up || mv.s) + 4) { setState(f, 'land'); f.stun = mv.r; events.push({ type: 'land', id: f.id }); }
       } else if (f.t >= mv.s + mv.a + mv.r) {
         setState(f, down ? 'crouch' : 'idle');
       }
