@@ -29,6 +29,8 @@ const S = {
   lang: localStorage.getItem('mc.lang'),
   mode: null, packs: {}, transfer: null, arena: 'temple',
   players: [me], tvs: new Set(), info: null, results: null, online: null, tab: 0,
+  // Multiplayer's Random waits for a public lobby server. Until then it says "Coming soon"; ?random opens it for tests
+  random: new URLSearchParams(location.search).has('random'),
   res: RESOLUTIONS[localStorage.getItem('mc.res')] ? localStorage.getItem('mc.res') : '720p',
   gfx: GRAPHICS.includes(localStorage.getItem('mc.gfx')) ? localStorage.getItem('mc.gfx') : 'medium',
   // The recommended picture of this phone (hardware.js); adapt: it was taken, so it may get simpler when a match runs slowly
@@ -786,7 +788,7 @@ const address = () => S.info ? S.info.ip + ':' + S.info.httpPort : '';
 function state() {
   const { screen, cursor, index, phase, results, notice, res, gfx, adapt, stats, tab } = S;
   return {
-    tab, screen, cursor, phase, results, notice, res, gfx, adapt, stats, tv: S.tv, phoneAudio: phoneOutput(), cableSound: cableSound(),
+    tab, random: S.random, screen, cursor, phase, results, notice, res, gfx, adapt, stats, tv: S.tv, phoneAudio: phoneOutput(), cableSound: cableSound(),
     lang: S.lang, packs: S.packs, transfer: S.transfer, arena: S.arena, index,
     // The first page lists every game: only what its cards show
     games: screen === 'catalog' ? S.games.map(g =>
@@ -1130,6 +1132,8 @@ const RESTING = ['catalog', 'hub', 'settings', 'language', 'guide', 'gamepads', 
 const canPlay = game => !!game && !gameDownloads(S, game).length;
 const reachable = () => !!S.mode && !guestMode && RESTING.includes(S.screen) && !(S.online?.peer || S.online?.incoming || S.online?.outgoing);
 const onlineShown = () => !guestMode && ['online', 'multi'].includes(S.screen);
+// The open page can't do without the lobby server
+const needsLobby = () => onlineShown() && (S.screen === 'online' || S.tab === 1 || S.tab === 2 && S.random);
 let wasBusy = null;
 
 // Who is there changes under the player's thumb: the selection stays on the row it was on
@@ -1143,7 +1147,7 @@ function fillOnline() {
   if (o.page && ![...o.friends, ...o.requests].some(f => f.code === o.page.code)) o.page = null;
   if (S.screen !== 'multi') return;
   const keys = menuKeys(S), at = keys.indexOf(key);
-  S.cursor = at >= 0 ? at : Math.min(S.cursor, keys.length - 1);
+  S.cursor = at >= 0 ? at : Math.max(0, Math.min(S.cursor, keys.length - 1));
 }
 // Everything that follows from the page that is open: looking around on the Wi-Fi, the lobby, and what others see of us
 function syncOnline() {
@@ -1160,7 +1164,7 @@ function syncOnline() {
   });
   if (!onlineCtl && !guestMode && S.mode && S.games.length && RESTING.includes(S.screen)) newOnlineCtl();
   const ctl = onlineCtl, o = S.online, open = S.screen === 'multi' && !guestMode;
-  const eager = onlineShown() && (S.screen === 'online' || S.tab > 0);
+  const eager = needsLobby();
   if (ctl && !ctl.lobby && !ctl.matched && !ctl.starting && (eager || hasServer())) startLobby(ctl);
   if (ctl?.lobby) {
     if (eager) ctl.lobby.hurry();
@@ -1176,7 +1180,7 @@ function startLobby(ctl) {
   ctl.starting = true;
   ctl.lobby = createLobby({
     name: me.name, urls: onlineUrls(), key: own('mc.friendKey', 24), friends: book.codes,
-    eager: () => onlineShown() && (S.screen === 'online' || S.tab > 0),
+    eager: needsLobby,
     onChange: info => handleLobbyChange(ctl, info),
     onFriends(friends, requests) {
       if (onlineCtl !== ctl) return;

@@ -40,6 +40,7 @@ const labels = {
   'state.online': ['Online', 'آنلاین'], 'state.busy': ['Busy', 'مشغول'], 'state.offline': ['Offline', 'آفلاین'], 'state.asked': ['Waiting for them to accept', 'در انتظار پذیرش'],
   wantsFriend: ['wants to be your friend', 'می‌خواهد دوست شما باشد'], askPlay: ['Ask to play', 'درخواست بازی'], unfriend: ['Remove friend', 'حذف از دوستان'],
   befriend: ['Accept', 'پذیرفتن'], ignore: ['Ignore', 'نادیده گرفتن'],
+  soon: ['Coming soon', 'به‌زودی'], soonHint: ['Here you will meet opponents from anywhere.', 'اینجا با حریف‌هایی از همه‌جا بازی خواهید کرد.'],
   findOpponent: ['Find an opponent', 'پیدا کردن حریف'], stopSearch: ['Stop searching', 'توقف جستجو'], searching: ['Looking for an opponent…', 'در جستجوی حریف…'],
   randomHint: ['The first player who is also looking becomes your opponent.', 'اولین بازیکنی که او هم دنبال حریف است، حریف شما می‌شود.'], search: ['Search', 'جستجو'],
   playerBusy: ['They are busy right now. Try again later.', 'الان مشغول است. بعداً دوباره امتحان کنید.'], friendAsked: ['Saved. You are friends as soon as they accept.', 'ذخیره شد. بعد از پذیرش دوستتان، با هم دوست می‌شوید.'],
@@ -96,7 +97,7 @@ export function menuKeys(s) {
       if (o.peer) return ['disconnect'];
       if (page) return page.kind === 'request' ? ['befriend', 'ignore'] : [].concat((friendOf(s, page.code) || { id: null }).id !== null ? 'askPlay' : [], 'unfriend');
       if (s.tab === 1) return [...(o.requests || []).map(r => 'rq-' + r.code), ...(o.friends || []).map(f => 'fr-' + f.code), 'addFriend', 'shareCode'];
-      if (s.tab === 2) return [o.searching ? 'stopSearch' : 'findOpponent'];
+      if (s.tab === 2) return !s.random ? [] : [o.searching ? 'stopSearch' : 'findOpponent'];
       return [...(o.near || []).map(p => p.id), 'here'];
     }
     case 'paused': return ['resume', choice ? 'repick' : 'restart', 'mainMenu', 'home'];

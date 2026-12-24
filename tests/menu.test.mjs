@@ -325,7 +325,7 @@ test('Kombat has one Multiplayer: local, friends and random, in reading directio
   host('right'); assert.equal(s.tab, 0);
   s.lang = 'fa'; host('left'); assert.equal(s.tab, 1, 'the next tab is on the left in Persian');
   assert.equal(tap(s.players[0], 'tab0'), 'select'); assert.equal(s.tab, 0);
-  guest('right'); guest('down'); guest('down'); guest(); assert.equal(s.notice, 'hostOnly', 'friends belong to the owner of the phone');
+  guest('left'); assert.equal(s.tab, 1); guest('down'); guest(); assert.equal(s.notice, 'hostOnly', 'friends belong to the owner of the phone');
   guest('back'); assert.equal(s.screen, 'hub');
 });
 
@@ -369,8 +369,19 @@ test('Friends: requests first, a page for each friend, and the two buttons', () 
   host(); assert.deepEqual(menuItems(s), ['Remove friend']); assert.equal(host(), 'friend-remove');
 });
 
+test('Random says "Coming soon" until it is opened, and leaves nothing to press', () => {
+  const [s, host] = multiplayer();
+  host('left'); assert.equal(s.tab, 2);
+  assert.match(layout(s), /Coming soon/); assert.deepEqual(menuKeys(s), []);
+  host('down'); host('up'); assert.equal(host(), undefined);
+  assert.deepEqual([s.cursor, s.screen, s.notice, okLabel(s)], [0, 'multi', '', 'OK']);
+  host('right'); assert.deepEqual([s.tab, menuKeys(s)], [0, ['here']]);
+  host('back'); assert.equal(s.screen, 'hub');
+});
+
 test('Random searches until it is stopped, and stops behind another tab', () => {
   const [s, host, guest, tap] = multiplayer(), on = s.online;
+  s.random = true;
   host('left'); assert.equal(s.tab, 2);
   assert.equal(okLabel(s), 'Search');
   host(); assert.equal(on.searching, true); assert.deepEqual(menuItems(s), ['Stop searching']);

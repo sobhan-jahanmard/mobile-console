@@ -59,7 +59,7 @@ Kombat's menu has one **Multiplayer** (`"multiplayer": true` in the manifest, sc
 |---|---|
 | Local | `lan.js` knocks on port 8080 of every address of the network (`/24`), now and then also on 8088. Who answers with `/shared/nearby.svg` is Consolak. The page then joins that phone's relay as a `ctrl` with the id `peer-<id>`, which is not a pad there. No server, no internet, no native code. One side finding the other is enough. **Play on this console** opens the sides for pads of this phone (QR code, TV, Bluetooth) |
 | Friends | A friend is a code (`friends.js`, saved on the phone). The code is a hash of a secret key, made by the server. Two players are friends when each has the other's code. Whoever has your code and is not in your list yet shows as a request. Invite a friend opens the phone's share sheet (`share` on both bridges) |
-| Random | Only while searching is the phone in the lobby's list (`look`). Every 0.6 s the search asks the first player in the list who looks for the same game and rules. Of two who search, only the later one asks, and the other one accepts by itself |
+| Random | **Closed for now** ("Coming soon", `S.random` in `host.js`) until there is a public lobby server; `/host?random` opens it. Only while searching is the phone in the lobby's list (`look`). Every 0.6 s the search asks the first player in the list who looks for the same game and rules. Of two who search, only the later one asks, and the other one accepts by itself |
 
 - All three then use the same invitation and the same WebRTC line. An id `lan-…` goes over the relay of the other phone, a number over the lobby server (`line()` in `host.js`).
 - `syncOnline()` runs on every `refresh()` and derives everything from the open page: scan, lobby, search, and `busy`.

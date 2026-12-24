@@ -48,6 +48,7 @@
 .multi .onlineList { position:relative; flex:none; max-height:none; }
 .multi .onlineList.up:before,.multi .onlineList.down:after { content:'▴'; position:absolute; left:50%; top:-.1em; font-size:.7em; line-height:1; color:var(--aqua); }
 .multi .onlineList.down:after { content:'▾'; top:auto; bottom:-.05em; }
+.soon { color:var(--aqua); }
 .radar { position:relative; width:5.4em; height:5.4em; margin:.3em 0; }
 .radar i { position:absolute; inset:0; margin:auto; width:34%; height:34%; border-radius:50%; border:1px solid var(--aqua); opacity:.35; }
 .radar i:nth-child(2) { width:66%; height:66%; }

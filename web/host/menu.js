@@ -249,9 +249,9 @@ export function navigate(s, p, key) {
         openTab(s, wrap((s.tab || 0) + ((key === 'right') === (s.lang === 'en') ? 1 : -1), TABS));
         break;
       }
-      move(keys.length);
+      if (keys.length) move(keys.length);                    // Random has nothing to choose until it opens
       if (back) return go('hub');
-      if (!ok) break;
+      if (!ok || !item) break;
       if (item === 'here') { go('sides'); break; }           // friends with a pad of this console: TV, QR code or Bluetooth
       if (!host) { s.notice = 'hostOnly'; break; }
       if (item === 'addFriend') return 'friend-ask';

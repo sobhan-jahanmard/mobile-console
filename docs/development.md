@@ -19,7 +19,7 @@ Choose Phones for the display, enter Kombat and select **Multiplayer**. How the 
 
 - **Local** needs no server. Two hosts on one PC share an address, so name them: `/host?lan=127.0.0.1:8080,127.0.0.1:8090` on both.
 - **Friends**: copy the code of one host into **Add friend** of the other, and accept the request there.
-- **Random**: press **Search** on both.
+- **Random** says "Coming soon" for now. Add `random` to the address of both hosts (`/host?random`) and press **Search**.
 - Football still has **Online Multiplayer** with the list of everyone who has that page open.
 
 Each host defaults to its own hostname on port 8787 with path `/ws`. For separate devices, point both hosts to the same reachable lobby. For example, append `?online=ws://192.168.1.20:8787/ws` to the host URL, replacing the address with the development PC's LAN address. On the phone, open Friends or Random, tap your player name and enter the PC address in **Lobby server**. A bare IP uses port 8787 and path `/ws`. Save to reconnect, or clear the field to restore automatic selection. A query setting takes priority. If the server is unreachable, open `http://<PC-IP>:8787/health` from the phone to check LAN access. HTTPS hosts need a secure WebSocket endpoint.

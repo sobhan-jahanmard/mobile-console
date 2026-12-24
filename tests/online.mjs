@@ -35,7 +35,7 @@ async function player(port, name, { lobby, near = [], game = 0, ip = '127.0.0.1'
   page.on('pageerror', e => errors.push(name + ': ' + e));
   await page.addInitScript(n => { if (!localStorage.getItem('mc.hostName')) localStorage.setItem('mc.hostName', n); localStorage.setItem('mc.lang', 'en'); }, name);
   await network?.(page);
-  const query = [lobby && 'online=ws://127.0.0.1:' + lobby + '/ws', near.length && 'lan=' + near.map(p => '127.0.0.1:' + p)].filter(Boolean).join('&');
+  const query = ['random', lobby && 'online=ws://127.0.0.1:' + lobby + '/ws', near.length && 'lan=' + near.map(p => '127.0.0.1:' + p)].filter(Boolean).join('&');
   await page.goto('http://127.0.0.1:' + port + '/host' + (query ? '?' + query : ''));
   await page.waitForFunction(() => window.__mc?.S.games.length);
   for (const id of [2, 9, 9]) await page.tap('[data-option="' + id + '"]');

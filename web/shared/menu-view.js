@@ -139,6 +139,8 @@ function multi(s) {
       .concat((o.friends || []).map(f => ({ key: 'fr-' + f.code, name: f.name || dashed(f.code), state: f.state, note: label(s, 'state.' + f.state) })));
     body = (server || `<p class="onlineStatus">${label(s, 'yourCode')}: <code dir="ltr">${dashed(o.code)}</code></p>`) + (list.length ? rows(s, list) : say('noFriends', 'empty')) +
       `<div class="pair">${button(s, 'addFriend')}${button(s, 'shareCode')}</div>`;
+  } else if (tab === 2 && !s.random) {
+    body = `<div class="radar"><i></i><i></i><i></i></div><h2 class="soon">${label(s, 'soon')}</h2>` + say('soonHint');
   } else if (tab === 2) {
     body = `<div class="radar ${o.searching && !server ? 'on' : ''}"><i></i><i></i><i></i></div>` + (server || say(o.searching ? 'searching' : 'randomHint')) + `<div class="pair">${menuKeys(s).map(key => button(s, key)).join('')}</div>`;
   } else {
