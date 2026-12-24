@@ -286,26 +286,22 @@ export function createSceneFx(B, scene, fire, ice, impacts) {
       // A ring of low fire closes the two in
       const ring = span(4, 206);
       for (let i = 0; i < 9 && ring > 0.02; i++) { const w = i / 9 * 6.283 + 0.35, x = c.x + f * 0.35 + Math.cos(w) * 2.05, z = 0.55 + Math.sin(w) * 1.15; if (z > -0.35) fire.flame('torch', x, 0, z, 0, 1, 0, 0.75 + 0.25 * Math.sin(i * 2.3), 0, 0.1, 0, T + i * 17, 0.85 * ring, i & 1); }
-      for (const [n, k] of [[17, 0.26], [33, 0.3], [52, 0.42]]) if (at(n)) { fire.puff(v.x - f * 0.12, n === 52 ? 1.0 : 1.5, k); impacts.slam(v.x, 0.3, [1.5, 0.55, 0.12]); }
-      if (at(82)) { fire.puff(v.x + f * 0.05, 1.2, 0.6); impacts.slam(v.x, 0.5, [1.6, 0.6, 0.15]); }
-      // The point of the blade is in the floor: a crack of fire runs to the victim, and there the furnace opens
-      const crack = clamp((t - 100) / 11, 0, 1), low = 1 - clamp((t - 150) / 16, 0, 1), k = span(109, 152);
-      if (crack > 0) for (let i = 0; i < 8; i++) if (i / 8 < crack && low > 0.02) fire.flame('torch', a.x + (v.x - a.x) * (i + 1.2) / 8.6, 0.01, 0.05 * Math.sin(i * 2.1), 0, 1, 0, 0.34 + 0.2 * k, 0, 0, 0, T + i * 21, 0.9 * low, i & 1);
-      if (t >= 100 && t < 124) fire.lamp(1, a.x + f * 0.4, 0.3, -0.4, 4 * crack);
-      if (k > 0.02) {
-        fire.flame('pillar', v.x, 0, 0.16, 0, 1, 0, 3.4 * k, 0, 0, 0, T * 1.4 + 13, 0.85 * k, true);
-        fire.flame('pillar', v.x + 0.12, -0.02, -0.16, 0, 1, 0, 1.5 * k, 0, 0, 0, T * 1.5, 0.45 * k, false);
-        fire.lamp(1, v.x, 0.9, -0.5, 10 * k); fire.spark(v.x, 0.2, 0, 0.8); fire.spark(v.x, 1.2, 0, 0.9);
+      if (at(49)) { fire.puff(v.x, 0.7, 1); impacts.slam(v.x, 0.4, [1.4, 0.5, 0.12]); }
+      if (at(82)) fire.puff(a.x, 1, 1.1);
+      if (at(86)) fire.puff(a.x, a.y + 1, 1);
+      if (t > 100 && t < 134) for (let i = 0; i < 6; i++) fire.flame('torch', a.x - f * (0.1 + i * 0.08), a.y + 1.1 + i * 0.22, -0.05, 0, 1, 0, 0.8 - i * 0.07, -f * 0.1, 0.25, 0, T * 1.3 + i * 13, 0.9, i & 1);
+      if (at(132)) { fire.puff(v.x, 0.2, 1.2); impacts.slam(v.x, 1, [1.5, 0.55, 0.15]); }
+      if (t >= 158) {
+        // Cracks run to the victim, then the pillar
+        const run = clamp((t - 158) / 12, 0, 1), k = span(168, 214);
+        for (let i = 0; i < 6; i++) if (i / 6 < run) fire.flame('torch', a.x + f * (0.45 + i * 0.13), 0.01, 0.05, 0, 1, 0, 0.4, 0, 0, 0, T + i * 21, 0.9 * (1 - k * 0.5), i & 1);
+        if (k > 0.02) {
+          fire.flame('pillar', v.x, 0, 0.16, 0, 1, 0, 3.3 * k, 0, 0, 0, T * 1.4 + 13, 0.85 * k, true);
+          fire.flame('pillar', v.x + 0.12, -0.02, -0.16, 0, 1, 0, 2.6 * k, 0, 0, 0, T * 1.5, 0.5 * k, false);
+          fire.lamp(1, v.x, 0.9, -0.5, 11 * k); fire.spark(v.x, 0.2, 0, 0.8); fire.spark(v.x, 1, 0, 0.9);
+        }
+        if (at(171)) impacts.slam(v.x, 1.1, [1.6, 0.6, 0.15]);
       }
-      if (at(112)) impacts.slam(v.x, 1.0, [1.6, 0.6, 0.15]);
-      if (at(146)) { fire.puff(v.x, v.y + 0.8, 0.85); impacts.slam(v.x, 0.6, [1.6, 0.6, 0.15]); }
-      if (at(153)) impacts.slam(v.x, 1.2, [1.6, 0.6, 0.15]);
-      // Embers creep to the one who lies there while he holds his hand open; the fist closes, and they go up at once
-      const creep = clamp((t - 158) / 22, 0, 1) * (t < 183 ? 1 : 0), out = span(181, 214);
-      for (let i = 0; i < 10 && creep > 0.02; i++) { const w = i * 0.628 + t * 0.03, r = 1.25 - 0.85 * creep; fire.flame('torch', v.x + Math.cos(w) * r, 0.01, Math.sin(w) * r * 0.6, -Math.cos(w) * 0.5, 0.8, 0, 0.20 + 0.28 * creep, 0, 0, 0, T + i * 13, 0.9 * creep, i & 1); }
-      if (creep > 0) fire.lamp(1, v.x, 0.4, -0.5, 3 * creep);
-      if (at(182)) { fire.puff(v.x, 0.5, 1.5); impacts.slam(v.x, 1.4, [1.6, 0.6, 0.15]); }
-      if (out > 0.02) { fire.flame('pillar', v.x, 0, 0.2, 0, 1, 0, 2.7 * out, 0, 0, 0, T * 1.4, 0.8 * out, false); fire.lamp(1, v.x, 0.9, -0.5, 10 * out); fire.spark(v.x, 0.5, 0, 0.9); }
     } else if (c.k === 'frost') {
       if (fresh && t >= 24 && t < 44 && t % 2 === 0) { const u = (t - 24) / 20, w = t * 1.9; ice.spike(a.x + f * (0.35 + u * 0.75), Math.sin(w) * 0.3, 0.16 + 0.22 * u, 0.13, f * 0.3, 2.2 - u); }
       if (at(26)) { ice.floe('scene', a.x + f * 0.3, v.x + f * 0.7, 0.95, 2.2, 1); ice.cloud(v.x, 0.3, 0.5, 40, 0.4); }

@@ -39,7 +39,7 @@ Started on 2026-12-24 because the owner found the movements bad and too much ali
 | Kaveh | upright, broad, hammer hanging from a straight arm | work at the anvil: hammer rhythm, shoulders, boots |
 | Sohrab | tall and springy, spear low in front, always a little on the move | spear fencing, a rider's legs |
 | Ember Dancer | on the balls of his feet, hips swaying, never square | turns; every blow comes out of a turn |
-| Fire Hashashin | half low, hands high at the temples, leaning in, bouncing | short range: elbows, knees, hooks |
+| Fire Hashashin | his old stance: left fist burning in front, the big sword on his back | his old moves: sword, chain, fire palm |
 | Hashashin | upright and light on his feet, one open hand low, one before the breast (the owner does not want him to crouch, 2026-12-24) | acrobatics: hands on the floor, scissors, rolls |
 
 ## Fighter by fighter
@@ -52,6 +52,7 @@ Started on 2026-12-24 because the owner found the movements bad and too much ali
 - L1: runs, and the floor freezes under each step.
 
 **Fire Hashashin** (`ember`)
+- **Not used.** The owner kept his new look and took his old moves, sword and chain back (2026-12-24). What follows was tried in commit 83b8c36.
 - 1 short back-fist flick, 2 rising elbow, 3 knee that steps in, 4 low-to-high shin kick from the hip, burning along the shin. Low: hook to the liver, chopping calf kick.
 - Throws: a lump of blazing coal, hurled overarm like a stone, which bursts.
 - R2: tight high guard between burning forearms. Counter: slips under the blow and answers with an uppercut and a burst of fire.

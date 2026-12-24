@@ -12,7 +12,7 @@ test('a special still comes out while the last direction is held, or just after 
   for (const hold of [2, 20, 35]) {
     assert.deepEqual(run(fight(), [[B, 6], [F, hold], [btn(F, BTN.FP), 2], [N, 60]]), ['lash'], 'held ' + hold);
     assert.deepEqual(run(fight(), [[B, 6], [F, hold], [N, 3], [btn(N, BTN.FP), 2], [N, 60]]), ['lash'], 'let go after ' + hold);
-    assert.deepEqual(run(fight(), [[D, 6], [F, hold], [btn(F, BTN.FP), 2], [N, 60]]), ['coal'], 'down, held forward ' + hold);
+    assert.deepEqual(run(fight(), [[D, 6], [F, hold], [btn(F, BTN.FP), 2], [N, 60]]), ['pillar'], 'down, held forward ' + hold);
   }
   // walking forward for a while is not a motion any more
   assert.notDeepEqual(run(fight(), [[B, 6], [F, 60], [btn(F, BTN.FP), 2], [N, 60]]), ['lash']);
@@ -176,7 +176,7 @@ test('between ticks a tap retains its direction and a second tap has its own pre
   assert.deepEqual(first.a, { ...D, b: BTN.BP, pressed: BTN.BP, path: [{ x: B.x, y: B.y }] });
   const sim = fight();
   sim.step(1 / 60, first);
-  assert.equal(sim.snapshot().p[0].mv, 'liver');
+  assert.equal(sim.snapshot().p[0].mv, 'upper');
   assert.deepEqual(nextInputs(inputs).a, { ...P2, pressed: BTN.BP, path: [{ x: F.x, y: F.y }] });
   assert.equal(nextInputs(inputs).a.b, 0);
 });
@@ -304,7 +304,7 @@ test('grab contacts use one timer and maintain torso clearance in both direction
       // bodies lean, kneel and fly over each other: there the real torsos were measured (see the test of the paths).
       // While Rostam holds the other over his head (lift), they are above each other instead of side by side.
       const lift = CHARS[ch].grab.lift, over = lift && a[0].t >= lift[0] && a[0].t <= lift[1];
-      if (!CHARS[ch].grab.path && !over) assert.ok(Math.hypot(a[1].x-a[0].x, a[1].z-a[0].z) >= .69, `${ch} ${a[0].t}: ${Math.hypot(a[1].x-a[0].x, a[1].z-a[0].z)}`);
+      if (!CHARS[ch].grab.path && !over) assert.ok(Math.hypot(a[1].x-a[0].x, a[1].z-a[0].z) >= .69);
     }
     assert.ok(paired>=66);
   }
@@ -421,7 +421,7 @@ test('practice: the computer stands still, health never runs out and comes back,
   }
   const s = sim.snapshot();
   assert.equal(s.ph, 'fight');
-  assert.ok(low >= 1 && low < 80, 'lowest ' + low);
+  assert.ok(low >= 1 && low < 60, 'lowest ' + low);
   for (let i = 0; i < 300; i++) sim.step(1 / 60, {});
   assert.equal(sim.snapshot().p[1].hp, 100);
   assert.notEqual(sim.snapshot().p[1].st, 'atk');
