@@ -58,13 +58,26 @@ Kombat's menu has one **Multiplayer** (`"multiplayer": true` in the manifest, sc
 | Tab | How it finds a player |
 |---|---|
 | Local | `lan.js` knocks on port 8080 of every address of the network (`/24`), now and then also on 8088. Who answers with `/shared/nearby.svg` is Consolak. The page then joins that phone's relay as a `ctrl` with the id `peer-<id>`, which is not a pad there. No server, no internet, no native code. One side finding the other is enough. **Play on this console** opens the sides for pads of this phone (QR code, TV, Bluetooth) |
-| Friends | A friend is a code (`friends.js`, saved on the phone). The code is a hash of a secret key, made by the server. Two players are friends when each has the other's code. Whoever has your code and is not in your list yet shows as a request. Invite a friend opens the phone's share sheet (`share` on both bridges) |
-| Random | **Closed for now** ("Coming soon", `S.random` in `host.js`) until there is a public lobby server; `/host?random` opens it. Only while searching is the phone in the lobby's list (`look`). Every 0.6 s the search asks the first player in the list who looks for the same game and rules. Of two who search, only the later one asks, and the other one accepts by itself |
+| Friends | **For now: two codes, no server** (below). With a public lobby server (`S.server` in `host.js`; `/host?server` opens it): a friend is a code (`friends.js`, saved on the phone). The code is a hash of a secret key, made by the server. Two players are friends when each has the other's code. Whoever has your code and is not in your list yet shows as a request. Invite a friend opens the phone's share sheet (`share` on both bridges) |
+| Random | **Closed for now** ("Coming soon", `S.server`) until there is a public lobby server. Only while searching is the phone in the lobby's list (`look`). Every 0.6 s the search asks the first player in the list who looks for the same game and rules. Of two who search, only the later one asks, and the other one accepts by itself |
 
-- All three then use the same invitation and the same WebRTC line. An id `lan-…` goes over the relay of the other phone, a number over the lobby server (`line()` in `host.js`).
+Friends without a server (`codes.js`, `invite()` and `useCode()` in `host.js`):
+
+1. **Invite a friend** makes the WebRTC offer, waits up to 5 s for the phone's own addresses (public STUN) and packs them with the key of the line into a code of about 200 characters. The phone's share sheet sends it.
+2. The friend pastes the whole message in **I got a code**. That makes the answer and a reply code, which they send back.
+3. The inviter pastes the reply, and the phones connect directly. If that takes more than 45 s, the code has failed and a new one is needed.
+
+- A code is for one match: the addresses are those of that moment. Nobody is saved.
+- People need longer than WebRTC waits. `patient` keeps the line alive until then, and the friend's phone tries the inviter's addresses again every 4 s.
+- A code has the number of its invitation, the rules of the game and a checksum, so an old, foreign or cut-off message is refused with a reason. It carries the network address of its sender.
+- What can still go wrong: iOS pauses an app in the background and routers forget a quiet line, so a slow reply may need a new code. There is no TURN server, so some mobile networks cannot connect at all.
+
+All three then use the same line:
+
+- Local, Random and friends with a server use the same invitation and the same WebRTC line. An id `lan-…` goes over the relay of the other phone, a number over the lobby server (`line()` in `host.js`).
 - `syncOnline()` runs on every `refresh()` and derives everything from the open page: scan, lobby, search, and `busy`.
 - In the menus the phone is present on both, so an invitation can open on any resting page (`RESTING`); declining goes back there. In a match, while choosing, or without Kombat's content it answers "busy".
-- Without a server address (`hasServer()`) the app connects to the lobby only while Friends or Random is open.
+- Without a server address (`hasServer()`) the app connects to the lobby only while a page that needs it is open. While `S.server` is off, that is only Football's list.
 
 ## The picture page before a game
 

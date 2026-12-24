@@ -36,6 +36,15 @@ const labels = {
   here: ['Play on this console', 'بازی روی همین کنسول'], scanning: ['Looking for players on this Wi-Fi…', 'در جستجوی بازیکنان روی همین وای‌فای…'],
   nearFound: ['On your Wi-Fi. Choose someone to invite.', 'روی وای‌فای شما هستند. یکی را دعوت کنید.'],
   addFriend: ['Add friend', 'افزودن دوست'], shareCode: ['Invite a friend', 'دعوت از دوست'], yourCode: ['Your code', 'کد شما'],
+  codeHow: ['Play with a friend anywhere. You send a code, they send one back.', 'با دوستتان از هر جا بازی کنید. شما یک کد می‌فرستید، او یکی برمی‌گرداند.'],
+  codeOnce: ['Each code works for one match. Only send it to people you know.', 'هر کد فقط برای یک بازی است. آن را فقط برای آشنایان بفرستید.'],
+  makeInvite: ['Invite a friend', 'دعوت از دوست'], enterCode: ['I got a code', 'کد گرفته‌ام'], enterReply: ['Paste their reply', 'وارد کردن پاسخ'], shareAgain: ['Send again', 'ارسال دوباره'],
+  codeMaking: ['Making your code…', 'در حال ساخت کد…'],
+  codeSent: ['Send the code to your friend. Then paste the reply they send back.', 'کد را برای دوستتان بفرستید. بعد پاسخی را که می‌فرستد اینجا وارد کنید.'],
+  codeReply: ['Send this reply back. The match starts when your friend pastes it.', 'این پاسخ را برایش بفرستید. وقتی آن را وارد کند، بازی شروع می‌شود.'],
+  codeStay: ['You can switch apps, but don’t close Consolak.', 'می‌توانید به برنامه‌ی دیگری بروید، ولی کنسولک را نبندید.'],
+  codeLocal: ['No internet: works on this Wi-Fi only.', 'بدون اینترنت: فقط روی همین وای‌فای.'],
+  codeFailed: ['Could not connect. Try a new code.', 'اتصال برقرار نشد. کد جدید بسازید.'],
   noFriends: ['No friends here yet. Send them your code, or add theirs.', 'هنوز دوستی ندارید. کد خود را بفرستید یا کد دوستتان را وارد کنید.'],
   'state.online': ['Online', 'آنلاین'], 'state.busy': ['Busy', 'مشغول'], 'state.offline': ['Offline', 'آفلاین'], 'state.asked': ['Waiting for them to accept', 'در انتظار پذیرش'],
   wantsFriend: ['wants to be your friend', 'می‌خواهد دوست شما باشد'], askPlay: ['Ask to play', 'درخواست بازی'], unfriend: ['Remove friend', 'حذف از دوستان'],
@@ -95,9 +104,11 @@ export function menuKeys(s) {
       if (o.incoming) return ['accept', 'decline'];
       if (o.outgoing) return ['cancelInvite'];
       if (o.peer) return ['disconnect'];
+      if (o.swap) return o.swap.making ? [] : o.swap.role === 'host' ? ['enterReply', 'shareAgain'] : ['shareAgain'];
       if (page) return page.kind === 'request' ? ['befriend', 'ignore'] : [].concat((friendOf(s, page.code) || { id: null }).id !== null ? 'askPlay' : [], 'unfriend');
+      if (s.tab === 1 && !s.server) return ['makeInvite', 'enterCode'];
       if (s.tab === 1) return [...(o.requests || []).map(r => 'rq-' + r.code), ...(o.friends || []).map(f => 'fr-' + f.code), 'addFriend', 'shareCode'];
-      if (s.tab === 2) return !s.random ? [] : [o.searching ? 'stopSearch' : 'findOpponent'];
+      if (s.tab === 2) return !s.server ? [] : [o.searching ? 'stopSearch' : 'findOpponent'];
       return [...(o.near || []).map(p => p.id), 'here'];
     }
     case 'paused': return ['resume', choice ? 'repick' : 'restart', 'mainMenu', 'home'];

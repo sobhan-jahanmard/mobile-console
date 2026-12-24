@@ -3,7 +3,7 @@ import { connect, getInfo } from '/shared/net.js';
 import { createController } from '/controllers/index.js';
 import { changeScreen, dropPlayer, inMatch, navigate, resetPlayer, roster, screensChanged, returnFromTransfer, touch } from './menu.js';
 import { createSetup } from './setup.js';
-import { cover, gameDownloads, GRAPHICS, menuKeys, packOf, sameScene, viewKey, viewOptions, tr } from '../shared/labels.js';
+import { cover, gameDownloads, GRAPHICS, label, menuKeys, packOf, sameScene, viewKey, viewOptions, tr } from '../shared/labels.js';
 import { createFit, measure, phoneName, readChoice, readFit, recommend, saveChoice } from './hardware.js';
 import { checkForUpdates, needsUpdateCheck, inventory, download, discard } from '/games/duel/packs.js';
 import { createMenuAudio } from '../shared/menu-audio.js';
@@ -13,6 +13,7 @@ import { createSender, drawFrameCode, RESOLUTIONS } from '/shared/rtc.js';
 import { createLobby, createDataPeer, hasServer, onlineUrls } from '/shared/online.js';
 import { createBook, own, readCode, showCode } from './friends.js';
 import { createLan, isPeer } from './lan.js';
+import { packCode, readInvite } from './codes.js';
 import { createGuestStage } from './online-stage.js';
 import { canvasFor } from '/controllers/columns.js';
 import { createTicker, STEP } from './ticker.js';
@@ -29,8 +30,9 @@ const S = {
   lang: localStorage.getItem('mc.lang'),
   mode: null, packs: {}, transfer: null, arena: 'temple',
   players: [me], tvs: new Set(), info: null, results: null, online: null, tab: 0,
-  // Multiplayer's Random waits for a public lobby server. Until then it says "Coming soon"; ?random opens it for tests
-  random: new URLSearchParams(location.search).has('random'),
+  // Is there a public lobby server? Until then Random says "Coming soon" and friends swap codes (codes.js). ?server opens
+  // the search and the friends list for tests
+  server: new URLSearchParams(location.search).has('server'),
   res: RESOLUTIONS[localStorage.getItem('mc.res')] ? localStorage.getItem('mc.res') : '720p',
   gfx: GRAPHICS.includes(localStorage.getItem('mc.gfx')) ? localStorage.getItem('mc.gfx') : 'medium',
   // The recommended picture of this phone (hardware.js); adapt: it was taken, so it may get simpler when a match runs slowly
@@ -788,7 +790,7 @@ const address = () => S.info ? S.info.ip + ':' + S.info.httpPort : '';
 function state() {
   const { screen, cursor, index, phase, results, notice, res, gfx, adapt, stats, tab } = S;
   return {
-    tab, random: S.random, screen, cursor, phase, results, notice, res, gfx, adapt, stats, tv: S.tv, phoneAudio: phoneOutput(), cableSound: cableSound(),
+    tab, server: S.server, screen, cursor, phase, results, notice, res, gfx, adapt, stats, tv: S.tv, phoneAudio: phoneOutput(), cableSound: cableSound(),
     lang: S.lang, packs: S.packs, transfer: S.transfer, arena: S.arena, index,
     // The first page lists every game: only what its cards show
     games: screen === 'catalog' ? S.games.map(g =>
@@ -945,6 +947,10 @@ function command(p, key, checked = false) {
   else if (effect === 'online-decline') onlineDecline();
   else if (effect === 'online-leave') { S.online.searching = false; onlineLeave(); }
   else if (effect?.startsWith('friend-')) friendEffect(effect);
+  else if (effect === 'code-make') invite();
+  else if (effect === 'code-ask') controller.askFriend();
+  else if (effect === 'code-share') shareText(S.online.swap.text);
+  else if (effect === 'code-cancel') onlineLeave();
   else if (['download', 'pause', 'close', 'cancel'].includes(effect)) transfer(effect);
   if (effect === 'stop' || effect === 'restart') { stopLoop(); sim = null; for (const a of matchAudio()) a.stopMusic(0); }
   if (onlineCtl?.matched && ['catalog', 'hub', 'multi'].includes(S.screen)) {
@@ -1105,17 +1111,17 @@ function finishGame() {
 function publicOnline() {
   const o = S.online;
   if (!o || !['online', 'multi'].includes(S.screen)) return null;
-  const { status, id, incoming, outgoing, peer, code, near, friends, requests, page, searching } = o;
+  const { status, id, incoming, outgoing, peer, code, near, friends, requests, page, searching, swap } = o;
   return {
     status, id, incoming, outgoing, peer,
-    ...(S.screen === 'multi' ? { code, near, friends, requests, page, searching } : {}),
+    ...(S.screen === 'multi' ? { code, near, friends, requests, page, searching, swap: swap && { role: swap.role, making: swap.making, name: swap.name } } : {}),
     players: S.screen === 'online' ? o.players.map(p => ({ id: p.id, name: p.name, ping: p.ping ?? null })) : [],
   };
 }
 function ensureOnlineState() {
   if (!S.online) {
     S.online = { status: 'connecting', id: null, players: [], cursor: 0, incoming: null, outgoing: null, peer: null,
-      code: localStorage.getItem('mc.friendCode') || '', near: [], friends: [], requests: [], page: null, searching: false, back: null };
+      code: localStorage.getItem('mc.friendCode') || '', near: [], friends: [], requests: [], page: null, searching: false, back: null, swap: null };
     fillOnline();
   }
   return S.online;
@@ -1130,10 +1136,10 @@ const line = (ctl, id) => typeof id === 'string' ? lan : ctl.lobby;
 const gameKey = game => game ? `${game.id}@${rulesOf(game)}` : null;
 const RESTING = ['catalog', 'hub', 'settings', 'language', 'guide', 'gamepads', 'invite', 'multi', 'online'];
 const canPlay = game => !!game && !gameDownloads(S, game).length;
-const reachable = () => !!S.mode && !guestMode && RESTING.includes(S.screen) && !(S.online?.peer || S.online?.incoming || S.online?.outgoing);
+const reachable = () => !!S.mode && !guestMode && RESTING.includes(S.screen) && !(S.online?.peer || S.online?.incoming || S.online?.outgoing || S.online?.swap);
 const onlineShown = () => !guestMode && ['online', 'multi'].includes(S.screen);
 // The open page can't do without the lobby server
-const needsLobby = () => onlineShown() && (S.screen === 'online' || S.tab === 1 || S.tab === 2 && S.random);
+const needsLobby = () => onlineShown() && (S.screen === 'online' || S.server && S.tab > 0);
 let wasBusy = null;
 
 // Who is there changes under the player's thumb: the selection stays on the row it was on
@@ -1165,7 +1171,7 @@ function syncOnline() {
   if (!onlineCtl && !guestMode && S.mode && S.games.length && RESTING.includes(S.screen)) newOnlineCtl();
   const ctl = onlineCtl, o = S.online, open = S.screen === 'multi' && !guestMode;
   const eager = needsLobby();
-  if (ctl && !ctl.lobby && !ctl.matched && !ctl.starting && (eager || hasServer())) startLobby(ctl);
+  if (ctl && !ctl.lobby && !ctl.matched && !ctl.starting && (eager || S.server && hasServer())) startLobby(ctl);
   if (ctl?.lobby) {
     if (eager) ctl.lobby.hurry();
     if (!o.searching && ctl.auto) { ctl.lobby.cancel(ctl.auto.to); ctl.auto = null; }
@@ -1240,6 +1246,7 @@ setInterval(() => {
 function friendsChanged() { onlineCtl?.lobby?.friendsChanged(); fillOnline(); }
 // Typed or pasted on this phone. Returns what is wrong with it, for the form
 function addFriend(text) {
+  if (!S.server) return useCode(text);
   const code = readCode(text);
   if (!code) return tr(S, 'A code has 12 letters and numbers', 'کد دوست ۱۲ حرف و عدد دارد');
   if (code === S.online?.code) return tr(S, 'This is your own code', 'این کد خود شماست');
@@ -1256,12 +1263,100 @@ function friendEffect(effect) {
   else if (effect === 'friend-remove') { book.remove(code); book.ignore(code); }
   friendsChanged();
 }
+// ---------- A friend far away, without a server: two codes over a messenger (codes.js) ----------
+// The inviter makes the offer and waits. The friend pastes it and gets a reply to send back. Once that is pasted here, both
+// know each other's addresses. ctl.peer is the line from the first step on; S.online.swap is what the page shows.
+const gathered = async peer => {
+  // Most answers come at once. A STUN server that does not answer must not hold up the code
+  const from = performance.now(), waited = () => performance.now() - from;
+  while (peer.pc.iceGatheringState !== 'complete' && waited() < (peer.sent.some(m => / typ srflx /.test(m.c?.candidate)) ? 2000 : 5000)) await new Promise(r => setTimeout(r, 50));
+};
+function swapPeer(ctl, role, id, who) {
+  ctl.peer?.close();
+  const swap = S.online.swap = { role, making: true, text: '', name: '', number: 0, who }, sent = [];
+  const peer = ctl.peer = matchPeer(ctl, { id, who, initiator: role === 'host', signal: m => sent.push(m), patient: () => !ctl.matched });
+  peer.sent = sent;
+  S.cursor = 0;
+  S.notice = '';
+  return { swap, peer };
+}
+async function shareSwap(ctl, peer, swap, type) {
+  await gathered(peer);
+  if (onlineCtl !== ctl || ctl.peer !== peer || S.online?.swap !== swap) return;             // cancelled meanwhile
+  const { code, far } = packCode({ type, rules: rulesOf(S.game), number: swap.number, name: me.name,
+    sdp: peer.sent.find(m => m.t === type).sdp, candidates: peer.sent.filter(m => m.t === 'ice').map(m => m.c.candidate) });
+  swap.text = type === 'offer'
+    ? tr(S, `Play Kombat with me on Consolak! Copy this whole message, then open Kombat › Multiplayer › Friends › I got a code: ${code}`,
+      `بیا توی کنسولک با هم کامبت بازی کنیم! کل این پیام را کپی کن، بعد کامبت › چندنفره › دوستان › کد گرفته‌ام را باز کن: ${code}`)
+    : tr(S, `My reply for our Kombat match. Copy this whole message and paste it in Consolak: ${code}`,
+      `پاسخ من برای بازی کامبت. کل این پیام را کپی کن و در کنسولک وارد کن: ${code}`);
+  swap.making = false;
+  if (!far) S.notice = 'codeLocal';
+  shareText(swap.text);
+  refresh();
+}
+function swapFailed(ctl, peer) {
+  return error => {
+    console.error(error);
+    if (onlineCtl !== ctl || ctl.peer !== peer) return;
+    onlineLeave();
+    S.notice = 'codeFailed';
+    refresh();
+  };
+}
+function invite() {
+  const ctl = onlineCtl, number = crypto.getRandomValues(new Uint16Array(1))[0], { swap, peer } = swapPeer(ctl, 'host', 'code-' + number, { name: '' });
+  swap.number = number;
+  shareSwap(ctl, peer, swap, 'offer').catch(swapFailed(ctl, peer));
+}
+// The other phone's addresses, again and again: the browser gives up on an address after half a minute, but people need
+// longer to send a message. Trying also keeps this side's router open for the other one.
+function tryAddresses(ctl, peer, candidates) {
+  const go = () => {
+    if (onlineCtl !== ctl || ctl.peer !== peer || ctl.matched) { clearInterval(timer); return; }
+    for (const candidate of candidates) peer.onSignal({ t: 'ice', c: { candidate, sdpMid: '0', sdpMLineIndex: 0 } });
+  };
+  const timer = setInterval(go, 4000);
+  go();
+}
+function useCode(text) {
+  const code = readInvite(text), ctl = onlineCtl, mine = S.online?.swap;
+  if (!code) return tr(S, 'No complete code in this message', 'کد کاملی در این پیام نیست');
+  if (code.rules !== rulesOf(S.game)) return label(S, 'otherVersion');
+  if (!ctl || S.online.peer) return label(S, 'error');
+  if (code.type === 'offer') {
+    if (mine?.role === 'host' && mine.number === code.number) return tr(S, 'This is your own code. Send it to your friend', 'این کد خود شماست. آن را برای دوستتان بفرستید');
+    const { swap, peer } = swapPeer(ctl, 'guest', 'code-' + code.number, { name: code.name });
+    Object.assign(swap, { number: code.number, name: code.name });
+    peer.onSignal({ t: 'offer', sdp: code.sdp }).then(() => {
+      if (!peer.sent.some(m => m.t === 'answer')) throw Error('no answer');
+      tryAddresses(ctl, peer, code.candidates);
+      return shareSwap(ctl, peer, swap, 'answer');
+    }).catch(swapFailed(ctl, peer));
+  } else {
+    if (mine?.role !== 'host' || mine.making || mine.number !== code.number) return tr(S, 'This reply belongs to another invitation', 'این پاسخ برای دعوت دیگری است');
+    const { peer } = ctl;
+    mine.who.name = code.name;
+    S.online.swap = null;
+    S.online.peer = { id: 'code-' + code.number, name: code.name, state: 'connecting' };
+    S.cursor = 0;
+    S.notice = '';
+    peer.onSignal({ t: 'answer', sdp: code.sdp }).then(() => tryAddresses(ctl, peer, code.candidates));
+    ctl.timeout = setTimeout(() => { if (!ctl.matched) swapFailed(ctl, peer)('no way between the two phones'); }, 45000);
+  }
+  refresh();
+  return '';
+}
+
 // The phone's own share sheet, or the clipboard in a desktop browser
 function shareCode() {
   const code = showCode(S.online?.code);
   if (!code) { S.notice = 'onlineOffline'; return; }
   const text = tr(S, `Play Kombat with me on Consolak! Open Multiplayer › Friends › Add friend and enter my code: ${code}`,
     `بیا توی کنسولک با هم کامبت بازی کنیم! چندنفره › دوستان › افزودن دوست را باز کن و کد من را وارد کن: ${code}`);
+  shareText(text);
+}
+function shareText(text) {
   if (window.webkit?.messageHandlers?.share) window.webkit.messageHandlers.share.postMessage(text);
   else if (window.AndroidBridge?.share) window.AndroidBridge.share(text);
   else navigator.clipboard?.writeText(text).then(() => { S.notice = 'copied'; refresh(); }).catch(console.warn);
@@ -1451,9 +1546,21 @@ function startOnlinePeer(ctl, id, name, initiator) {
   S.cursor = 0;
   S.notice = '';
   o.peer = { id, name, state: 'connecting' };
+  const peer = matchPeer(ctl, { id, who: { name }, initiator, signal: data => { if (onlineCtl === ctl) line(ctl, id)?.signal(id, data); } });
+  ctl.peer = peer;
+  ctl.timeout = setTimeout(() => {
+    if (onlineCtl !== ctl || ctl.peer !== peer) return;
+    ctl.skip.set(id, performance.now() + 60000);
+    onlineLeave();
+    S.notice = 'onlineLost';
+    refresh();
+  }, 20000);
+  refresh();
+}
+// The direct line of a match. who.name: with codes the inviter learns it only from the reply
+function matchPeer(ctl, { id, who, initiator, signal, patient }) {
   const peer = createDataPeer({
-    initiator, kind: 'game', localIp: S.info?.ip,
-    signal: data => { if (onlineCtl === ctl) line(ctl, id)?.signal(id, data); },
+    initiator, kind: 'game', localIp: S.info?.ip, signal, patient,
     onOpen() {
       if (onlineCtl !== ctl || ctl.peer !== peer) return;
       clearTimeout(ctl.timeout);
@@ -1462,13 +1569,14 @@ function startOnlinePeer(ctl, id, name, initiator) {
       ctl.lobby?.close();
       ctl.lobby = null;
       S.online.searching = false;
+      S.online.swap = null;
       for (const probe of ctl.probes.values()) { clearInterval(probe.timer); probe.close(); }
       ctl.probes.clear();
       S.online.players = [];
       S.online.id = null;
       S.online.status = 'disconnected';
-      S.online.peer = { id, name, state: 'connected' };
-      if (initiator) beginOnlineMatch(ctl, id, name);
+      S.online.peer = { id, name: who.name, state: 'connected' };
+      if (initiator) beginOnlineMatch(ctl, id, who.name);
       else enterGuestMode();
     },
     onMessage(msg) {
@@ -1488,15 +1596,7 @@ function startOnlinePeer(ctl, id, name, initiator) {
       else onlineGuestLost(ctl);
     },
   });
-  ctl.peer = peer;
-  ctl.timeout = setTimeout(() => {
-    if (onlineCtl !== ctl || ctl.peer !== peer) return;
-    ctl.skip.set(id, performance.now() + 60000);
-    onlineLeave();
-    S.notice = 'onlineLost';
-    refresh();
-  }, 20000);
-  refresh();
+  return peer;
 }
 function openOnline() {
   closeOnline();
@@ -1564,7 +1664,7 @@ function onlineLeave() {
   ctl.peer = null;
   if (peer) peer.close();
   cleanupOnlinePlayer();
-  if (S.online) { S.online.peer = null; S.online.incoming = null; S.online.outgoing = null; }
+  if (S.online) { S.online.peer = null; S.online.incoming = null; S.online.outgoing = null; S.online.swap = null; }
   S.cursor = 0;
   S.notice = '';
   refresh();

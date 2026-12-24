@@ -156,7 +156,8 @@ export function createLobby({ name, urls, key, friends = () => [], eager = () =>
 // candidates work without them; a TURN relay would be needed for strict carrier NATs.
 const ICE_SERVERS = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
 
-export function createDataPeer({ initiator, kind, localIp, signal, onOpen, onMessage, onClose }) {
+// patient(): people still carry the codes back and forth (web/host/codes.js), so no answer yet is not a failure
+export function createDataPeer({ initiator, kind, localIp, signal, onOpen, onMessage, onClose, patient = () => false }) {
   const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
   let dc = null, closed = false, remoteSet = false, signalingStarted = false;
   const pending = [];
@@ -210,7 +211,7 @@ export function createDataPeer({ initiator, kind, localIp, signal, onOpen, onMes
     }
   };
   pc.onconnectionstatechange = () => {
-    if (pc.connectionState === 'failed') notifyClose();
+    if (pc.connectionState === 'failed' && !patient()) notifyClose();
   };
 
   if (initiator) {

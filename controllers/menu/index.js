@@ -40,7 +40,7 @@ export function mount(root, { host = false, navigate, rename, setLobbyAddress, a
     </div>
     <div id="friend" hidden>
       <form><label for="friendCode"></label>
-        <input id="friendCode" dir="ltr" autocapitalize="characters" spellcheck="false" autocomplete="off" maxlength="400" placeholder="XXXX-XXXX-XXXX">
+        <input id="friendCode" dir="ltr" autocapitalize="none" spellcheck="false" autocomplete="off" maxlength="2000">
         <div><button id="friendAdd"></button><button type="button" id="friendCancel"></button></div>
       </form>
     </div>`;
@@ -225,8 +225,8 @@ export function mount(root, { host = false, navigate, rename, setLobbyAddress, a
     $('homeText').innerHTML = homeSteps(t);
     $('homeOk').textContent = t('OK', 'باشه');
     root.querySelector('label').textContent = t('Player name', 'نام بازیکن');
-    root.querySelector('#friend label').textContent = t('Your friend’s code, or the whole invitation', 'کد دوستتان، یا کل متن دعوت');
-    $('friendAdd').textContent = t('Add', 'افزودن');
+    root.querySelector('#friend label').textContent = s.server ? t('Your friend’s code, or the whole invitation', 'کد دوستتان، یا کل متن دعوت') : t('Paste your friend’s whole message here', 'کل پیام دوستتان را اینجا بچسبانید');
+    $('friendAdd').textContent = s.server ? t('Add', 'افزودن') : t('Continue', 'ادامه');
     $('friendCancel').textContent = t('Cancel', 'انصراف');
   }
   return { update, askFriend, destroy: off };

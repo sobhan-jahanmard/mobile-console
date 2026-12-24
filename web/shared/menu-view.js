@@ -131,15 +131,19 @@ function multi(s) {
     const who = o.page.kind === 'request' ? o.requests.find(r => r.code === o.page.code) : friendOf(s, o.page.code);
     return heading + `<p><b>${esc(who && who.name || dashed(o.page.code))}</b> ${label(s, o.page.kind === 'request' ? 'wantsFriend' : 'state.' + (who ? who.state : 'offline'))}</p>${buttons(s)}`;
   }
+  if (o.swap) return heading + (o.swap.making ? `<div class="radar on"><i></i><i></i><i></i></div>` + say('codeMaking') :
+    `${o.swap.name ? `<h2>${esc(o.swap.name)}</h2>` : ''}<p>${label(s, o.swap.role === 'host' ? 'codeSent' : 'codeReply')}</p>${say('codeStay')}${buttons(s)}`);
   const tabs = `<div class="tabs">${[0, 1, 2].map(i => `<div class="${i === tab ? 'open' : ''}" data-tap="tab${i}">${label(s, 'tab' + i)}</div>`).join('')}</div>`;
   const server = o.status === 'ready' ? '' : say(o.status === 'connecting' ? 'connecting' : 'onlineOffline');
   let body;
-  if (tab === 1) {
+  if (tab === 1 && !s.server) {
+    body = `<p class="how">${label(s, 'codeHow')}</p>` + say('codeOnce') + `<div class="pair">${button(s, 'makeInvite')}${button(s, 'enterCode')}</div>`;
+  } else if (tab === 1) {
     const list = (o.requests || []).map(r => ({ key: 'rq-' + r.code, name: r.name, state: 'request', note: label(s, 'wantsFriend') }))
       .concat((o.friends || []).map(f => ({ key: 'fr-' + f.code, name: f.name || dashed(f.code), state: f.state, note: label(s, 'state.' + f.state) })));
     body = (server || `<p class="onlineStatus">${label(s, 'yourCode')}: <code dir="ltr">${dashed(o.code)}</code></p>`) + (list.length ? rows(s, list) : say('noFriends', 'empty')) +
       `<div class="pair">${button(s, 'addFriend')}${button(s, 'shareCode')}</div>`;
-  } else if (tab === 2 && !s.random) {
+  } else if (tab === 2 && !s.server) {
     body = `<div class="radar"><i></i><i></i><i></i></div><h2 class="soon">${label(s, 'soon')}</h2>` + say('soonHint');
   } else if (tab === 2) {
     body = `<div class="radar ${o.searching && !server ? 'on' : ''}"><i></i><i></i><i></i></div>` + (server || say(o.searching ? 'searching' : 'randomHint')) + `<div class="pair">${menuKeys(s).map(key => button(s, key)).join('')}</div>`;

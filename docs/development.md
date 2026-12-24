@@ -18,17 +18,17 @@ For two players on one PC, leave the server running and use two separate PowerSh
 Choose Phones for the display, enter Kombat and select **Multiplayer**. How the three tabs work: [architecture](architecture.md#multiplayer).
 
 - **Local** needs no server. Two hosts on one PC share an address, so name them: `/host?lan=127.0.0.1:8080,127.0.0.1:8090` on both.
-- **Friends**: copy the code of one host into **Add friend** of the other, and accept the request there.
-- **Random** says "Coming soon" for now. Add `random` to the address of both hosts (`/host?random`) and press **Search**.
+- **Friends** needs no server either: **Invite a friend** copies a message, paste it in **I got a code** of the other, and paste its reply back. On one PC, start both hosts with `HOST_IP` set to the PC's LAN address; Chrome hides it otherwise.
+- The friends list and **Random** wait for a public lobby server. Add `server` to the address of both hosts (`/host?server`) to try them with the local one.
 - Football still has **Online Multiplayer** with the list of everyone who has that page open.
 
-Each host defaults to its own hostname on port 8787 with path `/ws`. For separate devices, point both hosts to the same reachable lobby. For example, append `?online=ws://192.168.1.20:8787/ws` to the host URL, replacing the address with the development PC's LAN address. On the phone, open Friends or Random, tap your player name and enter the PC address in **Lobby server**. A bare IP uses port 8787 and path `/ws`. Save to reconnect, or clear the field to restore automatic selection. A query setting takes priority. If the server is unreachable, open `http://<PC-IP>:8787/health` from the phone to check LAN access. HTTPS hosts need a secure WebSocket endpoint.
+Each host defaults to its own hostname on port 8787 with path `/ws`. For separate devices, point both hosts to the same reachable lobby. For example, append `?online=ws://192.168.1.20:8787/ws` to the host URL, replacing the address with the development PC's LAN address. On the phone, open Football's Online Multiplayer, tap your player name and enter the PC address in **Lobby server**. A bare IP uses port 8787 and path `/ws`. Save to reconnect, or clear the field to restore automatic selection. A query setting takes priority. If the server is unreachable, open `http://<PC-IP>:8787/health` from the phone to check LAN access. HTTPS hosts need a secure WebSocket endpoint.
 
 - `GET /health` returns service status and how many are connected. `GET /api/players` lists the players who look for a match.
 - `/ws` handles presence, invitations and WebRTC setup. The protocol is documented in `server/src/main.rs`. The lobby retries dropped connections. Football's list initiates direct ping probes to other participants, which can expose network addresses to peers. A dash means there is no measured round trip yet.
 - Once the match channel opens, both players leave the lobby and close their probes. The inviter runs the simulation. Inputs, menu changes, game snapshots and events use the WebRTC data channel. Each device uses its own game assets and downloads missing selected packs via the normal content system. Both displays must be ready before play starts.
 - Use matching game builds. Public STUN assists discovery. There is no TURN fallback, so some networks cannot connect. A failed connection returns to the lobby after at most 20 seconds of setup. A disconnected fight cannot be resumed.
-- `npm run test:online` runs its parts at the same time, each with its own game hosts in Chrome: Local without a server, the scan on a simulated network, Friends, Random with a whole match after the lobby stopped, and Football's list. `node tests/online.mjs friends` runs one part. Set `CHROMIUM_PATH` to use a different Chromium executable. Run `cargo test --manifest-path server/Cargo.toml` for the server tests.
+- `npm run test:online` runs its parts at the same time, each with its own game hosts in Chrome: Local without a server, the scan on a simulated network, invitation codes (one pair takes 40 s to reply; needs a network), the friends list, Random with a whole match after the lobby stopped, and Football's list. `node tests/online.mjs codes` runs one part. Set `CHROMIUM_PATH` to use a different Chromium executable. Run `cargo test --manifest-path server/Cargo.toml` for the server tests.
 
 ## Folders
 

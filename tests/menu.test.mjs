@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { changeScreen, dropPlayer, navigate, resetPlayer, roster, screensChanged, returnFromTransfer, touch } from '../web/host/menu.js';
+import { packCode, readInvite } from '../web/host/codes.js';
 import { createBook, readCode, showCode } from '../web/host/friends.js';
 import { addresses, isPeer } from '../web/host/lan.js';
 import { layout } from '../web/shared/menu-view.js';
@@ -353,6 +354,7 @@ test('Local lists the phones on the Wi-Fi and invites one; a busy one is not ask
 
 test('Friends: requests first, a page for each friend, and the two buttons', () => {
   const [s, host] = multiplayer();
+  s.server = true;
   host('right');
   assert.match(layout(s), /ABCD-2345-EFGH/); assert.match(layout(s), /No friends here yet/);
   assert.equal(host(), 'friend-ask'); host('down'); assert.equal(host(), 'friend-share');
@@ -381,7 +383,7 @@ test('Random says "Coming soon" until it is opened, and leaves nothing to press'
 
 test('Random searches until it is stopped, and stops behind another tab', () => {
   const [s, host, guest, tap] = multiplayer(), on = s.online;
-  s.random = true;
+  s.server = true;
   host('left'); assert.equal(s.tab, 2);
   assert.equal(okLabel(s), 'Search');
   host(); assert.equal(on.searching, true); assert.deepEqual(menuItems(s), ['Stop searching']);
@@ -390,6 +392,47 @@ test('Random searches until it is stopped, and stops behind another tab', () => 
   host('back'); assert.deepEqual([on.searching, s.screen], [false, 'multi']);
   host(); tap(s.players[0], 'tab0'); assert.deepEqual([on.searching, s.tab], [false, 0]);
   host('back'); assert.equal(s.screen, 'hub');
+});
+
+test('Friends without a server: swap two codes, and nobody is saved', () => {
+  const [s, host, guest, tap] = multiplayer(), on = s.online, me = s.players[0];
+  s.tab = 1; s.cursor = 0;
+  assert.deepEqual(menuItems(s), ['Invite a friend', 'I got a code']);
+  assert.match(layout(s), /data-tap="makeInvite"[\s\S]*data-tap="enterCode"/); assert.doesNotMatch(layout(s), /onlineRow/);
+  guest(); assert.equal(s.notice, 'hostOnly');
+  assert.equal(host(), 'code-make'); tap(me, 'enterCode'); assert.equal(host(), 'code-ask');
+  on.swap = { role: 'host', making: true, name: '' }; s.cursor = 0;
+  assert.match(layout(s), /Making your code/); assert.equal(host('down'), undefined); assert.equal(host(), undefined);
+  on.swap.making = false;
+  assert.deepEqual(menuItems(s), ['Paste their reply', 'Send again']);
+  assert.equal(tap(me, 'tab0'), null, 'a finger on a tab does not throw the invitation away');
+  host('right'); assert.equal(s.tab, 1); s.cursor = 0;
+  assert.equal(host(), 'code-ask'); host('down'); assert.equal(host(), 'code-share'); assert.equal(host('back'), 'code-cancel');
+  assert.equal(guest('back'), undefined);
+  on.swap = { role: 'guest', making: false, name: 'Ali <b>' }; s.cursor = 0;
+  assert.match(layout(s), /Ali &lt;b&gt;[\s\S]*Send this reply back/); assert.equal(host(), 'code-share');
+});
+
+test('invitation codes: short, found in any message, and refused when damaged', () => {
+  const print = Array.from({ length: 32 }, (_, i) => (i * 7 + 3).toString(16).padStart(2, '0').toUpperCase()).join(':');
+  const sdp = `v=0\r\na=ice-ufrag:aB+/\r\na=ice-pwd:abcdefghijklmnopqrstuv+/\r\na=fingerprint:sha-256 ${print}\r\n`;
+  const candidates = ['candidate:1 1 udp 2122260223 192.168.1.4 50000 typ host generation 0', 'candidate:2 1 udp 1 0b1c.local 50001 typ host',
+    'candidate:3 1 tcp 1 192.168.1.4 9 typ host tcptype active', 'candidate:4 1 udp 1686052607 5.6.7.8 61000 typ srflx raddr 0.0.0.0 rport 0',
+    'candidate:4 1 udp 1686052607 5.6.7.8 61000 typ srflx raddr 0.0.0.0 rport 0', 'candidate:5 1 udp 1 2a01:4f8::1f 443 typ srflx raddr :: rport 0'];
+  const { code, far } = packCode({ type: 'offer', rules: 3, number: 51234, name: 'علی', sdp, candidates });
+  assert.equal(far, true); assert.ok(code.length < 220, 'length ' + code.length);
+  for (const text of [code, `Play with me!\n${code}\n`, `[24.12, 18:20] Ali: بیا: ${code}[24.12, 18:21] Ali: hi`, code.replace(/(.{40})/g, '$1\n')]) {
+    const r = readInvite(text);
+    assert.deepEqual([r.type, r.rules, r.number, r.name], ['offer', 3, 51234, 'علی']);
+    assert.ok(r.sdp.includes('a=ice-ufrag:aB+/\r\n') && r.sdp.includes(print) && r.sdp.includes('a=setup:actpass'));
+    assert.deepEqual(r.candidates.map(c => c.split(' ').slice(4, 8).join(' ')), ['5.6.7.8 61000 typ srflx', '2a01:4f8:0:0:0:0:0:1f 443 typ srflx', '192.168.1.4 50000 typ host']);
+  }
+  assert.equal(readInvite(code.slice(0, -3)), null); assert.equal(readInvite(code.replace(/.(?=.{9}$)/, c => c === 'A' ? 'B' : 'A')), null);
+  assert.equal(readInvite('hello'), null); assert.equal(readInvite('KI1.AAAA'), null); assert.equal(readInvite(''), null);
+  const reply = packCode({ type: 'answer', rules: 3, number: 51234, name: 'S', sdp, candidates: candidates.slice(0, 2) });
+  assert.equal(reply.far, false); assert.match(readInvite(reply.code).sdp, /a=setup:active/);
+  const evil = packCode({ type: 'offer', number: 1, name: 'x', sdp: sdp.replace('aB+/', 'aB\u0085a=x'), candidates });
+  assert.equal(readInvite(evil.code), null, 'nothing but the known characters gets into the SDP');
 });
 
 test('friend codes: typed, pasted with the invitation around them, and kept in the book', () => {

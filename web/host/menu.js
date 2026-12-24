@@ -93,7 +93,7 @@ export function touch(s, p, id) {
     case 'multi': {
       const on = s.online || {}, tab = /^tab([0-2])$/.exec(id), at = menuKeys(s).indexOf(id);
       if (!host && (on.incoming || on.outgoing || on.peer)) return null;
-      if (tab && !on.incoming && !on.outgoing && !on.peer && (host || !on.searching)) { openTab(s, +tab[1]); return 'select'; }
+      if (tab && !on.incoming && !on.outgoing && !on.peer && !on.swap && (host || !on.searching)) { openTab(s, +tab[1]); return 'select'; }
       if (at < 0) return null;
       s.cursor = at;
       return 'select';
@@ -227,6 +227,13 @@ export function navigate(s, p, key) {
         else if (ok || back) return on.outgoing ? 'online-cancel' : 'online-leave';
         break;
       }
+      if (on.swap) {                                         // an invitation code is on its way
+        if (!host) break;
+        if (keys.length) move(keys.length);
+        if (back) return 'code-cancel';
+        if (ok && item) return item === 'shareAgain' ? 'code-share' : 'code-ask';
+        break;
+      }
       if (on.searching) { if (host && (ok || back)) on.searching = false; break; }
       if (on.page) {
         if (!host) break;
@@ -254,6 +261,8 @@ export function navigate(s, p, key) {
       if (!ok || !item) break;
       if (item === 'here') { go('sides'); break; }           // friends with a pad of this console: TV, QR code or Bluetooth
       if (!host) { s.notice = 'hostOnly'; break; }
+      if (item === 'makeInvite') return 'code-make';
+      if (item === 'enterCode') return 'code-ask';
       if (item === 'addFriend') return 'friend-ask';
       if (item === 'shareCode') return 'friend-share';
       if (item === 'findOpponent') { on.searching = true; break; }

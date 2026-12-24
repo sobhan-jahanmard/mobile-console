@@ -1,9 +1,10 @@
 // Multiplayer with real pages: every part has its own two consoles and runs at the same time as the others.
 //   node tests/online.mjs            all of them
-//   node tests/online.mjs local      one: local, sweep, friends, random (with a whole match) or football
+//   node tests/online.mjs local      one: local, sweep, codes, friends, random (with a whole match) or football
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { networkInterfaces } from 'node:os';
 import { chromium } from 'playwright-core';
 import WebSocket from 'ws';
 
@@ -28,14 +29,14 @@ const row = (page, name) => page.locator('.onlineRow', { hasText: name });
 const S = (page, fn) => page.evaluate(fn);
 
 // A console on its own port, on the first page. lobby: port of the server · near: ports of the consoles on "this Wi-Fi"
-async function player(port, name, { lobby, near = [], game = 0, ip = '127.0.0.1', network } = {}) {
+async function player(port, name, { lobby, near = [], game = 0, ip = '127.0.0.1', network, server = true } = {}) {
   await run(process.execPath, ['scripts/dev-host.mjs'], { PORT: String(port), HOST_IP: ip });
   const page = await browser.newPage({ viewport: { width: 844, height: 390 }, hasTouch: true });
   page.setDefaultTimeout(15000);
   page.on('pageerror', e => errors.push(name + ': ' + e));
   await page.addInitScript(n => { if (!localStorage.getItem('mc.hostName')) localStorage.setItem('mc.hostName', n); localStorage.setItem('mc.lang', 'en'); }, name);
   await network?.(page);
-  const query = ['random', lobby && 'online=ws://127.0.0.1:' + lobby + '/ws', near.length && 'lan=' + near.map(p => '127.0.0.1:' + p)].filter(Boolean).join('&');
+  const query = [server && 'server', lobby && 'online=ws://127.0.0.1:' + lobby + '/ws', near.length && 'lan=' + near.map(p => '127.0.0.1:' + p)].filter(Boolean).join('&');
   await page.goto('http://127.0.0.1:' + port + '/host' + (query ? '?' + query : ''));
   await page.waitForFunction(() => window.__mc?.S.games.length);
   for (const id of [2, 9, 9]) await page.tap('[data-option="' + id + '"]');
@@ -122,6 +123,65 @@ const parts = {
     for (let i = 0; asked.size < 253 && i < 100; i++) await a.waitForTimeout(100);
     assert.equal(asked.size, 253, 'every other address, and not this phone');
     assert.deepEqual(await S(a, () => __mc.S.online.near.map(p => p.name)), ['Sam']);
+  },
+
+  // Friends as players have it now: no server, an invitation code goes one way and a reply code back.
+  // The second pair takes longer than the browser itself waits for an answer.
+  async codes() {
+    const ip = Object.values(networkInterfaces()).flat().find(i => i.family === 'IPv4' && !i.internal)?.address;
+    assert.ok(ip, 'this test needs a network');
+    const [a, b, c, d] = await Promise.all([['Ali', 18730], ['Sam', 18734], ['Nik', 18738], ['Mia', 18742]].map(([name, port]) => player(port, name, { ip, server: false })));
+    await Promise.all([a, b, c, d].map(p => open(p, 1)));
+    const sent = async page => { await page.waitForFunction(() => __mc.S.online.swap?.making === false); return S(page, () => __mc.S.online.swap.text); };
+    const paste = async (page, button, text) => { await choose(page, button); await page.fill('#friendCode', text); await page.tap('#friendAdd'); };
+    const refused = async (page, text, why) => {
+      await page.fill('#friendCode', text); await page.tap('#friendAdd');
+      assert.match(await page.locator('#friendCode').evaluate(e => e.validationMessage), why);
+      assert.equal(await page.locator('#friend').isVisible(), true);
+    };
+    const together = async (host, guest) => {
+      await Promise.all([screen(host, 'sides'), screen(guest, 'sides')]);
+      assert.equal(await S(host, () => __mc.S.players.length), 2);
+      assert.deepEqual(await S(host, () => [__mc.S.online.swap, localStorage.getItem('mc.friends')]), [null, null], 'nobody is saved');
+    };
+    const quick = async () => {
+      await choose(a, 'makeInvite');
+      const old = await sent(a);
+      await tap(a, 'back');                                            // changed their mind: that code is dead
+      await a.waitForFunction(() => !__mc.S.online.swap);
+      await choose(a, 'makeInvite');
+      const invitation = await sent(a);
+      assert.notEqual(invitation, old);
+      await choose(b, 'enterCode');
+      await refused(b, 'hello', /No complete code/);
+      await refused(b, invitation.slice(0, -5), /No complete code/);
+      await b.fill('#friendCode', old); await b.tap('#friendAdd');     // the wrong message first, then back and the right one
+      const wrong = await sent(b);
+      await b.getByText('Send this reply back').waitFor();
+      await tap(b, 'back');
+      await b.waitForFunction(() => !__mc.S.online.swap);
+      await paste(b, 'enterCode', invitation);
+      const reply = await sent(b);
+      await choose(a, 'enterReply');
+      await refused(a, invitation, /your own code/);
+      await refused(a, wrong, /another invitation/);
+      await a.fill('#friendCode', reply); await a.tap('#friendAdd');
+      await together(a, b);
+      await tap(b, 'back');                                            // the end of a match: both can invite again
+      await a.waitForFunction(() => __mc.S.screen === 'multi' && !__mc.S.online.peer);
+      await choose(a, 'makeInvite');
+      await sent(a);
+    };
+    const slow = async () => {
+      await choose(c, 'makeInvite');
+      await paste(d, 'enterCode', await sent(c));
+      const reply = await sent(d);
+      await c.waitForTimeout(40000);
+      assert.deepEqual(await S(d, () => [__mc.S.screen, __mc.S.online.swap?.role]), ['multi', 'guest'], 'still waiting');
+      await paste(c, 'enterReply', reply);
+      await together(c, d);
+    };
+    await Promise.all([quick(), slow()]);
   },
 
   async friends() {
