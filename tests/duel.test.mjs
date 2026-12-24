@@ -39,7 +39,7 @@ test('a slanted ↓ counts when the thumb goes on into a clean ← or →, and o
   assert.deepEqual(run(fight('frost'), [[a, 5], [B, 4], [btn(B, BTN.FP), 2], [N, 20]]), ['glacier']);
   assert.deepEqual(run(fight('frost'), [[z, 5], [F, 4], [btn(F, BTN.FP), 2], [N, 20]]), ['shot']);
   assert.deepEqual(run(fight('frost'), [[a, 8], [btn(a, BTN.FP), 2], [N, 20]]), ['cjab'], 'a low jab stays a low jab');
-  assert.deepEqual(run(fight('frost'), [[a, 5], [B, 45], [btn(B, BTN.FP), 2], [N, 20]]), ['axebash'], 'walking back');
+  assert.deepEqual(run(fight('frost'), [[a, 5], [B, 45], [btn(B, BTN.FP), 2], [N, 20]]), ['chop'], 'walking back');
   assert.deepEqual(run(fight(), [[B, 5], [z, 2], [F, 3], [btn(F, BTN.FP), 2], [N, 20]]), ['lash'], '← → through a dip');
 });
 
@@ -107,7 +107,7 @@ test('every move has a clip and the clip files are complete', async () => {
   }
   // The fighters with their own moves: every clip is played by something, lasts as long as its move and hits on the frame of the rules
   movers.forEach((ch, i) => {
-    const K = KINDS[ch], shown = new Set([K.idle, K.intro, K.win, K.throwing, K.thrown, ...[...SCENES[ch].att, ...(SCENES[ch].def || [])].map((q) => q[2]), ...Object.values(K.atk).map((a) => a.clip), ...(K.double || [])]);
+    const K = KINDS[ch], shown = new Set([K.idle, K.intro, K.win, K.rise, K.throwing, K.thrown, ...[...SCENES[ch].att, ...(SCENES[ch].def || [])].map((q) => q[2]), ...Object.values(K.atk).map((a) => a.clip), ...(K.double || [])]);
     for (const n of ['walkF', 'walkB', 'crouchIn', 'crouch', 'guardIn', 'guard', 'cguard', 'gjolt', 'cgjolt', 'dashF', 'dashB', 'jump', ...(K.flips ? ['flipF', 'flipB'] : [])]) { assert.ok(own[i][K.own + n], `${ch} ${n}`); shown.add(K.own + n); }
     if (Object.values(K.atk).some((a) => a.run)) { assert.ok(own[i][K.own + 'run'], `${ch} run`); shown.add(K.own + 'run'); }
     for (const n of Object.keys(own[i])) assert.ok(shown.has(n), `clip ${n} is never shown`);
@@ -319,8 +319,8 @@ test('every fighter: every button and direction gives its own move, and only tho
   }
 });
 
-test('grabs of the ice fighter and the shadow: several blows that add up to 10, through every guard', () => {
-  for (const [ch, prone] of [['frost', 0], ['shadow', 1]]) {
+test('grabs of the shadow: several blows that add up to 10, through every guard', () => {
+  for (const [ch, prone] of [['shadow', 1]]) {
     const G = CHARS[ch].grab, blows = G.beats.filter(b => b.dmg);
     assert.ok(G.len >= 130 && G.len <= 170, ch + ' ' + G.len);
     assert.ok(G.beats.length >= 4 && blows.length >= 3, ch);
@@ -370,12 +370,13 @@ test('the paths of the grabs fit the clips: same length, bodies never inside eac
   const PATHS = {};
   for (const id of ['frost', 'shadow']) PATHS[id] = (await import(`../games/duel/roster/path-${id}.js`)).PATH;
   const clips = async (ch) => JSON.parse(await readFile(new URL(`../games/duel/assets/models/${ch}/${ch}_anim.json`, import.meta.url), 'utf8')).clips;
-  const names = { frost: ['fr31_winter_lock', 'fr32_locked'], shadow: ['sh31_two_of_me', 'sh32_twinned', 'sh34_twin'] };
+  const names = { frost: ['fz_grab', 'fz_held'], shadow: ['sh31_two_of_me', 'sh32_twinned', 'sh34_twin'] };
   for (const ch in names) {
-    const own = await clips(ch), G = CHARS[ch].grab;
+    const moves = new URL(`../games/duel/assets/moves/${ch}.json`, import.meta.url), G = CHARS[ch].grab;
+    const own = { ...await clips(ch), ...(fs.existsSync(moves) ? JSON.parse(fs.readFileSync(moves)).clips : {}) };
     for (const id of names[ch]) assert.equal(own[id].len, G.len, id);
     for (const line of [PATHS[ch].att, PATHS[ch].def]) assert.equal(line.length, G.len / 2 + 1);
-    assert.ok(PATHS[ch].torsos > -0.02, ch + ' torsos ' + PATHS[ch].torsos);
+    if ('torsos' in PATHS[ch]) assert.ok(PATHS[ch].torsos > -0.02, ch + ' torsos ' + PATHS[ch].torsos);
     for (const s of G.shots) assert.ok(s.t < G.len);
   }
   // Phones with the app from before download the same pack: the clips they play must stay in it

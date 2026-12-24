@@ -242,24 +242,7 @@ export function createGrabFx(B, fire, ice, impacts) {
     if (i < 0) { last = -1; return; }
     const p = s.p[i], v = s.p[1 - i], N = fighters[1 - i]?.N, G = GRABS[p.ch], f = p.f, t = p.t, T = fire.frame();
     const at = (n) => t !== last && last < n && t >= n, span = (x, y) => clamp((t - x) / 6, 0, 1) * clamp((y - t) / 6, 0, 1);
-    if (p.ch === 'frost' && N) {
-      // Ice grows from the wrist up to the shoulder
-      const [a0, a1] = G.arm;
-      if (t >= a0 && t < 120) {
-        const grown = clamp((t - a0) / 26, 0, 1), left = 1 - 0.35 * clamp((t - a1) / 10, 0, 1);
-        const [hand, elbow, shoulder] = ['hand_l', 'lowerarm_l', 'upperarm_l'].map((n) => N[n].getAbsolutePosition());
-        ice.rind(hand, elbow, clamp(grown * 2, 0, 1), left); ice.rind(elbow, shoulder, clamp(grown * 2 - 1, 0, 1) * 0.8, 1.15 * left);
-        e.copyFrom(hand); ice.chill(e.x, e.y, e.z, 0.22, 5);
-        if (t < a1) ice.lamp(1, e.x, e.y, -0.6, 2 * grown, true);
-      }
-      // One foot is frozen to the floor
-      const [b0, b1] = G.foot, q = N.ball_r.getAbsolutePosition();
-      if (at(b0)) { ice.floe('grab', q.x - 0.4, q.x + 0.4, 0.45, 0.8, 0.7); ice.cloud(q.x, 0.15, 0.3, 24, 0.3); }
-      if (t !== last && t >= b0 && t < b0 + 12 && t % 2 === 0) { const w = t * 1.9; ice.spike(q.x + Math.cos(w) * 0.17, q.z + Math.sin(w) * 0.15, 0.2 + (t % 3) * 0.07, 0.1, -Math.cos(w) * 0.25, (b1 - t) / 60 + 0.25); }
-      if (t >= b0 && t < b1) ice.chill(q.x, 0.15, q.z, 0.35, 6);
-      if (at(120)) { h.copyFrom(N.spine_03.getAbsolutePosition()); ice.shards(h.x, h.y, 30, 3.4, -f * 0.8, 0.9, 0.12); ice.cloud(h.x, h.y, 0.3, 34, 0.16); ice.shards(q.x, 0.2, 16, 2.6, 0, 0.9, 0.1); }
-      if (at(132)) impacts.slam(v.x, 0.7, [0.5, 1.1, 1.7]);
-    } else if (p.ch === 'shadow') {
+    if (p.ch === 'shadow') {
       fire.hue(p.sk);
       const [a0, a1] = G.twin, tx = middleOf(G, p) + f * onPath(G, 'twin', t)[0];
       if (at(a0 + 5)) fire.smoke(tx, 0.7, 1.1, 1);
@@ -301,16 +284,6 @@ export function createSceneFx(B, scene, fire, ice, impacts) {
         }
         if (at(171)) impacts.slam(v.x, 1.1, [1.6, 0.6, 0.15]);
       }
-    } else if (c.k === 'frost') {
-      if (fresh && t >= 24 && t < 44 && t % 2 === 0) { const u = (t - 24) / 20, w = t * 1.9; ice.spike(a.x + f * (0.35 + u * 0.75), Math.sin(w) * 0.3, 0.16 + 0.22 * u, 0.13, f * 0.3, 2.2 - u); }
-      if (at(26)) { ice.floe('scene', a.x + f * 0.3, v.x + f * 0.7, 0.95, 2.2, 1); ice.cloud(v.x, 0.3, 0.5, 40, 0.4); }
-      if (fresh && t >= 40 && t < 60 && t % 3 === 0) { const w = t * 2.4; ice.spike(v.x + Math.cos(w) * 0.5, Math.sin(w) * 0.36, 0.4 + (t - 40) * 0.024, 0.17, Math.cos(w) * 0.5, 1.5); }
-      if (t > 36 && t < 138) { ice.chill(v.x, 0.9, 0, 0.55, 9); ice.lamp(1, v.x, 1.1, -0.7, 2.6 + Math.sin(t * 0.2) * 0.4, true); }
-      // Shards of the shot fly on and stick in the ice
-      if (t >= 60 && t < 88) for (let i = 0; i < 3; i++) { const w = i * 2.1 + t * 0.09, k = ease((t - 60) / 12), g = clamp((t - 82) / 5, 0, 1); ice.dart(a.x + f * (0.45 + g * 0.8) + Math.cos(w) * 0.32 * (1 - g), 1.25 + Math.sin(w) * 0.36 * (1 - g), -0.15, f, 0.85 * k, T + i * 9, 0.8); }
-      if (at(87)) ice.hit(v.x - f * 0.2, 1.25, f, 0.9);
-      if (at(138)) { ice.shatter(v.x); ice.hit(v.x, 1.3, f, 1.6); impacts.slam(v.x, 1, [0.5, 1.1, 1.7]); for (let i = 0; i < 12; i++) { const w = i / 12 * 6.283; ice.spike(v.x + Math.cos(w) * 0.75, Math.sin(w) * 0.5, 0.3 + (i % 3) * 0.2, 0.17, Math.cos(w) * 0.9, 1); } }
-      if (fresh && t > 176 && t < 206 && t % 4 === 0) { const w = t * 1.7; ice.spike(v.x + Math.cos(w) * 0.42, Math.sin(w) * 0.3, 0.55 + (t - 176) * 0.03, 0.2, Math.cos(w) * 0.35, 0.7); }
     } else if (c.k === 'shadow') {
       const veil = span(30, 212);
       for (let i = 0; i < 8 && veil > 0.02; i++) { const w = i / 8 * 6.283 + T * 0.012, x = c.x + f * 0.2 + Math.cos(w) * 2.1, z = 0.7 + Math.sin(w) * 0.9; fire.flame('shade', x, 0, z, 0, 1, 0, 1.5 + 0.3 * Math.sin(i * 1.9), 0, 0.1, 0, T + i * 23, 1.1 * veil, i & 1); }

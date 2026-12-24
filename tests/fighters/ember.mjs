@@ -101,9 +101,9 @@ test('a special cancels a string on hit and on block; a blocked hit does not con
   const lash = [[B, 3], [N, 1], [F, 2], [btn(F, BTN.FP), 2], [N, 40]];
   let sim = fight(); walkIn(sim);
   assert.deepEqual(run(sim, [[btn(N, BTN.FP), 2], ...lash]), ['jab', 'lash']);
-  sim = fight(); walkIn(sim);
+  sim = fight(); walkIn(sim); run(sim, [[N, 10]], btn(N, BTN.BLOCK));
   assert.deepEqual(run(sim, [[btn(N, BTN.FP), 2], ...lash], btn(N, BTN.BLOCK)), ['jab', 'lash']);
-  sim = fight(); walkIn(sim);
+  sim = fight(); walkIn(sim); run(sim, [[N, 10]], btn(N, BTN.BLOCK));
   assert.deepEqual(run(sim, [[btn(N, BTN.FP), 2], [N, 10], [btn(N, BTN.FP), 2], [N, 20]], btn(N, BTN.BLOCK)), ['jab']);
 });
 

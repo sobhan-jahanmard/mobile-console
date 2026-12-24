@@ -51,7 +51,7 @@ export const specialInput = (sp) => sp.motion === 'DU' ? [[D, 3], [UP, 2]]
   : [[sp.motion === 'BF' ? B : D, 3], [btn(sp.motion === 'DB' ? B : F, sp.btn), 2]];
 
 // 3,3: دو ضربه با یک اسم پشت هم (run فقط یک بار می‌نویسه)
-export const DMG = { frost: [10, 10.4, 9, 12, 12, 9.8, 11.9, 7.8] };
+export const DMG = { frost: [10.6, 10.4, 9, 12.8, 12.8, 9.8, 11.9, 7.8] };
 // A thumb on the glass, in pixels from where it touched: every point is one frame
 export const thumb = (...points) => {
   const stick = createStick(), out = [];

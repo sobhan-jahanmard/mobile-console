@@ -319,8 +319,11 @@ export function createIce(B, scene, opts = {}) {
     };
   }
 
+  /** A thing of ice for a fighter's own module: crystals as [at, direction, length, radius, tail] in one mesh. o: see material */
+  function make(name, crystals, o) { const s = shape(), r = random(name.length * 7 + crystals.length); for (const c of crystals) crystal(s, r, ...c); const m = mesh(name, s, material(name, o)); m.setEnabled(false); return m; }
+
   return {
-    flame: opts.flame, frame: opts.frame, lamp: opts.lamp, encase, shards, spike, floe, chill, cloud, dart, rind,
+    make, flame: opts.flame, frame: opts.frame, lamp: opts.lamp, encase, shards, spike, floe, chill, cloud, dart, rind,
     // برخورد: خرده‌یخ، بخار و گرد برف
     hit(x, y, dir, power) { shards(x, y, Math.round(7 + 12 * power), 2.4 + 1.8 * power, dir * 0.8, 0.65 + 0.4 * power, 0.06); cloud(x, y, 0.12 + 0.1 * power, 22 * power, 0.12); flash = { x, y, k: 3 + 4 * power, t: 0.13, life: 0.13 }; },
     shatter(x, y = 0.95) {
