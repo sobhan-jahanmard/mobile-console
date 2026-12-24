@@ -545,7 +545,7 @@ CHARS.arash = {
 };
 for (const ch in CHARS) CHARS[ch].grab = GRABS[ch];
 export const ROSTER = ['frost', 'ember', 'shadow', 'kaveh', 'dancer', 'zahhak', 'rostam', 'sohrab', 'arash'];
-const BURNS = new Set(['ember', 'dancer', 'kaveh', 'zahhak', 'sohrab', 'arash']);      // their blows are fire (Zahhak's and Arash's: red and green light that burns the same way)
+const BURNS = new Set(['ember', 'dancer', 'kaveh', 'zahhak', 'sohrab', 'arash']);      // their blows are fire (Zahhak's and Arash's: red and gold light that burns the same way)
 // دکمه‌ی هر ضربه وسط رشته: ضربه‌های ایستاده‌ی بی‌جهت، یا k خود حرکت
 for (const C of Object.values(CHARS)) {
   C.key = {};

@@ -1,5 +1,5 @@
 // What a silk of light (redlight.js) does round the hands of a fighter: it winds about the fists, is left behind by a blow, and rises in pillars.
-// Zahhak uses it in red, Arash in green, Rostam in gold.
+// Zahhak uses it in red, Rostam and Arash in gold.
 import { clamp, lerp } from './rig.js';
 
 const PI = Math.PI;

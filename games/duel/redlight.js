@@ -1,4 +1,4 @@
-// Zahhak's red energy, and in green that of Arash: silk of light. Strips that always turn their flat side to the camera, with fine threads running along them, deep in colour at
+// Zahhak's red energy, and in gold that of Rostam and Arash: silk of light. Strips that always turn their flat side to the camera, with fine threads running along them, deep in colour at
 // the edges and white-hot only where many threads meet. No pictures and no particles: one mesh, one draw call, written anew every frame.
 import { writeVertices } from './buffers.js';
 
@@ -26,7 +26,7 @@ void main() {
   gl_FragColor = vec4(col, 1.);
 }`;
 
-export const RED = { name: 'redlight', hue: [1, 0.012, 0.035], core: [0.55, 0.30, 0.34] }, GREEN = { name: 'greenlight', hue: [0.05, 0.92, 0.07], core: [0.38, 0.52, 0.28] }, BLUE = { name: 'bluelight', hue: [0.018, 0.25, 1.15], core: [0.34, 0.46, 0.50] }, GOLD = { name: 'goldlight', hue: [1.0, 0.46, 0.045], core: [0.42, 0.46, 0.34] };
+export const RED = { name: 'redlight', hue: [1, 0.012, 0.035], core: [0.55, 0.30, 0.34] }, BLUE = { name: 'bluelight', hue: [0.018, 0.25, 1.15], core: [0.34, 0.46, 0.50] }, GOLD = { name: 'goldlight', hue: [1.0, 0.46, 0.045], core: [0.42, 0.46, 0.34] };
 
 export function createRedlight(B, scene, { name, hue, core } = RED) {
   B.Effect.ShadersStore.redlightVertexShader = VS; B.Effect.ShadersStore.redlightFragmentShader = FS;
