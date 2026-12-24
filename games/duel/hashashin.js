@@ -1,0 +1,147 @@
+// Hashashin of Alamut: white cloth, a hood, and no energy round his fists. He fights with his hands and feet; both daggers hang at his belt and
+// only his specials, the grab and the finisher take them out (DRAWN). What shows is steel: a pale moonlit edge that a blade leaves in the air,
+// throwing knives, and the smoke of a ball that breaks on the floor.
+// Look: the owner's concept sheet. Model: art/hashashin/make.sh · moves: art/moves11/hashashin.py
+import { ownTable } from './moves.js';
+import { GETUP, PROJ, moveData } from './sim.js';
+import { createFistlight } from './fistlight.js';
+import { clamp, defineKind, lerp, smooth, withParents } from './rig.js';
+
+const DIR = '/games/duel/assets/hashashin/', PI = Math.PI;
+
+// Shipped with the app, like Kaveh: not part of the downloadable packs.
+export async function loadHashashin() {
+  const [glb, cloth] = await Promise.all(['hashashin.glb', 'hashashin2.jpg'].map(async (f) => {
+    const r = await fetch(DIR + f);
+    if (!r.ok) throw new Error(f + ' ' + r.status);
+    return r.arrayBuffer();
+  }));
+  return { glb, cloth };
+}
+
+// reach: a blade goes further than the hand that holds it
+const blade = (list) => Object.fromEntries(list.map(([n, reach]) => [n, { clip: 'ha_' + n, reach }]));
+const ATK = ownTable('ha_', 'jab jab2 cjab cross fist elbow upper dashatk apunch kick kick2 round wheel butterfly axe flip spring wakeKip dashkick stepkick shin lowkick sweep trip wakeLow akick aheel ult', {
+  ...blade([['moon', 1.15], ['eagle', 0.85], ['under', 0.95], ['vow', 1.15], ['smoke', 1.15], ['pounce', 0.8], ['swoop', 0.8]]),
+  fan: { clip: 'ha_fan', mute: true, reach: 0.4 },
+  throw: { clip: 'ha_grab', map: (m) => [[0, 0], [m.s, 8], [m.s + m.a, 11], [m.s + m.a + m.r, 0]] },
+});
+
+// From which frame of a clip to which the dagger of a hand is out (art/moves11/hashashin.py: the frames of `draw`)
+const both = (a, b) => ({ l: [a, b], r: [a, b] }), DRAWN = {
+  ha_moon: both(4, 45), ha_eagle: both(3, 37), ha_under: both(5, 45), ha_vow: both(5, 55), ha_smoke: { r: [19, 56] }, ha_pounce: both(5, 58), ha_swoop: both(4, 50), ha_grab: { r: [41, 74] }, ha_night: both(30, 999),
+};
+const BALL = { ha_smoke: [2, 8], ha_night: [4, 24] };          // the ball in his right hand, and when it breaks
+const KNIVES = { l: [8, 28, 28], r: [8, 24, 32] };              // ha_fan: taken, thrown (the right hand throws twice)
+
+// He kicks both legs up from his shoulders and snaps onto his feet
+function pose(s, cin) {
+  if (s.st !== 'getup' || cin) return null;
+  const e = (a, b) => smooth((s.t - a) / (b - a)), t = s.t;
+  return { id: 'ha_jump', f: t < 13 ? 28 : 49 + 15 * clamp((t - 13) / (GETUP - 13), 0, 1), b: 4, yaw: s.pn ? PI * (1 - e(6, 17)) : 0, pitch: s.pn ? -90 * (1 - e(4, 14)) : 90 + 34 * Math.sin(PI * clamp(t / 9, 0, 1)) - 90 * e(6, 15), rise: 0.42 * Math.sin(PI * clamp((t - 4) / 12, 0, 1)) };
+}
+
+export const hashashinKind = (light, earth, fire) => defineKind('hashashin', {
+  body: 'HashashinBody', edge: 0.4, drape: { f: 0.14, b: 0.10, thigh: 0.115, lift: 1.3 }, atk: ATK, pose, own: 'ha_', idle: 'ha_idle', intro: 'ha_intro', win: 'ha_win',
+  throwing: 'ha_grab', thrown: 'ha_held', airTime: 50, flips: true,
+  look: (body) => bladeLook(body, light, earth, fire),
+});
+
+/** A cloud of the smoke ball: thick and low first, then it climbs and thins out */
+export function smokeBall(earth, x, y, size = 1, z = 0) {
+  const r = Math.random;
+  for (let i = 0; i < 15 * size; i++) { const a = r() * 6.283, v = 0.5 + 1.7 * r(); earth?.puff(x + Math.cos(a) * 0.12, y + r() * 0.35 * size, z + Math.sin(a) * 0.12, { vx: Math.cos(a) * v * size, vz: Math.sin(a) * v * 0.7 * size, vy: 0.5 + 1.7 * r() * size, size: 0.26 * size, grow: 0.62 * size, life: 38 + r() * 26, thick: 0.95, light: 2.6 + r() }); }
+}
+
+/** Points between the frames on a Catmull-Rom curve: a fast blade draws an arc, not a polygon */
+function curve(p) {
+  const out = [], n = p.length;
+  for (let i = 0; i < n - 1; i++) {
+    const a = p[Math.max(0, i - 1)], b = p[i], c = p[i + 1], d = p[Math.min(n - 1, i + 2)];
+    for (let j = 0; j < 3; j++) { const t = j / 3, t2 = t * t, t3 = t2 * t; out.push([0, 1, 2].map((k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t2 + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t3))); }
+  }
+  if (n) out.push(p[n - 1]);
+  return out;
+}
+
+function bladeLook({ B, scene, N }, light, earth, fire) {
+  const nodes = withParents(N, ['hip_l', 'hip_r', 'grip_l', 'grip_r', 'ball_l', 'ball_r', 'pelvis']), { wake } = createFistlight(N, light), I = B.Quaternion.Identity();
+  const parts = (n) => [n, ...n.getChildMeshes()].filter((m) => m.getTotalVertices?.() > 0), dagger = N.H_Dagger, knife = N.H_Knife, ball = N.H_Ball, still = (m) => Object.assign(m, { isPickable: false, alwaysSelectAsActiveMesh: true, doNotSyncBoundingInfo: true, renderOverlay: false });
+  /** A copy of a prop under a node of its own, so the prop keeps its own turn */
+  function copy(prop, name, parent) {
+    const node = new B.TransformNode(name, scene); node.parent = parent; node.rotationQuaternion = I.clone();
+    const meshes = parts(prop).map((m) => { const c = m.clone(name, node); still(c); c.position.setAll(0); c.rotationQuaternion = I.clone(); c.scaling.setAll(1); return c; });
+    return { node, meshes, from: parts(prop) };
+  }
+  const blades = [['l', 'hip_r'], ['r', 'hip_l']].map(([s, hip]) => ({ s, hip: N[hip], grip: N['grip_' + s], ...copy(dagger, 'hashashin blade ' + s, N[hip]), out: false, k: 0, p0: new B.Vector3(), q0: I.clone(), s0: new B.Vector3(1, 1, 1), past: [], tip: null }));
+  const inHand = [['l', 0], ['r', -0.02], ['r', 0.02]].map(([s, z], i) => { const c = copy(knife, 'hashashin knife ' + i, N['grip_' + s]); c.node.rotationQuaternion = B.Quaternion.RotationAxis(B.Axis.X, PI); c.node.position.set(0.02, 0.03, z); return { s, i, ...c }; });
+  const pool = Array.from({ length: 6 }, (_, i) => { const c = copy(knife, 'hashashin thrown ' + i, null); c.node.setEnabled(false); return c; }), orb = copy(ball, 'hashashin ball', N.grip_r);
+  for (const p of [dagger, knife, ball]) p.setEnabled(false);
+  const all = [...blades, ...inHand, ...pool, orb], rel = new B.Matrix(), inv = new B.Matrix(), v = new B.Vector3(), x = new B.Vector3(), y = new B.Vector3(), z = new B.Vector3();
+  const trail = { past: [] };
+  let last = '', high = [0, 0], seen = 0, glint = 0, facing = 1;
+
+  /** From one mount to the other without a jump: what is left of the old place fades over a few frames */
+  function move(b, out, now) {
+    if (b.out !== out) {
+      const to = out ? b.grip : b.hip; b.node.computeWorldMatrix(true); to.getWorldMatrix().invertToRef(inv); b.node.getWorldMatrix().multiplyToRef(inv, rel);
+      b.node.parent = to; b.out = out; rel.decompose(b.s0, b.q0, b.p0); b.k = now ? 0 : 1; b.past.length = 0;
+    }
+  }
+  function settle(b, dt) {
+    b.k = Math.max(0, b.k - dt * 0.28); const k = smooth(b.k);
+    b.p0.scaleToRef(k, b.node.position); B.Quaternion.SlerpToRef(I, b.q0, k, b.node.rotationQuaternion); b.node.scaling.set(lerp(1, b.s0.x, k), lerp(1, b.s0.y, k), lerp(1, b.s0.z, k)); b.node.computeWorldMatrix(true);
+  }
+  const dust = (px, n = 4, k = 1) => { const r = Math.random; for (let j = 0; j < n; j++) earth?.puff(px + (r() - 0.5) * 0.3, 0.06, (r() - 0.5) * 0.4, { vx: (r() - 0.5) * 1.8 * k, vy: 0.25, size: 0.12, grow: 0.4 * k, life: 26 + r() * 10, thick: 0.32 }); };
+  const part = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+
+  return {
+    meshes: all.flatMap((c) => c.meshes),
+    update({ s, clip, hidden, frozen, dtFrames, index, pr }) {
+      const skin = parts(dagger)[0]?.material; if (skin) for (const c of all) for (const m of c.meshes) if (m.material !== skin) m.material = skin;      // the second outfit has its own
+      for (const c of [...pool, ...inHand, orb]) c.node.setEnabled(false);
+      // ---- knives in the air: they go on even while he is not there
+      const mine = (pr || []).filter((p) => p.o === index && p.k === 'knife');
+      mine.forEach((p, i) => {
+        const c = pool[i]; if (!c) return; const n = ((Math.round(p.x * p.f * 0 + (p.n ?? i))) % 3), lift = 0.05 * (i - 1) * smooth(p.a / 8);
+        c.node.setEnabled(true); y.set(-p.f, 0, 0.0); x.set(0, 1, 0); B.Vector3.CrossToRef(x, y, z); B.Quaternion.RotationQuaternionFromAxisToRef(x, y, z, c.node.rotationQuaternion); c.node.position.set(p.x, p.y + lift, 0.03 * n); c.node.scaling.setAll(1.25);
+        light?.silk((u, o) => { o[0] = p.x - p.f * (0.95 * (1 - u) - 0.05); o[1] = p.y + lift; o[2] = 0.03 * n; }, (u) => 0.012 + 0.030 * u, 0.85, i + 3, { fine: 1.1 });
+      });
+      if (hidden) return;
+      for (const n of nodes) n.computeWorldMatrix(true);
+      const id = clip?.id || '', T = clip?.f ?? 0, t = s.st === 'atk' ? s.t : Math.floor(T), plan = s.st === 'getup' ? null : DRAWN[id], dt = frozen ? 0 : dtFrames, jumped = Math.abs(s.x - seen) > 0.6; seen = s.x;
+      let drawn = 0;
+      for (const b of blades) {
+        const w = plan?.[b.s], out = !!w && T >= w[0] && T < w[1];
+        move(b, out, jumped); settle(b, dt); drawn += out ? 1 : 0;
+        // the point of the blade, for the trail behind it
+        B.Vector3.TransformCoordinatesFromFloatsToRef(0, 0.33, 0.05, b.node.getWorldMatrix(), v);
+        if (jumped || !out || b.k > 0.3) b.past.length = 0;
+        if (b.past.length && Math.hypot(v.x - b.past[0][0], v.y - b.past[0][1]) > 1.1 || s.f !== facing) b.past.length = 0;      // he turned round: no trail through the air
+        if (out && !frozen) { b.past.unshift([v.x, v.y, v.z]); if (b.past.length > 8) b.past.pop(); trail.past = curve(b.past); wake(trail, 0.62, 0.12); }
+      }
+      facing = s.f; glint = lerp(glint, drawn ? 1 : 0, 1 - Math.pow(0.8, dtFrames));
+      if (glint > 0.05 && !frozen) fire?.lamp(index, s.x + s.f * 0.4, s.y + 1.2, -0.7, 0.55 * glint, 'moon');
+      if (id === 'ha_fan') for (const c of inHand) { const [a, z0, z1] = KNIVES[c.s]; c.node.setEnabled(T >= a && T < (c.s === 'r' && c.i === 2 ? z1 : z0)); }
+      const o = BALL[id]; if (o && T >= o[0] && T < o[1]) { orb.node.setEnabled(true); orb.node.position.set(0.02, 0.02, 0); }
+
+      // ---- the end of the finisher: a thin moon stands up behind him
+      if (id === 'ha_night' && T > 176) {
+        const k = smooth(part(T, 178, 194)), cx = s.x + s.f * 0.05, cy = 1.32, R = 0.98;
+        for (let j = 0; j < 7; j++) light?.silk((u, q) => { const a = PI * (0.62 + 1.12 * u), r = R - 0.05 * j * Math.sin(PI * u); q[0] = cx + Math.cos(a) * r * s.f; q[1] = cy + Math.sin(a) * r; q[2] = 1.25; }, (u) => 0.17 * Math.sin(PI * u) ** 0.8, k * 1.25, j * 0.7, { fine: 0.6 });
+        light?.glow(cx - s.f * 0.3, cy, 1.3, 1.7, 0.30 * k);
+      }
+
+      // ---- once a frame of the fight
+      const key = `${s.st}:${s.mv}:${id}:${t}`, now = key !== last; last = key;
+      if (!now || frozen) return;
+      if (o && t === o[1]) smokeBall(earth, s.x + s.f * 0.35, 0.08, id === 'ha_night' ? 1.5 : 1.15);
+      if (id === 'ha_night') { if (t === 38) smokeBall(earth, s.x, 0.5, 0.8); if (t === 116 || t === 180) dust(s.x, 7, 1.4); return; }
+      // Feet that come down out of the air raise a little dust
+      ['ball_l', 'ball_r'].forEach((n, j) => { const p = N[n].getAbsolutePosition(); if (high[j] > 0.35 && p.y < 0.13) { dust(p.x, 2, 0.9); high[j] = 0; } else high[j] = Math.max(p.y, high[j] * 0.97); });
+      if ((s.st === 'dashF' || s.st === 'dashB') && t === 3 || s.st === 'land' && t === 1) dust(s.x, 3);
+      if (s.st === 'atk' && s.mv === 'under' && t > 12 && t < 28 && t % 4 === 0) dust(s.x, 2, 1.2);
+    },
+    release() { last = ''; high = [0, 0]; glint = 0; for (const b of blades) { move(b, false, true); b.k = 0; settle(b, 1); b.past.length = 0; } for (const c of [...pool, ...inHand, orb]) c.node.setEnabled(false); },
+  };
+}

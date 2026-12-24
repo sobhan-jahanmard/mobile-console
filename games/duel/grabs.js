@@ -150,6 +150,19 @@ export const GRABS = {
       { t: 107, power: 0.4, fx: ['dust', 0.2, 0.05], say: [['fall', 'def']], shake: 0.3 },
     ],
   },
+  // Hashashin: past his arm and behind him, a hand over the mouth, the blade in the back; then both feet against him and away in a somersault
+  hashashin: {
+    len: 120, release: 84, down: 10, prone: true, swap: [12, 32], gap: [[10, 0.80], [22, 0.74], [34, 0.71], [70, 0.70], [84, 0.72], [96, 1.35], [120, 1.75]],
+    beats: [
+      { t: 6, swing: 1 },
+      { t: 11, dmg: 1.5, power: 0.4, fx: ['hit', -0.1, 1.3], say: [['grab', 'att']], shake: 0.15, stop: 2 },
+      { t: 48, swing: 1 },
+      { t: 54, dmg: 5.5, power: 0.8, heavy: true, echo: true, gain: true, fx: ['hit', -0.12, 1.15], shake: 0.35, zoom: 0.35, stop: 7 },
+      { t: 80, swing: 2 },
+      { t: 84, dmg: 5, power: 1, heavy: true, echo: true, fx: ['heavy', -0.12, 1.15], shake: 0.5, stop: 6 },
+      { t: 104, power: 0.4, fx: ['dust', 0.2, 0.05], say: [['fall', 'def']], shake: 0.3 },
+    ],
+  },
 };
 
 /** Place of a body on its path at frame t → [x towards the victim, depth] */

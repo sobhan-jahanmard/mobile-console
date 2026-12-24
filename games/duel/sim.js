@@ -543,9 +543,64 @@ CHARS.arash = {
     stoop:     { s: 9,  a: 1, r: 0,  proj: 'airarrow', volley: [0, 7], air: true },
   },
 };
+// Hashashin of Alamut: hands, feet and somersaults. Both daggers stay at his belt; only his specials, the grab and the finisher draw them.
+// Quick on his feet with light blows: he has to land many, and what flips costs him when it misses
+CHARS.hashashin = {
+  name: 'حشاشین', walkF: 2.55, walkB: 1.95, link: [2, 12],
+  normals: {
+    5: { [FP]: 'jab', [BP]: 'cross', [FK]: 'kick', [BK]: 'round' },
+    2: { [FP]: 'cjab', [BP]: 'upper', [FK]: 'lowkick', [BK]: 'sweep' },
+    4: { [FP]: 'elbow', [BP]: 'flip', [FK]: 'shin' },
+    6: { [BP]: 'axe', [FK]: 'stepkick', [BK]: 'butterfly' },
+  },
+  air: { [FP]: 'apunch', [BP]: 'aheel', [FK]: 'akick' },
+  wake: { [BP]: 'wakeKip', [FK]: 'wakeLow' },
+  dash: { [FK]: 'dashkick' },
+  routes: routes(['jab jab2 elbow', 'jab cross trip', 'cross fist wheel', 'cross spring', 'kick kick2 wheel', 'elbow fist trip', 'shin spring', 'stepkick wheel', 'axe jab jab2', 'round trip']),
+  specials: [sp('DF', FP, 'fan'), sp('BF', FP, 'moon'), sp('DF', BP, 'eagle'), sp('DF', FK, 'under'), sp('BF', BP, 'vow'), sp('DB', FP, 'smoke'), sp('DB', BK, 'pounce'), sp('DB', FK, 'swoop', true)],
+  moves: {
+    ...Object.fromEntries('cjab lowkick apunch'.split(' ').map((k) => [k, COMMON[k]])),
+    ult: FINISHER, jab: { ...COMMON.jab, r: 11 }, akick: { ...COMMON.akick, dmg: 8 },
+    jab2:      { s: 7,  a: 3, r: 13, dmg: 3,   reach: [0.2, 1.0],  h: 'high', hs: 15, bs: 8,  push: 0.5, k: FP },
+    cross:     { ...COMMON.cross, dmg: 5.5, h: 'mid' },
+    // The back of the fist out of a whole turn
+    fist:      { s: 11, a: 3, r: 19, dmg: 5.5, reach: [0.2, 1.1],  h: 'high', hs: 20, bs: 10, push: 0.7, k: FP },
+    elbow:     { s: 9,  a: 3, r: 18, dmg: 6.5, reach: [0.15, 1.0], h: 'mid',  hs: 19, bs: 11, push: 1.0, heavy: true, k: BP },
+    kick:      { ...COMMON.kick, dmg: 4.5, s: 10, r: 21, hs: 15, bs: 8, reach: [0.3, 1.15] },
+    kick2:     { s: 11, a: 4, r: 18, dmg: 3.5, reach: [0.25, 1.15], h: 'high', hs: 20, bs: 8, push: 0.7, k: FK },
+    round:     { ...COMMON.round, s: 14, dmg: 7.5 },
+    // Ends of his strings: a flying wheel of both legs, a leg along the floor, both feet out of a handstand
+    wheel:     { s: 13, a: 5, r: 28, dmg: 5.5, reach: [0.2, 1.3], h: 'mid',  hs: 0,  bs: 9, push: 1.5, kd: 'knock', heavy: true, k: BK },
+    trip:      { s: 12, a: 4, r: 26, dmg: 5.5, reach: [0.2, 1.35], h: 'low',  hs: 0,  bs: 12, push: 0.6, kd: 'trip', heavy: true, k: BK },
+    spring:    { s: 13, a: 5, r: 27, dmg: 6.5, reach: [0.1, 1.25], h: 'mid',  hs: 0,  bs: 14, push: 0.4, kd: 'launch', heavy: true, k: BP },
+    upper:     { ...COMMON.upper, s: 10, dmg: 9.5, reach: [0.15, 1.05] },
+    sweep:     { ...COMMON.sweep, dmg: 6.5 },
+    flip:      { s: 12, a: 5, r: 29, dmg: 8,   reach: [0.1, 1.2],  h: 'mid',  hs: 0,  bs: 15, push: 0.4, kd: 'launch', heavy: true },
+    shin:      { s: 9,  a: 3, r: 15, dmg: 4.5, reach: [0.25, 1.3], h: 'low',  hs: 15, bs: 9,  push: 0.6 },
+    axe:       { s: 18, a: 4, r: 20, dmg: 7.5, reach: [0.2, 1.3],  h: 'over', hs: 19, bs: 12, push: 0.8, heavy: true },
+    stepkick:  { ...base.stepkick, dmg: 6.5 },
+    butterfly: { s: 15, a: 6, r: 23, dmg: 8,   reach: [0.2, 1.4],  h: 'mid',  hs: 0,  bs: 13, push: 1.4, kd: 'knock', vx: 2, heavy: true },
+    aheel:     { s: 8,  a: 7, r: 0,  dmg: 7.5, reach: [0.15, 1.2], h: 'air',  hs: 18, bs: 10, push: 0.9, air: true, heavy: true },
+    wakeKip:   { ...wakeHigh, dmg: 6.5 }, wakeLow: { ...wakeLow, dmg: 5.5 },
+    dashatk:   { ...COMMON.dashatk, dmg: 7.5 },
+    dashkick:  { ...base.dashkick, s: 12, a: 5, r: 19, dmg: 7.5 },      // over his hands, both heels
+    // From here on the blades are out. Three knives out of the belt, one after the other
+    fan:       { s: 24, a: 1, r: 38, proj: 'knife', volley: [0, 4, 8] },
+    // Runs in low and draws both blades across him
+    moon:      { ...base.comet, s: 18, r: 32, dmg: 7, reach: [0.2, 1.35], vx: 7.2, fire: false, bs: 9 },
+    eagle:     { ...rise, dmg: 9.5, vx: 1.4, vy: 5.9 },
+    under:     { s: 14, a: 14, r: 25, dmg: 6.5, reach: [0, 0.95], h: 'low', hs: 0, bs: 16, push: 0.9, kd: 'trip', vx: 6.2, vxFrom: 9, recoil: 28, crouch: true, heavy: true },
+    vow:       { s: 16, a: 20, r: 29, dmg: 3.5, reach: [0, 1.45], h: 'mid', hs: 22, bs: 13, push: 0.3, hits: [23, 31], chip: 1, heavy: true },
+    // The ball breaks on the floor. Near the rival he comes out behind him, from afar where he stood
+    smoke:     { s: 30, a: 4, r: 30, dmg: 6, reach: [0, 1.15], h: 'mid', hs: 21, bs: 9, push: 0.9, inv: [9, 22], hide: 10, tele: 21, near: 3, heavy: true },
+    // Over a somersault and down on him with both points
+    pounce:    { s: 34, a: 13, r: 19, dmg: 8.5, reach: [0, 1.15], h: 'over', hs: 0, bs: 14, push: 0.8, kd: 'knock', rise: true, up: 9, vy: 7.2, vx: 4.0, vxFrom: 9, heavy: true },
+    swoop:     { s: 9,  a: 28, r: 0, dmg: 8, reach: [0.05, 1.1], h: 'air', hs: 0, bs: 14, push: 0.7, kd: 'knock', air: true, dive: -5.5, vx: 4.0, vxFrom: 9, heavy: true },
+  },
+};
 base.hook = { ...base.hook, push: 2.1 };      // only his: the others took theirs above
 for (const ch in CHARS) CHARS[ch].grab = GRABS[ch];
-export const ROSTER = ['frost', 'ember', 'shadow', 'kaveh', 'dancer', 'zahhak', 'rostam', 'sohrab', 'arash'];
+export const ROSTER = ['frost', 'ember', 'shadow', 'kaveh', 'dancer', 'zahhak', 'rostam', 'sohrab', 'arash', 'hashashin'];
 const BURNS = new Set(['ember', 'dancer', 'kaveh', 'zahhak', 'sohrab', 'arash']);      // their blows are fire (Zahhak's and Arash's: red and gold light that burns the same way)
 // دکمه‌ی هر ضربه وسط رشته: ضربه‌های ایستاده‌ی بی‌جهت، یا k خود حرکت
 for (const C of Object.values(CHARS)) {
@@ -572,6 +627,8 @@ export const PROJ = {
   rainarrow:{ speed: 0.8, vy: -8, grav: 8, y: 5.6, dmg: 3.5, hs: 20, bs: 11, push: 0.4, h: 'over', stop: 4 },
   leaparrow:{ speed: 12, y: 1.25, dmg: 5, hs: 18, bs: 10, push: 0.7, h: 'mid', life: 40, stop: 5 },
   airarrow: { speed: 7, vy: -6, grav: 3, y: 1.0, body: true, dmg: 4, hs: 19, bs: 12, push: 0.6, h: 'air', stop: 4 },
+  // Hashashin's throwing knives
+  knife:    { speed: 11, y: 1.42, dmg: 1.2, hs: 10, bs: 6, push: 0.3, h: 'high', life: 15, stop: 3 },
   cloneLow: { speed: 8, y: 0.3, dmg: 7, hs: 0, bs: 14, push: 0.6, h: 'low', kd: 'trip', life: 40, clone: true, stop: 6 },
 };
 

@@ -26,7 +26,7 @@ void main() {
   gl_FragColor = vec4(col, 1.);
 }`;
 
-export const RED = { name: 'redlight', hue: [1, 0.012, 0.035], core: [0.55, 0.30, 0.34] }, BLUE = { name: 'bluelight', hue: [0.018, 0.25, 1.15], core: [0.34, 0.46, 0.50] }, GOLD = { name: 'goldlight', hue: [1.0, 0.46, 0.045], core: [0.42, 0.46, 0.34] };
+export const RED = { name: 'redlight', hue: [1, 0.012, 0.035], core: [0.55, 0.30, 0.34] }, BLUE = { name: 'bluelight', hue: [0.018, 0.25, 1.15], core: [0.34, 0.46, 0.50] }, GOLD = { name: 'goldlight', hue: [1.0, 0.46, 0.045], core: [0.42, 0.46, 0.34] }, MOON = { name: 'moonlight', hue: [0.62, 0.60, 0.50], core: [0.40, 0.42, 0.44] };
 
 export function createRedlight(B, scene, { name, hue, core } = RED) {
   B.Effect.ShadersStore.redlightVertexShader = VS; B.Effect.ShadersStore.redlightFragmentShader = FS;
