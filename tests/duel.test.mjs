@@ -1057,6 +1057,12 @@ test('rostam: a bigger body is hit from further away, and high blows still pass 
   const [a, b] = sim.snapshot().p; assert.ok(Math.abs(a.x - b.x) > 0.95, String(Math.abs(a.x - b.x)));
 });
 
+test('rostam: every blow that bursts into gold is a move he has, and his kicks carry none', async () => {
+  const { GOLDEN } = await import('../games/duel/rostam.js'), moves = CHARS.rostam.moves;
+  for (const mv of GOLDEN) assert.ok(moves[mv] || mv === 'throw', mv);
+  for (const mv of ['kick', 'round', 'lowkick', 'shin', 'stepkick', 'tread', 'akick']) assert.ok(!GOLDEN.has(mv), mv);
+});
+
 test('rostam: nothing that flies gets through his roar', () => {
   const shot = (roar) => {
     const sim = near(fight('rostam', 'frost'), 3.4), keys = roar ? [[N, 14], [D, 4], [DB, 2], [B, 2], [btn(B, BTN.FP), 2], [N, 70]] : [[N, 94]];

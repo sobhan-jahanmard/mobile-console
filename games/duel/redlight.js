@@ -1,4 +1,4 @@
-// Zahhak's red energy: silk of light. Strips that always turn their flat side to the camera, with fine threads running along them, deep red at
+// Zahhak's red energy, and in green that of Arash: silk of light. Strips that always turn their flat side to the camera, with fine threads running along them, deep in colour at
 // the edges and white-hot only where many threads meet. No pictures and no particles: one mesh, one draw call, written anew every frame.
 import { writeVertices } from './buffers.js';
 
@@ -6,7 +6,7 @@ const STRIPS = 84, SEG = 15, ROW = SEG + 1;
 const VS = `precision highp float; attribute vec3 position; attribute vec2 uv; attribute vec4 color; uniform mat4 viewProjection; varying vec2 q; varying vec4 c;
 void main() { q = uv; c = color; gl_Position = viewProjection * vec4(position, 1.); }`;
 // color: power, seed, kind (0 silk, 1 round glow), how fine the threads are
-const FS = `precision highp float; varying vec2 q; varying vec4 c; uniform float lin; uniform float time;
+const FS = `precision highp float; varying vec2 q; varying vec4 c; uniform float lin; uniform float time; uniform vec3 hue; uniform vec3 core;
 float line(float x, float w) { float d = abs(fract(x) - .5) * 2.; return smoothstep(1. - w, 1., d); }
 void main() {
   float k;
@@ -21,18 +21,20 @@ void main() {
     float run = .70 + .30 * sin(u * 9. - time * 9. + s * 5.);
     k = (body * body * .30 + hair * run) * edge * ends * c.x;
   }
-  vec3 col = vec3(1., .012, .035) * min(k, 1.6) + vec3(.55, .30, .34) * smoothstep(.95, 2.1, k);
+  vec3 col = hue * min(k, 1.6) + core * smoothstep(.95, 2.1, k);
   if (lin < .5) col = pow(clamp(col, 0., 1.), vec3(.4545)) * .8 * smoothstep(0., .08, k);
   gl_FragColor = vec4(col, 1.);
 }`;
 
-export function createRedlight(B, scene) {
+export const RED = { name: 'redlight', hue: [1, 0.012, 0.035], core: [0.55, 0.30, 0.34] }, GREEN = { name: 'greenlight', hue: [0.05, 0.92, 0.07], core: [0.38, 0.52, 0.28] }, BLUE = { name: 'bluelight', hue: [0.018, 0.25, 1.15], core: [0.34, 0.46, 0.50] }, GOLD = { name: 'goldlight', hue: [1.0, 0.46, 0.045], core: [0.42, 0.46, 0.34] };
+
+export function createRedlight(B, scene, { name, hue, core } = RED) {
   B.Effect.ShadersStore.redlightVertexShader = VS; B.Effect.ShadersStore.redlightFragmentShader = FS;
-  const mat = new B.ShaderMaterial('redlight', scene, { vertex: 'redlight', fragment: 'redlight' }, { attributes: ['position', 'uv', 'color'], uniforms: ['viewProjection', 'lin', 'time'], needAlphaBlending: true });
-  mat.backFaceCulling = false; mat.alphaMode = B.Engine.ALPHA_ADD; mat.disableDepthWrite = true; mat.setFloat('lin', 1); mat.setFloat('time', 0);
+  const mat = new B.ShaderMaterial(name, scene, { vertex: 'redlight', fragment: 'redlight' }, { attributes: ['position', 'uv', 'color'], uniforms: ['viewProjection', 'lin', 'time', 'hue', 'core'], needAlphaBlending: true });
+  mat.backFaceCulling = false; mat.alphaMode = B.Engine.ALPHA_ADD; mat.disableDepthWrite = true; mat.setFloat('lin', 1); mat.setFloat('time', 0); mat.setVector3('hue', new B.Vector3(...hue)); mat.setVector3('core', new B.Vector3(...core));
   const P = new Float32Array(STRIPS * ROW * 2 * 3), U = new Float32Array(STRIPS * ROW * 2 * 2), C = new Float32Array(STRIPS * ROW * 2 * 4), idx = [];
   for (let n = 0; n < STRIPS; n++) for (let j = 0; j < SEG; j++) { const a = (n * ROW + j) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-  const mesh = new B.Mesh('redlight', scene);
+  const mesh = new B.Mesh(name, scene);
   mesh.setVerticesData('position', P, true); mesh.setVerticesData('uv', U, true); mesh.setVerticesData('color', C, true, 4); mesh.setIndices(idx);
   mesh.hasVertexAlpha = true; mesh.material = mat; mesh.isPickable = false; mesh.alwaysSelectAsActiveMesh = true; mesh.doNotSyncBoundingInfo = true; mesh.isVisible = false;
   let used = 0, had = 0, time = 0, ex = 0, ey = 0, ez = 0;

@@ -61,8 +61,8 @@ export function edgeLight(B, material) {
 // A ribbon behind the hand or foot that strikes. The limb is the one that reaches furthest when the blow lands; it is
 // measured the first time a move is seen and remembered.
 const TRAIL = 14, LIMBS = ['hand_l', 'hand_r', 'ball_l', 'ball_r'];
-const TINT = { ember: [1.5, 0.55, 0.12], frost: [0.5, 1.05, 1.7], shadow: [0.6, 0.38, 1.35], kaveh: [1.5, 0.5, 0.2], dancer: [1.6, 0.7, 0.16], zahhak: [1.5, 0.05, 0.10], rostam: [0.95, 0.80, 0.58] };
-const TINT2 = { ember: [1.6, 0.3, 0.12], frost: [1.1, 1.5, 1.7], shadow: [1.5, 0.14, 0.18], kaveh: [1.6, 0.42, 0.14], dancer: [1.6, 0.4, 0.14], zahhak: [1.5, 0.03, 0.07], rostam: [0.85, 0.82, 0.70] };
+const TINT = { ember: [1.5, 0.55, 0.12], frost: [0.5, 1.05, 1.7], shadow: [0.6, 0.38, 1.35], kaveh: [1.5, 0.5, 0.2], dancer: [1.6, 0.7, 0.16], zahhak: [1.5, 0.05, 0.10], rostam: [1.5, 0.82, 0.12] };
+const TINT2 = { ember: [1.6, 0.3, 0.12], frost: [1.1, 1.5, 1.7], shadow: [1.5, 0.14, 0.18], kaveh: [1.6, 0.42, 0.14], dancer: [1.6, 0.4, 0.14], zahhak: [1.5, 0.03, 0.07], rostam: [1.45, 0.84, 0.16] };
 const best = {};
 
 export function createTrails(B, scene) {
@@ -333,7 +333,7 @@ export function createSceneFx(B, scene, fire, ice, impacts) {
       if (after > 0.02) { fire.flame('pillar', v.x, 0, 0.12, 0, 1, 0, 2.6 * after, 0, 0, 0, T * 1.4, 0.8 * after, false); fire.lamp(1, v.x, 0.8, -0.5, 9 * after); }
     } else if (c.k === 'kaveh' && at(134)) fire.puff(v.x, 1.4, 0.9);
     else if (c.k === 'zahhak') { if (at(140)) impacts.slam(a.x + f * 0.4, 0.9, [1.5, 0.12, 0.16]); if (at(168)) impacts.slam(v.x, 1.1, [1.5, 0.14, 0.18]); }
-    else if (c.k === 'rostam' && at(160)) impacts.slam(v.x, 1.2, [0.9, 0.72, 0.5]);
+    else if (c.k === 'rostam') { if (at(124)) impacts.slam(v.x, 0.7, [1.5, 0.85, 0.14]); if (at(160)) impacts.slam(v.x, 1.3, [1.5, 0.88, 0.16]); }
     last = t;
   };
 }
