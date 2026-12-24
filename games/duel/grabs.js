@@ -137,6 +137,18 @@ export const GRABS = {
       { t: 84, dmg: 9, power: 1, heavy: true, echo: true, fx: ['heavy', 0.2, 0.35], shake: 0.9, zoom: 0.5, stop: 10 },
       { t: 86, fx: ['dust', 0.2, 0.05] },
     ],
+  },  // Arash: the bow goes over the head and round the neck, half a turn, a push, and an arrow in the back; they fall on the face
+  arash: {
+    len: 114, release: 52, down: 10, prone: true, swap: [20, 46], gap: [[10, 0.86], [24, 0.72], [46, 0.76], [52, 0.86], [74, 1.5], [88, 1.62], [114, 2.0]],
+    beats: [
+      { t: 6, swing: 1 },
+      { t: 10, dmg: 2, power: 0.45, fx: ['hit', -0.1, 1.45], say: [['grab', 'att']], shake: 0.2, stop: 3 },
+      { t: 30, swing: 1 },
+      { t: 52, dmg: 3, power: 0.6, echo: true, gain: true, fx: ['hit', -0.12, 1.2], shake: 0.3, stop: 4 },
+      { t: 86, swing: 2 },
+      { t: 89, dmg: 6, power: 1, heavy: true, el: 'fire', echo: true, fx: ['heavy', -0.14, 1.25], shake: 0.6, zoom: 0.4, stop: 8 },
+      { t: 107, power: 0.4, fx: ['dust', 0.2, 0.05], say: [['fall', 'def']], shake: 0.3 },
+    ],
   },
 };
 

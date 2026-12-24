@@ -1,6 +1,6 @@
 # Rules for a new Kombat fighter
 
-Follow this file whenever the owner asks for a new fighter ("character jadid"). The yardstick is the eight fighters of 2026-12-24: Frost, Ember, Shadow, Kaveh, Ember Dancer, Zahhak, Rostam and Sohrab. A new one must look as good as they do, play as deep, and stay as fair. Fighters with a **finished example** to copy the structure from: `kaveh.js` (heavy, own clips, weapon that moves from back to hand), `dancer.js` (quick, own clips, flying cloth), `zahhak.js` (long reach, limbs that the game itself moves), `rostam.js` (bigger than the others, in the rules as well) and `sohrab.js` (a long weapon that slides in the hand and can be thrown).
+Follow this file whenever the owner asks for a new fighter ("character jadid"). The yardstick is the nine fighters of 2026-12-24: Frost, Ember, Shadow, Kaveh, Ember Dancer, Zahhak, Rostam, Sohrab and Arash. A new one must look as good as they do, play as deep, and stay as fair. Fighters with a **finished example** to copy the structure from: `kaveh.js` (heavy, own clips, weapon that moves from back to hand), `dancer.js` (quick, own clips, flying cloth), `zahhak.js` (long reach, limbs that the game itself moves), `rostam.js` (bigger than the others, in the rules as well) and `sohrab.js` (a long weapon that slides in the hand and can be thrown).
 
 ## 1. The idea comes first
 
@@ -8,7 +8,7 @@ Write these down and show them to the owner with two or three quick studio pictu
 
 - **One sentence** that says who it is, and **one element or craft** the moves come from (ice, fire, shadow, smithy, dance).
 - **A silhouette nobody else has.** Black it out: it must still be told apart from the others at the size of the fight camera.
-- **One emblem, one weapon or tool, one colour** that is not taken: Frost blue `#77dbff`, Ember orange `#ffae54`, Shadow violet `#a78bff`, Kaveh copper `#d9825a`, Dancer gold `#ffc05a`, Zahhak red `#ff3b4a`, Rostam lapis `#4f7fe0`, Sohrab turquoise `#35d0c0`.
+- **One emblem, one weapon or tool, one colour** that is not taken: Frost blue `#77dbff`, Ember orange `#ffae54`, Shadow violet `#a78bff`, Kaveh copper `#d9825a`, Dancer gold `#ffc05a`, Zahhak red `#ff3b4a`, Rostam lapis `#4f7fe0`, Sohrab turquoise `#35d0c0`, Arash green `#8fd45a`.
 - **A style of play** that is missing from the roster (see 4).
 
 **The design is ours.** No character, costume, mask, emblem, name, signature move or finisher of another game, film or comic, also not with small changes. A legend or a craft is a good source. A picture somebody else made is a mood at most: don't trace it or rebuild its costume. Ask where a picture comes from when it is not clear. Every outside asset gets its line in `docs/asset-licences.md` first.

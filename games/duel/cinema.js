@@ -21,6 +21,7 @@ export const EDGE = {
   zahhak: [[1.0, 0.44, 0.28], [1.0, 0.22, 0.2]],
   rostam: [[0.62, 0.72, 1.0], [0.72, 0.92, 0.72]],
   sohrab: [[0.56, 0.74, 0.92], [1.0, 0.66, 0.62]],
+  arash: [[0.80, 0.88, 0.60], [0.86, 0.90, 0.66]],
 };
 
 /** Adds an edge light and a hit flash to a PBR material. Returns { edge(rgb, k), flash(k) } */
@@ -62,8 +63,8 @@ export function edgeLight(B, material) {
 // A ribbon behind the hand or foot that strikes. The limb is the one that reaches furthest when the blow lands; it is
 // measured the first time a move is seen and remembered.
 const TRAIL = 14, LIMBS = ['hand_l', 'hand_r', 'ball_l', 'ball_r'];
-const TINT = { ember: [1.5, 0.55, 0.12], frost: [0.5, 1.05, 1.7], shadow: [0.6, 0.38, 1.35], kaveh: [1.5, 0.5, 0.2], dancer: [1.6, 0.7, 0.16], zahhak: [1.5, 0.05, 0.10], rostam: [1.5, 0.82, 0.12], sohrab: [0.07, 0.42, 1.6] };
-const TINT2 = { ember: [1.6, 0.3, 0.12], frost: [1.1, 1.5, 1.7], shadow: [1.5, 0.14, 0.18], kaveh: [1.6, 0.42, 0.14], dancer: [1.6, 0.4, 0.14], zahhak: [1.5, 0.03, 0.07], rostam: [1.45, 0.84, 0.16], sohrab: [0.07, 0.42, 1.6] };
+const TINT = { ember: [1.5, 0.55, 0.12], frost: [0.5, 1.05, 1.7], shadow: [0.6, 0.38, 1.35], kaveh: [1.5, 0.5, 0.2], dancer: [1.6, 0.7, 0.16], zahhak: [1.5, 0.05, 0.10], rostam: [1.5, 0.82, 0.12], sohrab: [0.07, 0.42, 1.6], arash: [0.12, 1.35, 0.14] };
+const TINT2 = { ember: [1.6, 0.3, 0.12], frost: [1.1, 1.5, 1.7], shadow: [1.5, 0.14, 0.18], kaveh: [1.6, 0.42, 0.14], dancer: [1.6, 0.4, 0.14], zahhak: [1.5, 0.03, 0.07], rostam: [1.45, 0.84, 0.16], sohrab: [0.07, 0.42, 1.6], arash: [0.12, 1.3, 0.14] };
 const best = {};
 
 export function createTrails(B, scene) {
@@ -89,7 +90,7 @@ export function createTrails(B, scene) {
     update(i, body, p, m, dt, eye) {
       const S = sets[i], N = body.N;
       if (!N || !N.hand_l || p.hd) { S.m.isVisible = false; S.hist = {}; return; }
-      const arms = ['mace_head', 'spear_tip'].filter((n) => N[n]);      // the ends of a long weapon
+      const arms = ['mace_head', 'spear_tip', 'bow_top', 'bow_low'].filter((n) => N[n]);      // the ends of a long weapon
       if (S.of !== body) { S.of = body; S.nodes = withParents(N, [...LIMBS, 'pelvis', ...arms]); S.hist = {}; }
       for (const n of S.nodes) n.computeWorldMatrix(true);
       const jumped = S.lastX !== null && Math.abs(p.x - S.lastX) > 0.6; S.lastX = p.x;
@@ -220,7 +221,7 @@ export function sceneLight(cin) {
   if (!cin) return null;
   const S = SCENES[cin.k] || SCENES.ember, u = cin.t;
   const near = S.hits.reduce((m, h) => (u >= h[0] && u < h[0] + 14 ? Math.max(m, (1 - (u - h[0]) / 14) * h[1]) : m), 0);
-  return { dim: 0.22 + 0.5 * near, tint: { ember: [1, 0.62, 0.36], frost: [0.52, 0.8, 1], shadow: [0.68, 0.55, 1], kaveh: [1, 0.72, 0.5], dancer: [1, 0.7, 0.42], zahhak: [1, 0.52, 0.46], rostam: [1, 0.86, 0.66], sohrab: [0.5, 0.7, 1] }[cin.k] || [1, 1, 1] };
+  return { dim: 0.22 + 0.5 * near, tint: { ember: [1, 0.62, 0.36], frost: [0.52, 0.8, 1], shadow: [0.68, 0.55, 1], kaveh: [1, 0.72, 0.5], dancer: [1, 0.7, 0.42], zahhak: [1, 0.52, 0.46], rostam: [1, 0.86, 0.66], sohrab: [0.5, 0.7, 1], arash: [0.62, 1, 0.56] }[cin.k] || [1, 1, 1] };
 }
 
 /** The camera of a grab: shots from grabs.js, mirrored with the side of the attacker */
@@ -337,6 +338,7 @@ export function createSceneFx(B, scene, fire, ice, impacts) {
     else if (c.k === 'zahhak') { if (at(140)) impacts.slam(a.x + f * 0.4, 0.9, [1.5, 0.12, 0.16]); if (at(168)) impacts.slam(v.x, 1.1, [1.5, 0.14, 0.18]); }
     else if (c.k === 'rostam') { if (at(124)) impacts.slam(v.x, 0.7, [1.5, 0.85, 0.14]); if (at(160)) impacts.slam(v.x, 1.3, [1.5, 0.88, 0.16]); }
     else if (c.k === 'sohrab') { if (at(108)) impacts.slam(v.x, 0.8, [0.12, 0.45, 1.6]); if (at(166)) impacts.slam(v.x, 1.2, [0.14, 0.5, 1.7]); }
+    else if (c.k === 'arash' && at(179)) impacts.slam(v.x, 1.0, [0.14, 1.4, 0.16]);
     last = t;
   };
 }

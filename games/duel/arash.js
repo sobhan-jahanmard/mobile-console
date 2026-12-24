@@ -1,0 +1,247 @@
+// Arash the archer: green cloth and gold, a golden bow in his left hand and a quiver on his back. Real arrows, and a green
+// energy that does all that Zahhak's red one does (redlight.js, fistlight.js): round both fists, behind every blow and every shot, bursting where he
+// hits. The string, the arrow on it and the arrows in the air are placed here every frame.
+// Look: the owner's concept sheet. Model: art/arash/make.sh · moves: art/moves11/arash.py
+import { ownTable } from './moves.js';
+import { GETUP, PROJ, moveData } from './sim.js';
+import { createMane } from './mane.js';
+import { createFistlight } from './fistlight.js';
+import { writeVertices } from './buffers.js';
+import { clamp, defineKind, lerp, smooth, withParents } from './rig.js';
+
+const DIR = '/games/duel/assets/arash/', PI = Math.PI;
+const HALF = 0.66, LONG = 0.80, REST = -0.176;       // grip to the tip of a limb · nock to the point of an arrow · the string at rest (art/arash/arms.py)
+
+// Shipped with the app, like Kaveh: not part of the downloadable packs.
+export async function loadArash() {
+  const [glb, cloth] = await Promise.all(['arash.glb', 'arash2.jpg'].map(async (f) => {
+    const r = await fetch(DIR + f);
+    if (!r.ok) throw new Error(f + ' ' + r.status);
+    return r.arrayBuffer();
+  }));
+  return { glb, cloth };
+}
+
+// reach: how far the body goes; the bow slides through his hand when the rival is nearer than its tip
+const limb = (names, reach = 0.85) => Object.fromEntries(names.split(' ').map((n) => [n, { clip: 'ar_' + n, reach }]));
+const ATK = ownTable('ar_', 'jab jab2 cjab cross apunch kick round lowkick shin stepkick stepEnd heel akick wakeLow dashkick ult', {
+  ...limb('limb limb2 crossEnd snare sweep crack crackEnd hook upper abow wakeRise dashatk swift'),
+  ...Object.fromEntries('nock arrow skyshot lowshot dawn rain leapshot stoop'.split(' ').map((n) => [n, { clip: 'ar_' + n, mute: true, reach: 0.4 }])),
+  throw: { clip: 'ar_grab', map: (m) => [[0, 0], [m.s, 8], [m.s + m.a, 11], [m.s + m.a + m.r, 0]] },
+});
+
+// When the hand has the arrow, when it lies on the string and when it is gone, in frames of the clip (art/moves11/arash.py)
+const quick = (s) => [[Math.round(s * 0.26), Math.round(s * 0.52), s]], S = (mv) => moveData('arash', mv).s;
+const SHOTS = {
+  ar_arrow: quick(S('arrow')), ar_skyshot: quick(S('skyshot')), ar_lowshot: quick(S('lowshot')), ar_rain: quick(S('rain')), ar_dawn: [[8, 15, 40]], ar_leapshot: [[7, 12, 19]],
+  ar_stoop: [[3, 6, 9], [10, 13, 16]], ar_nock: [[5, 9, 15]], ar_grab: [[66, 73, 86]], ar_border: [[8, 15, 32], [44, 45, 62], [72, 73, 92], [118, 130, 176]],
+};
+const TUG = { ar_intro: [22, 43] };                    // he only tries the string
+// What carries the light in a blow: a hand, or the end of the bow (b)
+const HANDS = { jab: 'l', cjab: 'l', apunch: 'l', cross: 'r', jab2: 'r', limb: 'b', limb2: 'b', crossEnd: 'b', snare: 'b', sweep: 'b', crack: 'b', crackEnd: 'b', hook: 'b', upper: 'b', abow: 'b', wakeRise: 'b', dashatk: 'b', swift: 'b' };
+const STRONG = new Set(['crossEnd', 'crack', 'crackEnd', 'hook', 'upper', 'abow', 'wakeRise', 'swift', 'dashatk']);
+const RISING = new Set(['hook', 'upper', 'crackEnd', 'wakeRise']);
+
+// He tucks his legs in, rolls back over one shoulder and is up on one knee
+function pose(s, cin) {
+  if (s.st !== 'getup' || cin) return null;
+  const e = (a, b) => smooth((s.t - a) / (b - a)), t = s.t;
+  return { id: 'ar_jump', f: t < 17 ? 28 : 49 + 15 * clamp((t - 17) / (GETUP - 17), 0, 1), b: 4, yaw: s.pn ? PI * (1 - e(8, 20)) : 0, pitch: s.pn ? -90 * (1 - e(4, 17)) : 90 + 270 * e(3, 18), rise: 0.30 * Math.sin(PI * clamp((t - 3) / 15, 0, 1)) };
+}
+
+export const arashKind = (green, earth, fire) => defineKind('arash', {
+  body: 'ArashBody', edge: 0.4, drape: { f: 0.14, b: 0.10, thigh: 0.115, lift: 1.3 }, atk: ATK, pose, own: 'ar_', idle: 'ar_idle', intro: 'ar_intro', win: 'ar_win',
+  throwing: 'ar_grab', thrown: 'ar_held', airTime: 50,
+  look: (body) => archerLook(body, green, earth, fire),
+});
+
+const LOCKS = ['b', 'l', 'r'].map((n) => ({ bones: [1, 2, 3].map((i) => `hair_${n}_${i}`), stiff: [0.13, 0.05], fall: 0.4, damp: 0.91 }));
+const BODY = [['spine_02', 'neck_01', 0.15], ['upperarm_l', 'upperarm_r', 0.10], ['neck_01', 'head', 0.08]];
+
+/** The string: from tip to tip over one point, a strip turned to the camera. It trembles after a shot. */
+function createString(B, scene) {
+  const P = new Float32Array(18), idx = [0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4], mesh = new B.Mesh('arash string', scene), mat = new B.StandardMaterial('arashString', scene);
+  mesh.setVerticesData('position', P, true); mesh.setVerticesData('normal', new Float32Array(18).fill(0).map((_, i) => (i % 3 === 1 ? 1 : 0))); mesh.setIndices(idx);
+  Object.assign(mat, { disableLighting: true, backFaceCulling: false }); mat.emissiveColor = new B.Color3(0.42, 0.36, 0.26);
+  Object.assign(mesh, { material: mat, isPickable: false, alwaysSelectAsActiveMesh: true, doNotSyncBoundingInfo: true });
+  return {
+    mesh,
+    draw(a, m, b, eye, gold) {
+      const list = [a, m, b], w = 0.0035 + 0.004 * gold;
+      mat.emissiveColor.set(0.42 - 0.3 * gold, 0.36 + 1.1 * gold, 0.26 - 0.1 * gold);
+      for (let i = 0; i < 3; i++) {
+        const p = list[i], q = list[Math.max(0, i - 1)], r = list[Math.min(2, i + 1)], tx = r.x - q.x, ty = r.y - q.y, tz = r.z - q.z, ex = eye.x - p.x, ey = eye.y - p.y, ez = eye.z - p.z;
+        let nx = ty * ez - tz * ey, ny = tz * ex - tx * ez, nz = tx * ey - ty * ex; const l = w / (Math.hypot(nx, ny, nz) || 1); nx *= l; ny *= l; nz *= l;
+        P[i * 6] = p.x + nx; P[i * 6 + 1] = p.y + ny; P[i * 6 + 2] = p.z + nz; P[i * 6 + 3] = p.x - nx; P[i * 6 + 4] = p.y - ny; P[i * 6 + 5] = p.z - nz;
+      }
+      writeVertices(mesh, { position: P });
+    },
+  };
+}
+
+function archerLook({ B, scene, N, outer }, green, earth, fire) {
+  const mane = createMane(B, N, LOCKS, BODY), bow = N.A_Bow, shaft = N.A_Arrow, space = bow.parent;
+  const nodes = withParents(N, ['grip_l', 'grip_r', 'lowerarm_l', 'lowerarm_r', 'middle_01_l', 'middle_01_r', 'hand_l', 'hand_r', 'upperarm_l', 'upperarm_r', 'pelvis', 'spine_03', 'ball_l', 'ball_r']), string = createString(B, scene), { arms, follow, fist, wake, pillar } = createFistlight(N, green), end = { past: [] };
+  for (const n of [bow, shaft]) n.rotationQuaternion ??= B.Quaternion.Identity();
+  // Arrows on their way or stuck in the floor: copies that share the mesh of the one in his hand
+  const source = shaft.getChildMeshes().filter((m) => m.getTotalVertices() > 0);
+  const pool = Array.from({ length: 9 }, (_, i) => {
+    const node = new B.TransformNode('arash shot ' + i, scene); node.rotationQuaternion = B.Quaternion.Identity(); node.scaling.set(1, 1, -1);
+    const meshes = source.map((m) => { const c = m.clone('arash shot ' + i, node); Object.assign(c, { isPickable: false, alwaysSelectAsActiveMesh: true, doNotSyncBoundingInfo: true, renderOverlay: false }); c.position.setAll(0); c.rotationQuaternion = B.Quaternion.Identity(); c.scaling.setAll(1); return c; });
+    node.setEnabled(false); return { node, meshes };
+  });
+
+  const v3 = () => new B.Vector3(), inv = new B.Matrix(), g = v3(), d = v3(), x = v3(), z = v3(), q = v3(), pinch = v3(), mid = v3(), top = v3(), low = v3(), grip = v3(), aim = v3(), kept = new B.Vector3(0, 1, 0), at = v3(), look = v3(), tip = { x: 0, y: 0, z: 0, dx: 1, dy: 0 }, UP = B.Axis.Y, OUT = B.Axis.X;
+  let held = 1, slid = 0, last = '', fresh = true, walked = [0, 0], shaken = 99, gold = 0, shots = [], stuck = [], before = [], off = {}, heat = 1, seen = 0;
+
+  /** Turns a node of the model so that its Y looks along `up` and its X along `out`, at `p` (world, the model may be mirrored) */
+  function place(node, p, up, out) {
+    B.Vector3.TransformCoordinatesToRef(p, inv, node.position); B.Vector3.TransformNormalToRef(up, inv, d); B.Vector3.TransformNormalToRef(out, inv, x); x.normalize();
+    d.subtractInPlace(z.copyFrom(x).scaleInPlace(B.Vector3.Dot(d, x))); if (d.lengthSquared() < 1e-9) { d.set(-x.y, x.x, 0.01); d.subtractInPlace(z.copyFrom(x).scaleInPlace(B.Vector3.Dot(d, x))); } d.normalize();
+    B.Vector3.CrossToRef(x, d, z); B.Quaternion.RotationQuaternionFromAxisToRef(x, d, z, node.rotationQuaternion); node.computeWorldMatrix(true);
+  }
+  function hold(own, dt, f, most) {
+    held = clamp(held + (own ? 0.2 : -0.16) * dt, 0, 1); if (fresh) held = own ? 1 : 0;
+    N.grip_l.getWorldMatrix().getTranslationToRef(g);
+    const a = N.upperarm_l.getAbsolutePosition(), b = N.upperarm_r.getAbsolutePosition(), l = Math.hypot(b.x - a.x, b.z - a.z) || 1, k = smooth(held), up = at, out = look;
+    B.Vector3.TransformNormalToRef(UP, N.grip_l.getWorldMatrix(), up); up.normalize(); B.Vector3.TransformNormalToRef(OUT, N.grip_l.getWorldMatrix(), out); out.normalize();
+    // The clips he shares with the others know nothing of the bow: there it leans out over his left side, away from the body
+    if (k < 1) { q.set((a.x - b.x) / l * 0.55 + f * 0.25, 0.75, (a.z - b.z) / l * 0.55).normalize(); up.scaleInPlace(k); up.addInPlaceFromFloats(q.x * (1 - k), q.y * (1 - k), q.z * (1 - k)); if (up.lengthSquared() < 0.01) up.copyFrom(q); up.normalize(); }
+    const lag = fresh || k >= 1 ? 1 : 1 - Math.pow(0.6, dt); kept.x += (up.x - kept.x) * lag; kept.y += (up.y - kept.y) * lag; kept.z += (up.z - kept.z) * lag; kept.normalize(); up.copyFrom(kept);
+    // no limb goes into the floor
+    const room = clamp((g.y - 0.04) / HALF, 0, 0.99), want = clamp(up.y, -room, room);
+    if (Math.abs(up.y) > room) { const h = Math.hypot(up.x, up.z), r = Math.sqrt(1 - want * want) / (h || 1); if (h < 1e-3) up.set(f * Math.sqrt(1 - want * want), want, 0); else up.set(up.x * r, want, up.z * r); }
+    // a rival nearer than the limb that strikes: the bow slides back through the hand
+    const front = up.x * f, dx = Math.abs(front), end = front > 0 ? HALF : -HALF, over = (g.x + up.x * end - most) * f, side = Math.abs(g.z + up.z * end);
+    const goal = most === null ? 0 : clamp(over / Math.max(dx, 0.3), 0, 0.42) * smooth((dx - 0.35) / 0.3) * smooth((0.75 - side) / 0.35) * Math.sign(front);
+    slid = fresh ? goal : lerp(slid, goal, 1 - Math.pow(0.45, dt)); g.x -= up.x * slid; g.y -= up.y * slid; g.z -= up.z * slid;
+    space.getWorldMatrix().invertToRef(inv);
+    grip.copyFrom(g); aim.copyFrom(out); aim.subtractInPlace(q.copyFrom(up).scaleInPlace(B.Vector3.Dot(aim, up))); if (aim.lengthSquared() < 1e-4) aim.set(f, 0, 0); aim.normalize();
+    place(bow, grip, up, aim);
+    for (const n of ['bow_top', 'bow_low']) N[n].computeWorldMatrix(true);
+    top.copyFrom(N.bow_top.getAbsolutePosition()); low.copyFrom(N.bow_low.getAbsolutePosition());
+    fresh = false;
+  }
+  /** One arrow of the pool with its nock at p, looking along (dx, dy, dz) */
+  function lay(i, px, py, pz, dx, dy, dz, size = 1) {
+    const s = pool[i]; if (!s) return; s.node.setEnabled(true); s.node.position.set(px, py, pz); s.node.scaling.set(size, size, -size);
+    d.set(dx, dy, dz).normalize(); x.set(-d.y, d.x, 0); if (x.lengthSquared() < 1e-6) x.set(1, 0, 0); x.normalize(); B.Vector3.CrossToRef(d, x, z);
+    B.Quaternion.RotationQuaternionFromAxisToRef(d, x, z, s.node.rotationQuaternion);
+  }
+  const part = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+  /** Light that winds round an arrow and streams back from it. o: { x, y, z, dx, dy } of its point */
+  function stream(o, n, long, wide, power, T, seed) {
+    const bx = -o.dy, by = o.dx;
+    for (let i = 0; i < n; i++) green.silk((u, q) => { const b = 1 - u, w = i * 6.283 / n + b * 4 + T * 9, r = wide * (0.25 + 1.2 * b), c = Math.cos(w) * r; q[0] = o.x - o.dx * long * b + bx * c; q[1] = o.y - o.dy * long * b + by * c; q[2] = o.z + Math.sin(w) * r; }, (u) => (0.03 + wide * 0.8) * (0.4 + 0.6 * u), power, i + seed, { fine: 1.8 });
+    green.glow(o.x, o.y, o.z - 0.05, 0.10 + wide * 1.3, power * 0.5);
+  }
+  /** Rings of light that close round the drawn arrow, k 0…1 */
+  function gather(p, f, k, T, size) {
+    for (let i = 0; i < 6 && k > 0.03; i++) green.silk((u, q) => { const c = (T * 1.6 + i / 6) % 1, r = size * (1 - c) + 0.05, w = i * 1.05 + u * 3.6 + T * 5; q[0] = p.x - f * 0.35 + f * 0.75 * c; q[1] = p.y + Math.sin(w) * r; q[2] = p.z + Math.cos(w) * r; }, (u) => 0.10 * Math.sin(PI * u), k * Math.sin(PI * ((T * 1.6 + i / 6) % 1)) * 1.2, i + 50, { fine: 1.6 });
+  }
+  /** An arrow only for the eye: v metres a frame, for `life` frames */
+  const loose = (dx, dy, v, life, light = 0, dz = 0) => shots.push({ x: grip.x, y: grip.y, z: grip.z, dx, dy, dz, v, life, light, t: 0 });
+
+  return {
+    meshes: [string.mesh, ...pool.flatMap((s) => s.meshes)],
+    update({ s, opp, dist, clip, hidden, frozen, dtFrames, index, pr }) {
+      for (const p of pool) p.node.setEnabled(false);
+      if (hidden) { string.mesh.setEnabled(false); shaft.setEnabled(false); return; }
+      mane.update(dtFrames / 60, frozen); string.mesh.setEnabled(true);
+      for (const n of nodes) n.computeWorldMatrix(true);
+      const id = clip?.id || '', scene_ = id === 'ar_border', own = id.startsWith('ar_') && id !== 'ar_held' && id !== 'ar_prey' && s.st !== 'getup', f = s.f, m = s.st === 'atk' ? moveData(s.ch, s.mv) : null, T = clip?.f ?? 0, t = scene_ || s.st === 'throwing' ? Math.floor(T) : s.t;
+      const near = opp && m?.reach && !m.throw && opp.st !== 'down' && opp.st !== 'ko' && Math.abs(opp.y - s.y) < 1.4 && t > m.s * 0.4 && dist > 0 && dist < 2.0 ? opp.x - f * 0.12 : null;
+      hold(own, frozen ? 0 : dtFrames, f, near);
+
+      // ---- string and arrow
+      N.grip_r.getWorldMatrix().getTranslationToRef(pinch);
+      const shot = own && (SHOTS[id] || []).find((c) => T >= c[0] && T < c[2]), tug = own && TUG[id] && T >= TUG[id][0] && T < TUG[id][1];
+      const ready = shot ? smooth((T - shot[1] + 2) / 2) : tug ? smooth((T - TUG[id][0]) / 3) : 0, heavy = shot && (id === 'ar_dawn' || scene_ && shot[2] === 176);
+      gold = lerp(gold, heavy ? smooth((T - shot[1]) / 22) : 0, 1 - Math.pow(heavy ? 0.8 : 0.55, dtFrames));
+      mid.copyFrom(top).addInPlace(low).scaleInPlace(0.5);
+      if (ready > 0) { mid.x = lerp(mid.x, pinch.x, ready); mid.y = lerp(mid.y, pinch.y, ready); mid.z = lerp(mid.z, pinch.z, ready); shaken = 0; }
+      else { shaken += dtFrames; const w = 0.05 * Math.exp(-shaken * 0.28) * Math.cos(shaken * 2.1); mid.addInPlace(q.copyFrom(aim).scaleInPlace(w)); }
+      string.draw(top, mid, low, scene.activeCamera.globalPosition, gold);
+      shaft.setEnabled(!!shot);
+      if (shot) {
+        const w = smooth((T - shot[0] - 1) / Math.max(1, shot[1] - shot[0] - 1)), p = w >= 1 ? mid : pinch;
+        look.copyFrom(grip).addInPlaceFromFloats(0, 0.025, 0).subtractInPlace(p); if (look.lengthSquared() < 0.01) look.copyFrom(aim); look.normalize();
+        look.scaleInPlace(w); look.addInPlaceFromFloats(-f * 0.25 * (1 - w), -(1 - w), 0); look.normalize(); at.set(-look.y, look.x, 0.02);
+        place(shaft, p, at, look);
+        tip.x = p.x + look.x * LONG; tip.y = p.y + look.y * LONG; tip.z = p.z; tip.dx = look.x; tip.dy = look.y;
+        if (w > 0.6 && !frozen) { stream(tip, gold > 0.1 ? 6 : 3, 0.7, 0.03 + 0.05 * gold, 0.45 * w + 1.1 * gold, green.time, 40); if (gold > 0.05) { gather(grip, f, gold, green.time, scene_ ? 0.85 : 0.6); fire?.lamp(1, tip.x, tip.y, tip.z - 0.3, 5 * gold, 'green'); } }
+      }
+
+      // ---- the arrows in the air: those of the rules, and those only for the eye
+      let i = 0; const mine = (pr || []).filter((p) => p.o === index && PROJ[p.k] && p.k.endsWith('arrow'));
+      for (const p of mine) {
+        const Q = PROJ[p.k], vy = (Q.vy || 0) - (Q.grav || 0) * p.a / 60, l = Math.hypot(Q.speed, vy) || 1, dx = p.f * Q.speed / l, dy = vy / l;
+        if (p.a <= 1) off[p.k] = p.k === 'rainarrow' ? 0 : grip.y - p.y;
+        const y = p.y + (off[p.k] || 0) * (1 - smooth(p.a / 9));
+        lay(i++, p.x - dx * 0.5, y - dy * 0.5, 0, dx, dy, 0, p.k === 'dawnarrow' ? 1.15 : 1);
+        p.at = { x: p.x, y, z: 0, dx, dy };
+        const big = p.k === 'dawnarrow'; at.set(p.x + dx * 0.35, y + dy * 0.35, 0); Object.assign(tip, { x: at.x, y: at.y, z: 0, dx, dy });
+        stream(tip, big ? 9 : 4, big ? 1.9 : 1.15, big ? 0.11 : 0.045, big ? 1.35 : 0.95, green.time, 60 + i * 9); fire?.lamp(1, p.x, y, -0.45, big ? 6 : 1.8, 'green');
+        // where the rain will come down
+        if (p.k === 'rainarrow') { const k = smooth(p.a / 10) * smooth(y / 0.8); for (let j = 0; j < 3; j++) green.silk((u, o) => { const w = j * 2.1 + u * 2.3 + green.time * 5, r = 0.10 + 0.06 * y; o[0] = p.x + Math.cos(w) * r; o[1] = 0.05; o[2] = Math.sin(w) * r * 0.75; }, 0.07, k * 0.8, j + 70, { fine: 1.5 }); }
+      }
+      for (const o of shots) if (o.t >= 0) lay(i++, o.x, o.y, o.z, o.dx, o.dy, o.dz, o.light ? 1.2 : 1), !frozen && Object.assign(tip, { x: o.x + o.dx * 0.8, y: o.y + o.dy * 0.8, z: o.z, dx: o.dx, dy: o.dy }) && (stream(tip, o.light ? 12 : 4, o.light ? 2.8 : 1.0, o.light ? 0.2 : 0.045, o.light ? 1.6 : 0.95, green.time, 60 + i * 7), fire?.lamp(1, tip.x, tip.y, -0.5, o.light ? 9 : 1.8, 'green'));
+      for (const o of stuck) lay(i++, o.x, o.y, o.z, o.dx, o.dy, 0);
+
+      // ---- once a frame of the fight, however long a blow stops the time
+      const skin = N.A_Arrow_Mesh?.material || source[0]?.material; if (skin) for (const p of pool) for (const c of p.meshes) if (c.material !== skin) c.material = skin;
+      const key = `${s.st}:${s.mv}:${t}:${mine.map((p) => p.a)}`, now = key !== last; last = key;
+      // ---- the green light: always round the fists, more in a blow, and all of it behind the bow that strikes
+      heat = lerp(heat, frozen || s.st === 'ko' ? 0 : s.st === 'down' || s.st === 'thrown' ? 0.35 : 1, 1 - Math.pow(0.88, dtFrames));
+      const uses = m && !m.ult ? HANDS[s.mv] : null, strong = STRONG.has(s.mv), over = m ? m.s + m.a : 0, T2 = green.time, jumped = Math.abs(s.x - seen) > 0.6, load = uses ? smooth(part(s.t, m.s * 0.15, m.s * 0.8)) * (1 - smooth(part(s.t, over + 4, over + 18))) * (strong ? 1 : 0.6) : 0; seen = s.x;
+      for (const A of arms) {
+        follow(A, s, jumped);
+        const want = Math.max(uses === A.s || uses === 'b' && A.s === 'l' ? load : 0, shot && T > shot[1] ? 0.35 + 0.8 * gold : 0, id === 'ar_intro' ? 0.7 * smooth(part(T, 20, 34)) * (1 - part(T, 50, 60)) : id === 'ar_win' ? 0.5 * smooth(part(T, 24, 40)) : 0);
+        A.k = lerp(A.k, want, 1 - Math.pow(0.55, dtFrames)); if (heat < 0.05) continue;
+        fist(A, heat * (0.42 + 0.85 * A.k) * (fire?.flicker() ?? 1), A.k > 0.42, T2);
+        if (uses === A.s && s.t > m.s - 4 && s.t < over + 5 && !frozen) wake(A, heat * 0.7, 0.085);
+        fire?.lamp(A.k > 0.5 ? 1 : index, A.p[0] + f * 0.05, A.p[1], A.p[2] - 0.25, heat * (0.16 + 2.2 * A.k * A.k) * fire.flicker(), 'green');
+      }
+      const lead = (top.x - low.x) * f > 0 ? top : low; if (jumped || end.of !== lead) end.past.length = 0; end.of = lead; end.past.unshift([lead.x, lead.y, lead.z]); if (end.past.length > 11) end.past.pop();
+      if (heat > 0.05 && !frozen && uses === 'b') {
+        for (let j = 0; j < 4 && load > 0.05; j++) green.silk((u, o) => { const w = j * 1.57 + u * 6 + T2 * 6, r = 0.035 + 0.02 * Math.sin(u * 7 + T2 * 5); o[0] = lerp(grip.x, lead.x, u) + Math.cos(w) * r; o[1] = lerp(grip.y, lead.y, u) + Math.sin(w) * r; o[2] = lerp(grip.z, lead.z, u) + Math.cos(w + 1) * r; }, 0.055, heat * load * 0.9, j + 30, { fine: 1.6 });
+        if (s.t > m.s - 5 && s.t < over + 6) wake(end, heat * (strong ? 1.25 : 0.85), strong ? 0.20 : 0.12);
+        fire?.lamp(1, lead.x, lead.y, lead.z - 0.35, 2.4 * load * heat, 'green');
+        if (RISING.has(s.mv)) { const k = smooth(part(s.t, m.s - 3, m.s + 1)) * (1 - smooth(part(s.t, over + 2, over + 16))); for (let j = 0; j < 9 && k > 0.02; j++) green.silk((u, o) => { const w = j * 0.7 + u * 4.8 + T2 * 6 * f, r = 0.42 + 0.22 * u + 0.05 * (j % 3); o[0] = s.x + f * 0.35 + Math.cos(w) * r; o[1] = s.y + 0.1 + u * 1.9 * k; o[2] = Math.sin(w) * r * 0.8; }, (u) => 0.17 * (1 - 0.5 * u), k, j + 80, { fine: 1.7 }); }
+        if (s.mv === 'swift') { const k = smooth(part(s.t, 5, m.s)) * (1 - smooth(part(s.t, over, over + 12))); for (let j = 0; j < 8 && k > 0.02; j++) green.silk((u, o) => { const b = 1 - u, w = j * 0.8 + b * 3 + T2 * 8, r = 0.05 + 0.24 * b; o[0] = lead.x - f * b * (1.1 + 0.35 * k); o[1] = lerp(1.1, lead.y, u) + Math.sin(w) * r; o[2] = lead.z * u + Math.cos(w) * r; }, (u) => 0.13 * (0.4 + 0.6 * u), k * 1.1, j + 90, { fine: 1.8 }); }
+      }
+      if (scene_ && !frozen) {
+        const k = smooth(part(T, 122, 168)) * (1 - smooth(part(T, 178, 200)));
+        if (k > 0.02) { for (const [x, zz, n] of [[-0.75, 0.75, 1], [0.35, 1.0, 5]]) pillar(s.x + f * x, zz, 2.6 * k, k * 0.8, T2, n); green.glow(s.x - f * 0.2, 1.3, 1.1, 1.7 * k, 0.32 * k); }
+        const blow = part(T, 176, 179) * (1 - smooth(part(T, 182, 206))); for (let j = 0; j < 10 && blow > 0.02; j++) green.silk((u, o) => { const w = j * 0.63 + T2 * 2, r = (0.1 + 1.5 * part(T, 176, 196)) * (0.4 + 0.6 * u); o[0] = grip.x + f * (0.2 + 1.3 * u); o[1] = grip.y + Math.sin(w + u) * r; o[2] = grip.z + Math.cos(w + u) * r; }, (u) => 0.2 * (1 - 0.6 * u), blow * 1.1, j + 100, { fine: 1.7 });
+      }
+      if (!now || frozen) return;
+      shots = shots.filter((o) => { o.t++; if (o.light && o.t > 4 && opp) { o.x = opp.x - f * 0.85; o.y = opp.y + 1.15; } else { o.x += o.dx * o.v; o.y += o.dy * o.v; o.z += o.dz * o.v; } return o.t < o.life; });
+      stuck = stuck.filter((o) => --o.life > 0);
+      // an arrow that met the floor stays there for a while
+      for (const p of before) if (p.at.dy < -0.2 && p.at.y < 0.45 && !mine.some((n) => n.k === p.k && n.a === p.a + 1)) { stuck.push({ x: p.x - p.at.dx * 0.55 + (0.3 - p.at.y) * 0.2 * p.at.dx, y: 0.02 - p.at.dy * 0.62, z: 0.05, dx: p.at.dx, dy: p.at.dy, life: 110 }); if (stuck.length > 3) stuck.shift(); earth?.puff(p.x, 0.05, 0, { vy: 0.2, size: 0.06, grow: 0.2, life: 20, thick: 0.3 }); }
+      before = mine;
+
+      const r = Math.random, dust = (px, n = 3, k = 1) => { for (let j = 0; j < n; j++) earth?.puff(px + (r() - 0.5) * 0.3, 0.06, (r() - 0.5) * 0.4, { vx: (r() - 0.5) * 1.6 * k, vy: 0.25, size: 0.12, grow: 0.4 * k, life: 26 + r() * 10, thick: 0.34 }); };
+      const to = (y) => { const dx = opp.x - grip.x, dy = y - grip.y, l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l, l]; };
+      if (scene_) {
+        for (const [n, y] of [[32, 1.35], [62, 1.3], [92, 1.1]]) if (t === n) { const [dx, dy, l] = to(y); loose(dx, dy, l / 3, 4); }
+        if (t === 176) { loose(f, 0, 0.55, 40, 1); dust(s.x, 8, 1.8); }
+        return;
+      }
+      if (s.st === 'throwing' && t === 86) { const [dx, dy, l] = to(1.25); loose(dx, dy, l / 3, 3); }
+      if (s.st === 'walkF' || s.st === 'walkB') ['ball_l', 'ball_r'].forEach((n, j) => { const p = N[n].getAbsolutePosition(), up = p.y > 0.085; if (walked[j] && !up) earth?.puff(p.x, 0.05, p.z, { vy: 0.1, size: 0.07, grow: 0.18, life: 22, thick: 0.22 }); walked[j] = up; });
+      if ((s.st === 'dashF' || s.st === 'dashB') && t === 3 || s.st === 'land' && t === 1) dust(s.x, 3);
+      if (!m) return;
+      switch (s.mv) {
+        case 'nock': if (t === m.s) { const [dx, dy, l] = to(1.2); loose(dx, dy, Math.max(0.3, Math.min(l, 2.6) / 3), 3); } break;
+        case 'rain': if (t === m.s) for (let j = -1; j < 2; j++) loose(f * (0.24 + 0.07 * j), 0.97, 0.42, 14, 0, 0.05 * j); break;
+        case 'dawn': if (t === m.s) dust(s.x, 5, 1.4); break;
+        case 'leapshot': if (t === 6) dust(s.x + f * 0.3, 5, 1.3); break;
+        case 'swift': if (t > 4 && t < m.s && t % 6 === 0) dust(s.x - f * 0.2, 3, 1.2); break;
+        case 'crack': case 'sweep': case 'snare': if (t === m.s) dust(s.x + f * 0.9, 3); break;
+      }
+    },
+    release() { held = 1; slid = gold = 0; last = ''; fresh = true; walked = [0, 0]; shaken = 99; shots = []; stuck = []; before = []; off = {}; heat = 1; for (const A of arms) { A.k = 0; A.past.length = 0; } end.past.length = 0; mane.reset(); string.mesh.setEnabled(false); for (const p of pool) p.node.setEnabled(false); },
+  };
+}

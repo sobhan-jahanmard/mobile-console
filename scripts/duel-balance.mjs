@@ -1,7 +1,7 @@
 // Balance check: two bots with the same reflexes play whole matches of Clash of Elements, no graphics.
 // node scripts/duel-balance.mjs [matches per reaction time] [details]      prints how often each fighter wins against each other one
 // Bots read the opponent 10 to 22 frames late, block about half of what they see and know both move lists.
-import { createSim, moveData } from '../games/duel/sim.js';
+import { createSim, moveData, PROJ } from '../games/duel/sim.js';
 let seed = 7; const R = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return (seed ^ (seed >>> 15)) % 1e6 / 1e6; };
 const P1=1,P2=2,K1=4,K2=8,BL=16,TH=32,PW=64;
 const pick = (o) => { let s = 0; for (const [w] of o) s += w; let k = R() * s; for (const [w, v] of o) if ((k -= w) <= 0) return v; return o[o.length-1][1]; };
@@ -51,6 +51,12 @@ const K={
   close:()=>[[2.5,str([P1,7],[P1,9],[P2,0])],[2,str([P1,7],[P2,12],[K2,0])],[1.3,str([K1,11],[K2,0])],[1.2,[[2,K1,-1],[12],[2,P2]]],[1.2,[[2,K2,1],[14],[2,P1],[12],[2,P1]]],[1,[[3,0,0,1],[2,K1,0,1]]],[2,[[2,TH]]],[.8,DB(P1)],[1.6,[[8,0,-1]]],[2.6,[[14,BL]]],[1.6,[[14,BL,0,1]]]],
   aa:DF(P2), punish:(d)=>d<1.05?str([P1,7],[P2,12],[K2,0]):d<1.9?[[2,P1,-1],[13],[2,P1],[12],[2,P1]]:d<2.8?BF(P1):DF(P1),
  },
+ arash:{
+  far:(d)=>[[d>2.2?2:.9,DF(P1)],[d>2.4?1.3:.4,DF(K1)],[d>3?1.1:0,BF(P2)],[d<4.3?1.3:.3,DB(P1)],[d<3?1:.2,BF(P1)],[3.5,[[14,0,1]]],[d<2.8?.8:0,[[3,0,1,-1],[18],[2,P2],[16],[2,P1],[9],[2,P2]]],[1.8,[[10,0,-1]]],[1.5,[[14,BL]]]],
+  mid:(d)=>[[d<1.4?2:0,[[2,P1,-1],[14],[2,P1],[12],[2,P2]]],[1.5,DB(K2)],[1,BF(P1)],[.9,DF(P1)],[.7,DF(K1)],[d<1.35?.9:0,[[2,P2,1],[22],[2,P2]]],[2.5,[[8,0,1]]],[2.4,[[8,0,-1]]],[.7,[[3,0,1,-1],[7],[3,0,0,1],[2,0,-1,1],[2,0,-1],[2,K1,-1]]],[.7,[[3,0,1,-1],[16],[2,P2],[16],[2,P1],[9],[2,P2]]],[2,[[14,BL]]]],
+  close:()=>[[2.5,str([P1,7],[P1,9],[P2,0])],[2,str([P1,7],[P2,12],[K2,0])],[1.3,str([K1,11],[K2,0])],[1.2,[[2,K1,-1],[14],[2,P2]]],[1,[[2,K2,1],[14],[2,P1],[12],[2,P2]]],[1,[[3,0,0,1],[2,K1,0,1]]],[2,[[2,TH]]],[1.4,DB(K2)],[1.6,[[8,0,-1]]],[2.6,[[14,BL]]],[1.6,[[14,BL,0,1]]]],
+  aa:DF(P2), punish:(d)=>d<1.05?str([P1,7],[P2,12],[K2,0]):d<1.4?[[2,P1,-1],[14],[2,P1],[12],[2,P2]]:d<2.8?BF(P1):DF(P1),
+ },
  shadow:{
   // the ice fighter slides under the bolt, so fewer of them against him
   far:(d,op)=>[[op.ch==='frost'?1:d>1.9?2.6:1.5,[[2,P1|PW]]],[d<4.8?1.6:0,[[2,K1|PW]]],[6,[[14,0,1]]],[d<2.6?1.3:0,[[3,0,1,-1],[18],[2,K2],[16],[2,P1],[9],[2,P2]]],[1,[[10,0,-1]]],[1.5,[[14,BL]]]],
@@ -58,6 +64,13 @@ const K={
   close:()=>[[2,str([P1,7],[P1,8],[K1,0])],[2.5,str([P1,7],[P2,15],[K2,0])],[2,str([P2,14],[K2,0])],[2,str([K1,11],[K1,12],[P1,0])],[1,[[3,0,0,1],[2,K2,0,1]]],[2,[[2,TH]]],[.6,[[3,0,0,1],[2,P2,0,1]]],[1.5,[[8,0,-1]]],[3,[[14,BL]]],[2,[[14,BL,0,1]]]],
   through:[[2,K1|PW]], aa:[[3,0,0,1],[2,P2,0,1]], punish:(d)=>d<1.05?str([P1,7],[P2,15],[K2,0]):d<1.45?[[2,K2]]:d<4.8?pick([[2,[[2,K1|PW]]],[1,[[2,P1|PW],[22],[2,P2],[16],[2,K2]]]]):[[2,P1|PW]],
  }};
+// Frost and Shadow were written for a power button that is only the finisher now, so these two bots never use a special move. MOTIONS=1 gives
+// them the real inputs. Every fighter so far was tuned against the old two, so that is not the default yet.
+if (process.env.MOTIONS) {
+  const DU = [[3,0,0,1],[2],[2,0,0,-1],[2]], REAL = { frost: { [P1|PW]: DF(P1), [K1|PW]: BF(K1) }, shadow: { [P1|PW]: BF(P1), [K1|PW]: DU } };
+  const real = (ch, q) => q.flatMap((a) => (REAL[ch][a[1]] ? REAL[ch][a[1]].map((x) => [...x]) : [a]));
+  for (const ch in REAL) for (const k of ['far', 'mid', 'close', 'punish']) { const was = K[ch][k]; K[ch][k] = (...a) => { const r = was(...a); return k === 'punish' ? real(ch, r) : r.map(([w, q]) => [w, real(ch, q)]); }; }
+}
 function bot(id, react, guardP){ let q=[],hist=[],seen='',guess=0;
  return (s)=>{ hist.push(s); if(hist.length>react+1) hist.shift(); const i=s.p[0].i===undefined?id:id; const me=s.p[i], opNow=s.p[1-i], old=hist[0], op=old.p[1-i], d=Math.abs(me.x-opNow.x);
   const free=['idle','walkF','walkB','crouch','block','cblock'].includes(me.st);
@@ -66,19 +79,23 @@ function bot(id, react, guardP){ let q=[],hist=[],seen='',guess=0;
   if(free){ const m=op.st==='atk'?moveData(op.ch,op.mv):null, key=op.st==='atk'?op.mv+Math.floor(old.n===undefined?0:0)+(op.t<5?'a':'b'):op.st;
    if(key!==seen){ seen=key;
     if(m&&op.t<(m.s+(m.a||0))&&!m.proj){ const od=Math.abs(me.x-op.x); const rr=(m.reach?m.reach[1]:1)+(m.vx?m.vx*.2:0)+(m.near||0)+.4; if(m.h==='air'||op.y>.3){ if(R()<.35) q=K[me.ch].aa.map(a=>[...a]); else if(R()<guardP) q=[[20,BL]]; } else if(od<rr&&R()<guardP){ q=[[m.s+(m.a||0)-op.t+4,BL,0,m.h==='low'?(R()<.65?1:0):m.h==='mid'||m.h==='high'?(R()<.3?1:0):0]]; } }
+    // a bow that is drawn can be seen: as many of these are blocked as of the blows, some are ducked or jumped
+    else if(m?.proj&&op.ch==='arash'&&op.t<m.s&&d>1.2){ if(R()<guardP) q=pick([[3,[[m.s-op.t+16,BL,0,PROJ[m.proj].h==='low'?1:0]]],[PROJ[m.proj].h==='high'?1.5:0,[[m.s-op.t+12,0,0,1]]],[PROJ[m.proj].h==='low'?1.5:0,[[Math.max(1,m.s-op.t-6)],[3,0,1,-1],[16]]]]); }
     else if(op.st==='jump'&&d<2.2&&R()<.4) q=K[me.ch].aa.map(a=>[...a]);
     else if((m&&op.t>=m.s+(m.a||0)&&(m.r||0)>=18&&R()<.6)||op.st==='recoil'||(op.st==='frozen'&&R()<.9)) q=K[me.ch].punish(d,me,op).map(a=>[...a]); }
    if(opNow.st==='frozen'&&!q.length&&hist.length>react&&op.st==='frozen') q=K[me.ch].punish(d,me,op).map(a=>[...a]);
    const pr=old.pr.find(p=>p.o===undefined?true:p.o!==i&&true); if(pr&&Math.abs(pr.x-me.x)<3&&Math.sign(me.x-pr.x)===pr.f&&seen!=='p'+pr.k){ if(K[me.ch].through&&d>1.6&&R()<.2) q=K[me.ch].through.map(a=>[...a]); else if(R()<.5*guardP*2*.1+.12) q=pick([[3,[[16,BL]]],[1,[[3,0,1,-1],[16]]],[1,[[16,0,0,1]]]]); }
+   // nobody stays away from an archer: one time in four they run in or jump in instead of trading shots with him
+   if(!q.length&&opNow.ch==='arash'&&d>1.9&&opNow.st!=='down'&&opNow.st!=='getup'&&R()<.25) q=pick([[3,[[2,0,1],[2],[2,0,1],[14,0,1]]],[1.2,[[3,0,1,-1],[18],[2,P2],[16],[2,P1],[9],[2,P2]]],[1.5,[[8,BL],[16,0,1]]]]);
    if(!q.length){ const k=K[me.ch]; q=pick(opNow.st==='down'||opNow.st==='getup'?[[2,[[8]]],[1,[[6,0,1]]],[1,[[10,BL]]]]:d>1.9?k.far(d,opNow):d>1.05?k.mid(d,opNow):k.close()).map(a=>[...a]); if(R()<.35) q.unshift([Math.ceil(R()*10)]); } }
   if(!q.length) return {x:0,y:0,b:0}; const [,b=0,x=0,y=0]=q[0]; if(--q[0][0]<=0) q.shift(); return {x:x*me.f,y,b}; }; }
-// the numbers of a move can be tried out without touching the game: TRY='shadow.strike.dmg=8' node scripts/duel-balance.mjs
-for (const q of (process.env.TRY || '').split(',').filter(Boolean)) { const [k, v] = q.split('='), [ch, mv, f] = k.split('.'); moveData(ch, mv)[f] = +v; }
+// the numbers of a move can be tried out without touching the game: TRY='shadow.strike.dmg=8,proj.arrow.dmg=5' node scripts/duel-balance.mjs
+for (const q of (process.env.TRY || '').split(',').filter(Boolean)) { const [k, v] = q.split("="), [ch, mv, f, n] = k.split("."), o = ch === "proj" ? PROJ[mv] : moveData(ch, mv); if (n) o[f][n] = +v; else o[f] = +v; }
 export function play(A,B,react=15,guardP=.55,stat){ const s=createSim({players:[{id:'a',name:'a',color:'#fff',ch:A},{id:'b',name:'b',color:'#fff',ch:B}]}); const ba=bot(0,react,guardP),bb=bot(1,react,guardP); let hp=[100,100],pm=['',''],f=0;
  for(;f<60*600;f++){ const q=s.snapshot(); const r=s.step(1/60,q.ph==='fight'?{a:ba(q),b:bb(q)}:{}); const n=s.snapshot(); n.p.forEach((p,i)=>{ const o=n.p[1-i]; if(p.hp<hp[i]-.01&&stat){ const k=o.ch+':'+(o.st==='atk'?o.mv:o.st); stat[k]??=[0,0]; stat[k][0]++; stat[k][1]+=hp[i]-p.hp; } hp[i]=p.hp; if(stat&&p.st==='atk'&&p.mv+''!==pm[i]){ (stat['use '+p.ch+':'+p.mv]??=[0,0])[0]++; } pm[i]=p.st==='atk'?p.mv:''; }); if(n.ph==='over'||n.ph==='end'||(r&&r.done)||n.ph==='matchEnd') return {w:n.p.map(p=>p.s),f,n}; }
  return {w:[0,0],f,n:s.snapshot()}; }
 const N = +process.argv[2] || 300, stat = {};
-for (const [A, B] of [['frost', 'ember'], ['shadow', 'ember'], ['shadow', 'frost'], ['dancer', 'ember'], ['dancer', 'frost'], ['dancer', 'shadow'], ['kaveh', 'ember'], ['kaveh', 'frost'], ['kaveh', 'shadow'], ['kaveh', 'dancer'], ['zahhak', 'ember'], ['zahhak', 'frost'], ['zahhak', 'shadow'], ['zahhak', 'dancer'], ['zahhak', 'kaveh'], ['rostam', 'ember'], ['rostam', 'frost'], ['rostam', 'shadow'], ['rostam', 'dancer'], ['rostam', 'kaveh'], ['rostam', 'zahhak'], ['sohrab', 'ember'], ['sohrab', 'frost'], ['sohrab', 'shadow'], ['sohrab', 'dancer'], ['sohrab', 'kaveh'], ['sohrab', 'zahhak'], ['sohrab', 'rostam']].filter((p) => !process.env.ONLY || process.env.ONLY.split(',').every((q) => p.includes(q)))) {
+for (const [A, B] of [['frost', 'ember'], ['shadow', 'ember'], ['shadow', 'frost'], ['dancer', 'ember'], ['dancer', 'frost'], ['dancer', 'shadow'], ['kaveh', 'ember'], ['kaveh', 'frost'], ['kaveh', 'shadow'], ['kaveh', 'dancer'], ['zahhak', 'ember'], ['zahhak', 'frost'], ['zahhak', 'shadow'], ['zahhak', 'dancer'], ['zahhak', 'kaveh'], ['rostam', 'ember'], ['rostam', 'frost'], ['rostam', 'shadow'], ['rostam', 'dancer'], ['rostam', 'kaveh'], ['rostam', 'zahhak'], ['sohrab', 'ember'], ['sohrab', 'frost'], ['sohrab', 'shadow'], ['sohrab', 'dancer'], ['sohrab', 'kaveh'], ['sohrab', 'zahhak'], ['sohrab', 'rostam'], ...['ember', 'frost', 'shadow', 'dancer', 'kaveh', 'zahhak', 'rostam', 'sohrab'].map((o) => ['arash', o])].filter((p) => !process.env.ONLY || process.env.ONLY.split(',').every((q) => p.includes(q)))) {
   const by = [];
   let won = 0;
   for (const react of [10, 12, 15, 18, 22]) {

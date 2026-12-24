@@ -492,9 +492,60 @@ CHARS.sohrab = {
   },
 };
 
+// Arash the archer: wins from far, with arrows at three heights. Every arrow is slow to draw, only one volley is in the air at a time,
+// and near the rival the bow is only a stick: his blows there are short and light.
+CHARS.arash = {
+  name: 'آرش', walkF: 2.4, walkB: 1.9, link: [2, 12],
+  normals: {
+    5: { [FP]: 'jab', [BP]: 'cross', [FK]: 'kick', [BK]: 'round' },
+    2: { [FP]: 'cjab', [BP]: 'upper', [FK]: 'lowkick', [BK]: 'sweep' },
+    4: { [FP]: 'limb', [BP]: 'hook', [FK]: 'shin' },
+    6: { [BP]: 'crack', [FK]: 'stepkick', [BK]: 'heel' },
+  },
+  air: { [FP]: 'apunch', [BP]: 'abow', [FK]: 'akick' },
+  wake: { [BP]: 'wakeRise', [FK]: 'wakeLow' },
+  dash: { [FK]: 'dashkick' },
+  routes: routes(['jab jab2 nock', 'jab cross snare', 'cross crossEnd', 'kick round', 'limb limb2 nock', 'limb limb2 snare', 'crack crackEnd', 'stepkick stepEnd', 'shin nock', 'heel limb2 nock']),
+  specials: [sp('DF', FP, 'arrow'), sp('BF', FP, 'swift'), sp('DF', BP, 'skyshot'), sp('DF', FK, 'lowshot'), sp('BF', BP, 'dawn'), sp('DB', FP, 'rain'), sp('DB', BK, 'leapshot'), sp('DB', FK, 'stoop', true)],
+  moves: {
+    ...Object.fromEntries('stepkick shin wakeLow dashkick'.split(' ').map((k) => [k, base[k]])),
+    ...Object.fromEntries('cjab lowkick apunch akick'.split(' ').map((k) => [k, COMMON[k]])),
+    ult: FINISHER, jab: { ...COMMON.jab, r: 11 }, round: { ...COMMON.round, r: 22, dmg: 7.5 },
+    jab2:      { s: 8,  a: 3, r: 14, dmg: 3,   reach: [0.2, 1.05], h: 'mid',  hs: 16, bs: 8,  push: 0.5, k: FP },
+    // An arrow at arm's length: the end of his strings
+    nock:      { s: 15, a: 3, r: 28, dmg: 4.5, reach: [0.2, 1.9],  h: 'mid',  hs: 0,  bs: 12, push: 1.6, kd: 'knock', fire: true, heavy: true, k: BP },
+    cross:     { s: 10, a: 3, r: 17, dmg: 5.5, reach: [0.2, 1.15], h: 'mid',  hs: 18, bs: 9,  push: 0.8 },
+    crossEnd:  { s: 12, a: 4, r: 25, dmg: 7,   reach: [0.2, 1.4],  h: 'mid',  hs: 0,  bs: 12, push: 1.7, kd: 'knock', fire: true, heavy: true, k: BP },
+    snare:     { s: 13, a: 4, r: 28, dmg: 6,   reach: [0.2, 1.35], h: 'low',  hs: 0,  bs: 12, push: 0.6, kd: 'trip', heavy: true, k: BK },
+    limb:      { s: 12, a: 3, r: 20, dmg: 3.5, reach: [0.2, 1.35], h: 'mid',  hs: 17, bs: 9,  push: 0.6 },
+    limb2:     { s: 10, a: 3, r: 23, dmg: 3,   reach: [0.2, 1.3],  h: 'high', hs: 18, bs: 9,  push: 0.5, k: FP },
+    hook:      { s: 13, a: 4, r: 28, dmg: 7.5, reach: [0.1, 1.2],  h: 'mid',  hs: 0,  bs: 15, push: 0.4, kd: 'launch', fire: true, heavy: true },
+    crack:     { s: 18, a: 4, r: 20, dmg: 7.5, reach: [0.2, 1.3],  h: 'over', hs: 20, bs: 12, push: 0.8, fire: true, heavy: true },
+    crackEnd:  { s: 13, a: 5, r: 28, dmg: 6.5, reach: [0.1, 1.25], h: 'mid',  hs: 0,  bs: 14, push: 0.4, kd: 'launch', fire: true, heavy: true, k: BP },
+    kick:      { ...COMMON.kick, r: 17, dmg: 6 },
+    upper:     { ...COMMON.upper, s: 11, r: 29, dmg: 9.5, reach: [0.15, 1.1] },
+    sweep:     { ...COMMON.sweep, s: 12, r: 27, reach: [0.25, 1.4] },
+    stepEnd:   { ...base.cinder, dmg: 7.5, fire: true },
+    heel:      { ...COMMON.kick, s: 13, r: 20, dmg: 6.5, push: 1.8, heavy: true },
+    abow:      { s: 8,  a: 7, r: 0,  dmg: 7,   reach: [0.15, 1.3], h: 'air',  hs: 18, bs: 10, push: 0.9, air: true, fire: true, heavy: true },
+    wakeRise:  { ...wakeHigh, dmg: 7, fire: true },
+    dashatk:   { ...COMMON.dashatk, s: 7, r: 20, dmg: 7.5, reach: [0.2, 1.3] },
+    arrow:     { s: 23, a: 1, r: 30, proj: 'arrow' },
+    // Runs in low and strikes with the limb of the bow
+    swift:     { ...base.comet, s: 16, r: 28, dmg: 8.5, reach: [0.2, 1.3], vx: 7.2, fire: true },
+    skyshot:   { s: 16, a: 1, r: 30, proj: 'skyarrow' },
+    lowshot:   { s: 21, a: 1, r: 27, proj: 'lowarrow', crouch: true },
+    // The whole draw: slow enough to walk into, but nothing in the air stops the arrow
+    dawn:      { s: 40, a: 1, r: 32, proj: 'dawnarrow', heavy: true },
+    // Three arrows go up and come down one after the other, each a step further
+    rain:      { s: 24, a: 1, r: 37, proj: 'rainarrow', volley: [14, 21, 28], ahead: [1.5, 2.5, 3.5] },
+    leapshot:  { s: 19, a: 1, r: 25, proj: 'leaparrow', vx: -5, vxFrom: 4 },
+    stoop:     { s: 9,  a: 1, r: 0,  proj: 'airarrow', volley: [0, 7], air: true },
+  },
+};
 for (const ch in CHARS) CHARS[ch].grab = GRABS[ch];
-export const ROSTER = ['frost', 'ember', 'shadow', 'kaveh', 'dancer', 'zahhak', 'rostam', 'sohrab'];
-const BURNS = new Set(['ember', 'dancer', 'kaveh', 'zahhak', 'sohrab']);      // their blows are fire (Zahhak's and Sohrab's: red and blue light that burns the same way)
+export const ROSTER = ['frost', 'ember', 'shadow', 'kaveh', 'dancer', 'zahhak', 'rostam', 'sohrab', 'arash'];
+const BURNS = new Set(['ember', 'dancer', 'kaveh', 'zahhak', 'sohrab', 'arash']);      // their blows are fire (Zahhak's and Arash's: red and green light that burns the same way)
 // دکمه‌ی هر ضربه وسط رشته: ضربه‌های ایستاده‌ی بی‌جهت، یا k خود حرکت
 for (const C of Object.values(CHARS)) {
   C.key = {};
@@ -503,7 +554,7 @@ for (const C of Object.values(CHARS)) {
 }
 
 // body: ارتفاع از بدن پرتاب‌کننده · grav: قوس · unblock: دفاع نمی‌شه · clone: سایه‌ی شبگرد
-const PROJ = {
+export const PROJ = {
   iceshot:  { speed: 10, y: 1.42, dmg: 5, hs: 18, bs: 12, push: 0.7, h: 'high', freeze: 90, life: 60, stop: 6 },
   icicle:   { speed: 11, y: 1.3, dmg: 2.5, hs: 14, bs: 8, push: 0.3, h: 'mid', life: 45, stop: 3 },
   creep:    { speed: 6.5, y: 0.3, dmg: 7, hs: 0, bs: 14, push: 0.4, h: 'low', kd: 'launch', life: 70, stop: 6 },
@@ -512,6 +563,14 @@ const PROJ = {
   hoop:     { speed: 6.6, y: 0.3, dmg: 6, hs: 0, bs: 14, push: 0.5, h: 'low', kd: 'trip', life: 64, stop: 5 },
   sickle:   { speed: 5, vy: 3.5, grav: 7, y: 1.5, dmg: 6, hs: 22, bs: 14, push: 0.6, h: 'air', stop: 6 },
   clone:    { speed: 7.5, y: 1.0, dmg: 9, hs: 0, bs: 14, push: 1.4, h: 'mid', kd: 'knock', life: 42, clone: true, stop: 6 },
+  // Arash's arrows
+  arrow:    { speed: 12, y: 1.42, dmg: 3, hs: 14, bs: 11, push: 0.5, h: 'high', life: 45, stop: 5 },
+  lowarrow: { speed: 12, y: 0.3, dmg: 4, hs: 18, bs: 11, push: 0.6, h: 'low', life: 45, stop: 5 },
+  skyarrow: { speed: 6.5, vy: 9, grav: 5, y: 1.7, dmg: 7.5, hs: 0, bs: 12, push: 0.8, h: 'mid', kd: 'knock', life: 45, stop: 6 },
+  dawnarrow:{ speed: 18, y: 1.12, dmg: 11, hs: 0, bs: 16, push: 1.8, h: 'mid', kd: 'knock', chip: 2, pierce: true, life: 40, stop: 9 },
+  rainarrow:{ speed: 0.8, vy: -8, grav: 8, y: 5.6, dmg: 3.5, hs: 20, bs: 11, push: 0.4, h: 'over', stop: 4 },
+  leaparrow:{ speed: 12, y: 1.25, dmg: 5, hs: 18, bs: 10, push: 0.7, h: 'mid', life: 40, stop: 5 },
+  airarrow: { speed: 7, vy: -6, grav: 3, y: 1.0, body: true, dmg: 4, hs: 19, bs: 12, push: 0.6, h: 'air', stop: 4 },
   cloneLow: { speed: 8, y: 0.3, dmg: 7, hs: 0, bs: 14, push: 0.6, h: 'low', kd: 'trip', life: 40, clone: true, stop: 6 },
 };
 
@@ -1124,7 +1183,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     } else if (f.st === 'atk') {
       let mv = moveOf(f, f.mv);
       const own = charOf(f);
-      if (mv.proj && (mv.volley || [0]).includes(f.t - mv.s)) spawnProj(f, mv.proj);
+      if (mv.proj && (mv.volley || [0]).includes(f.t - mv.s)) spawnProj(f, mv.proj, mv.ahead?.[mv.volley.indexOf(f.t - mv.s)]);
       if (mv.hits && mv.hits.includes(f.t)) f.hitDone = false;       // ضربه‌ی بعدی همون حرکت
       if (mv.hang && f.t <= mv.hang) { f.vy = 0; f.vx = 0; }       // تو هوا می‌مونه
       if (mv.dive && f.t >= mv.s && f.t < mv.s + mv.a) f.vy = mv.dive;   // شیرجه با زاویه‌ی ثابت
@@ -1320,9 +1379,10 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     events.push({ type: 'appear', id: f.id, ch: f.ch });
   }
 
-  function spawnProj(f, type) {
+  // ahead: how far in front of him it appears
+  function spawnProj(f, type, ahead = 0.6) {
     const P0 = PROJ[type];
-    projs.push({ type, x: f.x + f.face * 0.6, y: P0.y + (P0.body ? f.y : 0), vx: f.face * P0.speed, vy: P0.vy || 0, owner: f, face: f.face, age: 0 });
+    projs.push({ type, x: f.x + f.face * ahead, y: P0.y + (P0.body ? f.y : 0), vx: f.face * P0.speed, vy: P0.vy || 0, owner: f, face: f.face, age: 0 });
     events.push({ type: 'proj', id: f.id, k: type });
   }
 
@@ -1384,7 +1444,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       const P0 = PROJ[p.type];
       p.age++;
       p.x += p.vx * dt;
-      if (P0.grav) { p.vy -= P0.grav * dt; p.y += p.vy * dt; if (p.y < 0.15) { p.dead = true; addFx(p.owner.ch === 'frost' ? 'chips' : 'heavy', p.x, 0.2, { ch: p.owner.ch, fire: p.owner.ch === 'ember' }); } }
+      if (P0.grav) { p.vy -= P0.grav * dt; p.y += p.vy * dt; if (p.y < 0.15) { p.dead = true; addFx(p.owner.ch === 'frost' ? 'chips' : 'heavy', p.x, 0.2, { ch: p.owner.ch, fire: p.owner.ch === 'ember' || p.owner.ch === 'arash' }); } }
       if (Math.abs(p.x) > WALL + 1) p.dead = true;
       if (P0.life && p.age > P0.life) { p.dead = true; addFx(p.owner.ch === 'frost' ? 'chips' : 'fade', p.x, p.y); }
     }
@@ -1418,7 +1478,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       } else {
         applyHit(p.owner, d, P0, { power: 0.8, freeze: P0.freeze });
         const dark = p.owner.ch === 'shadow', fire = BURNS.has(p.owner.ch), ice = p.owner.ch === 'frost';
-        addFx(ice ? 'chips' : 'heavy', p.x, p.y, { fire, ...(dark && { ch: p.owner.ch }) });
+        addFx(ice ? 'chips' : 'heavy', p.x, p.y, { fire, ...(!ice && { ch: p.owner.ch }) });
         events.push({ type: 'hit', ids: [d.id], power: 0.8, heavy: true, fire, ice, dark });
         if (P0.link && p.owner.st === 'atk' && moveOf(p.owner, p.owner.mv).proj) p.owner.contact = p.owner.t;
         freeze = P0.stop || 5;

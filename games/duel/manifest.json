@@ -9,7 +9,7 @@
   "arenas": [
     { "id": "temple", "name": "معبد آتش", "nameEn": "Fire Temple", "pack": "temple" }
   ],
-  "description": "مبارزه‌ی سه‌بعدی دونفره با هشت مبارز: یخ‌زاد، آتشبان، شبگرد، کاوه، رقصنده‌ی اخگر، ضحاک، رستم و سهراب. چهار ضربه، دفاع جدا، رشته‌ی کمبو، و حرکت‌های ویژه‌ی هر مبارز. یخ‌زاد حریف را یخ می‌زند، آتشبان می‌سوزاند، شبگرد در دود غیب می‌شود. دو راند ببر!",
+  "description": "مبارزه‌ی سه‌بعدی دونفره با نه مبارز: یخ‌زاد، آتشبان، شبگرد، کاوه، رقصنده‌ی اخگر، ضحاک، رستم، سهراب و آرش. چهار ضربه، دفاع جدا، رشته‌ی کمبو، و حرکت‌های ویژه‌ی هر مبارز. یخ‌زاد حریف را یخ می‌زند، آتشبان می‌سوزاند، شبگرد در دود غیب می‌شود. دو راند ببر!",
   "minPlayers": 2,
   "maxPlayers": 2,
   "colors": ["#5fd8ff", "#ff7a3a"],
@@ -21,6 +21,7 @@
     { "id": "dancer", "nameEn": "Ember Dancer", "name": "رقصنده‌ی اخگر", "skill": "دو حلقه‌ی سوزان، نفس آتش و چرخش بی‌وقفه", "image": "/games/duel/assets/images/dancer.webp", "image2": "/games/duel/assets/images/dancer2.webp", "color": "#ffc05a" },
     { "id": "zahhak", "nameEn": "Zahhak", "name": "ضحاک", "skill": "دو مار زرین بر دوش، نیش از راه دور و نور سرخ در مشت", "image": "/games/duel/assets/images/zahhak.webp", "image2": "/games/duel/assets/images/zahhak2.webp", "color": "#ff3b4a" },
     { "id": "rostam", "nameEn": "Rostam", "name": "رستم", "skill": "یک سر از همه بلندتر، با گرزی که زمین را می‌شکافد", "image": "/games/duel/assets/images/rostam.webp", "image2": "/games/duel/assets/images/rostam2.webp", "color": "#4f7fe0" },
-    { "id": "sohrab", "nameEn": "Sohrab", "name": "سهراب", "skill": "پسر رستم، سوار بر باد، با نیزه‌ای که همیشه برمی‌گردد", "image": "/games/duel/assets/images/sohrab.webp", "image2": "/games/duel/assets/images/sohrab2.webp", "color": "#35d0c0" }
+    { "id": "sohrab", "nameEn": "Sohrab", "name": "سهراب", "skill": "پسر رستم، سوار بر باد، با نیزه‌ای که همیشه برمی‌گردد", "image": "/games/duel/assets/images/sohrab.webp", "image2": "/games/duel/assets/images/sohrab2.webp", "color": "#35d0c0" },
+    { "id": "arash", "nameEn": "Arash", "name": "آرش", "skill": "کمانگیری که مرز را با یک تیر کشید؛ از دور کسی حریفش نیست", "image": "/games/duel/assets/images/arash.webp", "image2": "/games/duel/assets/images/arash2.webp", "color": "#8fd45a" }
   ]
 }
