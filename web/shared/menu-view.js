@@ -1,4 +1,4 @@
-import { cover, friendOf, gameDownloads, GRAPHICS, HOME, installed, itemLabel, label, menuKeys, named, okLabel, rosterColumns, rosterSlots, SIZES, title, transferSize, tr } from './labels.js';
+import { cover, friendOf, gameDownloads, GRAPHICS, HOME, installed, itemLabel, label, menuKeys, named, okLabel, onShelf, rosterColumns, rosterSlots, SIZES, title, transferSize, tr } from './labels.js';
 import { FIGHTER_MOVES, splitMoves } from '../../controllers/duel/moves.js';
 import { PAGES as FOOTBALL } from '../../controllers/football/moves.js';
 
@@ -11,7 +11,6 @@ const art = (s, name) => picture(s.game, name);
 const mb = n => (n / 1048576).toFixed(1) + ' MB';
 // Small line drawings (24 x 24)
 const PATHS = {
-  play: 'M8 5l11 7-11 7Z', download: 'M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14',
   phone: 'M8 3h8a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 16 21H8a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 8 3ZM11 18h2',
 };
 const icon = key => `<i class="ico"><svg viewBox="0 0 24 24"><path d="${PATHS[key]}"/></svg></i>`;
@@ -28,29 +27,38 @@ const badge = (s, id) => {
   return `<em>${update ? label(s, 'update') : '⇩'} <bdi dir="ltr">${mb(total - done)}</bdi></em>`;
 };
 
-// The first page: the games, and nothing to go through before them
+// A game's place with its first two fighters or teams in front of it
+const tile = (s, g) => `<div class="coverTile">${picture(g, g.arenas[0].id)}${(g.characters.length > 1 ? cover(g).map(c => c.id) : [g.characters[0].id, g.characters[0].id + '2'])
+  .map(id => picture(g, id)).join('')}<strong>${named(s, g)}</strong></div>`;
+
 function home(s) {
+  const names = tr(s, ['Home', 'Library', 'Recent', 'Installed', 'Downloads', 'Settings'], ['خانه', 'بازی‌ها', 'اخیر', 'نصب‌شده', 'دانلودها', 'تنظیمات']);
   const clock = new Date().toLocaleTimeString(s.lang, { hour: '2-digit', minute: '2-digit' });
+  const on = i => s.cursor === i ? 'selected' : '', count = s.games.length;
   const connect = !s.joinUrl || s.offline ? `<div class="networkHint">${networkHint(s)}</div>` :
     `<div class="tvLink"><b>${tr(s, 'Connect to TV at:', 'اتصال تلویزیون:')}</b><code dir="ltr">${esc(s.joinUrl)}tv</code></div>
-     <div class="joinTile" data-tap="invite"><div class="qr"></div><span>${tr(s, 'Scan to join <br>as a controller', 'اسکن برای اتصال دسته')}</span></div>`;
-  // Three cards fit. With more games the row moves along with the selection.
-  const shown = Math.min(3, Math.max(2, s.games.length)), first = Math.max(0, Math.min(s.index - 1, s.games.length - shown));
-  const card = (g, i) => {
-    const ids = gameDownloads(s, g), size = transferSize(s, ids), update = ids.some(id => s.packs[id] && s.packs[id].update);
-    const status = ids.length ? icon('download') + label(s, update ? 'update' : 'download') + ` <bdi dir="ltr">${mb(size.total - size.done)}</bdi>` : icon('play') + label(s, 'play');
-    return `<div class="gameCard g-${g.id} ${s.cursor === i ? 'selected' : ''}" data-tap="game${i}">
-      <div class="scenery">${picture(g, g.arenas[0].id)}</div>${(g.characters.length > 1 ? cover(g).map(c => c.id) : [g.characters[0].id, g.characters[0].id + '2']).map(id => picture(g, id)).join('')}
-      <div class="title"><strong dir="auto">${named(s, g)}</strong><small dir="${s.lang === 'en' ? 'ltr' : 'rtl'}">${status}</small></div></div>`;
-  };
+     <div class="joinTile ${on(count + HOME.indexOf('invite'))}" data-tap="invite"><div class="qr"></div><span>${tr(s, 'Scan to join <br>as a controller', 'اسکن برای اتصال دسته')}</span></div>`;
+  // Four cards fit. With more games the row moves along with the selection.
+  const first = Math.max(0, Math.min(s.index - 2, count - 4));
+  const cards = s.games.map((g, i) => `<div class="gameCard g-${g.id} ${on(i)}" data-tap="game${i}">${tile(s, g)}</div>`)
+    .concat([1, 2, 3].map(i => `<div>${img('preview' + i)}<small>${label(s, 'soon')}</small></div>`)).slice(first, first + 4);
   return `<div class="dashboard">
     ${img('wordmark', 'wordmark')}
-    <div class="profile">${img('avatar')}<bdi>${esc(s.players[0].name)}</bdi><time>${clock}</time></div>
-    <div class="shelf" style="--shown:${shown}">${s.games.map(card).slice(first, first + shown).join('')}</div>
-    <div class="connect">${connect}</div>
-    <div class="dock">${HOME.map((key, i) => `<div class="${s.cursor === s.games.length + i ? 'selected' : ''}" data-tap="${key}"><span dir="auto">${label(s, key)}</span></div>`).join('')}</div>
-    <div class="hints"><b>A</b>${label(s, 'ok')}<b>Y</b>${label(s, 'settings')}</div>
+    <div class="profile">${img('tools')}${img('avatar')}<bdi>${esc(s.players[0].name)}</bdi>⌄<time>${clock}</time>${img('wifi')}</div>
+    <div class="rail">${connect}<div class="choices">${names.map((text, i) => `<div class="${on(count + i)}" data-tap="${HOME[i]}"><i style="--icon:${i}"></i>${text}</div>`).join('')}</div></div>
+    <div class="shelves"><h2>${label(s, 'library')}<small>${tr(s, 'View All', 'همه بازی‌ها')} ›</small></h2><div class="cards">${cards.join('')}</div></div>
+    <div class="hints"><b>A</b>${label(s, 'play')}<b>B</b>${label(s, 'back')}<b>X</b>${tr(s, 'Game Info', 'اطلاعات بازی')}<b>Y</b>${tr(s, 'Options', 'تنظیمات')}</div>
     </div>`;
+}
+// Library, recent, installed: one game with what Enter does. ‹ › goes to the next one
+function shelf(s) {
+  const g = s.game, heading = `<h1>${title(s)}</h1>`, ids = gameDownloads(s, g), { total, done } = transferSize(s, ids);
+  const pager = s.count > 1 ? `<b class="pages" dir="ltr"><i data-key="left">‹</i>${named(s, g)}<i data-key="right">›</i></b>` : '';
+  const size = `<bdi dir="ltr">${mb(total - done)}</bdi>`;
+  const button = text => `<div class="choices"><div class="selected" data-tap="0">${text}</div></div>`;
+  if (!onShelf(s, g)) return heading + `<p>${label(s, 'empty')}</p>` + pager;
+  if (s.screen === 'downloads') return heading + pager + button(`${named(s, g)}　${ids.length ? '⇩ ' + size : '✓'}`);
+  return heading + tile(s, g) + pager + button(ids.length ? `${label(s, ids.some(id => s.packs[id] && s.packs[id].update) ? 'update' : done ? 'resume' : 'download')} · ${size}` : label(s, 'play'));
 }
 
 // Before a game: how good its picture should be. host/hardware.js knows what this phone can take.
@@ -187,6 +195,7 @@ function content(s) {
     case 'setup': return '';
     case 'hub': return hub(s);
     case 'catalog': return home(s);
+    case 'library': case 'recent': case 'installed': case 'downloads': return shelf(s);
     case 'video': return video(s);
     case 'settings': return heading + choices(s, '', key => key === 'language' ? tr(s, 'English', 'فارسی') : key === 'gamepads' ? String(s.players.filter(p => p.pad && p.connected).length || '') : '');
     case 'transfer': {

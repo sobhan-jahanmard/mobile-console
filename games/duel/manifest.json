@@ -6,7 +6,6 @@
   "basePacks": ["frost", "ember"],
   "castView": true,
   "multiplayer": true,
-  "cover": ["frost", "arash", "sohrab"],
   "arenas": [
     { "id": "temple", "name": "معبد آتش", "nameEn": "Fire Temple", "pack": "temple" }
   ],

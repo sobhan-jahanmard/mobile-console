@@ -3,7 +3,7 @@ import { connect, getInfo } from '/shared/net.js';
 import { createController } from '/controllers/index.js';
 import { changeScreen, dropPlayer, inMatch, navigate, resetPlayer, roster, screensChanged, returnFromTransfer, touch } from './menu.js';
 import { createSetup } from './setup.js';
-import { cover, gameDownloads, GRAPHICS, label, menuKeys, packOf, sameScene, viewKey, viewOptions, tr } from '../shared/labels.js';
+import { cover, gameDownloads, GRAPHICS, label, menuKeys, SHELVES, packOf, sameScene, viewKey, viewOptions, tr } from '../shared/labels.js';
 import { createFit, measure, phoneName, readChoice, readFit, recommend, saveChoice } from './hardware.js';
 import { checkForUpdates, needsUpdateCheck, inventory, download, discard } from '/games/duel/packs.js';
 import { createMenuAudio } from '../shared/menu-audio.js';
@@ -27,7 +27,7 @@ const me = resetPlayer({ key: HOST_KEY, number: 1, name: localStorage.getItem('m
   connId: null, local: true, connected: true, rtt: 0 });
 const S = {
   screen: 'setup', games: [], game: null, cursor: 0, index: 0, phase: 0,
-  lang: localStorage.getItem('mc.lang'),
+  lang: localStorage.getItem('mc.lang'), recent: localStorage.getItem('mc.recent'),
   mode: null, packs: {}, transfer: null, arena: 'temple',
   players: [me], tvs: new Set(), info: null, results: null, online: null, tab: 0,
   // Is there a public lobby server? Until then Random says "Coming soon" and friends swap codes (codes.js). ?server opens
@@ -80,7 +80,7 @@ window.addEventListener('pointerdown', e => {
   if (S.screen === 'setup') {
     menuAudio.enable(true);
     const option = e.target.closest('[data-option]')?.dataset.option;
-    if (option) cue({ 9: 'ok', 10: 'back' }[option] || 'select');
+    if (option) cue(option === '10' ? 'back' : 'ok');
   }
 }, true);
 
@@ -791,7 +791,7 @@ function state() {
   const { screen, cursor, index, phase, results, notice, res, gfx, adapt, stats, tab } = S;
   return {
     tab, server: S.server, screen, cursor, phase, results, notice, res, gfx, adapt, stats, tv: S.tv, phoneAudio: phoneOutput(), cableSound: cableSound(),
-    lang: S.lang, packs: S.packs, transfer: S.transfer, arena: S.arena, index,
+    lang: S.lang, packs: S.packs, transfer: S.transfer, arena: S.arena, index, recent: S.recent, count: S.games.length,
     // The first page lists every game: only what its cards show
     games: screen === 'catalog' ? S.games.map(g =>
       ({ id: g.id, name: g.name, nameEn: g.nameEn, builtIn: g.builtIn, basePacks: g.basePacks, arenas: g.arenas.slice(0, 1), characters: cover(g) })) : undefined,
@@ -887,7 +887,7 @@ async function transfer(effect) {
   refresh();
 }
 
-const checksContent = () => S.screen === 'catalog' ? S.cursor < S.games.length : ['hub', 'characters', 'arenas', 'results'].includes(S.screen);
+const checksContent = () => S.screen === 'catalog' ? S.cursor < S.games.length : [...SHELVES, 'hub', 'characters', 'arenas', 'results'].includes(S.screen);
 let updateCheck;
 function command(p, key, checked = false) {
   if (guestMode || (S.online?.peer && !p.local && !p.online)) return;
@@ -935,7 +935,7 @@ function command(p, key, checked = false) {
   }
   const before = S.screen;
   const effect = navigate(S, p, key);
-  if (before !== 'game') cue(S.notice ? 'error' : tapped ? 'select' : key === 'back' ? 'back' :
+  if (before !== 'game') cue(S.notice ? 'error' : key === 'back' ? 'back' :
     before !== S.screen ? 'open' : key === 'ok' ? 'ok' : 'move');
   if (before === 'video' && S.screen === 'hub') takeVideo();
   if (effect === 'language') saveLanguage();
@@ -1001,6 +1001,7 @@ async function startGame() {
   S.results = null;
   lastSnap = null;
   changeScreen(S, roster(S).every(p => p?.connected) ? 'game' : 'paused');
+  S.recent = g.id;
   localStorage.setItem('mc.recent', g.id);
   refresh();
   const ticker = createTicker();
@@ -1134,7 +1135,7 @@ const book = createBook();
 let lan = null;
 const line = (ctl, id) => typeof id === 'string' ? lan : ctl.lobby;
 const gameKey = game => game ? `${game.id}@${rulesOf(game)}` : null;
-const RESTING = ['catalog', 'hub', 'settings', 'language', 'guide', 'gamepads', 'invite', 'multi', 'online'];
+const RESTING = ['catalog', ...SHELVES, 'hub', 'settings', 'language', 'guide', 'gamepads', 'invite', 'multi', 'online'];
 const canPlay = game => !!game && !gameDownloads(S, game).length;
 const reachable = () => !!S.mode && !guestMode && RESTING.includes(S.screen) && !(S.online?.peer || S.online?.incoming || S.online?.outgoing || S.online?.swap);
 const onlineShown = () => !guestMode && ['online', 'multi'].includes(S.screen);
@@ -1767,7 +1768,7 @@ function onGuestMessage(msg) {
 }
 function guestNavigate(key) {
   if (!guestMode || !guestUi) return;
-  menuAudio.play(key.startsWith('tap:') ? 'select' : ['ok', 'back'].includes(key) ? key : 'move');
+  menuAudio.play(['ok', 'back'].includes(key) ? key : 'move');
   onlineCtl?.peer?.send({ t: 'nav', key, phase: guestUi.phase });
 }
 function guestActive() {

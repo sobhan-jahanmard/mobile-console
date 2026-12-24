@@ -1,9 +1,9 @@
 /* The menu itself, under the thumb: every item with data-tap can be touched. */
-#console.phones .c-menu { background:var(--hall); }
-#console.phones .c-menu[data-screen=paused] { background:#041216b8; }
-#console.phones .c-menu[data-screen=results] { background:#041216e6; }
+#console.phones .c-menu { --line:#90dfffa6; background:radial-gradient(ellipse at 50% 62%,#07345b,transparent 82%),#020e22; }
+#console.phones .c-menu[data-screen=paused] { background:#020e22b8; }
+#console.phones .c-menu[data-screen=results] { background:#020e22e6; }
 .phones .c-menu header { z-index:1; }
-.phones .c-menu #address { top:auto; bottom:calc(var(--u)*40); color:var(--aqua); z-index:1; }
+.phones .c-menu #address { top:auto; bottom:calc(var(--u)*40); color:var(--cyan); z-index:1; }
 .c-menu #view [data-tap], .c-menu #view [data-key] { pointer-events:auto; cursor:pointer; }
 .c-menu #view .pressed { filter:brightness(1.45); }
 .c-menu #view { position:absolute; inset:0; overflow:hidden; pointer-events:none; font-size:calc(var(--u)*15); }
@@ -13,11 +13,13 @@
 .c-menu #view .player.off { opacity:.45; }
 .phones .c-menu.with-help #view .players { display:none; }
 /* Between the pause buttons on the left and Enter on the right */
+.phones .c-menu.with-help { --enter:84; }
+.phones .c-menu.with-help .b { --d:66; }
 .phones .c-menu #help { left:calc(var(--w1)*50.3); width:calc(var(--w1)*43); max-width:none; }
-.phones .c-menu.with-help .round { min-width:calc(var(--u)*96); }
-.phones .c-menu.with-help .round.b { min-width:calc(var(--u)*88); }
-.c-menu :is(.duel-moves,.football-moves) { background:var(--glass); border-color:var(--rim); border-radius:12px; }
-.c-menu :is(.duel-moves,.football-moves) h2 { color:var(--aqua); font-weight:600; }
+.c-menu :is(.duel-moves,.football-moves) { background:var(--glass); border-color:var(--rim); }
+.c-menu :is(.duel-moves,.football-moves) :is(h2,dt.g) { color:var(--cyan); }
 .c-menu :is(.duel-moves,.football-moves) dd { color:var(--mint); }
 .phones .c-menu[data-screen=catalog] header { left:25%; top:var(--safe-top); justify-content:flex-end; gap:1em; }
+.phones .c-menu[data-screen=catalog] { --enter:78; }
+.phones .c-menu[data-screen=catalog] .b { --d:66; }
 .phones .c-menu[data-screen=catalog] #view .player:only-child { display:none; }

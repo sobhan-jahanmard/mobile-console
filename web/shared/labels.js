@@ -25,6 +25,8 @@ export function transferSize(s, ids) {
 }
 const labels = {
   home: ['Consolak home', 'خانه‌ی کنسولک'], catalog: ['Games', 'بازی‌ها'], invite: ['Invite players', 'دعوت بازیکنان'],
+  library: ['Games', 'بازی‌ها'], recent: ['Recently played', 'بازی‌های اخیر'], installed: ['Installed', 'نصب‌شده'], downloads: ['Downloads', 'دانلودها'],
+  empty: ['No games here yet', 'هنوز بازی‌ای اینجا نیست'],
   setup: ['Switch mode', 'تغییر حالت'], settings: ['Settings', 'تنظیمات'], guide: ['How to play', 'راهنمای بازی'],
   language: ['Language', 'زبان'], gamepads: ['Bluetooth controllers', 'دسته‌های بلوتوثی'], video: ['Picture', 'تصویر'], gfx: ['Video quality', 'کیفیت تصویر'], res: ['Resolution', 'وضوح تصویر'],
   low: ['Low', 'پایین'], medium: ['Medium', 'متوسط'], high: ['High', 'بالا'], recommended: ['Recommended', 'پیشنهادی'],
@@ -141,8 +143,14 @@ export function okLabel(s) {
   return label(s, { sides: 'ready', video: 'play' }[s.screen] || 'ok');
 }
 export const menuItems = s => menuKeys(s).map(key => itemLabel(s, key));
-// Below the games on the first page
-export const HOME = ['invite', 'settings'];
+// Beside the games on the first page: the list on the left, then the code for joining. The shared cursor counts the games first
+export const HOME = ['home', 'library', 'recent', 'installed', 'downloads', 'settings', 'invite'];
+// Pages of the list that show one game at a time
+export const SHELVES = ['library', 'recent', 'installed', 'downloads'];
+export function onShelf(s, game) {
+  const pack = packOf(s, game);
+  return s.screen === 'recent' ? s.recent === game.id : s.screen !== 'installed' || !!(pack.installed || pack.present);
+}
 
 export function viewOptions(s) {
   const arena = s.arena || 'temple';

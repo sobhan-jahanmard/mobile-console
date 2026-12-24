@@ -1,4 +1,4 @@
-import { friendOf, gameDownloads, GRAPHICS, HOME, installed, menuKeys, rosterColumns, SIZES, TABS } from '../shared/labels.js';
+import { friendOf, gameDownloads, GRAPHICS, HOME, installed, menuKeys, onShelf, rosterColumns, SHELVES, SIZES, TABS } from '../shared/labels.js';
 
 export const roster = s => [0, 1].map(side => side === 1 && s.cpu ? s.cpu : s.players.find(p => p.side === side));
 export const inMatch = s => ['game', 'paused'].includes(s.screen);
@@ -80,6 +80,7 @@ export function touch(s, p, id) {
       else return null;
       return 'select';
     }
+    case 'library': case 'recent': case 'installed': case 'downloads': return pick(1);
     case 'video': {
       const [, row, i] = /^(gfx|res)([0-2])$/.exec(id) || [];
       if (!row || !host) return null;
@@ -140,7 +141,7 @@ export function navigate(s, p, key) {
   function get(id, ids = [id], continueAfter = false) {
     if (!p.local && !p.pad && !seated) { s.notice = 'hostOnly'; return; }
     const update = ids.some(pack => s.packs[pack].update);
-    const confirm = update || s.screen !== 'hub';
+    const confirm = update || !['hub', ...SHELVES].includes(s.screen);       // the button there says Download already
     s.transfer = { id, ids, update, continue: update || continueAfter, from: s.screen,
       cursor: s.cursor, requester: p.number, status: confirm ? 'confirm' : 'progress' };
     go('transfer');
@@ -159,18 +160,33 @@ export function navigate(s, p, key) {
   s.notice = '';
   switch (s.screen) {
     case 'catalog': {
-      const count = s.games.length;
+      // Left to right: the list, the games, and the code for joining after (and under) them
+      const count = s.games.length, list = HOME.length - 1, at = s.cursor - count, invite = count + list;
       if (key === 'options') return go('settings');
-      if (key === 'up') s.cursor = s.index;
-      else if (key === 'down') s.cursor = Math.max(s.cursor, count);
-      else move(count + HOME.length);
+      if (key === 'info') return go('library');
+      if (back) s.cursor = s.index;
+      else if (at < 0) {
+        if (key === 'left') s.cursor = s.cursor ? s.cursor - 1 : count;
+        else if (key === 'right') s.cursor = s.cursor < count - 1 ? s.cursor + 1 : invite;
+        else if (key === 'down') s.cursor = invite;
+      } else if (key === 'right') s.cursor = at < list ? s.index : count;
+      else if (key === 'left') s.cursor = at < list ? invite : s.index;
+      else if (delta) s.cursor = at < list ? count + wrap(at + delta, list) : s.index;
       if (s.cursor < count) s.index = s.cursor;
       if (!ok) break;
-      if (s.cursor >= count) return go(HOME[s.cursor - count]);
+      if (s.cursor === count) { s.cursor = s.index; break; }                   // Home: this page, back to the games
+      if (s.cursor > count) return go(HOME[at]);
       if (gamePacks().length) return get(game.id, gamePacks(), true);
       go('video');
       break;
     }
+    case 'library': case 'recent': case 'installed': case 'downloads':
+      if (back) return go('catalog');
+      if (delta) s.index = wrap(s.index + delta, s.games.length);
+      if (!ok || !onShelf(s, game)) break;
+      if (gamePacks().length) return get(game.id, gamePacks(), true);
+      go('video');
+      break;
     // The picture: one row for the quality, one for the resolution. host.js marks what suits this phone (s.video).
     case 'video': {
       if (back) return go('catalog');

@@ -13,7 +13,7 @@ import { hitKeys } from '../controllers/duel/keys.js';
 import { hitPattern, PRESS, pressPattern } from '../controllers/duel/haptics.js';
 import { forMotor, onOff } from '../controllers/kit.js';
 import { FIGHTER_MOVES } from '../controllers/duel/moves.js';
-import { GRAPHICS, installed, menuItems, menuKeys, okLabel, SIZES, viewKey, viewOptions } from '../web/shared/labels.js';
+import { GRAPHICS, HOME, installed, menuItems, menuKeys, okLabel, SIZES, viewKey, viewOptions } from '../web/shared/labels.js';
 
 const read = id => JSON.parse(readFileSync(new URL(`../games/${id}/manifest.json`, import.meta.url)));
 const game = read('duel'), football = read('football');
@@ -53,12 +53,18 @@ test('guests share catalog navigation, then own only their side and fighter', ()
   assert.equal(s.screen, 'loading');
 });
 
-test('the first page is the games, with invite and settings under them', () => {
+test('the first page: the games, the list on their left and the code for joining after them', () => {
   const [s, host, a] = room();
   s.games = [game, football];
   host('right'); assert.deepEqual([s.cursor, s.index], [1, 1]);
-  host('right'); assert.deepEqual([s.cursor, s.index], [2, 1]);       // below the row: the game stays the same
-  host('up'); assert.equal(s.cursor, 1);
+  const at = () => HOME[s.cursor - s.games.length];
+  host('right'); assert.deepEqual([at(), s.index], ['invite', 1]);    // beside the row: the game stays the same
+  host('left'); assert.equal(s.cursor, 1);
+  host('left'); host('left'); assert.equal(at(), 'home');
+  host('up'); assert.equal(at(), 'settings'); host('down'); host('down'); assert.equal(at(), 'library');
+  host('back'); assert.deepEqual([s.screen, s.cursor], ['catalog', 0]);
+  host('left'); host(); assert.deepEqual([s.screen, s.cursor], ['catalog', 0], 'Home goes back to the games');
+  host('right');
   host(); assert.equal(s.screen, 'video');
   host('back'); assert.deepEqual([s.screen, s.cursor], ['catalog', 1]);
   s.tv = false;
@@ -67,6 +73,23 @@ test('the first page is the games, with invite and settings under them', () => {
   s.tv = true;
   screensChanged(s);
   assert.deepEqual([s.screen, s.cursor], ['catalog', 1]);
+});
+
+test('library, recent, installed and downloads show one game at a time', () => {
+  const [s, host] = room(), open = id => { changeScreen(s, 'catalog'); s.cursor = s.games.length + HOME.indexOf(id); host(); assert.equal(s.screen, id); };
+  Object.assign(s, { lang: 'en', games: [game, football], count: 2, recent: null });
+  s.players.forEach(p => Object.assign(p, { name: 'P', color: '#fff' }));
+  const page = () => layout({ ...s, game: s.games[s.index] });
+  open('library'); assert.match(page(), /data-tap="0">Play</);
+  host('right'); assert.equal(s.index, 1); assert.match(page(), /Football/); host('left');
+  assert.equal(touch(s, s.players[0], '0'), 'select'); assert.equal(s.screen, 'library');
+  host(); assert.equal(s.screen, 'video');
+  open('recent'); assert.match(page(), /No games here yet/); host(); assert.equal(s.screen, 'recent');
+  s.recent = 'duel'; host(); assert.equal(s.screen, 'video');
+  Object.assign(s.packs.duel, { installed: false, total: 1048576, done: 0 });
+  open('installed'); assert.match(page(), /No games here yet/); host('back'); assert.equal(s.screen, 'catalog');
+  open('downloads'); assert.match(page(), /⇩ <bdi dir="ltr">1\.0 MB/);
+  assert.equal(host(), 'download', 'the button says it already: no second question'); assert.equal(s.transfer.from, 'downloads');
 });
 
 test('settings: language, gamepads and the setup; a guest may only look at the gamepads', () => {
@@ -111,7 +134,7 @@ const tapper = s => (p, id) => { const key = touch(s, p, id); return key && key 
 
 test('touch only selects, on every page; Enter does it', () => {
   const [s] = room(), [host, a, b] = s.players, tap = tapper(s), ok = p => navigate(s, p, 'ok');
-  assert.equal(tap(host, 'settings'), 'select'); assert.deepEqual([s.screen, s.cursor], ['catalog', 2]);
+  assert.equal(tap(host, 'settings'), 'select'); assert.deepEqual([s.screen, s.cursor], ['catalog', 1 + HOME.indexOf('settings')]);
   assert.equal(tap(host, 'game0'), 'select'); assert.equal(tap(host, 'game0'), 'select');
   assert.equal(tap(host, 'game5'), null);
   assert.equal(s.screen, 'catalog', 'a second touch opens nothing either');
@@ -143,8 +166,9 @@ test('every item that can be touched is on the page, and an invitation is never 
   const [s] = room(), tap = tapper(s), host = s.players[0];
   Object.assign(s, { lang: 'en', tv: true, joinUrl: 'http://10.0.0.2/', games: [game, football] });
   s.players.forEach((p, i) => Object.assign(p, { name: 'P' + i, color: '#fff' }));
-  assert.match(layout(s), /data-tap="game0"[\s\S]*data-tap="game1"[\s\S]*data-tap="invite"[\s\S]*data-tap="settings"/);
-  tap(host, 'invite'); assert.deepEqual([s.screen, s.cursor], ['catalog', 2]);
+  assert.match(layout(s), /data-tap="invite"[\s\S]*data-tap="home"[\s\S]*data-tap="settings"[\s\S]*data-tap="game0"[\s\S]*data-tap="game1"[\s\S]*Coming soon/);
+  assert.doesNotMatch(layout(s), /genre|racing|adventure/i, 'no categories');
+  tap(host, 'invite'); assert.deepEqual([s.screen, s.cursor], ['catalog', 2 + HOME.indexOf('invite')]);
   changeScreen(s, 'online'); s.game = game;
   s.online = { status: 'ready', players: [{ id: 71, name: 'Ali' }] };
   assert.match(layout(s), /data-tap="id71"/);
@@ -580,12 +604,12 @@ test('rematch preserves slots, repick unlocks fighters, Home clears slots', () =
   assert.deepEqual(roster(s), [undefined, undefined]);
 });
 
-test('the menus are blue and green: no warm colour in their styles', () => {
-  for (const file of ['web/shared/menu.css', 'web/shared/hall.svg', 'web/host/setup.css', 'controllers/menu/style.css', 'controllers/menu/phones.css']) {
+test('the menus are navy and cyan: no orange, gold or brown in their styles', () => {
+  for (const file of ['web/shared/base.css', 'web/shared/menu.css', 'web/host/setup.css', 'controllers/menu/style.css', 'controllers/menu/phones.css']) {
     const css = readFileSync(new URL('../' + file, import.meta.url), 'utf8');
     for (const [hex, long, short] of css.matchAll(/#(?:([0-9a-f]{6})(?:[0-9a-f]{2})?|([0-9a-f]{3})[0-9a-f]?)\b/gi)) {
       const [r, g, b] = (long || [...short].map(c => c + c).join('')).match(/../g).map(x => parseInt(x, 16));
-      assert.ok(r <= Math.max(g, b), `${file}: ${hex}`);
+      assert.ok(!(r > g && g > b && r - b > 40), `${file}: ${hex}`);
     }
   }
 });

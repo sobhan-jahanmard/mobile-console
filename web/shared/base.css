@@ -5,12 +5,10 @@
   --muted: #a9b1c0;
   --lime: #bef963;
   --line: #ffffff20;
-  /* The menus (menu.css, controllers/menu, host/setup.css): dark teal glass, thin lines, and one bright colour for what is selected */
-  --ink:#dcf3f4; --soft:#9fc4c8; --aqua:#7fe7ea; --mint:#7ef0b4;
-  --glass:linear-gradient(180deg,#0f2f38eb,#081c22f2); --rim:#8fe6ea3d;
-  --pill:linear-gradient(180deg,#163e47,#0c272e); --pill-rim:#7ccdd282;
-  --lit:linear-gradient(90deg,#b4f7f5,#62ccd5); --lit-ink:#04252c; --glow:0 0 1.1em #62e0e673;
-  --hall:url(/shared/hall.svg) center/cover #06151a;
+  /* The menus (menu.css, controllers/menu, host/setup.css): navy, thin blue lines, and a cyan glow around what is selected */
+  --ink:#f4faff; --soft:#c1d8ea; --cyan:#58ecff; --mint:#54ffb9;
+  --glass:#071c34eb; --rim:#5984a5; --chosen:linear-gradient(120deg,#083655,#00588288);
+  --glow:0 0 .2em .06em white,0 0 .75em .13em #00cdff,inset 0 0 .6em #00bfff;
 }
 * { box-sizing: border-box; }
 [hidden] { display:none !important; }
