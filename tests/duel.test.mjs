@@ -63,7 +63,7 @@ const specialInput = (sp) => sp.motion === 'DU' ? [[D, 3], [UP, 2]]
   : [[sp.motion === 'BF' ? B : D, 3], [btn(sp.motion === 'DB' ? B : F, sp.btn), 2]];
 
 // 3,3: دو ضربه با یک اسم پشت هم (run فقط یک بار می‌نویسه)
-const DMG = { frost: [11.6, 11.2, 9, 13.6, 13.6, 10.2, 12.2, 11.2] };
+const DMG = { frost: [10, 10.4, 9, 12, 12, 9.8, 11.9, 7.8] };
 
 test('ember: 2,1,2 and 2,1,2+4 — the sword blow knocks down', () => {
   let sim = fight(); walkIn(sim);
@@ -591,7 +591,7 @@ test('portal (down, up) drops the opponent through the floor, reappears overhead
   for (let i=0; i<80; i++) { sim.step(1/60,{}); heights.push(sim.snapshot().p[1].y); }
   assert.ok(Math.min(...heights)<-1 && Math.max(...heights)>2.9);
   assert.equal(sim.snapshot().p[1].st, 'down');
-  assert.equal(lost(sim),10);
+  assert.equal(lost(sim),7.5);
   // بالا تنها هنوز پرشه
   assert.deepEqual(run(fight('shadow'), [[UP, 3], [N, 50]]), []);
 });
@@ -664,17 +664,17 @@ test('ice fighter: a blocked hit never continues into the combo', () => {
   assert.equal(lost(sim), 0);
 });
 
-test('ice shot: freezes for 1.5 s, only one in the air, block and crouch beat it', () => {
+test('ice shot: freezes for 0.9 s, only one in the air, block and crouch beat it', () => {
   let sim = iceFight(3), frozen = 0, most = 0;
   for (let i = 0; i < 200; i++) {
     sim.step(1 / 60, { a: repeatShot(i%46) });
     const s = sim.snapshot();
-    if (s.p[1].st === 'frozen') { frozen++; if (frozen === 1) assert.ok(s.p[1].fr > 80 && s.p[1].fr <= 90); }
+    if (s.p[1].st === 'frozen') { frozen++; if (frozen === 1) assert.ok(s.p[1].fr > 45 && s.p[1].fr <= 55); }
     most = Math.max(most, s.pr.length);
     if (frozen && s.p[1].st !== 'frozen') break;
   }
   assert.equal(most, 1);
-  assert.ok(frozen >= 10 && frozen <= 100, 'frozen ' + frozen);
+  assert.ok(frozen >= 10 && frozen <= 65, 'frozen ' + frozen);
   sim = iceFight(3); run(sim, [...ICE, [N, 60]], GUARD);
   assert.ok(lost(sim) === 0 && sim.snapshot().p[1].st !== 'frozen');
   sim = iceFight(3); run(sim, [...ICE, [N, 60]], D);
@@ -693,15 +693,15 @@ test('ice shot: one freeze per combo', () => {
   assert.equal(times, 1);
 });
 
-test('slide: at most 3 m, low, knocks down; a blocked slide stops in front of the guard', () => {
+test('slide: a little over 2 m, low, knocks down; a blocked slide stops in front of the guard', () => {
   let sim = iceFight(4.5); const x0 = sim.snapshot().p[0].x;
   run(sim, [...SLIDE, [N, 70]]);
   const went = sim.snapshot().p[0].x - x0;
-  assert.ok(went > 2.3 && went <= 3.2, 'went ' + went);
+  assert.ok(went > 2 && went <= 2.6, 'went ' + went);
   sim = iceFight(2.4); run(sim, [...SLIDE, [N, 28]]);
-  assert.equal(sim.snapshot().p[1].st, 'down'); assert.equal(lost(sim), 8);
+  assert.equal(sim.snapshot().p[1].st, 'down'); assert.equal(lost(sim), 5.5);
   sim = iceFight(2.4); run(sim, [...SLIDE, [N, 28]], GUARD);
-  assert.equal(lost(sim), 8, 'a standing guard does not stop it');
+  assert.equal(lost(sim), 5.5, 'a standing guard does not stop it');
   sim = iceFight(2.4); run(sim, [...SLIDE, [N, 24]], LOW);
   const [a, b] = sim.snapshot().p;
   assert.equal(a.st, 'recoil'); assert.equal(lost(sim), 0); assert.ok(b.x - a.x > 0.8);
@@ -816,8 +816,8 @@ test('ghost orb: slow, one in the air, a guard does not stop it, ducking does', 
   let sim = darkFight(3), most = 0;
   for (let i = 0; i < 160; i++) { sim.step(1 / 60, { a: i % 80 < 2 ? B : i % 80 < 4 ? btn(F, BTN.FP) : N }); most = Math.max(most, sim.snapshot().pr.length); }
   assert.equal(most, 1);
-  sim = darkFight(3); run(sim, [...ORB, [N, 90]]); assert.equal(lost(sim), 7);
-  sim = darkFight(3); run(sim, [...ORB, [N, 90]], GUARD); assert.equal(lost(sim), 7, 'unblockable');
+  sim = darkFight(3); run(sim, [...ORB, [N, 90]]); assert.equal(lost(sim), 2);
+  sim = darkFight(3); run(sim, [...ORB, [N, 90]], GUARD); assert.equal(lost(sim), 2, 'unblockable');
   sim = darkFight(3); run(sim, [...ORB, [N, 90]], D); assert.equal(lost(sim), 0, 'duck it');
 });
 
@@ -834,7 +834,7 @@ test('shadow: four-hit string, clone tackle, clone slide is low, air dive', () =
   let sim = darkFight(0.85);
   assert.deepEqual(run(sim, [[btn(F, BTN.BP), 2], [N, 17], [P2, 2], [N, 12], [P1, 2], [N, 8], [P2, 2], [N, 40]]), ['turnchop', 'straight', 'jab', 'straight']);
   sim = darkFight(3); run(sim, [[B, 3], [btn(F, BTN.BP), 2], [N, 60]]);
-  assert.equal(lost(sim), 9);
+  assert.equal(lost(sim), 5);
   sim = darkFight(3); run(sim, [[B, 3], [btn(F, BTN.FK), 2], [N, 60]], GUARD);
   assert.equal(lost(sim), 7, 'a standing guard does not stop the low clone');
   sim = darkFight(2.2);
@@ -1023,7 +1023,7 @@ test('zahhak: a serpent bites where no fist reaches, and the crawling light must
   const at = (x, keys, other) => { const sim = near(fight('zahhak'), x); run(sim, [...keys, [N, 60]], other); return sim; };
   const spear = [[D, 4], [DF, 2], [F, 2], [btn(F, BTN.FP), 2]], crawl = [[D, 4], [DF, 2], [F, 2], [btn(F, BTN.FK), 2]];
   assert.ok(lost(at(2.4, spear)) > 2, 'spear from 2.4 m');
-  assert.equal(lost(at(3.3, spear)), 0, 'spear out of reach');
+  assert.equal(lost(at(3.6, spear)), 0, 'spear out of reach');
   assert.ok(lost(at(2.5, crawl, btn(N, BTN.BLOCK))) > 3, 'standing guard');
   assert.ok(lost(at(2.5, crawl, btn(D, BTN.BLOCK))) < 2, 'low guard');
 });

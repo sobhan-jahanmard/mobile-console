@@ -119,7 +119,7 @@ export const CHARS = {
     specials: [sp('DF', FP, 'shot'), sp('BF', FK, 'slide'), sp('DF', BK, 'creep'), sp('DB', FP, 'glacier'),
       sp('DB', FK, 'spire'), sp('DF', BP, 'gust'), sp('DB', BP, 'barrage'), sp('DB', BP, 'airaxe', true)],
     moves: {
-      ...STRIKES,
+      ...STRIKES, straight: { ...STRIKES.straight, dmg: 5 }, round: { ...STRIKES.round, dmg: 5 },
       axebash:  { s: 10, a: 3, r: 16, dmg: 5,   reach: [0.2, 1.2],   h: 'mid',  hs: 19, bs: 11, push: 0.8, stop: 4 },
       riseaxe:  { s: 13, a: 4, r: 26, dmg: 7.5, reach: [0.15, 1.15], h: 'mid',  hs: 0,  bs: 16, push: 0.5, stop: 6, kd: 'launch', heavy: true },
       shinshatter: { s: 9, a: 3, r: 15, dmg: 4, reach: [0.25, 1.2],  h: 'low',  hs: 17, bs: 10, push: 0.5, stop: 3 },
@@ -143,8 +143,8 @@ export const CHARS = {
       barrage:  { s: 14, a: 1, r: 30, proj: 'icicle', volley: [0, 7, 14] },
       // تبر یخی از هوا: رو به پایین پرت می‌شه
       airaxe:   { s: 9, a: 1, r: 0, proj: 'airaxe', air: true },
-      // سُر خوردن: تا ۳ متر، با برخورد یا دفاع همون‌جا می‌ایسته
-      slide:    { s: 12, a: 18, r: 24, dmg: 8,  reach: [0, 0.8],     h: 'low',  hs: 0,  bs: 18, push: 1.0, stop: 6, kd: 'trip', vx: 8.2, vxFrom: 12, recoil: 30, crouch: true, heavy: true },
+      // سُر خوردن: کمی بیشتر از ۲ متر، با برخورد یا دفاع همون‌جا می‌ایسته
+      slide:    { s: 12, a: 18, r: 24, dmg: 5.5, reach: [0, 0.8],     h: 'low',  hs: 0,  bs: 18, push: 1.0, stop: 6, kd: 'trip', vx: 6.5, vxFrom: 12, recoil: 30, crouch: true, heavy: true },
     },
   },
   shadow: {
@@ -186,9 +186,9 @@ export const CHARS = {
       shslide:  { s: 12, a: 1, r: 22, proj: 'cloneLow' },
       toss:     { s: 15, a: 1, r: 24, proj: 'sickle' },
       // قلاب داس: حریف رو می‌گیره و می‌بره هوا
-      tether:   { ...pull, s: 16, reach: [.2, 4.2], pull: 0, hs: 0, kd: 'launch' },
+      tether:   { ...pull, s: 16, reach: [.2, 4.2], pull: 0, hs: 0, kd: 'launch', dmg: 4 },
       eclipse:  { ...rise, vx: 2.1 },
-      portal:   { ...pillar, s: 26, portal: true, both: true },
+      portal:   { ...pillar, s: 26, dmg: 7.5, portal: true, both: true },
       // شیرجه از هوا با سایه
       dive:     { s: 8, a: 30, r: 0, dmg: 8, reach: [0.1, 1.1], h: 'air', hs: 0, bs: 14, push: 0.8, stop: 6, kd: 'knock', air: true, dive: -3.5, vx: 7, vxFrom: 8, heavy: true },
     },
@@ -237,11 +237,11 @@ export const CHARS = {
       // همون، از وسط پرش: پشت سر حریف بالای سرش درمیاد
       airtele:  { s: 16, a: 6, r: 0, dmg: 9, reach: [0, 1.1], h: 'air', hs: 0, bs: 14, push: 1.0, kd: 'knock', inv: [0, 15], hide: 5, tele: 13, hang: 14, ty: 1.25, tvy: 0, air: true, fire: true, heavy: true },
       // زنجیر گداخته: تقریباً تا ته میدان می‌رسه؛ کم‌کم جلو می‌ره و حریف رو می‌کشه تا دم مشت. اگه دفاع بشه یا خطا بره، برگشتش خیلی کنده
-      lash:     { s: 14, a: 14, r: 32, dmg: 6,  reach: [0.2, 9.0], h: 'high', hs: 40, bs: 14, push: 0, cast: true, grow: true, pull: 0.85, fy: 1.25 },
+      lash:     { s: 14, a: 14, r: 32, dmg: 5,  reach: [0.2, 9.0], h: 'high', hs: 40, bs: 14, push: 0, cast: true, grow: true, pull: 0.85, fy: 1.25 },
       // نفس آتش: شعله‌ی پیوسته از کف دست
       palm:     { s: 16, a: 14, r: 28, dmg: 8, reach: [0.2, 2.3], h: 'mid', hs: 22, bs: 15, push: 1.5, cast: true, fire: true, chip: 2, heavy: true, fy: 1.3 },
       // ستون آتش که زیر پای حریف از زمین درمیاد
-      pillar:   { s: 22, a: 10, r: 26, dmg: 10, reach: [0.2, 6.2], h: 'mid', hs: 0,  bs: 16, push: 0.3, kd: 'launch', cast: true, fire: true, chip: 2, heavy: true },
+      pillar:   { s: 22, a: 10, r: 26, dmg: 8, reach: [0.2, 6.2], h: 'mid', hs: 0,  bs: 16, push: 0.3, kd: 'launch', cast: true, fire: true, chip: 2, heavy: true },
       // هجوم: از فریم vxFrom می‌دوه و با شمشیر می‌بره
       comet:    { s: 17, a: 6,  r: 26, dmg: 12, reach: [0.2, 1.5], h: 'mid', hs: 0,  bs: 14, push: 1.4, kd: 'knock', vx: 7, vxFrom: 7, fire: true, heavy: true },
       // چرخش زنجیر: دور بدن می‌چرخه، دو ضربه و از هر دو طرف
@@ -276,7 +276,7 @@ CHARS.dancer = {
   specials: [sp('BF', FP, 'orbit'), sp('DF', FP, 'roll'), sp('DF', FK, 'breath'), sp('BF', BP, 'spin'), sp('DF', BK, 'carousel'), sp('DB', BP, 'sunrise'), sp('DB', FK, 'skyfall', true)],
   moves: {
     ...Object.fromEntries('jab2 hook crossJab qlow flipkick stepkick shin astab wakeLow dashatk kick2 dashkick dashsweep'.split(' ').map((k) => [k, base[k]])),
-    ult: FINISHER, jab: { ...COMMON.jab, r: 12 }, cross: { ...COMMON.cross, dmg: 5 },
+    ult: FINISHER, jab: { ...COMMON.jab, r: 12, dmg: 4 }, cross: { ...COMMON.cross, dmg: 5 },
     crossEnd: { ...base.emberFist }, rising: { ...base.risesword, dmg: 8 }, wakeRing: { ...base.wakeBlade },
     // Blows with a ring: longer than a fist, shorter than a sword
     arc:      { s: 9,  a: 4, r: 17, dmg: 5.5, reach: [0.2, 1.3],  h: 'mid',  hs: 17, bs: 10, push: 0.7, fire: true },
@@ -285,14 +285,14 @@ CHARS.dancer = {
     stepEnd:  { ...base.cinder, dmg: 8 },
     shinHand: { ...base.shinFist, dmg: 5 },
     shinRise: { s: 12, a: 5, r: 27, dmg: 7,   reach: [0.1, 1.3],  h: 'mid',  hs: 0,  bs: 16, push: 0.4, kd: 'launch', fire: true, heavy: true, k: BP },
-    twirl:    { s: 12, a: 6, r: 28, dmg: 6,   reach: [0.1, 1.5],  h: 'mid',  hs: 0,  bs: 13, push: 1.5, kd: 'knock', fire: true, heavy: true, around: true, k: BK },
+    twirl:    { s: 12, a: 6, r: 28, dmg: 7.5, reach: [0.1, 1.5],  h: 'mid',  hs: 0,  bs: 13, push: 1.5, kd: 'knock', fire: true, heavy: true, around: true, k: BK },
     aspin:    { s: 8,  a: 10, r: 0, dmg: 7.5, reach: [0.1, 1.2],  h: 'air',  hs: 18, bs: 10, push: 1.0, air: true, heavy: true },
     // A ring flies out and comes back, one hit on each way
     orbit:    { ...palm, s: 22, a: 31, r: 26, dmg: 2.5, hs: 16, push: 0.35, h: 'high', hits: [38], chip: 1, reach: [0, 3.2], returning: true, fire: true },
     // A burning ring rolls along the floor (low)
     roll:     { s: 21, a: 1, r: 30, proj: 'hoop', crouch: true },
     // Fire out of the mouth
-    breath:   { ...base.palm, s: 20, a: 14, r: 44, dmg: 5.5, hs: 17, push: 0.5, reach: [0.2, 1.75], fy: 1.4 },
+    breath:   { ...base.palm, s: 20, a: 14, r: 44, dmg: 6.5, hs: 17, push: 0.5, reach: [0.2, 1.75], fy: 1.4 },
     spin:     { s: 15, a: 8, r: 27, dmg: 10, reach: [0.1, 1.35],  h: 'mid',  hs: 0,  bs: 13, push: 1.4, kd: 'knock', vx: 6.4, vxFrom: 7, fire: true, heavy: true },
     carousel: { ...base.whirl, dmg: 5.5 },
     sunrise:  { ...rise, dmg: 10, vx: 1.3, vy: 5.8, fire: true },
@@ -352,7 +352,7 @@ CHARS.zahhak = {
   specials: [sp('DF', FP, 'strike'), sp('BF', FP, 'charge'), sp('DF', BP, 'fountain'), sp('DF', FK, 'crawl'), sp('BF', BP, 'crescent'), sp('DB', BP, 'wrath'), sp('DB', FK, 'plunge', true)],
   moves: {
     ...Object.fromEntries('jab2 hook stepkick shin wakeLow dashatk dashkick'.split(' ').map((k) => [k, base[k]])),
-    ult: FINISHER, jab: { ...COMMON.jab, s: 7, r: 12 }, cross: { ...COMMON.cross, s: 10, r: 16, dmg: 6.5 },
+    ult: FINISHER, jab: { ...COMMON.jab, s: 7, r: 12, dmg: 4 }, cross: { ...COMMON.cross, s: 10, r: 16, dmg: 6.5 },
     kick: { ...COMMON.kick, s: 10, r: 18 }, round: { ...COMMON.round, s: 13, r: 22 },
     // The glowing fist
     crossEnd:  { s: 12, a: 4, r: 24, dmg: 8.5, reach: [0.2, 1.2],  h: 'mid',  hs: 0,  bs: 14, push: 1.6, kd: 'knock', fire: true, heavy: true, k: FP },
@@ -361,14 +361,14 @@ CHARS.zahhak = {
     trample:   { ...COMMON.kick, s: 13, r: 20, dmg: 7.5, push: 2.0, heavy: true },
     stepEnd:   { ...base.cinder, dmg: 8.5, fire: true },
     // The serpents bite: further than any fist
-    fang:      { s: 18, a: 4, r: 29, dmg: 4,   reach: [0.25, 1.65], h: 'mid', hs: 13, bs: 7, push: 0.6, fire: true },
+    fang:      { s: 18, a: 4, r: 29, dmg: 3,   reach: [0.25, 1.5], h: 'mid', hs: 13, bs: 7, push: 0.6, fire: true },
     fang2:     { s: 12, a: 4, r: 27, dmg: 3.5, reach: [0.25, 1.7],  h: 'mid', hs: 20, bs: 6, push: 0.7, fire: true, k: FP },
     bothfangs: { s: 13, a: 5, r: 34, dmg: 6.5, reach: [0.2, 1.75],  h: 'mid', hs: 0,  bs: 5, push: 1.7, kd: 'knock', fire: true, heavy: true, k: BK },
     rearing:   { s: 14, a: 5, r: 28, dmg: 8,   reach: [0.1, 1.35],  h: 'mid', hs: 0,  bs: 16, push: 0.4, kd: 'launch', fire: true, heavy: true },
     abite:     { s: 7,  a: 7, r: 0,  dmg: 7.5, reach: [0.15, 1.4],  h: 'air', hs: 18, bs: 10, push: 0.9, air: true, fire: true, heavy: true },
     wakeRise:  { ...base.wakeBlade, dmg: 8 },
     // One serpent flies out to the length of a spear. While it is out, the king stands open
-    strike:    { ...palm, s: 22, a: 9, r: 38, dmg: 3, hs: 20, bs: 11, push: 0.4, chip: 1, reach: [0.3, 2.7], fy: 1.35, fire: true },
+    strike:    { ...palm, s: 22, a: 9, r: 38, dmg: 4, hs: 20, bs: 11, push: 0.4, chip: 1, reach: [0.3, 3], fy: 1.35, fire: true },
     charge:    { ...base.comet, s: 17, r: 28, dmg: 11, reach: [0.2, 1.35], vx: 7.2 },
     // Two pillars of the red light out of the floor under the rival
     fountain:  { ...pillar, s: 26, a: 9, r: 34, dmg: 8, bs: 12, chip: 1, reach: [0.2, 5.4], fire: true },
@@ -400,7 +400,7 @@ CHARS.rostam = {
     jab:       { ...COMMON.jab, s: 7, r: 14, dmg: 4, reach: [0.2, 1.09] },
     jab2:      { s: 9,  a: 3, r: 16, dmg: 4,   reach: [0.2, 1.08], h: 'mid',  hs: 17, bs: 9,  push: 0.7, k: FP },
     // The mace: out of the hips, back again, and down
-    cross:     { s: 17, a: 4, r: 29, dmg: 6,   reach: [0.2, 1.04],  h: 'mid',  hs: 18, bs: 5, push: 0.7, heavy: true },
+    cross:     { s: 17, a: 4, r: 29, dmg: 7.5, reach: [0.2, 1.04],  h: 'mid',  hs: 18, bs: 5, push: 0.7, heavy: true },
     hook:      { s: 16, a: 4, r: 28, dmg: 8.5,   reach: [0.2, 1.15],  h: 'mid',  hs: 0,  bs: 13, push: 1.6, kd: 'knock', heavy: true, k: BP },
     crossEnd:  { s: 15, a: 4, r: 30, dmg: 7, reach: [0.2, 1.2], h: 'mid',  hs: 22, bs: 5, push: 1.7, heavy: true, k: FP },
     topple:    { s: 16, a: 4, r: 32, dmg: 7.5, reach: [0.2, 1.32],  h: 'low',  hs: 0,  bs: 13, push: 0.8, kd: 'trip', heavy: true, k: BK },
@@ -464,7 +464,7 @@ CHARS.sohrab = {
     cross:     { s: 11, a: 3, r: 19, dmg: 6, reach: [0.2, 1.3],  h: 'mid',  hs: 18, bs: 9,  push: 0.8, fire: true },
     crossEnd:  { s: 12, a: 4, r: 25, dmg: 7.5, reach: [0.2, 1.55], h: 'mid',  hs: 0,  bs: 12, push: 1.7, kd: 'knock', heavy: true, k: BP, fire: true },
     topple:    { s: 13, a: 4, r: 28, dmg: 6.5, reach: [0.2, 1.5],  h: 'low',  hs: 0,  bs: 12, push: 0.7, kd: 'trip', heavy: true, k: BK, fire: true },
-    poke:      { s: 15, a: 3, r: 27, dmg: 4, reach: [0.25, 1.5], h: 'mid',  hs: 17, bs: 8,  push: 0.6, fire: true },
+    poke:      { s: 15, a: 3, r: 27, dmg: 4, reach: [0.25, 1.3], h: 'mid',  hs: 17, bs: 8,  push: 0.6, fire: true },
     poke2:     { s: 10, a: 3, r: 23, dmg: 2.5,   reach: [0.25, 1.5], h: 'high', hs: 18, bs: 8,  push: 0.6, k: FP, fire: true },
     poke3:     { s: 12, a: 4, r: 28, dmg: 5.5, reach: [0.25, 1.55], h: 'mid',  hs: 0,  bs: 11, push: 1.7, kd: 'knock', heavy: true, k: FP, fire: true },
     gaff:      { s: 13, a: 4, r: 28, dmg: 8,   reach: [0.1, 1.3],  h: 'mid',  hs: 0,  bs: 15, push: 0.4, kd: 'launch', heavy: true, fire: true },
@@ -479,8 +479,8 @@ CHARS.sohrab = {
     wakeRise:  { ...wakeHigh, dmg: 8, reach: [0.1, 1.3], fire: true },
     dashatk:   { ...COMMON.dashatk, s: 8, r: 20, dmg: 8, reach: [0.2, 1.5], fire: true },
     // The spear flies out and comes home on its ribbon: one hit on each way. Meanwhile his hands are empty
-    javelin:   { ...palm, s: 24, a: 31, r: 34, dmg: 2.2, hs: 14, bs: 11, push: 0.8, hits: [40], chip: 1, reach: [0, 3.1], returning: true },
-    gallop:    { ...base.comet, s: 17, r: 29, dmg: 10.5, reach: [0.2, 1.55], vx: 7.6 },
+    javelin:   { ...palm, s: 24, a: 31, r: 34, dmg: 2.7, hs: 14, bs: 11, push: 0.8, hits: [40], chip: 1, reach: [0, 3.1], returning: true },
+    gallop:    { ...base.comet, s: 17, r: 29, dmg: 12, reach: [0.2, 1.55], vx: 7.6 },
     // A horse that rears: he goes up behind the point
     rearup:    { ...rise, s: 7, r: 32, dmg: 9.5, vx: 1.1, vy: 5.6 },
     hooves:    { s: 17, a: 5, r: 28, dmg: 7, reach: [0, 1.7], h: 'low', hs: 0, bs: 12, push: 0.7, kd: 'trip', around: true, crouch: true, heavy: true, fire: true },
@@ -517,7 +517,7 @@ CHARS.arash = {
     cross:     { s: 10, a: 3, r: 17, dmg: 5.5, reach: [0.2, 1.15], h: 'mid',  hs: 18, bs: 9,  push: 0.8 },
     crossEnd:  { s: 12, a: 4, r: 25, dmg: 7,   reach: [0.2, 1.4],  h: 'mid',  hs: 0,  bs: 12, push: 1.7, kd: 'knock', fire: true, heavy: true, k: BP },
     snare:     { s: 13, a: 4, r: 28, dmg: 6,   reach: [0.2, 1.35], h: 'low',  hs: 0,  bs: 12, push: 0.6, kd: 'trip', heavy: true, k: BK },
-    limb:      { s: 12, a: 3, r: 20, dmg: 3.5, reach: [0.2, 1.35], h: 'mid',  hs: 17, bs: 9,  push: 0.6 },
+    limb:      { s: 12, a: 3, r: 20, dmg: 3, reach: [0.2, 1.35], h: 'mid',  hs: 17, bs: 9,  push: 0.6 },
     limb2:     { s: 10, a: 3, r: 23, dmg: 3,   reach: [0.2, 1.3],  h: 'high', hs: 18, bs: 9,  push: 0.5, k: FP },
     hook:      { s: 13, a: 4, r: 28, dmg: 7.5, reach: [0.1, 1.2],  h: 'mid',  hs: 0,  bs: 15, push: 0.4, kd: 'launch', fire: true, heavy: true },
     crack:     { s: 18, a: 4, r: 20, dmg: 7.5, reach: [0.2, 1.3],  h: 'over', hs: 20, bs: 12, push: 0.8, fire: true, heavy: true },
@@ -532,7 +532,7 @@ CHARS.arash = {
     dashatk:   { ...COMMON.dashatk, s: 7, r: 20, dmg: 7.5, reach: [0.2, 1.3] },
     arrow:     { s: 23, a: 1, r: 30, proj: 'arrow' },
     // Runs in low and strikes with the limb of the bow
-    swift:     { ...base.comet, s: 16, r: 28, dmg: 8.5, reach: [0.2, 1.3], vx: 7.2, fire: true },
+    swift:     { ...base.comet, s: 16, r: 28, dmg: 8, reach: [0.2, 1.3], vx: 7.2, fire: true },
     skyshot:   { s: 16, a: 1, r: 30, proj: 'skyarrow' },
     lowshot:   { s: 21, a: 1, r: 27, proj: 'lowarrow', crouch: true },
     // The whole draw: slow enough to walk into, but nothing in the air stops the arrow
@@ -543,6 +543,7 @@ CHARS.arash = {
     stoop:     { s: 9,  a: 1, r: 0,  proj: 'airarrow', volley: [0, 7], air: true },
   },
 };
+base.hook = { ...base.hook, push: 2.1 };      // only his: the others took theirs above
 for (const ch in CHARS) CHARS[ch].grab = GRABS[ch];
 export const ROSTER = ['frost', 'ember', 'shadow', 'kaveh', 'dancer', 'zahhak', 'rostam', 'sohrab', 'arash'];
 const BURNS = new Set(['ember', 'dancer', 'kaveh', 'zahhak', 'sohrab', 'arash']);      // their blows are fire (Zahhak's and Arash's: red and gold light that burns the same way)
@@ -555,14 +556,14 @@ for (const C of Object.values(CHARS)) {
 
 // body: ارتفاع از بدن پرتاب‌کننده · grav: قوس · unblock: دفاع نمی‌شه · clone: سایه‌ی شبگرد
 export const PROJ = {
-  iceshot:  { speed: 10, y: 1.42, dmg: 5, hs: 18, bs: 12, push: 0.7, h: 'high', freeze: 90, life: 60, stop: 6 },
+  iceshot:  { speed: 10, y: 1.42, dmg: 2, hs: 18, bs: 12, push: 0.7, h: 'high', freeze: 55, life: 60, stop: 6 },
   icicle:   { speed: 11, y: 1.3, dmg: 2.5, hs: 14, bs: 8, push: 0.3, h: 'mid', life: 45, stop: 3 },
   creep:    { speed: 6.5, y: 0.3, dmg: 7, hs: 0, bs: 14, push: 0.4, h: 'low', kd: 'launch', life: 70, stop: 6 },
   airaxe:   { speed: 5.5, vy: -5, grav: 6, y: 0.9, body: true, dmg: 7, hs: 22, bs: 14, push: 0.8, h: 'air', stop: 6 },
-  orb:      { speed: 3.4, y: 1.45, dmg: 7, hs: 26, bs: 12, push: 0.5, h: 'high', unblock: true, life: 150, stop: 6 },
+  orb:      { speed: 3.4, y: 1.45, dmg: 2, hs: 26, bs: 12, push: 0.5, h: 'high', unblock: true, life: 150, stop: 6 },
   hoop:     { speed: 6.6, y: 0.3, dmg: 6, hs: 0, bs: 14, push: 0.5, h: 'low', kd: 'trip', life: 64, stop: 5 },
   sickle:   { speed: 5, vy: 3.5, grav: 7, y: 1.5, dmg: 6, hs: 22, bs: 14, push: 0.6, h: 'air', stop: 6 },
-  clone:    { speed: 7.5, y: 1.0, dmg: 9, hs: 0, bs: 14, push: 1.4, h: 'mid', kd: 'knock', life: 42, clone: true, stop: 6 },
+  clone:    { speed: 7.5, y: 1.0, dmg: 5, hs: 0, bs: 14, push: 1.4, h: 'mid', kd: 'knock', life: 42, clone: true, stop: 6 },
   // Arash's arrows
   arrow:    { speed: 12, y: 1.42, dmg: 3, hs: 14, bs: 11, push: 0.5, h: 'high', life: 45, stop: 5 },
   lowarrow: { speed: 12, y: 0.3, dmg: 4, hs: 18, bs: 11, push: 0.6, h: 'low', life: 45, stop: 5 },

@@ -1,25 +1,27 @@
 // Balance check: two bots with the same reflexes play whole matches of Clash of Elements, no graphics.
 // node scripts/duel-balance.mjs [matches per reaction time] [details]      prints how often each fighter wins against each other one
+// ONLY='arash,dancer': only that pair (run the pairs side by side, one process each). SEED=3: other matches than the usual ones
 // Bots read the opponent 10 to 22 frames late, block about half of what they see and know both move lists.
 import { createSim, moveData, PROJ } from '../games/duel/sim.js';
-let seed = 7; const R = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return (seed ^ (seed >>> 15)) % 1e6 / 1e6; };
+let seed = +process.env.SEED || 7; const R = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return (seed ^ (seed >>> 15)) % 1e6 / 1e6; };
 const P1=1,P2=2,K1=4,K2=8,BL=16,TH=32,PW=64;
 const pick = (o) => { let s = 0; for (const [w] of o) s += w; let k = R() * s; for (const [w, v] of o) if ((k -= w) <= 0) return v; return o[o.length-1][1]; };
 // a script: [frames, buttons, x(+ = towards), y]
 const BF=(b)=>[[2,0,-1],[2,0,0],[2,0,1],[2,b,1]], DF=(b)=>[[3,0,0,1],[2,0,1,1],[2,0,1],[2,b,1]], DB=(b)=>[[3,0,0,1],[2,0,-1,1],[2,0,-1],[2,b,-1]];
+const DU=[[3,0,0,1],[2],[2,0,0,-1],[2]];
 const str=(...p)=>p.flatMap(([b,w])=>[[2,b],[w]]);
 const K={
  ember:{
   far:(d)=>[[d>3?3:2,BF(P1)],[2,DB(P1)],[1.5,DF(K2)],[d<3.4?1.5:0,BF(P2)],[.8,DB(K1)],[5,[[14,0,1]]],[1.2,[[2,0,1],[2],[2,0,1],[8]]],[1,[[10,0,-1]]],[1.5,[[14,BL]]]],
   mid:(d)=>[[2,DF(P1)],[1.5,BF(P2)],[d<1.5?1.5:0,[[2,K2,1],[2,0,1]]],[d<1.4?1.2:0,[[2,P2,-1],[14],[2,P2]]],[1,[[3,0,0,1],[2,K2,0,1]]],[4,[[8,0,1]]],[1,[[8,0,-1]]],[1,[[3,0,1,-1],[16],[2,K2]]],[1,BF(P1)],[2,[[14,BL]]]],
   close:()=>[[3,str([P1,7],[P1,8],[P2,0])],[2,str([P2,9],[P1,8],[K2,0])],[1.5,str([K1,10],[K2,0])],[1.5,[[3,0,0,1],[2,K1,0,1]]],[1,[[3,0,0,1],[2,K2,0,1]]],[2,[[2,TH]]],[1,[[2,P2,-1],[14],[2,P2]]],[.6,DF(P2)],[1.5,[[8,0,-1]]],[3,[[14,BL]]],[2,[[14,BL,0,1]]]],
-  aa:DF(P2), punish:(d,me)=>me.m>=200&&d<1.6?[[2,TH|PW]]:d<1.05?pick([[2,[[3,0,0,1],[2,P2,0,1],[18],[2,P1],[7],[2,P1],[8],[2,P2]]],[1,str([P2,9],[P1,8],[K2,0])]]):d<1.6?BF(P2):d<2.3?DF(P1):BF(P2),
+  aa:DF(P2), punish:(d)=>d<1.05?pick([[2,[[3,0,0,1],[2,P2,0,1],[18],[2,P1],[7],[2,P1],[8],[2,P2]]],[1,str([P2,9],[P1,8],[K2,0])]]):d<1.6?BF(P2):d<2.3?DF(P1):BF(P2),
  },
  frost:{
-  far:(d)=>[[d>2?3:1.5,[[2,P1|PW]]],[d<3.2?1.2:0,[[2,K1|PW]]],[6,[[14,0,1]]],[d<2.6?1.3:0,[[3,0,1,-1],[18],[2,K2],[16],[2,P1],[9],[2,P2]]],[1,[[10,0,-1]]],[1.5,[[14,BL]]]],
-  mid:(d)=>[[1.2,[[2,K1|PW]]],[d<1.5?2:0,[[2,K2]]],[d<1.4?1:0,[[3,0,0,1],[2,K2,0,1]]],[4,[[8,0,1]]],[1,[[8,0,-1]]],[1.2,[[3,0,1,-1],[16],[2,K2],[16],[2,P1],[9],[2,P2]]],[1,[[2,P1|PW]]],[2,[[14,BL]]]],
-  close:()=>[[2,str([P1,7],[P1,8],[K1,0])],[2.5,str([P1,7],[P2,15],[K2,0])],[2,str([P2,14],[K2,0])],[2,str([K1,11],[K1,12],[P1,0])],[1,[[3,0,0,1],[2,K2,0,1]]],[2,[[2,TH]]],[.6,[[3,0,0,1],[2,P2,0,1]]],[1.5,[[8,0,-1]]],[3,[[14,BL]]],[2,[[14,BL,0,1]]]],
-  aa:[[3,0,0,1],[2,P2,0,1]], punish:(d,me,op)=>d<1.05?str([P1,7],[P2,15],[K2,0]):op.st==='frozen'?(d<1.4?str([P2,14],[K2,0]):[[Math.min(16,Math.ceil((d-.95)/.04)),0,1]]):d<1.45?[[2,K2]]:d<3?[[2,K1|PW]]:[[2,P1|PW]],
+  far:(d)=>[[d>2?2.4:1.2,DF(P1)],[d<3.2?1:0,BF(K1)],[.9,DB(P1)],[.9,DF(K2)],[.7,DB(P2)],[6,[[14,0,1]]],[d<2.6?1.3:0,[[3,0,1,-1],[18],[2,K2],[16],[2,P1],[9],[2,P2]]],[1,[[10,0,-1]]],[1.5,[[14,BL]]]],
+  mid:(d)=>[[1,BF(K1)],[d<1.5?1.8:0,[[2,K2]]],[d<1.4?1.4:0,[[2,P1,-1],[13],[2,K2],[18],[2,K1]]],[d<1.4?1:0,[[3,0,0,1],[2,K2,0,1]]],[1.2,DF(P2)],[.7,DF(P1)],[.6,DF(K2)],[4,[[8,0,1]]],[1,[[8,0,-1]]],[1.2,[[3,0,1,-1],[16],[2,K2],[16],[2,P1],[9],[2,P2]]],[2,[[14,BL]]]],
+  close:()=>[[2,str([P1,7],[P1,8],[K2,0])],[2.5,str([P1,7],[P2,15],[K2,0])],[2,str([P2,14],[K2,0])],[1.5,str([K1,11],[K1,12],[K2,0])],[1,[[3,0,0,1],[2,K2,0,1]]],[1,[[2,P2,-1]]],[2,[[2,TH]]],[.6,DF(P2)],[1.5,[[8,0,-1]]],[3,[[14,BL]]],[2,[[14,BL,0,1]]]],
+  aa:DB(K1), punish:(d,me,op)=>d<1.05?str([P1,7],[P2,15],[K2,0]):op.st==='frozen'?(d<1.4?str([P2,14],[K2,0]):[[Math.min(16,Math.ceil((d-.95)/.04)),0,1]]):d<1.45?[[2,K2]]:d<3?BF(K1):DF(P1),
  },
  dancer:{
   far:(d)=>[[d<4.2?2.4:.6,BF(P1)],[1.6,DF(P1)],[6,[[14,0,1]]],[d<2.6?1.3:0,[[3,0,1,-1],[18],[2,K2],[16],[2,P1],[9],[2,P2]]],[1,[[10,0,-1]]],[1.5,[[14,BL]]]],
@@ -58,20 +60,17 @@ const K={
   aa:DF(P2), punish:(d)=>d<1.05?str([P1,7],[P2,12],[K2,0]):d<1.4?[[2,P1,-1],[14],[2,P1],[12],[2,P2]]:d<2.8?BF(P1):DF(P1),
  },
  shadow:{
-  // the ice fighter slides under the bolt, so fewer of them against him
-  far:(d,op)=>[[op.ch==='frost'?1:d>1.9?2.6:1.5,[[2,P1|PW]]],[d<4.8?1.6:0,[[2,K1|PW]]],[6,[[14,0,1]]],[d<2.6?1.3:0,[[3,0,1,-1],[18],[2,K2],[16],[2,P1],[9],[2,P2]]],[1,[[10,0,-1]]],[1.5,[[14,BL]]]],
-  mid:(d,op)=>[[1,[[2,K1|PW]]],[d<1.5?2:0,[[2,K2]]],[d<1.4?1:0,[[3,0,0,1],[2,K2,0,1]]],[4,[[8,0,1]]],[1,[[8,0,-1]]],[1.2,[[3,0,1,-1],[16],[2,K2],[16],[2,P1],[9],[2,P2]]],[op.ch==='frost'?.5:1.2,[[2,P1|PW],[22],[2,P2],[16],[2,K2]]],[2,[[14,BL]]]],
-  close:()=>[[2,str([P1,7],[P1,8],[K1,0])],[2.5,str([P1,7],[P2,15],[K2,0])],[2,str([P2,14],[K2,0])],[2,str([K1,11],[K1,12],[P1,0])],[1,[[3,0,0,1],[2,K2,0,1]]],[2,[[2,TH]]],[.6,[[3,0,0,1],[2,P2,0,1]]],[1.5,[[8,0,-1]]],[3,[[14,BL]]],[2,[[14,BL,0,1]]]],
-  through:[[2,K1|PW]], aa:[[3,0,0,1],[2,P2,0,1]], punish:(d)=>d<1.05?str([P1,7],[P2,15],[K2,0]):d<1.45?[[2,K2]]:d<4.8?pick([[2,[[2,K1|PW]]],[1,[[2,P1|PW],[22],[2,P2],[16],[2,K2]]]]):[[2,P1|PW]],
+  far:(d)=>[[d>1.9?1.8:.9,BF(P1)],[d<3.6?1.4:.3,BF(P2)],[1.1,DU],[d<4.2?1:0,DB(P1)],[.8,DB(P2)],[d<3.6?.8:0,BF(K1)],[6,[[14,0,1]]],[d<2.6?1.3:0,[[3,0,1,-1],[18],[2,K2],[16],[2,P1],[9],[2,P2]]],[1,[[10,0,-1]]],[1.5,[[14,BL]]]],
+  mid:(d)=>[[1.1,BF(P2)],[d<1.5?1.8:0,[[2,K2]]],[d<1.6?1.5:0,[[2,P1,-1],[14],[2,P1|K1],[14],[2,P2]]],[d<1.4?1:0,[[3,0,0,1],[2,K2,0,1]]],[.9,DB(P1)],[.7,BF(K1)],[.6,DU],[.6,BF(P1)],[4,[[8,0,1]]],[1,[[8,0,-1]]],[1.2,[[3,0,1,-1],[16],[2,K2],[16],[2,P1],[9],[2,P2]]],[2,[[14,BL]]]],
+  close:()=>[[2,str([P1,7],[P1,8],[K2,0])],[2.5,str([P1,7],[P1,8],[P2,0])],[2,str([P2,14],[P1,8],[P2,0])],[1.5,str([K1,12],[K2,0])],[1,[[3,0,0,1],[2,K2,0,1]]],[1,[[2,P2,-1]]],[2,[[2,TH]]],[1.5,[[8,0,-1]]],[3,[[14,BL]]],[2,[[14,BL,0,1]]]],
+  aa:DB(K2), punish:(d)=>d<1.05?str([P1,7],[P1,8],[K2,0]):d<1.45?[[2,K2]]:d<3.6?BF(P2):pick([[1,DU],[1,DB(P1)]]),
  }};
-// Frost and Shadow were written for a power button that is only the finisher now, so these two bots never use a special move. MOTIONS=1 gives
-// them the real inputs. Every fighter so far was tuned against the old two, so that is not the default yet.
-if (process.env.MOTIONS) {
-  const DU = [[3,0,0,1],[2],[2,0,0,-1],[2]], REAL = { frost: { [P1|PW]: DF(P1), [K1|PW]: BF(K1) }, shadow: { [P1|PW]: BF(P1), [K1|PW]: DU } };
-  const real = (ch, q) => q.flatMap((a) => (REAL[ch][a[1]] ? REAL[ch][a[1]].map((x) => [...x]) : [a]));
-  for (const ch in REAL) for (const k of ['far', 'mid', 'close', 'punish']) { const was = K[ch][k]; K[ch][k] = (...a) => { const r = was(...a); return k === 'punish' ? real(ch, r) : r.map(([w, q]) => [w, real(ch, q)]); }; }
-}
-function bot(id, react, guardP){ let q=[],hist=[],seen='',guess=0;
+// every fighter has the same finisher, and every bot spends it on a rival who is open
+const punish=(d,me,op)=>(me.m>=200&&d<2.6?[[2,PW]]:K[me.ch].punish(d,me,op)).map((a)=>[...a]);
+// what flies: most see how it has to be met (low: guard crouching, not to be blocked: duck), one in five gets it wrong
+// in: frames until it arrives. They decide once for each thing that flies and stay with it until it is past
+const answer=(P,eta)=>{ const n=Math.min(60,Math.round(eta)+8), jump=[[Math.max(1,n-24),BL],[3,0,1,-1],[16]], block=[[n,BL]], duck=[[n,0,0,1]]; return P.unblock?pick([[3,duck],[1,jump],[1,block]]):P.h==='low'?pick([[3,[[n,BL,0,1]]],[1,jump],[1,block]]):pick([[3,block],[1,jump],[1,duck]]); };
+function bot(id, react, guardP){ let q=[],hist=[],seen='',met=0,age=0;
  return (s)=>{ hist.push(s); if(hist.length>react+1) hist.shift(); const i=s.p[0].i===undefined?id:id; const me=s.p[i], opNow=s.p[1-i], old=hist[0], op=old.p[1-i], d=Math.abs(me.x-opNow.x);
   const free=['idle','walkF','walkB','crouch','block','cblock'].includes(me.st);
   if(q.length&&!free&&!['atk','jump','prejump','land'].includes(me.st)) q=[];
@@ -79,12 +78,13 @@ function bot(id, react, guardP){ let q=[],hist=[],seen='',guess=0;
   if(free){ const m=op.st==='atk'?moveData(op.ch,op.mv):null, key=op.st==='atk'?op.mv+Math.floor(old.n===undefined?0:0)+(op.t<5?'a':'b'):op.st;
    if(key!==seen){ seen=key;
     if(m&&op.t<(m.s+(m.a||0))&&!m.proj){ const od=Math.abs(me.x-op.x); const rr=(m.reach?m.reach[1]:1)+(m.vx?m.vx*.2:0)+(m.near||0)+.4; if(m.h==='air'||op.y>.3){ if(R()<.35) q=K[me.ch].aa.map(a=>[...a]); else if(R()<guardP) q=[[20,BL]]; } else if(od<rr&&R()<guardP){ q=[[m.s+(m.a||0)-op.t+4,BL,0,m.h==='low'?(R()<.65?1:0):m.h==='mid'||m.h==='high'?(R()<.3?1:0):0]]; } }
-    // a bow that is drawn can be seen: as many of these are blocked as of the blows, some are ducked or jumped
-    else if(m?.proj&&op.ch==='arash'&&op.t<m.s&&d>1.2){ if(R()<guardP) q=pick([[3,[[m.s-op.t+16,BL,0,PROJ[m.proj].h==='low'?1:0]]],[PROJ[m.proj].h==='high'?1.5:0,[[m.s-op.t+12,0,0,1]]],[PROJ[m.proj].h==='low'?1.5:0,[[Math.max(1,m.s-op.t-6)],[3,0,1,-1],[16]]]]); }
+    // a bow that is drawn or a hand that throws can be seen: as many of these are blocked as of the blows, some are ducked or jumped
+    else if(m?.proj&&op.t<m.s&&d>1.2){ if(R()<guardP) q=pick([[PROJ[m.proj].unblock?0:3,[[m.s-op.t+16,BL,0,PROJ[m.proj].h==='low'?1:0]]],[PROJ[m.proj].h==='high'?1.5:0,[[m.s-op.t+12,0,0,1]]],[PROJ[m.proj].h==='low'?1.5:0,[[Math.max(1,m.s-op.t-6)],[3,0,1,-1],[16]]]]); }
     else if(op.st==='jump'&&d<2.2&&R()<.4) q=K[me.ch].aa.map(a=>[...a]);
-    else if((m&&op.t>=m.s+(m.a||0)&&(m.r||0)>=18&&R()<.6)||op.st==='recoil'||(op.st==='frozen'&&R()<.9)) q=K[me.ch].punish(d,me,op).map(a=>[...a]); }
-   if(opNow.st==='frozen'&&!q.length&&hist.length>react&&op.st==='frozen') q=K[me.ch].punish(d,me,op).map(a=>[...a]);
-   const pr=old.pr.find(p=>p.o===undefined?true:p.o!==i&&true); if(pr&&Math.abs(pr.x-me.x)<3&&Math.sign(me.x-pr.x)===pr.f&&seen!=='p'+pr.k){ if(K[me.ch].through&&d>1.6&&R()<.2) q=K[me.ch].through.map(a=>[...a]); else if(R()<.5*guardP*2*.1+.12) q=pick([[3,[[16,BL]]],[1,[[3,0,1,-1],[16]]],[1,[[16,0,0,1]]]]); }
+    else if((m&&op.t>=m.s+(m.a||0)&&(m.r||0)>=18&&R()<.6)||op.st==='recoil'||(op.st==='frozen'&&R()<.9)) q=punish(d,me,op); }
+   if(opNow.st==='frozen'&&!q.length&&hist.length>react&&op.st==='frozen') q=punish(d,me,op);
+   const pr=old.pr.find(p=>p.o!==i); if(!pr||pr.a<age) met=0; age=pr?pr.a:0;
+   if(pr&&!met&&Math.abs(pr.x-me.x)<3&&Math.sign(me.x-pr.x)===pr.f&&R()<.175){ met=1; q=answer(PROJ[pr.k],Math.abs(pr.x-me.x)/PROJ[pr.k].speed*60); }
    // nobody stays away from an archer: one time in four they run in or jump in instead of trading shots with him
    if(!q.length&&opNow.ch==='arash'&&d>1.9&&opNow.st!=='down'&&opNow.st!=='getup'&&R()<.25) q=pick([[3,[[2,0,1],[2],[2,0,1],[14,0,1]]],[1.2,[[3,0,1,-1],[18],[2,P2],[16],[2,P1],[9],[2,P2]]],[1.5,[[8,BL],[16,0,1]]]]);
    if(!q.length){ const k=K[me.ch]; q=pick(opNow.st==='down'||opNow.st==='getup'?[[2,[[8]]],[1,[[6,0,1]]],[1,[[10,BL]]]]:d>1.9?k.far(d,opNow):d>1.05?k.mid(d,opNow):k.close()).map(a=>[...a]); if(R()<.35) q.unshift([Math.ceil(R()*10)]); } }
