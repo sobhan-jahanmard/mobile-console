@@ -2,7 +2,7 @@
 // contact shadows, and the edge light of the fighters. Used by view.js only.
 import { writeVertices } from './buffers.js';
 import { SCENES, shotAt } from './scenes.js';
-import { GRABS, middleOf, onPath, shareAt } from './grabs.js';
+import { GRABS, middleOf, onPath, shareAt, sideOf } from './grabs.js';
 import { withParents } from './rig.js';
 
 const PI = Math.PI;
@@ -227,7 +227,7 @@ export function sceneLight(cin) {
 
 /** The camera of a grab: shots from grabs.js, mirrored with the side of the attacker */
 export function grabCamera(p, pos, tgt, v) {
-  const G = GRABS[p.ch], c = shotAt(G, p.t), f = p.f, ang = c.ang * f;
+  const G = GRABS[p.ch], c = shotAt(G, p.t), f = sideOf(G, p), ang = c.ang * f;
   tgt.set((G.path ? middleOf(G, p) : p.x + (v.x - p.x) * shareAt(G, p.t)) + f * c.x, c.y, 0);
   pos.set(clamp(tgt.x + Math.sin(ang) * c.r, -5.6, 5.6), Math.max(0.28, c.h), -Math.cos(ang) * c.r);
   return { roll: c.roll * f, cut: -1 };

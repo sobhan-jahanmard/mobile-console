@@ -9,6 +9,9 @@
 //                say: sounds, [event, 'att' or 'def']
 //   Where the bodies stand, one of the two:
 //   path       both walk along recorded lines, all turning is in the clips (roster/path-<id>.js, made together with the clips)
+//   about      with path: the frame in which the attacker, seen exactly from the front or from behind, changes to his mirror image: from there on he
+//              faces the other side, and his clip is made for that side. So the turn costs him no jump at the end
+//   room       with path: [behind the attacker, behind the victim], the room it needs, when that is less than the whole path: a body thrown further stops at the wall
 //   gap, swap  a distance that changes over time and half a turn around the middle between the two frames of swap
 //   turns      with swap: whole turns on top of the half one (2 = two and a half times round before they are on the other sides)
 //   share      with swap: [[frame, k], …], how much of the distance is on the attacker's side of the middle (0.5 without it; 0 = he stands in the
@@ -26,7 +29,9 @@ export function onPath(G, who, t) {
   return [P[i][0] + (P[i + 1][0] - P[i][0]) * k, P[i][1] + (P[i + 1][1] - P[i][1]) * k];
 }
 /** The x where a grab with a path has its middle, read back from the attacker's place */
-export const middleOf = (G, p) => p.x - p.f * onPath(G, 'att', p.t)[0];
+export const middleOf = (G, p) => p.x - sideOf(G, p) * onPath(G, 'att', p.t)[0];
+/** The side the attacker faced when he took hold: 1 or -1 */
+export const sideOf = (G, p) => (G.about && p.t >= G.about ? -p.f : p.f);
 /** The attacker's part of the distance at frame t (see `share`) */
 export function shareAt(G, t) {
   const S = G.share; if (!S) return 0.5;
@@ -36,6 +41,7 @@ export function shareAt(G, t) {
 }
 /** How far the bodies reach from the middle: [behind the attacker, behind the victim] */
 export function reach(G) {
+  if (G.room) return G.room;
   const xs = [...G.path.att, ...G.path.def].map((q) => q[0]);
   return [Math.min(...xs), Math.max(...xs)];
 }

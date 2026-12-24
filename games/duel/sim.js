@@ -824,7 +824,8 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       if (G.path) {
         // Both follow the lines recorded with the clips. The first frames take up the real distance and,
         // next to a wall, the whole scene slides away from it so that nobody leaves the arena.
-        const F_ = f.face, ends = reach(G).map((x) => F_ * x), want = f.grabX;
+        if (t === G.about) f.face = -f.face;
+        const F_ = G.about && t >= G.about ? -f.face : f.face, ends = reach(G).map((x) => F_ * x), want = f.grabX;
         const c = Math.max(-WALL - Math.min(...ends), Math.min(WALL - Math.max(...ends), want));
         const mix = (n) => { const u = Math.min(1, t / n); return u * u * (3 - 2 * u); };
         const mid = want + (c - want) * mix(40), spare = (f.grabGap - (onPath(G, 'def', 0)[0] - onPath(G, 'att', 0)[0])) / 2 * (1 - mix(10));
@@ -860,7 +861,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     for (const b of G.beats) if (b.t === t) beat(f, d, b);
     if (t < G.len) return;
     // The half turn is over: from here on they simply stand on the other sides
-    f.face = -f.face;
+    if (!G.about) f.face = -f.face;
     for (const g of [f, d]) g.tw = g.z = 0;
     f.hidden = false;
     // پاهاش سمت مهاجم
