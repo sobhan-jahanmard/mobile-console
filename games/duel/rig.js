@@ -404,7 +404,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
             }
           }
           // گرفته شده: مهاجم می‌چرخوندش. sim جهتش رو وسط چرخش عوض می‌کنه، این‌جا نرم می‌شه
-          const [g0, g1] = GRABS.ember.turn;
+          const [g0, g1] = GRABS.ember.turn || [36, 56];
           turn.rotation.y = c.turn ? PI : s.st === 'thrown' && c.id === 'rx20_grabbed' && s.t > g0 && s.t < g1 ? PI * Math.abs(smooth((s.t - g0) / (g1 - g0)) - (s.t < (g0 + g1) / 2 ? 0 : 1)) : 0;
           // ضربه‌ای که از فاصله‌ی دو نفر بلندتره: بدن کمی عقب‌تر نشون داده می‌شه تا از حریف رد نشه
           let want = 0;
