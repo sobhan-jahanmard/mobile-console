@@ -38,7 +38,7 @@ export function createElements(B, scene, fire, ice) {
       const key = `${p.st}:${p.mv}:${t}`, fresh = key !== last[i];
       last[i] = key;
       fire.hue(p.ch === 'shadow' ? p.sk : other.ch === 'shadow' && p.st === 'portal' && other.sk);
-      // Into the grave: pools of darkness where he sinks, where he drags the other one in and where he comes up again
+      // Two of Me: he sinks into a pool of darkness and comes up out of another one
       const G = p.st === 'throwing' && p.ch === 'shadow' && p.gl === GRABS.shadow.len && GRABS.shadow;
       if (G) G.pools.forEach(([a, b, at], i) => { if (t > a && t < b) rift(i % 2, middleOf(G, p) + sideOf(G, p) * at, .055, .8 * Math.min(1, (t - a) / 8, (b - t) / 10), age); });
       if (p.st === 'portal') {

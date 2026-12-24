@@ -368,7 +368,7 @@ test('the paths of the grabs fit the clips: same length, bodies never inside eac
   const PATHS = {};
   for (const id of ['frost', 'shadow']) PATHS[id] = (await import(`../games/duel/roster/path-${id}.js`)).PATH;
   const clips = async (ch) => JSON.parse(await readFile(new URL(`../games/duel/assets/models/${ch}/${ch}_anim.json`, import.meta.url), 'utf8')).clips;
-  const names = { frost: ['fr31_winter_lock', 'fr32_locked'], shadow: ['sd_grab', 'sd_held'] };
+  const names = { frost: ['fr31_winter_lock', 'fr32_locked'], shadow: ['sd_two', 'sd_twinned'] };
   for (const ch in names) {
     const moves = new URL(`../games/duel/assets/moves/${ch}.json`, import.meta.url), G = CHARS[ch].grab;
     const own = { ...await clips(ch), ...(fs.existsSync(moves) ? JSON.parse(fs.readFileSync(moves)).clips : {}) };

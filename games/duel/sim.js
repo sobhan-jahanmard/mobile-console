@@ -86,7 +86,7 @@ function computer() {
     if (!plan.length) {
       const distance = Math.abs(self.x - rival.x), forward = Math.sign(rival.x - self.x);
       const danger = rival.st === 'atk' && distance < 1.65 ||
-        shots.some(p => p.owner === rival && Math.abs(p.x - self.x) < 2);
+        shots.some(p => p.owner === rival && !p.spent && Math.abs(p.x - self.x) < 2);
       const roll = Math.random();
       if (self.st === 'hit' && rival.combo >= 3 && self.meter >= BREAK_COST && roll < .12) {
         hold(3, 0, 0, BLOCK | POWER); hold(8);
@@ -168,7 +168,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
   resetRound();
 
   // از هر پرتابه‌ی قدرت فقط یکی هم‌زمان تو هواست
-  const busy = (f, name) => !!moveOf(f, name).proj && projs.some((p) => p.owner === f);
+  const busy = (f, name) => !!moveOf(f, name).proj && projs.some((p) => p.owner === f && !p.spent);
   const other = (f) => (f === F[0] ? F[1] : F[0]);
   const grounded = (f) => f.y <= 0.0001 && f.vy <= 0;
   const setState = (f, st) => {
@@ -967,13 +967,14 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       const P0 = PROJ[p.type];
       p.age++;
       p.x += p.vx * dt;
+      if (p.spent) { p.vx *= 0.95; if (++p.spent > P0.after) { p.dead = true; addFx('fade', p.x, p.y, { ch: p.owner.ch }); } continue; }
       if (P0.grav) { p.vy -= P0.grav * dt; p.y += p.vy * dt; if (p.y < 0.15) { p.dead = true; addFx(p.owner.ch === 'frost' ? 'chips' : 'heavy', p.x, 0.2, { ch: p.owner.ch, fire: p.owner.ch === 'ember' || p.owner.ch === 'arash' }); } }
       if (Math.abs(p.x) > WALL + 1) p.dead = true;
-      if (P0.life && p.age > P0.life) { p.dead = true; addFx(p.owner.ch === 'frost' ? 'chips' : 'fade', p.x, p.y, { ch: p.owner.ch }); }
+      if (P0.life && p.age > P0.life) { if (P0.after) { p.spent = 1; continue; } p.dead = true; addFx(p.owner.ch === 'frost' ? 'chips' : 'fade', p.x, p.y, { ch: p.owner.ch }); }
     }
     // برخورد دو پرتابه
     for (const p of projs) for (const q of projs) {
-      if (p !== q && !p.dead && !q.dead && p.owner !== q.owner && Math.abs(q.x - p.x) < 0.45 && Math.abs(q.y - p.y) < 0.5) {
+      if (p !== q && !p.dead && !q.dead && !p.spent && !q.spent && p.owner !== q.owner && Math.abs(q.x - p.x) < 0.45 && Math.abs(q.y - p.y) < 0.5) {
         const pp = PROJ[p.type].pierce, qp = PROJ[q.type].pierce;
         addFx('block', (p.x + q.x) / 2, (p.y + q.y) / 2);
         if (!pp || qp) p.dead = true;
@@ -981,7 +982,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       }
     }
     for (const p of projs) {
-      if (p.dead) continue;
+      if (p.dead || p.spent) continue;
       const d = other(p.owner);
       const W = d.st === 'atk' && moveOf(d, d.mv);
       if (W && W.ward && d.t >= W.s && d.t < W.s + W.a && (p.x - d.x) * d.face > -0.2 && Math.abs(p.x - d.x) < W.ward) {      // blown away before it arrives
@@ -991,7 +992,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       const hb = hurtBand(d);
       const P0 = PROJ[p.type];
       if (!hb || Math.abs(d.x - p.x) > BODY_R * sizeOf(d) + 0.2 || !overlap([p.y - 0.22, p.y + 0.22], hb)) continue;
-      p.dead = true;
+      if (P0.after) p.spent = 1; else p.dead = true;
       const fromDir = Math.sign(p.vx);
       if (!P0.unblock && blocks(d, P0.h, fromDir)) {
         applyBlock(p.owner, d, P0);
@@ -1110,7 +1111,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
           // Length of the running grab. A phone with another version of the rules sees that its own clips don't fit (rig.js)
           gl: f.st === 'throwing' ? charOf(f).grab.len : f.st === 'thrown' ? charOf(other(f)).grab.len : 0,
         })),
-        pr: projs.map((p) => ({ x: p.x, y: p.y, f: p.face, o: F.indexOf(p.owner), k: p.type, a: p.age })),
+        pr: projs.map((p) => ({ x: p.x, y: p.y, f: p.face, o: F.indexOf(p.owner), k: p.type, a: p.age, ...(p.spent && { e: p.spent }) })),
         fx: fx.slice(),
       };
     },

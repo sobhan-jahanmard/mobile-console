@@ -1,7 +1,7 @@
-// Undead Hashashin (the id is still `shadow`): a dead man out of Alamut. He stands bolt upright until his arms whip, two sickles hang at his belt, and
-// his shadows run ahead of him and beside him on the same legs as he does. What shows is black smoke and the violet light of a grave.
+// Undead Hashashin (the id is still `shadow`): a dead man out of Alamut with claws and a sickle, two of them at his belt. His shadows run ahead of him and
+// beside him on legs of their own. What shows is black smoke and the violet light of a grave.
 // Model: art/undead/make.sh · moves: art/moves11/shadow.py · numbers: roster/shadow.js
-import { ownTable } from './moves.js';
+import { GRABS, middleOf, onPath } from './grabs.js';
 import { PROJ, moveData } from './sim.js';
 import { SHADOW_DIR } from './fire.js';
 import { createFistlight } from './fistlight.js';
@@ -12,49 +12,63 @@ export const loadShadow = (part) => loadFiles(SHADOW_DIR, part === 'body' ? { gl
 const PI = Math.PI, RUN = 7;          // RUN: the speed the feet of sd_run stand still at (art/moves11/shadow.py)
 const limb = (l, names, more) => Object.fromEntries(names.split(' ').map((n) => [n, { clip: 'sd_' + n, limb: l, ...more }]));
 const ATK = {
-  ...ownTable('sd_', 'riposte portal eclipse dive'),
-  ...limb('hand_l', 'jab jab2 cjab dashatk apunch bootslide'),
-  ...limb('hand_r', 'straight tackle shslide wail'),
-  ...limb('hand_r', 'upper lowsickle longpoke turnchop twin nightrise wakeSickle dashchop asickle sweep toss', { reach: 1.05 }),
-  ...limb('ball_r', 'fkick round lowslice sneakkick duskwheel twist wakeHeel akick'),
-  darkpush: { clip: 'sd_darkpush', limb: 'head', reach: 0.62 }, tether: { clip: 'sd_tether', mute: true, reach: 0.6 },
-  throw: { clip: 'sd_grab', map: (m) => [[0, 0], [m.s, 5], [m.s + m.a, 7], [m.s + m.a + m.r, 0]] },
+  ...limb('hand_l', 'jab cjab'),
+  ...limb('hand_r', 'straight longpoke darkpush lowslice apunch orb'),
+  ...limb('hand_r', 'upper lowsickle turnchop twin nightrise wakeSickle dashchop asickle toss', { reach: 1.05 }),
+  ...limb('ball_l', 'bootslide dive'),
+  ...limb('ball_r', 'fkick round lowkick sweep sneakkick dashatk duskwheel twist akick wakeHeel eclipse'),
+  tackle: { clip: 'sd_tackle' }, shslide: { clip: 'sd_shslide' }, portal: { clip: 'sd_portal' }, riposte: { clip: 'sd_riposte' }, tether: { clip: 'sd_tether', mute: true, reach: 0.6 },
+  throw: { clip: 'sd_two', map: (m) => [[0, 0], [m.s, 6], [m.s + m.a, 9], [m.s + m.a + m.r, 0]] },
   ult: { clip: 'sd_ult', run: [9, 46] },
 };
 
+// A shadow that is sent out: the move that sends it, the clip of its blow, the frame in which that arrives, and how far from the rival it begins
+const SENT = {
+  clone: { mv: 'tackle', id: 'sd_shadeRam', hit: 8, from: 0.95, last: 34 },
+  cloneLow: { mv: 'shslide', id: 'sd_shadeSlide', hit: 10, from: 1.2, last: 44 },
+};
+const TOUCH = 0.12, OUT = 0.2;      // where the shadow stands from the rival when it hits, and from him when the rules let it go
+
 /** His shadows: [{ o: whose, s: the state rig.js draws, z: depth }]. They have no rules of their own, only a place and a frame of a clip (`dbl`) */
 export function doubles(s) {
-  const out = [], ghost = (p, x, f, id, frame, z = 0, b = 3) => out.push({ o: s.p.indexOf(p), z, s: { ...p, x, y: 0, f, st: 'atk', hd: 0, ex: false, ghost: 1, fl: 0, dbl: { id, f: frame, b } } });
-  for (const pr of s.pr) {
-    if (pr.k !== 'clone' && pr.k !== 'cloneLow') continue;
-    const low = pr.k === 'cloneLow', p = s.p[pr.o], v = PROJ[pr.k].speed, gap = (s.p[1 - pr.o].x - pr.x) * pr.f, x = pr.x - pr.f * 0.4;
-    // Ahead of the rival the legs give way to the blow: the tall one takes him by the throat, the low one falls on its face and shoots along the floor
-    const near = gap > -0.4 && gap < (low ? 1.7 : 1.0);
-    if (near) ghost(p, x, pr.f, low ? 'sd_bootslide' : 'sd_dashatk', low ? Math.min(19, 5 + (1.7 - gap) / v * 60) : Math.min(11, 2 + (1.0 - gap) / v * 60));
-    else ghost(p, x, pr.f, 'sd_run', (pr.a + 4) * v / RUN);
-  }
+  if (s.cin) return [];              // the scene of the finisher holds him on one frame: they would stand there like statues
+  const out = [], ghost = (p, x, f, id, frame, z = 0, b = 3, more) => out.push({ o: s.p.indexOf(p), z, s: { ...p, x, y: 0, f, st: 'atk', hd: 0, ex: false, ghost: 1, fl: 0, dbl: { id, f: frame, b }, ...more } });
+  // It comes out of the dark behind him while he still gives the sign, runs past him, and only in front of the rival do the legs give way to the blow
+  const runner = (p, k, x, f, age, z, tail = 0) => {
+    const S = SENT[k], P = PROJ[k], v = P.speed, gap = (s.p[1 - s.p.indexOf(p)].x - x) * f;
+    const near = gap > -0.5 && gap < S.from ? S.hit - Math.max(0, gap - TOUCH) / (S.from - TOUCH) * S.hit : -1, late = age - (P.life - S.hit);
+    const F = tail ? S.hit + tail : Math.min(S.hit, Math.max(near, late));
+    if (F >= 0) ghost(p, x, f, S.id, Math.min(S.last, F), z, 4); else ghost(p, x, f, 'sd_run', (age + 40) * v / RUN, z, 2);
+  };
+  for (const pr of s.pr) if (SENT[pr.k]) runner(s.p[pr.o], pr.k, pr.x - pr.f * (0.6 - OUT), pr.f, pr.a, 0.34 * (1 - smooth(pr.a / 8)), pr.e || 0);
   for (const p of s.p) {
-    if (p.ch !== 'shadow' || p.st !== 'atk' || p.hd) continue;
-    if (p.mv === 'twin') ghost(p, p.x + p.f * 0.22, p.f, 'sd_twin_b', p.t, 0.42, 0);
+    if (p.ch !== 'shadow' || p.hd) continue;
+    if (p.st === 'atk') for (const k in SENT) if (p.mv === SENT[k].mv && !s.pr.some((q) => SENT[q.k] && s.p[q.o] === p && !q.e)) {
+      const n = moveData('shadow', p.mv).s - p.t; if (n > 0) runner(p, k, p.x + p.f * (OUT - PROJ[k].speed * n / 60), p.f, -n, 0.34);
+    }
+    // Beside him in his strings: he tears his claws open, it brings the sickle down
+    if (p.st === 'atk' && p.mv === 'twin') ghost(p, p.x + p.f * 0.28, p.f, 'sd_twin_b', p.t, 0.32, 2);
     // The finisher: one runs on each side of him, out of step with each other
-    if (p.mv === 'ult' && p.t >= 5 && p.t < 47) for (const [z, back, off] of [[0.72, 0.35, 7], [-0.62, 0.65, 16]]) ghost(p, p.x - p.f * (back + 0.5 * smooth((14 - p.t) / 9)), p.f, 'sd_run', p.t + off, z * smooth((p.t - 3) / 9));
+    if (p.st === 'atk' && p.mv === 'ult' && p.t >= 5 && p.t < 47) for (const [z, back, off] of [[0.72, 0.35, 7], [-0.62, 0.65, 16]]) ghost(p, p.x - p.f * (back + 0.5 * smooth((14 - p.t) / 9)), p.f, 'sd_run', p.t + off, z * smooth((p.t - 3) / 9));
+    // The grab: his twin holds the rival from behind
+    const G = GRABS.shadow;
+    if (p.st === 'throwing' && p.gl === G.len && p.t >= G.twin[0] && p.t < G.twin[1]) { const [x, z] = onPath(G, 'twin', p.t); ghost(p, middleOf(G, p) + p.f * x, p.f, 'sd_twinHold', p.t, z, 0, { mv: 'twin', grab: 1 }); }
   }
   return out.slice(0, 2);
 }
 const pose = (s) => (s.dbl ? { ...s.dbl, atk: undefined } : null);
 
 export const shadowKind = (fire, light) => defineKind('shadow', {
-  body: 'ShadowBody', drape: { f: 0.14, b: 0.10, thigh: 0.115, lift: 1.3 }, edge: 0.45, atk: ATK, own: 'sd_', idle: 'sd_idle', intro: 'sd_intro', win: 'sd_win', throwing: 'sd_grab', thrown: 'sd_held',
-  before: { throwing: ['sh31_throw_pair', 66], thrown: ['fr32_thrown', 66] }, flips: false, airTime: 47, pose, double: ['sd_twin_b', 'sd_run'],
+  body: 'ShadowBody', drape: { f: 0.14, b: 0.10, thigh: 0.115, lift: 1.3 }, edge: 0.45, atk: ATK, own: 'sd_', idle: 'sd_idle', intro: 'sd_intro', win: 'sd_win', throwing: 'sd_two', thrown: 'sd_twinned',
+  before: { throwing: ['sh31_throw_pair', 66], thrown: ['fr32_thrown', 66] }, flips: false, airTime: 47, pose, double: ['sd_twin_b', 'sd_run', 'sd_shadeRam', 'sd_shadeSlide', 'sd_twinHold'],
   look: (body) => graveLook(body, fire, light),
 });
 
 // From which frame of a clip to which the sickle of a hand is out of its loop at the belt
 const both = (a, b) => ({ l: [a, b], r: [a, b] }), right = (a, b) => ({ r: [a, b] }), DRAWN = {
-  sd_guard: both(0, 999), sd_guardIn: both(2, 999), sd_cguard: both(0, 999), sd_gjolt: both(0, 999), sd_cgjolt: both(0, 999), sd_run: both(0, 999),
-  sd_upper: right(3, 36), sd_lowsickle: right(3, 28), sd_longpoke: right(3, 28), sd_asickle: right(2, 40), sd_toss: right(3, 15), sd_tether: right(3, 17),
-  sd_turnchop: both(3, 36), sd_twin: both(3, 34), sd_twin_b: both(0, 999), sd_nightrise: both(4, 40), sd_wakeSickle: both(3, 34), sd_dashchop: both(4, 36), sd_sweep: both(3, 38), sd_eclipse: both(2, 40), sd_dive: both(3, 60),
-  sd_riposte: both(0, 44), sd_ult: both(5, 46), sd_abyss: both(67, 184), sd_win: both(30, 999),
+  sd_run: both(0, 999), sd_shadeRam: both(0, 999), sd_shadeSlide: both(0, 999), sd_ult: both(5, 46), sd_riposte: both(0, 44), sd_twin_b: right(0, 999),
+  sd_upper: right(3, 36), sd_lowsickle: right(3, 27), sd_longpoke: right(3, 26), sd_asickle: right(2, 40), sd_toss: right(3, 15), sd_tether: right(3, 16),
+  sd_turnchop: right(5, 33), sd_nightrise: right(3, 38), sd_wakeSickle: right(3, 32), sd_dashchop: right(3, 34), sd_win: right(14, 90),
 };
 const HOOKS = new Set(['sd_toss', 'sd_tether']);      // here the right sickle leaves the hand and comes back later
 
@@ -102,16 +116,9 @@ function graveLook({ B, scene, N }, fire, light) {
   }
   const part = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
 
-  /** The spirit: a face with burning eyes and an open mouth, and the shroud that streams behind it */
-  function spirit(x, y, f, age, k, T) {
-    fire.darkbolt(x, y, 0.02, f, age, 0.95 * k, k);
-    const sway = Math.sin(age * 0.33) * 0.05, gape = 0.045 + 0.02 * Math.sin(age * 0.9);
-    for (let i = 0; i < 7; i++) {
-      const o = (i - 3) / 3, len = 1.25 - 0.35 * Math.abs(o);
-      light?.silk((u, q) => { q[0] = x + f * (0.16 - len * u) * k; q[1] = y + sway + (o * 0.17 * (1 - 0.35 * u) + 0.10 * u * Math.sin(age * 0.42 - u * 6 + i * 1.3)) * k; q[2] = -0.05 + 0.06 * Math.cos(i * 2 + u * 3); }, (u) => 0.085 * k * Math.sin(PI * Math.min(1, u * 0.9 + 0.1)) ** 0.7, 0.62 * k, i, { fine: 1.3 });
-    }
-    for (const [ex, ey, r, p] of [[0.13, 0.075, 0.075, 1.5], [0.05, 0.085, 0.065, 1.2], [0.15, -gape, 0.05, 0.6]]) light?.glow(x + f * ex * k, y + sway + ey * k, -0.2, r * k, p * k);
-    fire.lamp(1, x, y + 0.1, -0.5, 2.6 * k, 'violet');
+  /** The orb: a ball of the grave, black smoke round a violet heart */
+  function orb(x, y, f, age, k) {
+    fire.darkbolt(x, y, 0, f, age, 1.7 * k, k); light?.glow(x, y, -0.15, 0.3 * k, 0.8 * k); fire.lamp(1, x, y + 0.1, -0.4, 2.4 * k, 'violet');
   }
 
   return {
@@ -124,7 +131,7 @@ function graveLook({ B, scene, N }, fire, light) {
       let off = false;
       if (!ghost) for (const q of pr || []) {
         if (q.o !== index) continue;
-        if (q.k === 'spirit') spirit(q.x, q.y, q.f, q.a, smooth((q.a + 3) / 9), T);
+        if (q.k === 'orb') orb(q.x, q.y, q.f, q.a, smooth((q.a + 4) / 7));
         if (q.k === 'sickle') {
           const n = flown.node, a = -q.f * q.a * 0.5; off = true;
           n.setEnabled(true); n.scaling.set(1.25, 1.25, 1.25 * q.f); B.Quaternion.RotationYawPitchRollToRef(PI / 2, 0, 0, n.rotationQuaternion); n.rotationQuaternion.multiplyInPlace(B.Quaternion.RotationAxis(B.Axis.X, a * q.f)); n.position.set(q.x, q.y, 0);
@@ -136,8 +143,8 @@ function graveLook({ B, scene, N }, fire, light) {
       for (const n of nodes) n.computeWorldMatrix(true);
       const plan = s.st === 'getup' ? null : DRAWN[id], jumped = Math.abs(s.x - seen) > 0.6 || s.f !== facing, under = N.spine_03.getAbsolutePosition().y < 0.1;
       // ---- the sickle on its rope of smoke
-      if (id === 'sd_tether' && F >= 17 && F < 38 && s.st === 'atk') {
-        const hand = N.hand_r.getAbsolutePosition(), out = Math.min(clamp(dist, 0.4, 4.2), (F - 13) * 0.66) * Math.min(1, (38 - F) / 9), n = flown.node; off = true;
+      if (id === 'sd_tether' && F >= 16 && F < 38 && s.st === 'atk') {
+        const hand = N.hand_r.getAbsolutePosition(), out = Math.min(clamp(dist, 0.4, 4.2), (F - 12) * 0.66) * Math.min(1, (38 - F) / 9), n = flown.node; off = true;
         n.setEnabled(true); n.scaling.set(1.25, 1.25, 1.25 * s.f); B.Quaternion.RotationYawPitchRollToRef(PI / 2, 0, -s.f * PI / 2, n.rotationQuaternion); n.position.set(s.x + s.f * (0.35 + out), 1.28 + 0.04 * Math.sin(F), 0);
         for (let i = 0; i < 3; i++) light?.silk((u, o) => { o[0] = lerp(hand.x, n.position.x, u); o[1] = lerp(hand.y, n.position.y, u) + 0.05 * Math.sin(u * 14 + F * 0.8 + i * 2) * Math.sin(PI * u); o[2] = lerp(hand.z, 0, u) + 0.04 * Math.cos(u * 14 + F * 0.8 + i * 2); }, () => 0.035, 0.75, i, { fine: 1.5 });
       }
@@ -175,11 +182,10 @@ function graveLook({ B, scene, N }, fire, light) {
         if (bare && !frozen) { L.past.unshift([q.x, q.y, q.z]); if (L.past.length > 9) L.past.pop(); trail.past = curve(L.past); wake(trail, m.heavy ? 0.8 : 0.55, m.heavy ? 0.15 : 0.09); }
       } else delete lag.x;
 
-      // ---- the wail: breath gathers in front of the open mouth
-      if (s.st === 'atk' && s.mv === 'wail' && t > 3 && t < m.s) {
-        const k = smooth((t - 3) / 14), h = N.head.getAbsolutePosition();
-        for (let i = 0; i < 6; i++) { const w = i * 1.05 + t * 0.22, r = 0.75 * (1 - k) + 0.10; light?.silk((u, o) => { const q = w + u * 1.5, R = r * (1 - 0.7 * u); o[0] = h.x + s.f * 0.16 + Math.cos(q) * R; o[1] = h.y + 0.08 + Math.sin(q) * R; o[2] = -0.08; }, (u) => 0.04 * Math.sin(PI * u), 0.7 * k, i, { fine: 1.4 }); }
-        light?.glow(h.x + s.f * 0.14, h.y + 0.06, -0.15, 0.22 + 0.2 * k, 0.7 * k); fire.lamp(1, h.x + s.f * 0.3, h.y, -0.5, 2.2 * k, 'violet');
+      // ---- the orb gathers in the right hand until the rules let it go
+      if (s.st === 'atk' && s.mv === 'orb' && t > 3 && t < m.s) {
+        const k = smooth((t - 3) / 12); fire.darkbolt(hr.x + s.f * 0.06, hr.y, hr.z - 0.02, s.f, t, 0.4 + 0.7 * k, k);
+        light?.glow(hr.x, hr.y, hr.z - 0.15, 0.2 + 0.12 * k, 0.7 * k); fire.lamp(1, hr.x, hr.y, -0.5, 2 * k, 'violet');
       }
       // ---- the arm that sends a shadow out
       if (s.st === 'atk' && (s.mv === 'tackle' || s.mv === 'shslide') && t > 4 && t < m.s + 12) { const k = part(t, 4, m.s) * (1 - part(t, m.s, m.s + 12)); light?.glow(hr.x, hr.y, hr.z - 0.05, 0.3, 0.8 * k); fire.lamp(1, hr.x, hr.y, -0.5, 1.8 * k, 'violet'); }
@@ -199,6 +205,7 @@ function graveLook({ B, scene, N }, fire, light) {
       // ---- once a frame of the fight
       const key = `${s.st}:${s.mv}:${t}`, now = key !== last; last = key;
       if (!now || frozen) return;
+      if (s.st === 'atk' && (s.mv === 'tackle' || s.mv === 'shslide') && t === 1) fire.smoke(s.x - s.f * 1.4, 0.7, 1.0);      // the dark his shadow comes out of
       if (id === 'sd_ult' && t === 5) fire.smoke(s.x, 0.6, 0.9);
       if ((id === 'sd_dashF' || id === 'sd_dashB') && t === 2) fire.smoke(s.x, 0.25, 0.5);
       if (id === 'sd_nightrise' && (t === 5 || t === 13)) fire.smoke(s.x + s.f * 0.15, 0.2, 0.7);

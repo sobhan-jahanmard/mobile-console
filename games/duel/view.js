@@ -1236,7 +1236,7 @@ export function createView(canvas, opts = {}) {
       c.update(cs.s, now, dtFrames, s.p[1 - cs.o], null, 2 + i);
       c.outer.position.z += cs.z;
       // دنباله‌ی دود سیاه پشت سایه
-      if (fire) for (let j = 0; j < 4; j++) fire.flame('shade', cs.s.x - cs.s.f * (0.2 + j * 0.22), 0.25 + j * 0.3, -0.1 + cs.z, -cs.s.f, 0.15, 0, 1.0 - j * 0.12, 0, 0.1, 0, fire.frame() + j * 11 + i * 31, 0.8, j & 1);
+      if (fire && !cs.s.grab) for (let j = 0; j < 4; j++) fire.flame('shade', cs.s.x - cs.s.f * (0.2 + j * 0.22), 0.25 + j * 0.3, -0.1 + cs.z, -cs.s.f, 0.15, 0, 1.0 - j * 0.12, 0, 0.1, 0, fire.frame() + j * 11 + i * 31, 0.8, j & 1);
     });
     elements?.(s);
     const red = s.p.find((p) => p.ch === 'shadow');
@@ -1487,7 +1487,7 @@ export function createView(canvas, opts = {}) {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   let stop = false;                                // صحنه بسته شد یا مسابقه‌ی واقعی شروع شد
   // A move that shows the fighter's own effects, and its frame
-  const WARM = { ember: ['lash', 20], frost: ['shot', 12], shadow: ['wail', 14], dancer: ['crown', 20], kaveh: ['horseshoe', 20], zahhak: ['crescent', 20], rostam: ['quake', 30], sohrab: ['wheel', 22], arash: ['dawn', 38], hashashin: ['vow', 24] };
+  const WARM = { ember: ['lash', 20], frost: ['shot', 12], shadow: ['orb', 14], dancer: ['crown', 20], kaveh: ['horseshoe', 20], zahhak: ['crescent', 20], rostam: ['quake', 30], sohrab: ['wheel', 22], arash: ['dawn', 38], hashashin: ['vow', 24] };
   const calm = () => { ice?.calm(); fire?.calm(); redlight?.calm(); bluelight?.calm(); goldlight?.calm(); moonlight?.calm(); gravelight?.calm(); earth?.calm(); wind?.calm(); };
   let warming = 0;
   async function warmUp() {

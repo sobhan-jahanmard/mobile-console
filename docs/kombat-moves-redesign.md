@@ -60,6 +60,7 @@ Started on 2026-12-24 because the owner found the movements bad and too much ali
 - L1: a low, hungry sprint with flames at the heels.
 
 **Undead Hashashin** (`shadow`)
+- **Not used.** The owner kept his new look and took his old moves back, upright and with a faster orb (2026-12-24). Of what follows only the counter, the running shadows and the run of L1 stayed. The rest was tried in commit bc81e2c.
 - 1 dead arm thrown from the shoulder like a whip, 2 claw torn downwards, 3 leg that swings like a hanged man's and snaps at the end, 4 a turn of the body with the head staying behind. Low: hand out of the floor's shadow, sickle at the ankles. Holds, then impossibly quick.
 - Throws: a wailing spirit at 8–9 m/s (the old orb crept at 3.4). The shadows he sends out **run** like he does.
 - R2: he does not guard; his cloak turns to smoke around crossed sickles. Counter: the blow goes through him and he stands behind the attacker.

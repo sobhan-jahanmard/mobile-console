@@ -243,7 +243,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
       };
       // The fighter's own stance, steps and guard, when his move file has them (moves.js)
       const mine = (name, id) => (kind.own && CLIPS[kind.own + name] ? kind.own + name : id);
-      const lying = () => (s.pn ? loop('rx21_prone_hold', 0) : loop('rx08_knockdown_hold', 7));
+      const lying = () => (s.pn ? loop(opp?.ch === 'shadow' && CLIPS.sh33_prone_hold ? 'sh33_prone_hold' : 'rx21_prone_hold', 0) : loop('rx08_knockdown_hold', 7));
       // بلند شدن. pitch: چرخش کل بدن دور کمر به درجه (۹۰ = طاق‌باز، سر عقب؛ منفی = دمر) · rise: بالا رفتن
       // Everyone lies with the head behind him. Face down is the forward pitch seen from the other side, so he also turns
       // round (yaw) while he rises. The body lies from the first frame: `lieDown` takes the turn out of the old pose.
@@ -336,7 +336,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
 
     // رنگ پوشش: یخ‌زده ، حرکت قدرتی. موقع ضربه خوردن رنگی روی بدن نمیاد: لباس سیاهش هم‌رنگ کف میدان می‌شد و انگار
     // تکه‌هایی از بدنش غیب می‌شدن
-    const OVERLAY = { ice: new B.Color3(0.15, 0.35, 0.55), ex: new B.Color3(0.28, 0.02, 0.01), ghost: new B.Color3(0, 0, 0) };
+    const OVERLAY = { ice: new B.Color3(0.15, 0.35, 0.55), ex: new B.Color3(0.28, 0.02, 0.01), ghost: new B.Color3(0.016, 0.005, 0.045) };
     const off = (i) => { for (let j = 0; j < 3; j++) tgt.s[i + j] = 0.001; };
 
     const self = {
@@ -462,8 +462,8 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
         const tint = frozen ? 'ice' : s.ghost ? 'ghost' : s.ex ? 'ex' : '';
         if (tint !== tinted) {
           tinted = tint;
-          for (const m of both) { m.renderOverlay = !!tint; if (tint) m.overlayColor = OVERLAY[tint]; m.overlayAlpha = tint === 'ghost' ? 0.9 : 0.14; }
-          for (const m of [...both, ...self.extra]) m.visibility = tint === 'ghost' ? 0.55 : 1;
+          for (const m of both) { m.renderOverlay = !!tint; if (tint) m.overlayColor = OVERLAY[tint]; m.overlayAlpha = tint === 'ghost' ? 0.8 : 0.14; }
+          for (const m of [...both, ...self.extra]) m.visibility = tint === 'ghost' ? 0.85 : 1;
         }
         if (shell) shell.set(frozen && !hidden, iced ? (cin.t - SCENES[cin.k].ice[0]) / 60 : s.t / 60, iced ? 9 : (s.fr || 0) / 60);
         drape?.update(dtFrames / 60, frozen);
