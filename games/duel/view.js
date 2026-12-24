@@ -1508,6 +1508,7 @@ export function createView(canvas, opts = {}) {
   let stop = false;                                // صحنه بسته شد یا مسابقه‌ی واقعی شروع شد
   // A move that shows the fighter's own effects, and its frame
   const WARM = { ember: ['lash', 20], frost: ['shot', 12], shadow: ['orb', 12], dancer: ['crown', 20], kaveh: ['mallet', 20], zahhak: ['crescent', 20], rostam: ['quake', 30], sohrab: ['wheel', 22], arash: ['dawn', 38], hashashin: ['vow', 24] };
+  const calm = () => { ice?.calm(); fire?.calm(); redlight?.calm(); bluelight?.calm(); goldlight?.calm(); moonlight?.calm(); earth?.calm(); wind?.calm(); };
   let warming = 0;
   async function warmUp() {
     const me = ++warming, off = () => stop || me !== warming;
@@ -1539,7 +1540,7 @@ export function createView(canvas, opts = {}) {
     for (const c of pairs) if (!off()) await settle(14000, c);
     // شیدرهای کمترین کیفیت هم از قبل ساخته بشن تا اگه وسط مسابقه کیفیت کم شد، کسی غیب نشه
     if (!off() && pp && FIXED === null && quality > 0) { const q = quality; applyQuality(0); for (const c of pairs) if (!off()) await settle(17000, c); if (!closed) applyQuality(q); }
-    if (!stop) { ice?.calm(); fire?.calm(); redlight?.calm(); bluelight?.calm(); goldlight?.calm(); moonlight?.calm(); earth?.calm(); wind?.calm(); }
+    if (!stop) calm();
     console.log('duel warm-up', Math.round(performance.now() - t0), 'ms');
   }
 
@@ -1560,7 +1561,7 @@ export function createView(canvas, opts = {}) {
     await changing;
     if (closed) return;
     trails?.reset();
-    ice?.calm(); fire?.calm(); redlight?.calm(); bluelight?.calm(); goldlight?.calm(); moonlight?.calm(); earth?.calm(); wind?.calm();
+    calm();
     for (const f of fighters) { if (arena) arena.unreflect(reflected(f)); f.release(); }
     if (clone) { clone.release(); clone = null; }
     fighters.length = 0; chars = '';
@@ -1574,7 +1575,8 @@ export function createView(canvas, opts = {}) {
   }
 
   return {
-    render(s) { if (changing) return; stop = true; render(s); },
+    // The first real picture may come before the warm-up is through: what it left in the air (ice, smoke, a flame) is taken away here
+    render(s) { if (changing) return; if (!stop) { stop = true; calm(); } render(s); },
     changeFighters(list) { return (changing = changeFighters(list).finally(() => { changing = null; })); },
     ready: warmUp().catch((e) => console.warn('warm-up', e)),
     drawCode,
