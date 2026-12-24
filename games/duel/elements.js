@@ -1,6 +1,6 @@
 // Shared by the encoder, phone and cable renderer. Telegraphs use simulation
 // time; moving particles keep flowing during hit stop without spawning twice.
-import { GRABS, middleOf, onPath } from './grabs.js';
+import { GRABS, middleOf, sideOf } from './grabs.js';
 
 export function createElements(B, scene, fire, ice) {
   const portals = [0, 1].map(i => {
@@ -38,13 +38,9 @@ export function createElements(B, scene, fire, ice) {
       const key = `${p.st}:${p.mv}:${t}`, fresh = key !== last[i];
       last[i] = key;
       fire.hue(p.ch === 'shadow' ? p.sk : other.ch === 'shadow' && p.st === 'portal' && other.sk);
-      // Two of Me: he sinks into a rift and comes up out of another one
+      // Into the grave: pools of darkness where he sinks, where he drags the other one in and where he comes up again
       const G = p.st === 'throwing' && p.ch === 'shadow' && p.gl === GRABS.shadow.len && GRABS.shadow;
-      if (G) {
-        const [a0, a1] = G.sink, [b0, b1] = G.rise, open = (t0, t1) => Math.min(1, Math.max(0, (t - t0) / 6)) * Math.min(1, Math.max(0, (t1 - t) / 6));
-        if (t > a0 - 4 && t < a1 + 4) rift(0, x, .05, .8 * open(a0 - 4, a1 + 4), age);
-        if (t > b0 - 4 && t < b1 + 4) rift(1, middleOf(G, p) + d * onPath(G, 'att', b0)[0], .055, .8 * open(b0 - 4, b1 + 4), age);
-      }
+      if (G) G.pools.forEach(([a, b, at], i) => { if (t > a && t < b) rift(i % 2, middleOf(G, p) + sideOf(G, p) * at, .055, .8 * Math.min(1, (t - a) / 8, (b - t) / 10), age); });
       if (p.st === 'portal') {
         rift(0,x,.055,Math.min(1,(34-t)/7),age);
         if (t > 6 && t < 23) rift(1,x,3.2,Math.sin(Math.PI*(t-6)/17),age);

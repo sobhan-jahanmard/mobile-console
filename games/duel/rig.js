@@ -243,7 +243,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
       };
       // The fighter's own stance, steps and guard, when his move file has them (moves.js)
       const mine = (name, id) => (kind.own && CLIPS[kind.own + name] ? kind.own + name : id);
-      const lying = () => (s.pn ? loop(opp?.ch === 'shadow' && CLIPS.sh33_prone_hold ? 'sh33_prone_hold' : 'rx21_prone_hold', 0) : loop('rx08_knockdown_hold', 7));
+      const lying = () => (s.pn ? loop('rx21_prone_hold', 0) : loop('rx08_knockdown_hold', 7));
       // بلند شدن. pitch: چرخش کل بدن دور کمر به درجه (۹۰ = طاق‌باز، سر عقب؛ منفی = دمر) · rise: بالا رفتن
       // Everyone lies with the head behind him. Face down is the forward pitch seen from the other side, so he also turns
       // round (yaw) while he rises. The body lies from the first frame: `lieDown` takes the turn out of the old pose.
@@ -286,7 +286,6 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
         case 'portal': return t < 12 ? once('rx05_launch', 2) : loop('rx06_tumble', 2, 1.5, -18);
         case 'fly': return inAir();
         case 'thrown': return grabClip(KINDS[opp && opp.ch] || kind, opp?.ch, 'thrown', s.gl);
-        case 'twin': return { id: kind.twin, f: t, b: 0 };
         case 'ko': return s.y > 0.02 ? inAir() : lying();
         case 'down': return lying();
         // Each fighter rises his own way; all take GETUP frames, the same as the simulation (no weak spot)

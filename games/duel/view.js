@@ -5,7 +5,7 @@
 import { frameCodeRects } from '/shared/rtc.js';
 import { asset, prepareTextures } from './packs.js';
 import { CHARS, PROJ, moveData } from './sim.js';
-import { GRABS, middleOf, onPath } from './grabs.js';
+import { GRABS } from './grabs.js';
 // صدای بازی هم از همین ماژول در دسترس میزبانه (host.js فقط view.js رو import می‌کنه)
 export { createAudio } from './audio.js';
 import { buildArena, ARENA_DIR } from './arena.js';
@@ -18,7 +18,7 @@ import { azarKind, loadAzar } from './azar.js';
 import { dancerKind, loadDancer } from './dancer.js';
 import { kavehKind, loadKaveh } from './kaveh.js';
 import { loadZahhak, zahhakKind } from './zahhak.js';
-import { createRedlight, BLUE, GOLD, MOON } from './redlight.js';
+import { createRedlight, BLUE, GOLD, GRAVE, MOON } from './redlight.js';
 import { GOLDEN, loadRostam, rostamKind } from './rostam.js';
 import { createEarth } from './earth.js';
 import { loadSohrab, sohrabKind } from './sohrab.js';
@@ -26,7 +26,7 @@ import { createWind } from './wind.js';
 import { arashKind, loadArash } from './arash.js';
 import { hashashinKind, loadHashashin, smokeBall } from './hashashin.js';
 import { frostKind, loadFrost } from './frost.js';
-import { loadShadow, shadowKind } from './shadow.js';
+import { doubles, loadShadow, shadowKind } from './shadow.js';
 import { loadMoves } from './moves.js';
 
 let loading = null;
@@ -39,7 +39,7 @@ let BODIES = null;
 const LOADERS = { ember: loadAzar, frost: loadFrost, shadow: loadShadow, dancer: loadDancer, kaveh: loadKaveh, zahhak: loadZahhak, rostam: loadRostam, sohrab: loadSohrab, arash: loadArash, hashashin: loadHashashin };
 const PARTS = new Set(['ember', 'frost', 'shadow', 'dancer', 'zahhak', 'rostam', 'sohrab', 'arash', 'hashashin']);       // loaders that split clips and body
 const OWN_MOVES = new Set(['ember', 'frost', 'shadow', 'dancer', 'zahhak', 'rostam', 'sohrab', 'arash', 'hashashin']);   // fighters with a move file of their own (moves.js)
-const MAKE_KIND = { ember: (fire) => azarKind(fire), frost: (fire, ice) => frostKind(ice), shadow: (fire) => shadowKind(fire), dancer: (fire) => dancerKind(fire), kaveh: (fire) => kavehKind(fire), zahhak: (fire, ice, data, red) => zahhakKind(fire, red), rostam: (fire, ice, data, red, earth, wind, blue, gold) => rostamKind(earth, fire, gold), sohrab: (fire, ice, data, red, earth, wind, blue) => sohrabKind(wind, earth, fire, blue), arash: (fire, ice, data, red, earth, wind, blue, gold) => arashKind(gold, earth, fire), hashashin: (fire, ice, data, red, earth, wind, blue, gold, moon) => hashashinKind(moon, earth, fire) };
+const MAKE_KIND = { ember: (fire) => azarKind(fire), frost: (fire, ice) => frostKind(ice), shadow: (fire, ice, data, red, earth, wind, blue, gold, moon, grave) => shadowKind(fire, grave), dancer: (fire) => dancerKind(fire), kaveh: (fire) => kavehKind(fire), zahhak: (fire, ice, data, red) => zahhakKind(fire, red), rostam: (fire, ice, data, red, earth, wind, blue, gold) => rostamKind(earth, fire, gold), sohrab: (fire, ice, data, red, earth, wind, blue) => sohrabKind(wind, earth, fire, blue), arash: (fire, ice, data, red, earth, wind, blue, gold) => arashKind(gold, earth, fire), hashashin: (fire, ice, data, red, earth, wind, blue, gold, moon) => hashashinKind(moon, earth, fire) };
 async function loadBodies(ids) {
   for (const id in BODIES) if (!ids.includes(id)) { delete BODIES[id].glb; delete BODIES[id].cloth; if (!PARTS.has(id)) delete BODIES[id]; }
   await Promise.all(ids.map(async (id) => {
@@ -833,6 +833,7 @@ export function createView(canvas, opts = {}) {
   const bluelight = fire && createRedlight(B, scene, BLUE);   // and in blue for Sohrab
   const goldlight = fire && createRedlight(B, scene, GOLD);   // and in gold for Rostam and Arash
   const moonlight = fire && createRedlight(B, scene, MOON);   // and pale as the moon for the blades of Hashashin
+  const gravelight = fire && createRedlight(B, scene, GRAVE); // and violet for Undead Hashashin
   const earth = fire && createEarth(B, scene);                // Rostam's dust and stones
   const wind = fire && createWind(B, scene);                  // Sohrab's strands of air
   const elements = ice && createElements(B, scene, fire, ice);
@@ -845,12 +846,12 @@ export function createView(canvas, opts = {}) {
       if (kept[id] || !BODIES[id].glb || cast && !cast.includes(id)) continue;
       lib.add(BODIES[id]);
       if (BODIES[id].moves) lib.add(BODIES[id].moves);
-      bodies[id] = createFighters(B, scene, lib, BODIES[id], MAKE_KIND[id](fire, ice, BODIES[id], redlight, earth, wind, bluelight, goldlight, moonlight), { shadow: ARENA ? null : shadow, mirror: !!ARENA, encase: ice.encase, second });
+      bodies[id] = createFighters(B, scene, lib, BODIES[id], MAKE_KIND[id](fire, ice, BODIES[id], redlight, earth, wind, bluelight, goldlight, moonlight, gravelight), { shadow: ARENA ? null : shadow, mirror: !!ARENA, encase: ice.encase, second });
       bodies[id].second = second;
     }
   }
   if (BODIES) dress();
-  if (fire && arena) arena.reflect([...fire.meshes, redlight.mesh, bluelight.mesh, goldlight.mesh, moonlight.mesh, ...earth.meshes, wind.mesh]);
+  if (fire && arena) arena.reflect([...fire.meshes, redlight.mesh, bluelight.mesh, goldlight.mesh, moonlight.mesh, gravelight.mesh, ...earth.meshes, wind.mesh]);
   const trails = BODIES ? createTrails(B, scene) : null, impacts = createImpacts(B, scene, spark);
   const sceneFx = ice && createSceneFx(B, scene, fire, ice, impacts), grabFx = ice && createGrabFx(B, fire, ice, impacts);
 
@@ -890,7 +891,7 @@ export function createView(canvas, opts = {}) {
       }
     }
     if (arena) arena.setMirror(q >= 3 ? 2 : q >= 2 ? 1 : 0);
-    if (fire) { fire.setLinear(!!pp && q >= 1); fire.setLights(q >= 1); ice.setLinear(!!pp && q >= 1); trails.setLinear(!!pp && q >= 1); redlight.setLinear(!!pp && q >= 1); bluelight.setLinear(!!pp && q >= 1); goldlight.setLinear(!!pp && q >= 1); moonlight.setLinear(!!pp && q >= 1); earth.setLinear(!!pp && q >= 1); wind.setLinear(!!pp && q >= 1); }
+    if (fire) { fire.setLinear(!!pp && q >= 1); fire.setLights(q >= 1); ice.setLinear(!!pp && q >= 1); trails.setLinear(!!pp && q >= 1); redlight.setLinear(!!pp && q >= 1); bluelight.setLinear(!!pp && q >= 1); goldlight.setLinear(!!pp && q >= 1); moonlight.setLinear(!!pp && q >= 1); gravelight.setLinear(!!pp && q >= 1); earth.setLinear(!!pp && q >= 1); wind.setLinear(!!pp && q >= 1); }
   }
   if (pp) applyQuality(TOP);
   function setQuality(q) {
@@ -1022,36 +1023,17 @@ export function createView(canvas, opts = {}) {
   const makeOne = (ch, sk) => (bodies[ch] && bodies[ch].loaded() ? bodies[ch].get() : makeFighter(scene, B, ch, shadow, spark, sk));
   const reflected = (f) => f.outer.getChildMeshes().filter((m) => !f.light?.has(m)).concat(f.extra || []);      // the light copies instead of the full bodies
   // سایه‌ی شبگرد: یک نسخه‌ی دیگه از همون مدل، سیاه و نیمه‌شفاف (فقط وقتی شبگرد تو مسابقه‌ست)
-  let clone = null;
+  const clones = [];
   function setFighters(list) {
     trails?.reset();
     for (const f of fighters) { if (arena) arena.unreflect(reflected(f)); f.release(); }
-    if (clone) { clone.release(); clone = null; }
+    for (const c of clones) c.release();
+    clones.length = 0;
     fighters.length = 0;
     for (const p of list) fighters.push(makeOne(p.ch, p.sk | 0));
     if (fighters.length === 2) fighters.forEach((g, i) => { g.rival = fighters[1 - i]; });      // whom Zahhak's serpents look at
     if (arena) for (const f of fighters) arena.reflect(reflected(f));
-    if (list.some((p) => p.ch === 'shadow') && bodies.shadow?.loaded()) { clone = bodies.shadow.get(); clone.outer.setEnabled(false); }
-  }
-  // سایه کجاست: پرتابه‌ی سایه (هجوم یا سُر خوردن) یا کنار خودش در «دو سایه»
-  function cloneState(s) {
-    const pr = s.pr.find((p) => p.k === 'clone' || p.k === 'cloneLow');
-    if (pr) {
-      const low = pr.k === 'cloneLow', owner = s.p[pr.o];
-      return { o: pr.o, s: { ...owner, x: pr.x - pr.f * (low ? 0.35 : 0.5), y: 0, f: pr.f, st: 'atk', mv: low ? 'bootslide' : 'sneakkick', t: Math.min(pr.a + 6, 22), hd: 0, ghost: 1, ex: false }, z: 0 };
-    }
-    // His grab: the twin holds the opponent from behind
-    const g = s.p.findIndex((p) => p.ch === 'shadow' && p.st === 'throwing' && p.gl === GRABS.shadow.len);
-    if (g >= 0) {
-      const p = s.p[g], G = GRABS.shadow;
-      if (p.t < G.twin[0] || p.t >= G.twin[1] || !lib.CLIPS.sh34_twin) return null;
-      const [x, z] = onPath(G, 'twin', p.t);
-      return { o: g, grab: true, s: { ...p, x: middleOf(G, p) + p.f * x, y: 0, st: 'twin', hd: 0, ghost: 1 }, z };
-    }
-    const i = s.p.findIndex((p) => p.ch === 'shadow' && p.st === 'atk' && p.mv === 'twin');
-    if (i < 0) return null;
-    const p = s.p[i];
-    return { o: i, s: { ...p, x: p.x + p.f * 0.28, ghost: 1 }, z: 0.32 };
+    if (list.some((p) => p.ch === 'shadow') && bodies.shadow?.loaded()) for (let i = 0; i < 2; i++) { const c = bodies.shadow.get(); c.outer.setEnabled(false); clones.push(c); }      // the finisher has one on each side
   }
   // سایه‌ی نرم زیر پای هر مبارز (زمین میدان نورش پخته شده و سایه‌ی زنده نمی‌گیره)
   let contacts = null;
@@ -1238,7 +1220,7 @@ export function createView(canvas, opts = {}) {
       chars = charKey;
       setFighters(s.p);
     }
-    if (fire) { fire.hue(0); fire.begin(dtFrames / 60, cam.position); redlight.begin(dtFrames / 60, cam.position); bluelight.begin(dtFrames / 60, cam.position); goldlight.begin(dtFrames / 60, cam.position); moonlight.begin(dtFrames / 60, cam.position); earth.begin(cam.position); wind.begin(cam.position); ice.begin(dtFrames / 60, cam.position); if (arena) arena.burn(fire); }
+    if (fire) { fire.hue(0); fire.begin(dtFrames / 60, cam.position); redlight.begin(dtFrames / 60, cam.position); bluelight.begin(dtFrames / 60, cam.position); goldlight.begin(dtFrames / 60, cam.position); moonlight.begin(dtFrames / 60, cam.position); gravelight.begin(dtFrames / 60, cam.position); earth.begin(cam.position); wind.begin(cam.position); ice.begin(dtFrames / 60, cam.position); if (arena) arena.burn(fire); }
     s.p.forEach((p, i) => {
       const g = fighters[i];
       g.update(p, now, dtFrames, s.p[1 - i], s.cin, i, s.pr);
@@ -1246,14 +1228,16 @@ export function createView(canvas, opts = {}) {
       if (s.fz && p.fl > 0 && !p.hd) g.outer.position.x += Math.sin(nowMs * 0.11) * 0.022;
     });
     if (fire) fire.hue(0);
-    const cs = clone && cloneState(s);
-    if (clone) { clone.outer.setEnabled(!!cs); if (!cs) for (const m of clone.extra) m.setEnabled(false); }
-    if (cs) {
-      clone.update(cs.s, now, dtFrames, s.p[1 - cs.o], null, 2);
-      clone.outer.position.z += cs.z;
+    const dark = clones.length ? doubles(s) : [];
+    clones.forEach((c, i) => {
+      const cs = dark[i];
+      if (c.outer.isEnabled(false) !== !!cs) { c.outer.setEnabled(!!cs); for (const m of c.extra) m.setEnabled(!!cs); }
+      if (!cs) return;
+      c.update(cs.s, now, dtFrames, s.p[1 - cs.o], null, 2 + i);
+      c.outer.position.z += cs.z;
       // دنباله‌ی دود سیاه پشت سایه
-      if (fire && !cs.grab) for (let j = 0; j < 4; j++) fire.flame('shade', cs.s.x - cs.s.f * (0.2 + j * 0.22), 0.25 + j * 0.3, -0.1 + cs.z, -cs.s.f, 0.15, 0, 1.2 - j * 0.12, 0, 0.1, 0, fire.frame() + j * 11, 1.1, j & 1);
-    }
+      if (fire) for (let j = 0; j < 4; j++) fire.flame('shade', cs.s.x - cs.s.f * (0.2 + j * 0.22), 0.25 + j * 0.3, -0.1 + cs.z, -cs.s.f, 0.15, 0, 1.0 - j * 0.12, 0, 0.1, 0, fire.frame() + j * 11 + i * 31, 0.8, j & 1);
+    });
     elements?.(s);
     const red = s.p.find((p) => p.ch === 'shadow');
     if (fire) fire.hue(red && red.sk);
@@ -1327,12 +1311,8 @@ export function createView(canvas, opts = {}) {
     }
     // ---- پرتابه‌ها ----
     // یخ: تیر، قندیل، تبر · سایه: گوی روح، داس · یخ خزنده: بلورهایی که پشت سر هم از زمین درمیان · سایه‌ی شبگرد: مدل خودش
-    const ICY = { iceshot: 1.1, icicle: 0.62, airaxe: 1.35 }, DARK = { orb: 1.7, sickle: 0.7 }, OWN = { hoop: 1, ...(BODIES ? { knife: 1 } : {}), creep: 1, clone: 1, cloneLow: 1, ...(BODIES ? { arrow: 1, lowarrow: 1, skyarrow: 1, dawnarrow: 1, rainarrow: 1, leaparrow: 1, airarrow: 1 } : {}) };
-    const thrown = ice ? s.pr.filter((pr) => !ICY[pr.k] && !DARK[pr.k] && !OWN[pr.k] && !PROJ[pr.k]?.own) : s.pr;
-    if (fire) for (const pr of s.pr) if (DARK[pr.k]) {
-      fire.darkbolt(pr.x, pr.y, 0, pr.f, pr.a, DARK[pr.k], 1);
-      if (pr.k === 'orb') fire.lamp(1, pr.x, pr.y + 0.1, -0.4, 2.4, 'violet');
-    }
+    const ICY = { iceshot: 1.1, icicle: 0.62, airaxe: 1.35 }, OWN = { hoop: 1, ...(BODIES ? { knife: 1 } : {}), creep: 1, ...(BODIES ? { arrow: 1, lowarrow: 1, skyarrow: 1, dawnarrow: 1, rainarrow: 1, leaparrow: 1, airarrow: 1 } : {}) };
+    const thrown = ice ? s.pr.filter((pr) => !ICY[pr.k] && !OWN[pr.k] && !PROJ[pr.k]?.own) : s.pr;
     if (ice) for (const pr of s.pr) {
       if (ICY[pr.k]) { ice.dart(pr.x, pr.y, 0, pr.f, ICY[pr.k], pr.k === 'airaxe' ? now * 26 : now * 14, ICY[pr.k]); ice.chill(pr.x - pr.f * 0.2, pr.y, 0, 0.12, 12); }
       if (pr.k === 'creep' && pr.a !== creepAge[pr.o]) {
@@ -1369,7 +1349,7 @@ export function createView(canvas, opts = {}) {
       if (!cold && fire) fire.fireball(pr.x, pr.y, pr.f, ex, pr.a);
     });
     if (ice) ice.end(dtFrames / 60);
-    if (fire) { fire.end(); redlight.end(dtFrames / 60); bluelight.end(dtFrames / 60); goldlight.end(dtFrames / 60); moonlight.end(dtFrames / 60); earth.end(dtFrames / 60); wind.end(dtFrames / 60); }
+    if (fire) { fire.end(); redlight.end(dtFrames / 60); bluelight.end(dtFrames / 60); goldlight.end(dtFrames / 60); moonlight.end(dtFrames / 60); gravelight.end(dtFrames / 60); earth.end(dtFrames / 60); wind.end(dtFrames / 60); }
 
     // ---- نورها: تاریک شدن صحنه موقع ضربه‌ی نهایی ----
     const L = sceneLight(s.cin), dim = L ? L.dim : s.zm > 0.6 ? 0.45 : 1;
@@ -1507,8 +1487,8 @@ export function createView(canvas, opts = {}) {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   let stop = false;                                // صحنه بسته شد یا مسابقه‌ی واقعی شروع شد
   // A move that shows the fighter's own effects, and its frame
-  const WARM = { ember: ['lash', 20], frost: ['shot', 12], shadow: ['orb', 12], dancer: ['crown', 20], kaveh: ['mallet', 20], zahhak: ['crescent', 20], rostam: ['quake', 30], sohrab: ['wheel', 22], arash: ['dawn', 38], hashashin: ['vow', 24] };
-  const calm = () => { ice?.calm(); fire?.calm(); redlight?.calm(); bluelight?.calm(); goldlight?.calm(); moonlight?.calm(); earth?.calm(); wind?.calm(); };
+  const WARM = { ember: ['lash', 20], frost: ['shot', 12], shadow: ['wail', 14], dancer: ['crown', 20], kaveh: ['mallet', 20], zahhak: ['crescent', 20], rostam: ['quake', 30], sohrab: ['wheel', 22], arash: ['dawn', 38], hashashin: ['vow', 24] };
+  const calm = () => { ice?.calm(); fire?.calm(); redlight?.calm(); bluelight?.calm(); goldlight?.calm(); moonlight?.calm(); gravelight?.calm(); earth?.calm(); wind?.calm(); };
   let warming = 0;
   async function warmUp() {
     const me = ++warming, off = () => stop || me !== warming;
@@ -1563,7 +1543,8 @@ export function createView(canvas, opts = {}) {
     trails?.reset();
     calm();
     for (const f of fighters) { if (arena) arena.unreflect(reflected(f)); f.release(); }
-    if (clone) { clone.release(); clone = null; }
+    for (const c of clones) c.release();
+    clones.length = 0;
     fighters.length = 0; chars = '';
     cast = list?.length ? list : null;
     const second = !cast || cast[0] === cast[1];

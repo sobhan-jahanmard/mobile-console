@@ -244,12 +244,13 @@ export function createGrabFx(B, fire, ice, impacts) {
     const at = (n) => t !== last && last < n && t >= n, span = (x, y) => clamp((t - x) / 6, 0, 1) * clamp((y - t) / 6, 0, 1);
     if (p.ch === 'shadow') {
       fire.hue(p.sk);
-      const [a0, a1] = G.twin, tx = middleOf(G, p) + f * onPath(G, 'twin', t)[0];
-      if (at(a0 + 5)) fire.smoke(tx, 0.7, 1.1, 1);
-      if (at(a1 - 11)) { fire.smoke(tx, 1.1, 1, 1); fire.smoke(tx, 0.4, 1, 1); }
-      const near = span(a0, a0 + 22) + span(a1 - 14, a1 + 4);
-      for (let j = 0; j < 6 && near > 0.02; j++) { const w = j * 1.05 + T * 0.05; fire.flame('shade', tx + Math.cos(w) * 0.35, 0.02, 0.1 + Math.sin(w) * 0.25, 0, 1, 0, 1.1 + 0.3 * Math.sin(j * 1.9), 0, 0.1, 0, T * 1.2 + j * 17, 1.1 * Math.min(1, near), j & 1); }
-      if (at(131)) impacts.slam(v.x, 0.8, [0.8, 0.3, 1.7]);
+      // Hands out of the floor: smoke stands round the one who is dragged in, until he is pulled out again
+      const grave = span(26, 96), F_ = sideOf(G, p), gx = middleOf(G, p) + F_ * 0.45;
+      for (let j = 0; j < 7 && grave > 0.02; j++) { const w = j * 0.9 + T * 0.05; fire.flame('shade', gx + Math.cos(w) * 0.42, 0.02, 0.05 + Math.sin(w) * 0.3, 0, 1, 0, 0.75 + 0.25 * Math.sin(j * 1.9), 0, 0.1, 0, T * 1.2 + j * 17, 0.95 * grave, j & 1); }
+      if (at(12) || at(28)) fire.smoke(t < 20 ? p.x : gx, 0.25, 0.8, 1);
+      if (at(43)) { fire.smoke(gx, 0.35, 1.2); impacts.slam(gx, 0.7, [0.8, 0.3, 1.7]); }
+      if (at(56)) fire.smoke(p.x, 0.4, 1, 2);
+      if (at(126)) { fire.smoke(v.x, 0.25, 1.2); impacts.slam(v.x, 1.1, [0.8, 0.3, 1.7]); }
       fire.hue(0);
     }
     last = t;
@@ -287,9 +288,9 @@ export function createSceneFx(B, scene, fire, ice, impacts) {
     } else if (c.k === 'shadow') {
       const veil = span(30, 212);
       for (let i = 0; i < 8 && veil > 0.02; i++) { const w = i / 8 * 6.283 + T * 0.012, x = c.x + f * 0.2 + Math.cos(w) * 2.1, z = 0.7 + Math.sin(w) * 0.9; fire.flame('shade', x, 0, z, 0, 1, 0, 1.5 + 0.3 * Math.sin(i * 1.9), 0, 0.1, 0, T + i * 23, 1.1 * veil, i & 1); }
-      if (at(62)) fire.smoke(a.x, 1, 1.1, 1);
-      for (const n of [75, 97, 120]) if (at(n)) fire.smoke(a.x, a.y + 0.9, 1);
-      for (const n of [95, 118]) if (at(n)) fire.smoke(a.x, a.y + 0.9, 0.9);
+      if (at(60)) fire.smoke(a.x, 1, 1.1, 1);
+      for (const n of [68, 98, 121]) if (at(n)) fire.smoke(a.x, a.y + 0.9, 1);
+      for (const n of [93, 116]) if (at(n)) fire.smoke(a.x, a.y + 0.9, 0.9);
       if (t > 122 && t < 150) for (let i = 0; i < 5; i++) fire.flame('shade', a.x - f * 0.1, a.y + 0.9 + i * 0.3, -0.05, 0, 1, 0, 1.2, 0, 0.2, 0, T * 1.3 + i * 13, 1.3, i & 1);
       if (at(145)) { fire.smoke(v.x, 0.25, 1.3); impacts.slam(v.x, 1.1, [0.8, 0.3, 1.7]); }
       if (t > 158) { const k = ease((t - 158) / 40); for (let i = 0; i < 9; i++) { const w = i * 0.7 + T * 0.09, r = 1.15 * (1.1 - k); fire.flame('shade', v.x + Math.cos(w) * r, 0.05 + k * 0.5, Math.sin(w) * r * 0.55, 0, 1, 0, 0.7 + k * 0.9, -Math.cos(w) * 0.3 * k, 0.1, 0, T + i * 11, 1.2, i & 1); } fire.lamp(1, v.x, 0.7, -0.5, 1.5 + 3.5 * k, 'violet'); }
