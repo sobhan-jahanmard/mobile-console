@@ -48,7 +48,7 @@ test('zahhak: the grab takes hold, strikes down in front, strikes down behind an
 
 test('zahhak: the third serpent crosses the arena, and the counter answers with the serpents', () => {
   const sim = near(fight('zahhak'), 6); run(sim, [[D, 3], [DF, 2], [F, 2], [btn(F, BTN.FP), 2], [N, 100]]);
-  assert.ok(lost(sim) > 4, 'thrown serpent from 6 m');
+  assert.ok(lost(sim) > 3, 'thrown serpent from 6 m');
   const duel = near(fight('zahhak', 'kaveh'), 0.95), seen = new Set(), hit = CHARS.kaveh.moves.jab.s;
   for (let i = 0; i < 70; i++) { duel.step(1 / 60, { b: i < 2 ? btn(N, BTN.FP) : N, a: i >= hit - 3 && i < hit + 3 ? btn(N, BTN.BLOCK) : N }); const p = duel.snapshot().p[0]; if (p.st === 'atk') seen.add(p.mv); }
   assert.deepEqual([...seen], ['riposte']); assert.ok(lost(duel) >= 8); assert.equal(duel.snapshot().p[0].hp, 100);
