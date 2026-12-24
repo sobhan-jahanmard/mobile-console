@@ -300,18 +300,18 @@ export function createSceneFx(B, scene, fire, ice, impacts) {
       if (t > 158) { const k = ease((t - 158) / 40); for (let i = 0; i < 9; i++) { const w = i * 0.7 + T * 0.09, r = 1.15 * (1.1 - k); fire.flame('shade', v.x + Math.cos(w) * r, 0.05 + k * 0.5, Math.sin(w) * r * 0.55, 0, 1, 0, 0.7 + k * 0.9, -Math.cos(w) * 0.3 * k, 0.1, 0, T + i * 11, 1.2, i & 1); } fire.lamp(1, v.x, 0.7, -0.5, 1.5 + 3.5 * k, 'violet'); }
     } else if (c.k === 'dancer') {
       // Low fire closes the two in; from the third blow a spiral of it lifts the victim, until both rings strike the floor
-      const ring = span(4, 176);
+      const ring = span(4, 180);
       for (let i = 0; i < 9 && ring > 0.02; i++) { const w = i / 9 * 6.283 + T * 0.02, x = c.x + f * 0.3 + Math.cos(w) * 2.05, z = 0.55 + Math.sin(w) * 1.15; if (z > -0.35) fire.flame('torch', x, 0, z, 0, 1, 0, 0.62 + 0.25 * Math.sin(i * 2.3), 0, 0.1, 0, T + i * 19, 0.85 * ring, i & 1); }
-      for (const n of [35, 53]) if (at(n)) { fire.puff(v.x + f * 0.1, 1.1, 0.42); impacts.slam(v.x, 0.3, [1.5, 0.6, 0.14]); }
-      if (at(83)) { fire.puff(v.x, 0.2, 0.7); impacts.slam(v.x, 0.7, [1.5, 0.6, 0.14]); }
-      const spiral = span(84, 162);
+      for (const n of [30, 54]) if (at(n)) { fire.puff(v.x + f * 0.1, 1.1, 0.42); impacts.slam(v.x, 0.3, [1.5, 0.6, 0.14]); }
+      if (at(80)) { fire.puff(v.x, 0.2, 0.7); impacts.slam(v.x, 0.7, [1.5, 0.6, 0.14]); }
+      const spiral = span(84, 156);
       for (let i = 0; i < 26 && spiral > 0.02; i++) {
         const u = i / 26, w = u * 12.6 - t * 0.24, r = (0.48 + 0.3 * u) * (1.15 - 0.25 * spiral);
         fire.flame('torch', v.x + Math.cos(w) * r, 0.03 + u * 1.9 * spiral, Math.sin(w) * r * 0.8, -Math.sin(w) * 0.5, 0.85, 0, 0.78 + 0.2 * Math.sin(i * 1.7), 0, 0.12, 0, T * 1.2 + i * 13, 0.95 * spiral, i & 1);
       }
       if (spiral > 0.02) { fire.lamp(1, v.x, 1.1, -0.6, 8 * spiral); fire.spark(v.x, 0.3, 0, 0.9); fire.spark(v.x, 1.4, 0, 0.9); }
-      if (at(158)) { fire.puff(v.x, 0.2, 1.1); impacts.slam(v.x, 1.2, [1.6, 0.65, 0.15]); }
-      const after = span(158, 186);
+      if (at(160)) { fire.puff(v.x, 0.2, 1.1); impacts.slam(v.x, 1.2, [1.6, 0.65, 0.15]); }
+      const after = span(160, 190);
       if (after > 0.02) { fire.flame('pillar', v.x, 0, 0.12, 0, 1, 0, 2.6 * after, 0, 0, 0, T * 1.4, 0.8 * after, false); fire.lamp(1, v.x, 0.8, -0.5, 9 * after); }
     } else if (c.k === 'kaveh' && at(154)) impacts.slam(v.x, 1.1, [1.6, 0.6, 0.15]);
     else if (c.k === 'zahhak') { if (at(30)) impacts.slam(v.x, 0.6, [1.5, 0.12, 0.16]); if (at(160)) impacts.slam(v.x, 1.4, [1.5, 0.14, 0.18]); }
