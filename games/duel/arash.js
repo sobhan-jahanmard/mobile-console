@@ -24,8 +24,11 @@ export async function loadArash() {
 
 // reach: how far the body goes; the bow slides through his hand when the rival is nearer than its tip
 const limb = (names, reach = 0.85) => Object.fromEntries(names.split(' ').map((n) => [n, { clip: 'ar_' + n, reach }]));
-const ATK = ownTable('ar_', 'jab jab2 cjab cross apunch kick round lowkick shin stepkick stepEnd heel akick wakeLow dashkick ult', {
-  ...limb('limb limb2 crossEnd snare sweep crack crackEnd hook upper abow wakeRise dashatk swift'),
+const ATK = ownTable('ar_', 'cross kick shin stepkick stepEnd heel akick sweep wakeLow dashkick', {
+  ...limb('jab jab2 cjab round lowkick limb limb2 crossEnd snare crack crackEnd hook upper apunch abow wakeRise'),
+  // He runs (clip `run`) in these frames: L1 until he has them, the quick step until the bow comes up
+  ult: { clip: 'ar_ult', run: [8, 46] }, swift: { clip: 'ar_swift', reach: 0.85, run: [6, 19] },
+  dashatk: { clip: 'ar_dashatk', reach: 0.62 }, riposte: { clip: 'ar_riposte', reach: 0.55 },
   ...Object.fromEntries('nock arrow skyshot lowshot dawn rain leapshot stoop'.split(' ').map((n) => [n, { clip: 'ar_' + n, mute: true, reach: 0.4 }])),
   throw: { clip: 'ar_grab', map: (m) => [[0, 0], [m.s, 8], [m.s + m.a, 11], [m.s + m.a + m.r, 0]] },
 });
@@ -34,12 +37,14 @@ const ATK = ownTable('ar_', 'jab jab2 cjab cross apunch kick round lowkick shin 
 const quick = (s) => [[Math.round(s * 0.26), Math.round(s * 0.52), s]], S = (mv) => moveData('arash', mv).s;
 const SHOTS = {
   ar_arrow: quick(S('arrow')), ar_skyshot: quick(S('skyshot')), ar_lowshot: quick(S('lowshot')), ar_rain: quick(S('rain')), ar_dawn: [[8, 15, 40]], ar_leapshot: [[7, 12, 19]],
-  ar_stoop: [[3, 6, 9], [10, 13, 16]], ar_nock: [[5, 9, 15]], ar_grab: [[66, 73, 86]], ar_border: [[8, 15, 32], [44, 45, 62], [72, 73, 92], [118, 130, 176]],
+  ar_stoop: [[3, 6, 9], [10, 13, 16]], ar_nock: [[5, 9, 15]], ar_border: [[8, 15, 32], [75, 81, 96], [106, 111, 119], [140, 152, 198]],
 };
-const TUG = { ar_intro: [22, 43] };                    // he only tries the string
+const TUG = { ar_intro: [22, 43], ar_riposte: [10, S('riposte')], ar_grab: [60, 112] };      // the string without an arrow: he only tries it, or an arm, or the ankles of the rival, lie on it
+// An arrow in the fist like a dagger, point down: [from, to] in frames of the clip
+const FIST = { ar_cross: [4, S('cross') + 14], ar_run: [0, 99], ar_swift: [2, S('swift') + 18], ar_ult: [4, 60] };
 // What carries the light in a blow: a hand, or the end of the bow (b)
-const HANDS = { jab: 'l', cjab: 'l', apunch: 'l', cross: 'r', jab2: 'r', limb: 'b', limb2: 'b', crossEnd: 'b', snare: 'b', sweep: 'b', crack: 'b', crackEnd: 'b', hook: 'b', upper: 'b', abow: 'b', wakeRise: 'b', dashatk: 'b', swift: 'b' };
-const STRONG = new Set(['crossEnd', 'crack', 'crackEnd', 'hook', 'upper', 'abow', 'wakeRise', 'swift', 'dashatk']);
+const HANDS = { jab: 'b', cjab: 'b', apunch: 'b', jab2: 'b', cross: 'r', round: 'b', lowkick: 'b', riposte: 'b', limb: 'b', limb2: 'b', crossEnd: 'b', snare: 'b', crack: 'b', crackEnd: 'b', hook: 'b', upper: 'b', abow: 'b', wakeRise: 'b', dashatk: 'b', swift: 'b' };
+const STRONG = new Set(['round', 'riposte', 'crossEnd', 'crack', 'crackEnd', 'hook', 'upper', 'abow', 'wakeRise', 'swift', 'dashatk']);
 const RISING = new Set(['hook', 'upper', 'crackEnd', 'wakeRise']);
 
 // He tucks his legs in, rolls back over one shoulder and is up on one knee
@@ -144,7 +149,7 @@ function archerLook({ B, scene, N, outer }, light, earth, fire) {
 
   return {
     meshes: [string.mesh, ...pool.flatMap((s) => s.meshes)],
-    update({ s, opp, dist, clip, hidden, frozen, dtFrames, index, pr }) {
+    update({ s, opp, rival, dist, clip, hidden, frozen, dtFrames, index, pr }) {
       for (const p of pool) p.node.setEnabled(false);
       if (hidden) { string.mesh.setEnabled(false); shaft.setEnabled(false); return; }
       mane.update(dtFrames / 60, frozen); string.mesh.setEnabled(true);
@@ -156,13 +161,20 @@ function archerLook({ B, scene, N, outer }, light, earth, fire) {
       // ---- string and arrow
       N.grip_r.getWorldMatrix().getTranslationToRef(pinch);
       const shot = own && (SHOTS[id] || []).find((c) => T >= c[0] && T < c[2]), tug = own && TUG[id] && T >= TUG[id][0] && T < TUG[id][1];
-      const ready = shot ? smooth((T - shot[1] + 2) / 2) : tug ? smooth((T - TUG[id][0]) / 3) : 0, heavy = shot && (id === 'ar_dawn' || scene_ && shot[2] === 176);
-      gold = lerp(gold, heavy ? smooth((T - shot[1]) / 22) : 0, 1 - Math.pow(heavy ? 0.8 : 0.55, dtFrames));
+      const ready = shot ? smooth((T - shot[1] + 2) / 2) : tug ? smooth((T - TUG[id][0]) / 3) : 0, heavy = shot && (id === 'ar_dawn' || scene_ && shot[2] === 198), drawn = tug && id === 'ar_grab';
+      gold = lerp(gold, heavy ? smooth((T - shot[1]) / 22) : drawn ? smooth((T - 72) / 34) : 0, 1 - Math.pow(heavy || drawn ? 0.8 : 0.55, dtFrames));
       mid.copyFrom(top).addInPlace(low).scaleInPlace(0.5);
       if (ready > 0) { mid.x = lerp(mid.x, pinch.x, ready); mid.y = lerp(mid.y, pinch.y, ready); mid.z = lerp(mid.z, pinch.z, ready); shaken = 0; }
       else { shaken += dtFrames; const w = 0.05 * Math.exp(-shaken * 0.28) * Math.cos(shaken * 2.1); mid.addInPlace(q.copyFrom(aim).scaleInPlace(w)); }
       string.draw(top, mid, low, scene.activeCamera.globalPosition, gold);
-      shaft.setEnabled(!!shot);
+      const dagger = own && !shot && FIST[id] && T >= FIST[id][0] && T < FIST[id][1];
+      shaft.setEnabled(!!shot || !!dagger);
+      if (dagger) {
+        B.Vector3.TransformNormalToRef(UP, N.grip_r.getWorldMatrix(), look); look.normalize().scaleInPlace(-1);
+        q.copyFrom(pinch).addInPlace(at.copyFrom(look).scaleInPlace(-LONG * 0.52)); at.set(-look.y, look.x, 0.02); place(shaft, q, at, look);
+        tip.x = pinch.x + look.x * LONG * 0.48; tip.y = pinch.y + look.y * LONG * 0.48; tip.z = pinch.z + look.z * LONG * 0.48; tip.dx = look.x; tip.dy = look.y;
+        if (!frozen) stream(tip, 3, 0.45, 0.025, s.mv === 'cross' ? 0.75 : 0.35, light.time, 40);
+      }
       if (shot) {
         const w = smooth((T - shot[0] - 1) / Math.max(1, shot[1] - shot[0] - 1)), p = w >= 1 ? mid : pinch;
         look.copyFrom(grip).addInPlaceFromFloats(0, 0.025, 0).subtractInPlace(p); if (look.lengthSquared() < 0.01) look.copyFrom(aim); look.normalize();
@@ -170,6 +182,13 @@ function archerLook({ B, scene, N, outer }, light, earth, fire) {
         place(shaft, p, at, look);
         tip.x = p.x + look.x * LONG; tip.y = p.y + look.y * LONG; tip.z = p.z; tip.dx = look.x; tip.dy = look.y;
         if (w > 0.6 && !frozen) { stream(tip, gold > 0.1 ? 6 : 3, 0.7, 0.03 + 0.05 * gold, 0.45 * w + 1.1 * gold, light.time, 40); if (gold > 0.05) { gather(grip, f, gold, light.time, scene_ ? 0.85 : 0.6); fire?.lamp(1, tip.x, tip.y, tip.z - 0.3, 5 * gold, 'gold'); } }
+      }
+
+      // ---- R1: the light closes round the drawn string, and behind the rival who flies off it
+      if (drawn && !frozen && gold > 0.05) { gather(grip, f, gold, light.time, 0.75); fire?.lamp(1, grip.x, grip.y, grip.z - 0.4, 6 * gold, 'gold'); }
+      if (id === 'ar_grab' && s.st === 'throwing' && T >= 112 && T < 150 && rival?.pelvis) {
+        const p = rival.pelvis.getAbsolutePosition(), k = smooth((T - 111) / 3) * (1 - smooth((T - 131) / 14));
+        Object.assign(tip, { x: p.x + f * 0.5, y: p.y, z: p.z, dx: f, dy: 0 }); if (k > 0.02) { stream(tip, 10, clamp((p.x - grip.x) * f + 0.6, 0.6, 2.8), 0.26, 1.35 * k, light.time, 60); fire?.lamp(1, p.x, p.y, p.z - 0.6, 8 * k, 'gold'); }
       }
 
       // ---- the arrows in the air: those of the rules, and those only for the eye
@@ -211,9 +230,9 @@ function archerLook({ B, scene, N, outer }, light, earth, fire) {
         if (s.mv === 'swift') { const k = smooth(part(s.t, 5, m.s)) * (1 - smooth(part(s.t, over, over + 12))); for (let j = 0; j < 8 && k > 0.02; j++) light.silk((u, o) => { const b = 1 - u, w = j * 0.8 + b * 3 + T2 * 8, r = 0.05 + 0.24 * b; o[0] = lead.x - f * b * (1.1 + 0.35 * k); o[1] = lerp(1.1, lead.y, u) + Math.sin(w) * r; o[2] = lead.z * u + Math.cos(w) * r; }, (u) => 0.13 * (0.4 + 0.6 * u), k * 1.1, j + 90, { fine: 1.8 }); }
       }
       if (scene_ && !frozen) {
-        const k = smooth(part(T, 122, 168)) * (1 - smooth(part(T, 178, 200)));
+        const k = smooth(part(T, 144, 190)) * (1 - smooth(part(T, 200, 222)));
         if (k > 0.02) { for (const [x, zz, n] of [[-0.75, 0.75, 1], [0.35, 1.0, 5]]) pillar(s.x + f * x, zz, 2.6 * k, k * 0.8, T2, n); light.glow(s.x - f * 0.2, 1.3, 1.1, 1.7 * k, 0.32 * k); }
-        const blow = part(T, 176, 179) * (1 - smooth(part(T, 182, 206))); for (let j = 0; j < 10 && blow > 0.02; j++) light.silk((u, o) => { const w = j * 0.63 + T2 * 2, r = (0.1 + 1.5 * part(T, 176, 196)) * (0.4 + 0.6 * u); o[0] = grip.x + f * (0.2 + 1.3 * u); o[1] = grip.y + Math.sin(w + u) * r; o[2] = grip.z + Math.cos(w + u) * r; }, (u) => 0.2 * (1 - 0.6 * u), blow * 1.1, j + 100, { fine: 1.7 });
+        const blow = part(T, 198, 201) * (1 - smooth(part(T, 204, 228))); for (let j = 0; j < 10 && blow > 0.02; j++) light.silk((u, o) => { const w = j * 0.63 + T2 * 2, r = (0.1 + 1.5 * part(T, 198, 218)) * (0.4 + 0.6 * u); o[0] = grip.x + f * (0.2 + 1.3 * u); o[1] = grip.y + Math.sin(w + u) * r; o[2] = grip.z + Math.cos(w + u) * r; }, (u) => 0.2 * (1 - 0.6 * u), blow * 1.1, j + 100, { fine: 1.7 });
       }
       if (!now || frozen) return;
       shots = shots.filter((o) => { o.t++; if (o.light && o.t > 4 && opp) { o.x = opp.x - f * 0.85; o.y = opp.y + 1.15; } else { o.x += o.dx * o.v; o.y += o.dy * o.v; o.z += o.dz * o.v; } return o.t < o.life; });
@@ -225,11 +244,11 @@ function archerLook({ B, scene, N, outer }, light, earth, fire) {
       const r = Math.random, dust = (px, n = 3, k = 1) => { for (let j = 0; j < n; j++) earth?.puff(px + (r() - 0.5) * 0.3, 0.06, (r() - 0.5) * 0.4, { vx: (r() - 0.5) * 1.6 * k, vy: 0.25, size: 0.12, grow: 0.4 * k, life: 26 + r() * 10, thick: 0.34 }); };
       const to = (y) => { const dx = opp.x - grip.x, dy = y - grip.y, l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l, l]; };
       if (scene_) {
-        for (const [n, y] of [[32, 1.35], [62, 1.3], [92, 1.1]]) if (t === n) { const [dx, dy, l] = to(y); loose(dx, dy, l / 3, 4); }
-        if (t === 176) { loose(f, 0, 0.55, 40, 1); dust(s.x, 8, 1.8); }
+        for (const [n, y] of [[32, 1.35], [96, 1.3], [119, 1.1]]) if (t === n) { const [dx, dy, l] = to(y); loose(dx, dy, l / (n === 119 ? 2 : 3), n === 119 ? 3 : 4); }
+        if (t === 198) { loose(f, 0, 0.55, 40, 1); dust(s.x, 8, 1.8); }
         return;
       }
-      if (s.st === 'throwing' && t === 86) { const [dx, dy, l] = to(1.25); loose(dx, dy, l / 3, 3); }
+      if (id === 'ar_grab' && s.st === 'throwing') { if (t === 112) dust(s.x, 8, 1.8); if (t > 131 && t < 146 && t % 3 === 0) dust(opp.x, 3, 1.4); }
       if (s.st === 'walkF' || s.st === 'walkB') ['ball_l', 'ball_r'].forEach((n, j) => { const p = N[n].getAbsolutePosition(), up = p.y > 0.085; if (walked[j] && !up) earth?.puff(p.x, 0.05, p.z, { vy: 0.1, size: 0.07, grow: 0.18, life: 22, thick: 0.22 }); walked[j] = up; });
       if ((s.st === 'dashF' || s.st === 'dashB') && t === 3 || s.st === 'land' && t === 1) dust(s.x, 3);
       if (!m) return;

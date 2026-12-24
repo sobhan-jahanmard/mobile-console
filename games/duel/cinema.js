@@ -339,7 +339,7 @@ export function createSceneFx(B, scene, fire, ice, impacts) {
     else if (c.k === 'zahhak') { if (at(140)) impacts.slam(a.x + f * 0.4, 0.9, [1.5, 0.12, 0.16]); if (at(168)) impacts.slam(v.x, 1.1, [1.5, 0.14, 0.18]); }
     else if (c.k === 'rostam') { if (at(124)) impacts.slam(v.x, 0.7, [1.5, 0.85, 0.14]); if (at(160)) impacts.slam(v.x, 1.3, [1.5, 0.88, 0.16]); }
     else if (c.k === 'sohrab') { if (at(108)) impacts.slam(v.x, 0.8, [0.12, 0.45, 1.6]); if (at(166)) impacts.slam(v.x, 1.2, [0.14, 0.5, 1.7]); }
-    else if (c.k === 'arash' && at(179)) impacts.slam(v.x, 1.0, [1.5, 0.88, 0.16]);
+    else if (c.k === 'arash' && at(201)) impacts.slam(v.x, 1.0, [1.5, 0.88, 0.16]);
     else if (c.k === 'hashashin' && at(180)) impacts.slam(a.x, 0.5, [0.9, 0.86, 0.7]);
     last = t;
   };
