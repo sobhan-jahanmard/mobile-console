@@ -55,6 +55,7 @@ const DRAG = 0.86;          // کم شدن سرعت در هر فریم بعد ا
 // low (باید نشسته دفاع کرد) ، over/air (باید ایستاده دفاع کرد) · hs/bs: گیجی بعد از خوردن/دفاع
 // k: دکمه‌ی این ضربه وسط رشته (دو بیت = دو دکمه با هم) · crouch: بدن پایینه · around: دو طرف رو می‌زنه
 // riposte: the blow of a guard raised at the last moment (R2 within COUNTER frames of the hit); only fighters who have a move with this name
+// last: what is different about the last hit of a move with `hits` (it knocks down, the ones before it only shake)
 // up: the frame a `rise` leaves the floor, when that is before it hits · about: the frame he turns round in the air
 // hits: فریم‌هایی که ضربه‌ی بعدی همون حرکت باز می‌شه · hang: تا این فریم تو هوا می‌مونه · dive: سرعت شیرجه
 // Every fighter has his tables in roster/<id>.js
@@ -330,9 +331,10 @@ export function createSim({ players, lang = 'fa', practice = false }) {
   }
 
   function checkMelee(f) {
-    const mv = moveOf(f, f.mv);
+    let mv = moveOf(f, f.mv);
     if (!mv || mv.proj || mv.ult || f.hitDone) return;
     if (f.t < mv.s || f.t >= mv.s + mv.a) return;
+    if (mv.last && f.t >= mv.hits[mv.hits.length - 1]) mv = { ...mv, ...mv.last };
     const d = other(f), R = BODY_R * sizeOf(d);
     const side = mv.around ? Math.sign(d.x - f.x) || f.face : f.face;
     const rel = (d.x - f.x) * side;
