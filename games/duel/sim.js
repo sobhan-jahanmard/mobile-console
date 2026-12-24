@@ -325,7 +325,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     gain(def, 10);
     addFx('block', x, y, { o: F.indexOf(def), ch: def.ch });
     popText(def, en ? 'Counter!' : 'ضدحمله!', '#ffd166');
-    events.push({ type: 'block', ids: [def.id] }, { type: 'hit', ids: [att.id], power: 0.4, echo: true });
+    events.push({ type: 'block', ids: [def.id], counter: def.ch }, { type: 'hit', ids: [att.id], power: 0.4, echo: true });
     freeze = 12; zoom = 1; shake = Math.min(1, shake + 0.35);
     return true;
   }

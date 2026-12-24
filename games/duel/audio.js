@@ -157,10 +157,14 @@ export function createAudio({ monitor = false } = {}) {
         play(e.heavy ? 'hit_heavy' : 'hit_light', { vol: p, rate: e.heavy ? 0.92 : 1.05 });
         break;
       }
-      case 'block': play('block', { vol: 0.75 }); break;
+      case 'block':
+        play('block', { vol: 0.75 });
+        if (e.counter === 'rostam') { play('throw_grab', { vol: 0.9, rate: 0.75 }); play('whoosh_heavy', { vol: 0.8, rate: 0.6, delay: 0.3 }); }      // the hand closes, then the forehead comes
+        break;
       case 'breaker': play('block', { vol: 1, rate: 0.7 }); play('ult_charge', { vol: 0.7, rate: 1.5 }); play('whoosh_heavy', { vol: 0.8, rate: 0.75 }); break;
       case 'cast':
         if (e.ch === 'shadow') { play('whoosh_heavy', { vol: 0.8, rate: 0.55 }); play('ult_charge', { vol: 0.35, rate: 1.7 }); break; }      // صدای بم و کشیده
+        if (e.ch === 'rostam') { play('land', { vol: 1, rate: 0.5 }); play('bodyfall', { vol: 0.6, rate: 0.6 }); play('whoosh_heavy', { vol: 0.7, rate: 0.55, delay: 0.08 }); break; }      // stone, not fire
         play(e.ch === 'frost' ? 'ice_cast' : 'fire_cast', { vol: e.ex ? 1 : 0.85, rate: e.ex ? 0.9 : 1 }); break;
       case 'grab': play('throw_grab', { vol: 1 }); break;
       case 'tele': case 'appear':
