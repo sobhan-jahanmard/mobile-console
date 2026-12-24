@@ -39,7 +39,7 @@ test('a slanted ↓ counts when the thumb goes on into a clean ← or →, and o
   assert.deepEqual(run(fight('frost'), [[a, 5], [B, 4], [btn(B, BTN.FP), 2], [N, 20]]), ['glacier']);
   assert.deepEqual(run(fight('frost'), [[z, 5], [F, 4], [btn(F, BTN.FP), 2], [N, 20]]), ['shot']);
   assert.deepEqual(run(fight('frost'), [[a, 8], [btn(a, BTN.FP), 2], [N, 20]]), ['cjab'], 'a low jab stays a low jab');
-  assert.deepEqual(run(fight('frost'), [[a, 5], [B, 45], [btn(B, BTN.FP), 2], [N, 20]]), ['chop'], 'walking back');
+  assert.deepEqual(run(fight('frost'), [[a, 5], [B, 45], [btn(B, BTN.FP), 2], [N, 20]]), ['axebash'], 'walking back');
   assert.deepEqual(run(fight(), [[B, 5], [z, 2], [F, 3], [btn(F, BTN.FP), 2], [N, 20]]), ['lash'], '← → through a dip');
 });
 
@@ -368,7 +368,7 @@ test('the paths of the grabs fit the clips: same length, bodies never inside eac
   const PATHS = {};
   for (const id of ['frost', 'shadow']) PATHS[id] = (await import(`../games/duel/roster/path-${id}.js`)).PATH;
   const clips = async (ch) => JSON.parse(await readFile(new URL(`../games/duel/assets/models/${ch}/${ch}_anim.json`, import.meta.url), 'utf8')).clips;
-  const names = { frost: ['fz_grab', 'fz_held'], shadow: ['sd_grab', 'sd_held'] };
+  const names = { frost: ['fr31_winter_lock', 'fr32_locked'], shadow: ['sd_grab', 'sd_held'] };
   for (const ch in names) {
     const moves = new URL(`../games/duel/assets/moves/${ch}.json`, import.meta.url), G = CHARS[ch].grab;
     const own = { ...await clips(ch), ...(fs.existsSync(moves) ? JSON.parse(fs.readFileSync(moves)).clips : {}) };

@@ -60,7 +60,7 @@ const BOOKS = {
   jet: { cap: 4, gain: 0.7, back: 0.075, side: 0.46 },     // کف دست
   pillar: { cap: 8, gain: 0.44, back: 0.035 },     // ستون زیر پا
   burst: { cap: 8, gain: 0.26, back: 0.45 },        // انفجار لحظه‌ی ضربه (یک‌بار پخش می‌شه)
-  cold: { cap: 20, gain: 1.5, back: 0.165, ink: 'azcold', img: FROST_DIR + 'cold.jpg' },      // بخار سرد دست‌های یخ‌زاد
+  cold: { cap: 30, gain: 1.5, back: 0.165, ink: 'azcold', img: FROST_DIR + 'cold.jpg' },      // بخار سرد دست‌های یخ‌زاد
   // دود شبگرد عکس تازه نداره: از همون فریم‌ها با رنگ دیگه کشیده می‌شه
   shade: { cap: 72, gain: 4.2, back: 0.165, ink: 'azshade', of: 'cold', img: FROST_DIR + 'cold.jpg', glow: 0.35 },
   shadeBall: { cap: 10, gain: 0.5, back: 0.8, side: 0.5, ink: 'azshade', of: 'ball', glow: 2.6 },
