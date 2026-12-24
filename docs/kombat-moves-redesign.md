@@ -1,0 +1,126 @@
+# Kombat: every fighter moves like nobody else
+
+Started on 2026-12-24 because the owner found the movements bad and too much alike. This page has the shared rules and one design per fighter. One session works on each fighter; the design below is a direction, not a cage: make it better, but don't take an idea that stands under somebody else's name.
+
+## What the owner asked for
+
+1. Every fighter is unique. No replicated kicks, punches or other moves, not even the basic ones.
+2. Ice and frozen effects belong to Ice Hashashin only.
+3. Everybody has at least one move that throws something, and it flies **all the way** across, at a balanced speed (Shadow's orb was far too slow).
+4. Whoever charges (L1 or another rush, also the shadows that are sent out) really **runs**, with a good animation.
+5. R2 and R1 are very unique and very cinematic for each one.
+6. Movements and collisions are smooth.
+7. Shadow does not bend over any more. Some fighters stand tall and proud, Rostam first of all.
+8. Ember, Frost and Shadow get the stature and the look of Hashashin, and are called **Fire Hashashin**, **Ice Hashashin** and **Undead Hashashin**. The ids `ember`, `frost` and `shadow` stay.
+
+## Rules for all
+
+- **Numbers live in** `games/duel/roster/<id>.js` (blows, strings, what is thrown, grab, finisher). Clips are key poses in `art/moves11/<id>.py`. Write every pose yourself; `art/moves11/kicks.py` is where the sameness came from, so stop using it.
+- **Not a copy:** `node scripts/duel-likeness.mjs <id>` compares each blow with those of everybody else, joint by joint. Goal: 0 blows below 18°. Another colour or speed is no difference; another limb, line, rhythm or use of the body is.
+- **Weight:** load, wait, snap, stay in the contact, sink, come back. The hips lead, then the back, then the limb. Feet that carry weight don't slide. No clip starts or ends with a jump to the stance.
+- **Thrown thing:** a ground special in `proj` that flies straight at 7.5–13 m/s, with `life` × speed / 60 of at least 9.4 m. Nothing thrown straight is slower than 5.5 m/s. Draw it in your own module and set `own: true`.
+- **Running:** make the clip with `s.run(...)` in `art/moves11/common.py` (own numbers and arms), and say in the module when he runs: `ult: { clip: …, run: [from, to] }`. The same for every other special that covers ground on foot. The floor speed of the clip and the speed in the rules must match.
+- **R2:** a guard nobody else has (`guardIn`, `guard`, `cguard`, `gjolt`), and a counter: a guard raised 7 frames or less before the blow lands turns it away and plays the move `riposte` (the attacker is open for 40 frames, so `s` ≤ 20). It is the cinematic side of R2: give it its own light, sound and effect, 6–9 damage.
+- **R1:** 84–180 frames, 10–16 damage, own clips for both bodies, camera shots, several beats, and it ends with the opponent thrown or down. In `grab`: `swap` for the change of sides, `turns` for whole turns on top of it, `path` for free lines, `shots` for the camera. It must work to both sides and at the wall. Hands really hold the body.
+- **Stance:** see the table. A stance is told apart in black at the size of the fight camera.
+- **Balance:** 40–60 % against each other fighter (`ONLY='<id>,<other>' node scripts/duel-balance.mjs`). The others are changing at the same time, so aim for the middle and don't chase single percents.
+- **Buttons:** only the known ones. The move list (`controllers/duel/moves/<id>.js`) fits the new moves, in Persian and English.
+- When it is done, `export const remade = true` in the roster file; from then on `tests/roster.test.mjs` holds the fighter to these rules.
+
+## Who stands how
+
+| Fighter | Stance | Fights with |
+|---|---|---|
+| Rostam | tallest, chest out, chin up, feet planted, mace on the shoulder | wrestling, open palms, mace |
+| Zahhak | tall and still like a king, hands low and open, looks down on you | gestures; the serpents do the work |
+| Undead Hashashin | upright and dead still, arms hanging, head a little to one side | whipping dead arms, claws, sickles |
+| Ice Hashashin | upright and calm, weight on the back leg, one open palm forward | straight lines: knife hands, long straight kicks |
+| Arash | upright archer, side on, bow in the front hand | the bow as a staff, kicks that make room, arrows |
+| Kaveh | upright, broad, hammer hanging from a straight arm | work at the anvil: hammer rhythm, shoulders, boots |
+| Sohrab | tall and springy, spear low in front, always a little on the move | spear fencing, a rider's legs |
+| Ember Dancer | on the balls of his feet, hips swaying, never square | turns; every blow comes out of a turn |
+| Fire Hashashin | half low, hands high at the temples, leaning in, bouncing | short range: elbows, knees, hooks |
+| Hashashin | the only really low one, one hand near the floor | acrobatics: hands on the floor, scissors, rolls |
+
+## Fighter by fighter
+
+**Ice Hashashin** (`frost`)
+- 1 spear hand, 2 straight palm from the hip, 3 side thrust kick held out for a moment, 4 axe kick that falls with a stiff leg. Low: heel-of-hand to the knee, a long skating sweep on one leg.
+- Throws: a spinning shard as long as an arm (the only thing in the game that freezes).
+- R2: a sheet of ice grows between his palms. Counter: the blow gets stuck in it, he breaks it into the attacker's face with a palm.
+- R1: palm on the chest, the feet freeze to the floor, he skates one full circle around and draws a ring, a pillar lifts the victim up, and he fells the pillar with an axe kick.
+- L1: runs, and the floor freezes under each step.
+
+**Fire Hashashin** (`ember`)
+- 1 short back-fist flick, 2 rising elbow, 3 knee that steps in, 4 low-to-high shin kick from the hip, burning along the shin. Low: hook to the liver, chopping calf kick.
+- Throws: a lump of blazing coal, hurled overarm like a stone, which bursts.
+- R2: tight high guard between burning forearms. Counter: slips under the blow and answers with an uppercut and a burst of fire.
+- R1: clinch at the neck, three knees in a quickening rhythm, each with more fire, then both palms on the belly and an explosion that blows the victim across.
+- L1: a low, hungry sprint with flames at the heels.
+
+**Undead Hashashin** (`shadow`)
+- 1 dead arm thrown from the shoulder like a whip, 2 claw torn downwards, 3 leg that swings like a hanged man's and snaps at the end, 4 a turn of the body with the head staying behind. Low: hand out of the floor's shadow, sickle at the ankles. Holds, then impossibly quick.
+- Throws: a wailing spirit at 8–9 m/s (the old orb crept at 3.4). The shadows he sends out **run** like he does.
+- R2: he does not guard; his cloak turns to smoke around crossed sickles. Counter: the blow goes through him and he stands behind the attacker.
+- R1: sinks into the victim's shadow, hands come out of the floor and drag the victim in to the waist; he rises behind, pulls the victim out by the neck and throws.
+- L1: he runs with a shadow on each side.
+
+**Kaveh** (`kaveh`)
+- 1 hammer fist straight down, 2 forearm like a bar of iron, 3 boot that shoves like a man at the bellows, 4 stamp with the heel through the knee. Low: hammer head pushed along the floor, hook with the haft.
+- Throws: a white-hot horseshoe that he tosses up and strikes away with the hammer.
+- R2: behind the head of the hammer and the leather apron. Counter: the blow rings on the hammer like a bell, the ring staggers the attacker, the haft comes up under the chin.
+- R1: tongs around the waist, laid on an anvil of glowing iron that rises from the floor, three blows in the rhythm of a smith, the third sends the victim off.
+- L1: a heavy run with the hammer trailing sparks behind him.
+- He needs his own move file first: `art/moves11/kaveh.py`, `kind.own`, and his id in `PARTS` and `OWN_MOVES` of `view.js`.
+
+**Ember Dancer** (`dancer`)
+- 1 back of the hand out of half a turn, 2 ring pushed with a straight arm, 3 high kick with a pointed foot out of a pirouette, 4 cartwheel kick. Low: floor turn on one hand, foot drawn in a circle.
+- Throws: a flat ring of fire across the whole arena.
+- R2: both rings turn crossed in front of him. Counter: he turns along the blow, a ring closes round the neck, over the hip.
+- R1: takes the victim's hand and leads a dance: two turns with the partner, a deep dip, the ring closes, and out of the last turn the victim flies.
+- L1: runs in long leaps.
+
+**Zahhak** (`zahhak`)
+- He hardly uses his fists: 1 a flick of two fingers and the left serpent bites, 2 the back of the hand, slow and full of contempt, 3 the flat sole put on the chest like on a stair, 4 a turn of the cape that hides the serpents' strike. Low: a serpent along the floor, the heel.
+- Throws: a serpent of red light that flies straight, winding.
+- R2: his arms stay down, the serpents cross in front of him. Counter: one serpent holds the wrist, the other strikes the face.
+- R1: he does not touch the victim. The serpents coil round arms and legs and lift; he walks under, looks up, the serpents slam left, right, and spit the victim out behind him.
+- L1: long strides that become a run, cape flying, serpents ahead of him.
+
+**Rostam** (`rostam`)
+- 1 open palm like a door, 2 mace out of the hips, 3 the whole sole pushed out, 4 stamp from the height of the knee. Low: grip at the ankle, mace rolled along the floor. Also a headbutt and a shoulder.
+- Throws: a boulder, torn out of the floor and hurled with both hands.
+- R2: bare forearm in front, mace across the back, he does not step back. Counter: catches the blow in his hand, pulls the attacker in, headbutt.
+- R1, as the owner wants it: picks the opponent up, holds them **over his head with both hands**, spirals round and round with them (`turns`), then throws them away **to the opposite side**. The mace hangs on his back meanwhile.
+- L1: a run that shakes the floor, slow at first, then nothing stops it.
+
+**Sohrab** (`sohrab`)
+- 1 short thrust, 2 long lunge on a deep front leg, 3 kick while he leans on the planted spear, 4 butt of the spear out of a turn over the shoulder. Low: shaft drawn through both ankles, thrust from one knee.
+- Throws: the spear itself, wrapped in wind; it comes back to his hand.
+- R2: the spear turns like a wheel. Counter: the wheel catches the weapon arm, knee, shaft to the jaw.
+- R1: spear through the belt, the victim goes up on it like a banner, he gallops a circle, plants it and vaults over; the victim is flung off the bending shaft.
+- L1: lance under the arm, a rider's charge on foot.
+
+**Arash** (`arash`)
+- 1 tip of the bow as a jab, 2 arrow stabbed by hand, 3 back kick that pushes him away, 4 bow swung like a staff with both hands. Low: string at the ankle, sliding shot.
+- Throws: arrows; make sure that the straight one gets all the way.
+- R2: the bow held aslant. Counter: the string catches the arm, he draws and lets it snap, a blow of light at no distance.
+- R1: he hooks the victim into the string, walks back, draws the bow with the **victim as the arrow** and shoots them across the arena.
+- L1: an archer's run with the bow in his hand and an arrow already drawn from the quiver.
+
+**Hashashin** (`hashashin`)
+- Bare hands and somersaults, daggers only in specials: 1 two fingers to the throat, 2 palm out of a low turn, 3 kick with both hands on the floor, 4 scissors in the air. Low: rolling heel, spider sweep.
+- Throws: one dagger that turns in the air, all the way (the fan of three stops after 2.75 m).
+- R2: no block at all, he sways and leads the arm past with his fingertips. Counter: back into a bridge, both feet to the chin out of a handstand.
+- R1: runs up the victim's body, legs around the neck, whirls round twice and pulls them over to the other side, blade at the throat in the smoke.
+- L1: a light, silent sprint along a line, no weight on the floor.
+
+## Several sessions in one folder
+
+- All sessions work in the same folder on `mobile-host`: no worktree, no other branch, no push, no version, no build.
+- **Yours:** `roster/<id>.js` (and `path-<id>.js`), `<id>.js` (Fire: `azar.js`), `controllers/duel/moves/<id>.js`, `assets/moves/<id>.*`, the fighter's own models and pictures, `art/moves11/<id>.py`, `tests/fighters/<id>.mjs`, your row in `scripts/duel-balance.mjs` and in `manifest.json`.
+- **Everybody's** (`sim.js`, `rig.js`, `view.js`, `cinema.js`, `elements.js`, `audio.js`, `roster/common.js`, `tests/duel.test.mjs`, `docs/art.md`, `art/moves11/common.py` and `engine.py`): only small additions that change nothing for the others, made and committed within minutes. Look at `git diff <file>` first; if somebody else's edit is in it, wait until it is committed.
+- Commit early and often, by file name. Never leave a file that does not load: a broken file stops all ten.
+- A test that fails because of somebody else's half-done fighter is not yours to fix. Your own: `FIGHTER=<id> node --test tests/roster.test.mjs tests/fighters/<id>.mjs`, and `npm test` before the last commit.
+- Heavy jobs (Blender, `duel-shots`, balance) go through `sh art/turn.sh <command>`: three at a time on this computer. Every session has its own `MC_SHOT_PORT`.
+- `games/duel/packs.json` is written once at the end, for all of them.

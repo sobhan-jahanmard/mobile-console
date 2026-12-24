@@ -10,14 +10,14 @@
   "arenas": [
     { "id": "temple", "name": "معبد آتش", "nameEn": "Fire Temple", "pack": "temple" }
   ],
-  "description": "مبارزه‌ی سه‌بعدی دونفره با ده مبارز: یخ‌زاد، آتشبان، شبگرد، کاوه، رقصنده‌ی اخگر، ضحاک، رستم، سهراب، آرش و حشاشین. چهار ضربه، دفاع جدا، رشته‌ی کمبو، و حرکت‌های ویژه‌ی هر مبارز. یخ‌زاد حریف را یخ می‌زند، آتشبان می‌سوزاند، شبگرد در دود غیب می‌شود. دو راند ببر!",
+  "description": "مبارزه‌ی سه‌بعدی دونفره با ده مبارز: حشاشین یخ، حشاشین آتش، حشاشین نامیرا، کاوه، رقصنده‌ی اخگر، ضحاک، رستم، سهراب، آرش و حشاشین. چهار ضربه، دفاع جدا، رشته‌ی کمبو، و حرکت‌های ویژه‌ی هر مبارز. حشاشین یخ حریف را یخ می‌زند، حشاشین آتش می‌سوزاند، حشاشین نامیرا در دود غیب می‌شود. دو راند ببر!",
   "minPlayers": 2,
   "maxPlayers": 2,
   "colors": ["#5fd8ff", "#ff7a3a"],
   "characters": [
-    { "id": "frost", "nameEn": "Frost", "name": "یخ‌زاد", "pack": "frost", "skill": "تیر یخ، سُر خوردن و یخ زدن حریف", "image": "/games/duel/assets/images/frost.webp", "image2": "/games/duel/assets/images/frost2.webp", "color": "#77dbff" },
-    { "id": "ember", "nameEn": "Ember", "name": "آتشبان", "pack": "ember", "skill": "شمشیر آتشین، زنجیر گداخته و تله‌پورت", "image": "/games/duel/assets/images/ember.webp", "image2": "/games/duel/assets/images/ember2.webp", "color": "#ffae54" },
-    { "id": "shadow", "nameEn": "Shadow", "pack": "shadow", "name": "شبگرد", "skill": "تیر سایه، غیب شدن و ضربه از پشت", "image": "/games/duel/assets/images/shadow.webp", "image2": "/games/duel/assets/images/shadow2.webp", "color": "#a78bff" },
+    { "id": "frost", "nameEn": "Ice Hashashin", "name": "حشاشین یخ", "pack": "frost", "skill": "تیر یخ، سُر خوردن و یخ زدن حریف", "image": "/games/duel/assets/images/frost.webp", "image2": "/games/duel/assets/images/frost2.webp", "color": "#77dbff" },
+    { "id": "ember", "nameEn": "Fire Hashashin", "name": "حشاشین آتش", "pack": "ember", "skill": "شمشیر آتشین، زنجیر گداخته و تله‌پورت", "image": "/games/duel/assets/images/ember.webp", "image2": "/games/duel/assets/images/ember2.webp", "color": "#ffae54" },
+    { "id": "shadow", "nameEn": "Undead Hashashin", "pack": "shadow", "name": "حشاشین نامیرا", "skill": "تیر سایه، غیب شدن و ضربه از پشت", "image": "/games/duel/assets/images/shadow.webp", "image2": "/games/duel/assets/images/shadow2.webp", "color": "#a78bff" },
     { "id": "kaveh", "nameEn": "Kaveh", "name": "کاوه", "skill": "پتک سنگی گداخته، پوست گرگ بر دوش و ضربه‌های سنگین", "image": "/games/duel/assets/images/kaveh.webp", "image2": "/games/duel/assets/images/kaveh2.webp", "color": "#d9825a" },
     { "id": "dancer", "nameEn": "Ember Dancer", "name": "رقصنده‌ی اخگر", "skill": "دو حلقه‌ی سوزان، نفس آتش و چرخش بی‌وقفه", "image": "/games/duel/assets/images/dancer.webp", "image2": "/games/duel/assets/images/dancer2.webp", "color": "#ffc05a" },
     { "id": "zahhak", "nameEn": "Zahhak", "name": "ضحاک", "skill": "دو مار زرین بر دوش، نیش از راه دور و نور سرخ در مشت", "image": "/games/duel/assets/images/zahhak.webp", "image2": "/games/duel/assets/images/zahhak2.webp", "color": "#ff3b4a" },

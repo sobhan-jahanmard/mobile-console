@@ -1,0 +1,64 @@
+// rostam: what only this fighter does. Loaded by tests/duel.test.mjs; alone: node --test tests/fighters/rostam.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { BTN, CHARS } from '../../games/duel/sim.js';
+import { N, F, B, D, DF, DB, btn, fight, run, walkIn, UP, near, lost } from './kit.mjs';
+
+test('rostam: every string of the move list, and every special', () => {
+  const S = (d, b) => btn(d, BTN[b]);
+  const strings = [
+    [[S(N, 'FP'), S(N, 'FP'), S(N, 'BP')], ['jab', 'jab2', 'hook']],
+    [[S(N, 'FP'), S(N, 'BP'), S(N, 'BK')], ['jab', 'cross', 'topple']],
+    [[S(N, 'BP'), S(N, 'FP')], ['cross', 'crossEnd']],
+    [[S(N, 'FK'), S(N, 'BK')], ['kick', 'round']],
+    [[S(B, 'FP'), S(N, 'FP')], ['backhand', 'backhand2']],
+    [[S(B, 'FP'), S(N, 'FP'), S(N, 'BK')], ['backhand', 'backhand2', 'topple']],
+    [[S(F, 'BP'), S(N, 'BP')], ['crusher', 'crusherEnd']],
+    [[S(F, 'FK'), S(N, 'BK')], ['stepkick', 'stepEnd']],
+    [[S(B, 'FK'), S(N, 'BP')], ['shin', 'hook']],
+  ];
+  assert.equal(strings.length, CHARS.rostam.routes.length);
+  for (const [presses, want] of strings) {
+    const sim = near(fight('rostam'), 0.95);
+    assert.deepEqual(run(sim, presses.flatMap((p) => { const m = CHARS.rostam.moves[want[presses.indexOf(p)]]; return [[p, 2], [N, m.s + 4]]; }).concat([[N, 34]])), want);
+  }
+  const specials = [[[D, DF, F], 'FP', 'quake'], [[B, N, F], 'FP', 'lion'], [[D, DF, F], 'BP', 'skybreak'], [[D, DF, F], 'FK', 'stamp'], [[B, N, F], 'BP', 'circle'], [[D, DB, B], 'FP', 'roar']];
+  for (const [[p, q, r], b, want] of specials) assert.deepEqual(run(fight('rostam'), [[p, 4], [q, 2], [r, 2], [btn(r, BTN[b]), 2], [N, 90]]), [want]);
+  assert.deepEqual(run(fight('rostam'), [[UP, 2], [N, 10], [D, 3], [DB, 2], [B, 2], [btn(B, BTN.FK), 2], [N, 50]]), ['mountain']);
+});
+
+test('rostam: a bigger body is hit from further away, and high blows still pass over him when he ducks', () => {
+  const jab = (d, x, other = N) => { const sim = near(fight('kaveh', d), x), [a, b] = sim.snapshot().p; run(sim, [[btn(N, BTN.FP), 2], [N, 14]], other); return lost(sim) ? b.x - a.x : 0; };
+  // the furthest distance at which a jab still lands
+  const far = (d) => Math.max(...Array.from({ length: 24 }, (_, i) => jab(d, 1.15 + i * 0.02)));
+  assert.ok(far('rostam') > far('frost') + 0.03, far('rostam') + ' ' + far('frost'));
+  assert.equal(jab('rostam', 1.0, D), 0);
+  const sim = near(fight('rostam', 'rostam'), 0.5); run(sim, [[N, 4]]);
+  const [a, b] = sim.snapshot().p; assert.ok(Math.abs(a.x - b.x) > 0.95, String(Math.abs(a.x - b.x)));
+});
+
+test('rostam: every blow that bursts into gold is a move he has, and his kicks carry none', async () => {
+  const { GOLDEN } = await import('../../games/duel/rostam.js'), moves = CHARS.rostam.moves;
+  for (const mv of GOLDEN) assert.ok(moves[mv] || mv === 'throw', mv);
+  for (const mv of ['kick', 'round', 'lowkick', 'shin', 'stepkick', 'tread', 'akick']) assert.ok(!GOLDEN.has(mv), mv);
+});
+
+test('rostam: nothing that flies gets through his roar', () => {
+  const shot = (roar) => {
+    const sim = near(fight('rostam', 'frost'), 3.4), keys = roar ? [[N, 14], [D, 4], [DB, 2], [B, 2], [btn(B, BTN.FP), 2], [N, 70]] : [[N, 94]];
+    let hit = 0, flew = false, k = 0;
+    const ice = [[D, 4], [DF, 2], [F, 2], [btn(F, BTN.FP), 2], [N, 200]].flatMap(([i, n]) => Array(n).fill({ x: -i.x || 0, y: i.y, b: i.b || 0 }));
+    for (const [i, n] of keys) for (let j = 0; j < n; j++) { sim.step(1 / 60, { a: i, b: ice[k++] }); const q = sim.snapshot(); flew ||= q.pr.length > 0; if (q.p[0].st === 'frozen') hit++; }
+    return { hit, flew };
+  };
+  const without = shot(false), withIt = shot(true);
+  assert.ok(without.flew && without.hit > 0); assert.ok(withIt.flew); assert.equal(withIt.hit, 0);
+});
+
+test('rostam: lifted over his head and thrown down, 14 in all', () => {
+  const sim = fight('rostam'); walkIn(sim);
+  run(sim, [[btn(N, BTN.THROW), 2]]);
+  const seen = [];
+  for (let i = 0; i < 190; i++) { sim.step(1 / 60, {}); const [a, d] = sim.snapshot().p; if (a.st === 'throwing' && seen.at(-1)?.[1] !== d.hp) seen.push([a.t, d.hp]); }
+  assert.deepEqual(seen.map(([, hp]) => hp), [100, 97, 86], JSON.stringify(seen));
+});

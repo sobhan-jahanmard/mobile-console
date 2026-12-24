@@ -64,7 +64,7 @@ export function edgeLight(B, material) {
 // A ribbon behind the hand or foot that strikes. The limb is the one that reaches furthest when the blow lands; it is
 // measured the first time a move is seen and remembered.
 const TRAIL = 14, LIMBS = ['hand_l', 'hand_r', 'ball_l', 'ball_r'];
-const TINT = { ember: [1.5, 0.55, 0.12], frost: [0.5, 1.05, 1.7], shadow: [0.6, 0.38, 1.35], kaveh: [1.5, 0.5, 0.2], dancer: [1.6, 0.7, 0.16], zahhak: [1.5, 0.05, 0.10], rostam: [1.5, 0.82, 0.12], sohrab: [0.07, 0.42, 1.6], arash: [1.5, 0.82, 0.12], hashashin: [0.95, 0.90, 0.74] };
+export const TINT = { ember: [1.5, 0.55, 0.12], frost: [0.5, 1.05, 1.7], shadow: [0.6, 0.38, 1.35], kaveh: [1.5, 0.5, 0.2], dancer: [1.6, 0.7, 0.16], zahhak: [1.5, 0.05, 0.10], rostam: [1.5, 0.82, 0.12], sohrab: [0.07, 0.42, 1.6], arash: [1.5, 0.82, 0.12], hashashin: [0.95, 0.90, 0.74] };
 const TINT2 = { ember: [1.6, 0.3, 0.12], frost: [1.1, 1.5, 1.7], shadow: [1.5, 0.14, 0.18], kaveh: [1.6, 0.42, 0.14], dancer: [1.6, 0.4, 0.14], zahhak: [1.5, 0.03, 0.07], rostam: [1.45, 0.84, 0.16], sohrab: [0.07, 0.42, 1.6], arash: [1.45, 0.84, 0.16], hashashin: [1.05, 0.84, 0.56] };
 const best = {};
 

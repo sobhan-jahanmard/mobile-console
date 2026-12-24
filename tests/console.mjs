@@ -328,7 +328,7 @@ try {
     await tap(b, 'right');
     await tap(b, 'ok');
     await menu('transfer');
-    await tv.getByText('Download Shadow?').waitFor();
+    await tv.getByText('Download Undead Hashashin?').waitFor();
     await tap(b, 'back');
     await menu('characters');
     const others = await host.evaluate(() => window.__mc.S.games[0].characters.length - 2);

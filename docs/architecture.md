@@ -23,7 +23,7 @@ The host phone runs the server and the simulation in one app. Its WebView opens 
 | `web/c/ctrl.js` | Automatic guest connection, gesture suppression and input transmission |
 | `web/tv/` | Local menu rendering, join QR, status, results and streamed game video. `wired.js`: draws the game itself on a screen connected with a cable |
 | `web/shared/net.js`, `rtc.js`, `video.js` | Reconnecting WebSocket transport, WebRTC, and the receiver with its live timing (TV and guests' phones) |
-| `games/index.json`, `games/duel/` | Active game list, manifest, simulation (`sim.js`), grabs and finishers as data (`grabs.js`, `scenes.js`), Babylon renderer (`view.js`), sound and assets. See [its guide](../games/README.md) |
+| `games/index.json`, `games/duel/` | Active game list, manifest, simulation (`sim.js`), every fighter's blows, throws, grab and finisher as data (`roster/<id>.js`), Babylon renderer (`view.js`), sound and assets. See [its guide](../games/README.md) |
 | `games/football/` | Football, eleven against eleven: match and laws (`sim.js`), what players do (`actions.js`), team mates and computer (`brain.js`), ball flight (`ball.js`), renderer (`view.js`, `squads.js`, `moves.js`, `players.js`, `stadium.js`, `camera.js`, `hud.js`). No packs: `builtIn` in its manifest |
 | `web/shared/online.js`, `web/host/lan.js`, `friends.js`, `online-stage.js` | Multiplayer: the lobby server's client and the direct line, the scan of the Wi-Fi, the friend book, and the picture on the invited phone |
 | `web/host/ticker.js`, `recover.js` | The match clock (one simulation step for each 60 Hz frame), and the way back to a running match after the phone ended the page |

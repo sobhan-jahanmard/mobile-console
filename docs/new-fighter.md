@@ -1,6 +1,6 @@
 # Rules for a new Kombat fighter
 
-Follow this file whenever the owner asks for a new fighter ("character jadid"). The yardstick is the nine fighters of 2026-12-24: Frost, Ember, Shadow, Kaveh, Ember Dancer, Zahhak, Rostam, Sohrab and Arash (Hashashin came as the tenth). A new one must look as good as they do, play as deep, and stay as fair. Fighters with a **finished example** to copy the structure from: `kaveh.js` (heavy, own clips, weapon that moves from back to hand), `dancer.js` (quick, own clips, flying cloth), `zahhak.js` (long reach, limbs that the game itself moves), `rostam.js` (bigger than the others, in the rules as well) and `sohrab.js` (a long weapon that slides in the hand and can be thrown).
+Follow this file whenever the owner asks for a new fighter ("character jadid"). How each of the others moves and stands, and the rules against copies, are in [kombat-moves-redesign.md](kombat-moves-redesign.md). The yardstick is the fighters of 2026-12-24: Frost (Ice Hashashin), Ember (Fire Hashashin), Shadow (Undead Hashashin), Kaveh, Ember Dancer, Zahhak, Rostam, Sohrab and Arash (Hashashin came as the tenth). A new one must look as good as they do, play as deep, and stay as fair. Fighters with a **finished example** to copy the structure from: `kaveh.js` (heavy, own clips, weapon that moves from back to hand), `dancer.js` (quick, own clips, flying cloth), `zahhak.js` (long reach, limbs that the game itself moves), `rostam.js` (bigger than the others, in the rules as well) and `sohrab.js` (a long weapon that slides in the hand and can be thrown).
 
 ## 1. The idea comes first
 
@@ -41,7 +41,9 @@ The buttons mean the same for everybody; only the blow behind them changes. Neve
 
 - **How many:** 26–35 moves, 6–12 strings, 7–8 specials (one of them in the air), 5 groups and 31–38 lines in the move list.
 - **Specials cover different jobs:** one from far, one that closes the distance, one against jumps, one low or tricky, one in the air. The two easiest motions (↓→1, ←→1) get the moves that show best who the fighter is.
-- **Every move has its own clip**, exactly as long as the move in `sim.js`, with the hit on the same frame: wind-up, contact, follow-through. No blow may look like another fighter's blow in a new colour.
+- **Every move has its own clip**, exactly as long as the move in `sim.js`, with the hit on the same frame: wind-up, contact, follow-through. No blow may look like another fighter's blow in a new colour: `node scripts/duel-likeness.mjs <id>` must show none below 18°.
+- **One thing he throws** that flies all the way across at 7.5–13 m/s. **A run of his own** for the finisher and every rush. **A counter** (`riposte`): R2 at the last moment.
+- **Effects of his own element only.** Ice and freezing belong to Frost.
 - **Own entrance, idle, walk, guard, grab, finisher and victory.** The idle alone must show the character.
 
 ## 4. Balance, roughly
@@ -67,7 +69,7 @@ Everybody has 100 health and gets up in 30 frames. Pay for every strength with a
 ## 5. Cinema
 
 - **Finisher:** 4 blows or more, each heavier than the last, 3–6 camera shots with cuts, a low angle for the biggest blow, and a last picture worth a poster (`scenes.js`, `cinema.js`).
-- **Grab:** 84–180 frames with weight: catch, lift or turn, impact, release. It works to both sides and at the wall (`grabs.js`, `grab-paths.js`).
+- **Grab:** 84–180 frames with weight: catch, lift or turn, impact, release. It works to both sides and at the wall (`grabs.js`, `roster/path-<id>.js`).
 - **Impact** is felt together: hit stop, shake, sparks or splinters of the element, light on both bodies, sound, vibration.
 - **Entrance and victory** show the weapon or the emblem.
 
@@ -80,13 +82,13 @@ Everybody has 100 health and gets up in 30 frames. Pay for every strength with a
 
 ## 7. Files to touch
 
-1. `games/duel/sim.js`: `CHARS.<id>`, `ROSTER`, `BURNS` if the blows are fire.
+1. `games/duel/roster/<id>.js` (blows, what he throws, grab, finisher, both names, `remade = true`) and a line in `roster/index.js`. `BURNS` in `sim.js` if the blows are fire.
 2. `games/duel/<id>.js`: loader, move table, look. Models and clips in `games/duel/assets/<id>/` (part of the app) or as a pack.
 3. `games/duel/view.js`: import, `LOADERS`, `MAKE_KIND`, `LOOK`, `WARM`.
-4. `games/duel/grabs.js`, `scenes.js`, `cinema.js` (tints), `elements.js`.
+4. `games/duel/cinema.js` (tints), `elements.js`.
 5. `games/duel/manifest.json`, `games/duel/assets/images/`.
-6. `controllers/duel/moves.js` (the move list while paused).
-7. `scripts/duel-balance.mjs`, `tests/duel.test.mjs`.
+6. `controllers/duel/moves/<id>.js` (the move list while paused) and its line in `moves.js`.
+7. `scripts/duel-balance.mjs`, `tests/fighters/<id>.mjs`.
 8. `docs/art.md`, `docs/asset-licences.md`.
 
 Art sources go to `art/<id>/` (not in git). Start from a copy of the scripts of the newest fighter, never from the only copy. Nothing native changes, so both iOS and Android get the fighter from the same files.

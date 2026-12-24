@@ -295,6 +295,8 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
         case 'recoil': return once('fr42_slide_recoil', 2);
         case 'win': return loop(kind.win, 12);
         case 'atk': {
+          const go = ATK[s.mv]?.run;      // [from, to, rate]: in these frames he really runs, on his own clip `run`; the blow comes after it
+          if (go && kind.own && s.t >= go[0] && s.t < go[1]) return loop(kind.own + 'run', 3, go[2] || 1, -go[0] * (go[2] || 1));
           const a = ATK[s.mv] || ATK[s.mv.replace(/EX$/, '')] || ATK.jab, m = moveData(s.ch, s.mv), c = CLIPS[a.clip], end = m.s + m.a;
           const map = a.map ? a.map(m, c, s, opp) : [[0, 0], [m.s, c.ev.hit_on], [end, c.ev.hit_off], [end + (m.r || 20), c.len]];
           const f = warp(map, t);

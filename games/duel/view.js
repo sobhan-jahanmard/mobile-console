@@ -4,7 +4,7 @@
 
 import { frameCodeRects } from '/shared/rtc.js';
 import { asset, prepareTextures } from './packs.js';
-import { CHARS, moveData } from './sim.js';
+import { CHARS, PROJ, moveData } from './sim.js';
 import { GRABS, middleOf, onPath } from './grabs.js';
 // صدای بازی هم از همین ماژول در دسترس میزبانه (host.js فقط view.js رو import می‌کنه)
 export { createAudio } from './audio.js';
@@ -13,7 +13,7 @@ import { createFire, radialTexture } from './fire.js';
 import { createIce } from './ice.js';
 import { createElements } from './elements.js';
 import { clipLibrary, createFighters } from './rig.js';
-import { createContacts, createGrabFx, createImpacts, createSceneFx, grabCamera, createTrails, levelCamera, sceneCamera, sceneLight, sceneName } from './cinema.js';
+import { TINT, createContacts, createGrabFx, createImpacts, createSceneFx, grabCamera, createTrails, levelCamera, sceneCamera, sceneLight, sceneName } from './cinema.js';
 import { azarKind, loadAzar } from './azar.js';
 import { dancerKind, loadDancer } from './dancer.js';
 import { kavehKind, loadKaveh } from './kaveh.js';
@@ -954,7 +954,7 @@ export function createView(canvas, opts = {}) {
     heavyGold: { c1: C4(1, 0.9, 0.5), c2: C4(1, 0.54, 0.06), n: 56, size: 0.55, flash: new B.Color3(0.9, 0.5, 0.09), grav: -4 },
     azure: { c1: C4(0.3, 0.6, 1), c2: C4(0.02, 0.2, 0.9), n: 30, size: 0.34, flash: new B.Color3(0.05, 0.24, 0.85), grav: -4 },
     heavyAzure: { c1: C4(0.4, 0.7, 1), c2: C4(0.02, 0.24, 0.95), n: 56, size: 0.55, flash: new B.Color3(0.07, 0.3, 0.95), grav: -4 },
-    block: { c1: C4(0.7, 0.9, 1), c2: C4(0.3, 0.5, 1), n: 18, size: 0.55, flash: new B.Color3(0.55, 0.75, 1), grav: -9 },
+    block: { c1: C4(1, 0.95, 0.85), c2: C4(0.8, 0.7, 0.5), n: 18, size: 0.55, flash: new B.Color3(0.9, 0.8, 0.6), grav: -9 },      // steel; guardBurst gives it the colour of the one who guards
     shatter: { c1: C4(0.95, 1, 1), c2: C4(0.5, 0.85, 1), n: 70, size: 1.2, flash: new B.Color3(0.7, 0.95, 1), grav: -12 },
     flame: { c1: C4(1, 0.8, 0.25), c2: C4(1, 0.2, 0.02), n: 90, size: 0.7, flash: new B.Color3(1, 0.45, 0.08), grav: 6 },
     dust: { c1: C4(0.55, 0.5, 0.45, 0.6), c2: C4(0.3, 0.27, 0.25, 0.4), n: 30, size: 0.01, flash: new B.Color3(0, 0, 0), grav: -2 },
@@ -974,6 +974,14 @@ export function createView(canvas, opts = {}) {
     b.flash.scaling.setAll(k.size);
     b.fm.emissiveColor = k.flash;
     b.flash.isVisible = true; b.life = 6; b.size = k.size;
+  }
+
+  // A guard throws sparks in the colour of the one who holds it (cinema.js, TINT)
+  const auraOf = (f) => TINT[f.ch] || [1.2, 1, 0.7];
+  function guardBurst(f) {
+    const [r, g, b] = auraOf(f), m = Math.max(r, g, b), k = KIND.block;
+    k.c1 = C4(0.5 + 0.5 * r / m, 0.5 + 0.5 * g / m, 0.5 + 0.5 * b / m); k.c2 = C4(r / m, g / m, b / m); k.flash = new B.Color3(0.9 * r / m, 0.9 * g / m, 0.9 * b / m);
+    spawnBurst('block', f.x, f.y);
   }
 
   // هاله‌ی بزرگ ضربه‌ی نهایی
@@ -1269,7 +1277,7 @@ export function createView(canvas, opts = {}) {
       if (silk) { if (f.k === 'hit' || f.k === 'heavy') (azure ? bluelight : redlight).burst(f.x, f.y, (f.k === 'heavy' ? 0.85 : 0.5) * (0.6 + 0.4 * close), f.o === undefined ? 0 : f.x > camTgt.x ? 1 : -1); }
       else if (gilt && fire) { if (f.k === 'hit' || f.k === 'heavy') goldlight.burst(f.x, f.y, (f.k === 'heavy' ? 0.85 : 0.5) * (0.6 + 0.4 * close), f.o === undefined ? 0 : f.x > camTgt.x ? 1 : -1); }
       else if (fire && f.fire && (f.k === 'hit' || f.k === 'heavy')) fire.puff(f.x, f.y, f.k === 'heavy' ? 0.85 : 0.6);
-      if (ice && !dark && !gale) {
+      if (ice && iceAtk) {      // ice belongs to one fighter only
         const dir = f.o === undefined ? Math.sign(f.x - s.p[iceAtk && s.p[0].ch === 'frost' ? 0 : 1].x) : 0;
         if (iceAtk && (f.k === 'hit' || f.k === 'heavy')) ice.hit(f.x, f.y, dir, (f.k === 'heavy' ? 1 : 0.4) * close);
         else if (f.k === 'chips') ice.hit(f.x, f.y, 0, 1.5 * close);
@@ -1284,11 +1292,11 @@ export function createView(canvas, opts = {}) {
       switch (f.k) {
         case 'hit': spawnBurst(gilt ? 'gold' : silk ? azure ? 'azure' : 'silk' : f.fire ? 'fire' : iceAtk ? 'hitIce' : dark ? 'hitShade' : 'hit', f.x, f.y, false, close); break;
         case 'heavy': spawnBurst(gilt ? 'heavyGold' : silk ? azure ? 'heavyAzure' : 'heavySilk' : f.fire ? 'fire' : iceAtk ? 'heavyIce' : dark ? 'heavyShade' : 'heavy', f.x, f.y, true, close); punch(f, 1); break;
-        case 'block': spawnBurst('block', f.x, f.y); break;
-        case 'slam': impacts.slam(f.x, 0.8, dark ? [0.8, 0.3, 1.6] : azure ? [0.14, 0.5, 1.6] : silk ? [1.5, 0.14, 0.18] : stone || archer ? [1.5, 0.85, 0.14] : veiled ? [0.9, 0.86, 0.7] : iceAtk ? [0.5, 1, 1.6] : [1.4, 0.7, 0.3]); spawnBurst(dark || stone || gale || archer || veiled ? 'dust' : 'shatter', f.x, f.y); punch(f, 1.2); break;
-        case 'break': impacts.hit(f.x, f.y, 1.3, [0.5, 1.1, 1.5]); impacts.slam(f.x, 0.9, [0.4, 0.9, 1.4]); spawnBurst('block', f.x, f.y); punch(f, 1); break;
-        case 'shatter': case 'freeze': spawnBurst(dark ? 'dust' : 'shatter', f.x, f.y); break;
-        case 'chips': spawnBurst('hitIce', f.x, f.y); break;
+        case 'block': guardBurst(f); break;
+        case 'slam': impacts.slam(f.x, 0.8, dark ? [0.8, 0.3, 1.6] : azure ? [0.14, 0.5, 1.6] : silk ? [1.5, 0.14, 0.18] : stone || archer ? [1.5, 0.85, 0.14] : veiled ? [0.9, 0.86, 0.7] : iceAtk ? [0.5, 1, 1.6] : [1.4, 0.7, 0.3]); spawnBurst(iceAtk ? 'shatter' : 'dust', f.x, f.y); punch(f, 1.2); break;
+        case 'break': { const c = auraOf(f); impacts.hit(f.x, f.y, 1.3, c); impacts.slam(f.x, 0.9, c); guardBurst(f); punch(f, 1); break; }
+        case 'shatter': case 'freeze': spawnBurst(iceAtk ? 'shatter' : 'dust', f.x, f.y); break;
+        case 'chips': spawnBurst(iceAtk ? 'hitIce' : dark ? 'hitShade' : 'hit', f.x, f.y); break;
         case 'text': showPop(f); break;
         case 'ult': {
           ultHalo.material.emissiveColor = iceAtk ? new B.Color3(.18,.8,1.5) : dark ? new B.Color3(.65,.15,1.3) : f.ch === 'zahhak' ? new B.Color3(1.2, .06, .1) : stone || archer ? new B.Color3(1.2, .68, .1) : gale ? new B.Color3(.08, .4, 1.3) : veiled ? new B.Color3(.85, .8, .62) : new B.Color3(1, 0.45, 0.1);
@@ -1320,7 +1328,7 @@ export function createView(canvas, opts = {}) {
     // ---- پرتابه‌ها ----
     // یخ: تیر، قندیل، تبر · سایه: گوی روح، داس · یخ خزنده: بلورهایی که پشت سر هم از زمین درمیان · سایه‌ی شبگرد: مدل خودش
     const ICY = { iceshot: 1.1, icicle: 0.62, airaxe: 1.35 }, DARK = { orb: 1.7, sickle: 0.7 }, OWN = { hoop: 1, ...(BODIES ? { knife: 1 } : {}), creep: 1, clone: 1, cloneLow: 1, ...(BODIES ? { arrow: 1, lowarrow: 1, skyarrow: 1, dawnarrow: 1, rainarrow: 1, leaparrow: 1, airarrow: 1 } : {}) };
-    const thrown = ice ? s.pr.filter((pr) => !ICY[pr.k] && !DARK[pr.k] && !OWN[pr.k]) : s.pr;
+    const thrown = ice ? s.pr.filter((pr) => !ICY[pr.k] && !DARK[pr.k] && !OWN[pr.k] && !PROJ[pr.k]?.own) : s.pr;
     if (fire) for (const pr of s.pr) if (DARK[pr.k]) {
       fire.darkbolt(pr.x, pr.y, 0, pr.f, pr.a, DARK[pr.k], 1);
       if (pr.k === 'orb') fire.lamp(1, pr.x, pr.y + 0.1, -0.4, 2.4, 'violet');
