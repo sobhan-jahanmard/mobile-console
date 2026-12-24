@@ -10,7 +10,7 @@
 //                                                               and after a slash what the rival presses: 6:BL/FP
 //
 // Options: --out <folder> (default C:/Projects/KombatReview/now, never inside the repository) · --gfx low|medium|high · --every n
-//          --at 12,60,120 only these frames of a grab, large
+//          --at 12,60,120 only these frames of a grab or of `play`, large
 //          --pack <folder> files with the same name are taken from here: a new app with an older content pack
 import fs from 'node:fs';
 import path from 'node:path';
@@ -73,7 +73,7 @@ try {
   } else if (mode === 'moves') {
     save(`${ch}_moves${more ? '_' + more : ''}.jpg`, await page.evaluate((o) => window.shots.moves(o), { ch, ids: extra.split(','), cells: +(opts.every || 9) }));
   } else if (mode === 'play') {
-    const r = await page.evaluate((o) => window.shots.play(o), { ch, foe: more || 'frost', script: extra || '30:', every: +(opts.every || 4) });
+    const r = await page.evaluate((o) => window.shots.play(o), { ch, foe: more || 'frost', script: extra || '30:', every: +(opts.every || 4), at: opts.at ? opts.at.split(',').map(Number) : null });
     save(`${ch}_play${opts.name ? '_' + opts.name : ''}.jpg`, r.sheet);
   } else {
     const foe = extra || (ch === 'ember' ? 'frost' : 'ember');
@@ -271,15 +271,15 @@ async function boot({ gfx }) {
       return { sheet: strip.url(), black: silhouette ? dark.url() : null, frames: film };
     },
 
-    play({ ch, foe, script, every }) {
+    play({ ch, foe, script, every, at }) {
       window.__seed();
-      const sim = fight(ch, foe), strip = sheet(6, 426, 240);
+      const sim = fight(ch, foe), strip = at ? sheet(2, 1100, 620) : sheet(6, 426, 240);
       approach(sim, 1.1); showHud(false);
       let n = 0;
       for (const part of script.trim().split(/\s+/)) {
         const [len, all] = part.split(':'), [k, r] = [0, 1].map((n) => ((all || '').split('/')[n] || '').split('+').filter(Boolean));
         const pad = (k, f) => ({ x: k.includes('F') ? f : k.includes('B') ? -f : 0, y: k.includes('U') ? -1 : k.includes('D') ? 1 : 0, b: k.reduce((s, q) => s | (BTN[q] || 0), 0) });
-        for (let i = 0; i < +len; i++) { sim.step(1 / 60, { a: pad(k, 1), b: pad(r, -1) }); const s = sim.snapshot(); draw(s); if (n++ % every === 0) strip.add(n + ' ' + (s.p[0].mv || s.p[0].st)); }
+        for (let i = 0; i < +len; i++) { sim.step(1 / 60, { a: pad(k, 1), b: pad(r, -1) }); const s = sim.snapshot(); draw(s); n++; if (at ? at.includes(n) : (n - 1) % every === 0) strip.add(n + ' ' + (s.p[0].mv || s.p[0].st)); }
       }
       return { sheet: strip.url() };
     },
