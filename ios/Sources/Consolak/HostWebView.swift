@@ -21,6 +21,8 @@ struct HostWebView: UIViewRepresentable {
         if isPad {
             config.userContentController.add(context.coordinator, name: "haptic")
             config.userContentController.add(context.coordinator, name: "rumble")
+            // The phone's share sheet with a text: window.webkit.messageHandlers.share.postMessage(text)
+            config.userContentController.add(context.coordinator, name: "share")
         }
 
         let webView = WKWebView(frame: .zero, configuration: config)
@@ -70,8 +72,22 @@ struct HostWebView: UIViewRepresentable {
                 gamepads?.rumble(id, pattern)
                 return
             }
+            if message.name == "share", let text = message.body as? String {
+                share(text, from: message.webView)
+                return
+            }
             guard message.name == "haptic", let pattern = message.body as? [[Double]] else { return }
             haptics?.play(pattern)
+        }
+
+        private func share(_ text: String, from webView: WKWebView?) {
+            guard let webView = webView, let root = webView.window?.rootViewController,
+                  root.presentedViewController == nil else { return }
+            let sheet = UIActivityViewController(activityItems: [text], applicationActivities: nil)
+            // The iPad shows it as a bubble and needs to know where
+            sheet.popoverPresentationController?.sourceView = webView
+            sheet.popoverPresentationController?.sourceRect = CGRect(x: webView.bounds.midX, y: webView.bounds.maxY - 40, width: 1, height: 1)
+            root.present(sheet, animated: true)
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {

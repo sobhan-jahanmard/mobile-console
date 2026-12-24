@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { changeScreen, dropPlayer, navigate, resetPlayer, roster, screensChanged, returnFromTransfer, touch } from '../web/host/menu.js';
+import { createBook, readCode, showCode } from '../web/host/friends.js';
+import { addresses, isPeer } from '../web/host/lan.js';
 import { layout } from '../web/shared/menu-view.js';
 import { RESOLUTIONS } from '../web/shared/rtc.js';
 import { BTN, createSim, ROSTER } from '../games/duel/sim.js';
@@ -26,7 +28,7 @@ test('guests share catalog navigation, then own only their side and fighter', ()
   const [s, host, a, b] = room();
   a('down'); a('up'); host(); assert.equal(s.screen, 'video');
   b(); assert.equal(s.screen, 'hub');
-  host('down'); host();
+  host(); host();                                           // Multiplayer, on this console
   assert.equal(s.screen, 'sides');
   a('right'); b('right');
   assert.equal(s.notice, 'taken');
@@ -113,7 +115,10 @@ test('touch only selects, on every page; Enter does it', () => {
   assert.equal(tap(host, 'game5'), null);
   assert.equal(s.screen, 'catalog', 'a second touch opens nothing either');
   ok(host); ok(host); assert.equal(s.screen, 'hub');
-  tap(a, '1'); tap(a, '1'); assert.deepEqual([s.screen, s.cursor], ['hub', 1]);
+  tap(a, '1'); tap(a, '0'); assert.deepEqual([s.screen, s.cursor], ['hub', 0]);
+  ok(a); assert.equal(s.screen, 'multi');
+  tap(a, 'tab1'); assert.deepEqual([s.screen, s.tab], ['multi', 1]); tap(a, 'tab0');
+  assert.equal(tap(a, 'here'), 'select'); assert.equal(s.screen, 'multi');
   ok(a); assert.equal(s.screen, 'sides');
   tap(a, '1'); tap(a, '1'); assert.deepEqual([a.aim, a.side], [1, null]);
   tap(b, '1'); assert.equal(s.notice, 'taken');
@@ -190,7 +195,7 @@ test('the way out of a match: resume first, then another fighter, the game’s m
   assert.equal(pausedAt('mainMenu'), 'stop'); assert.equal(s.screen, 'hub');
   assert.equal(pausedAt('home'), 'stop'); assert.equal(s.screen, 'catalog');
   // Practice keeps its dummy when another fighter is chosen
-  a(); a(); s.cursor = 3; a(); assert.equal(s.practice, true);
+  a(); a(); s.cursor = 2; a(); assert.equal(s.practice, true);
   assert.equal(pausedAt('repick'), 'stop');
   assert.deepEqual([s.screen, s.practice, !!s.cpu], ['characters', true, true]);
   // A game with one team has nothing to choose again: it can start over
@@ -204,7 +209,7 @@ test('the way out of a match: resume first, then another fighter, the game’s m
 });
 
 function seats(a, b) {
-  a(); a(); a('down'); a();
+  a(); a(); a(); a();
   a('left'); a(); b('right'); b();
 }
 
@@ -266,7 +271,7 @@ test('a rematch still gates an arena update and keeps its results if the prompt 
 test('single player uses one controller and an installed opponent, with direct arena choice', () => {
   const [s, host, guest] = room();
   s.packs.shadow.installed = false;
-  host(); host(); host('down'); host('down'); host();
+  host(); host(); host('down'); host();
   assert.equal(s.screen, 'characters');
   assert.ok(installed(s, game.characters[s.cpu.character]));
   assert.notEqual(game.characters[s.cpu.character].id, 'shadow');
@@ -283,28 +288,136 @@ test('single player uses one controller and an installed opponent, with direct a
   assert.deepEqual(roster(s), [undefined, undefined]);
 });
 
-test('practice: the fourth hub item seats the computer as a dummy; leaving the hub clears it', () => {
+test('practice: the third hub item seats the computer as a dummy; leaving the hub clears it', () => {
   const [s, host] = room();
-  host(); host(); host('down'); host('down'); host('down'); host();
+  host(); host(); host('down'); host('down'); host();
   assert.equal(s.screen, 'characters');
   assert.equal(s.practice, true);
   assert.ok(s.cpu);
   host('back');
   assert.equal(s.practice, false);
   const [t, h2] = room();
-  h2(); h2(); h2('down'); h2('down'); h2();
+  h2(); h2(); h2('down'); h2();
   assert.equal(t.practice, false, 'single player is not practice');
   const [u, h3] = room();
-  h3(); h3(); h3('down'); h3('down'); h3('down'); h3('down'); h3('down'); h3();
-  assert.equal(u.screen, 'sides', 'after the fourth comes the first again, Kombat has no page about itself');
+  h3(); h3(); h3('down'); h3('down'); h3('down'); h3();
+  assert.equal(u.screen, 'multi', 'after the third comes the first again, Kombat has no page about itself');
 });
 
-test('online hub item opens the online screen and handles list, invite and prompt navigation', () => {
+// Kombat: one Multiplayer with three tabs
+function multiplayer() {
   const [s, host, guest] = room();
+  Object.assign(s, { lang: 'en', tv: true, joinUrl: 'http://10.0.0.2/' });
+  s.players.forEach((p, i) => Object.assign(p, { name: 'P' + i, color: '#fff' }));
+  host(); host();
+  assert.deepEqual(menuItems(s), ['Multiplayer', 'Single Player', 'Practice']);
+  host();
+  assert.equal(s.screen, 'multi');
+  s.online = { status: 'ready', code: 'ABCD2345EFGH', near: [], friends: [], requests: [], players: [] };
+  return [s, host, guest, tapper(s)];
+}
+
+test('Kombat has one Multiplayer: local, friends and random, in reading direction', () => {
+  const [s, host, guest, tap] = multiplayer();
+  assert.match(layout(s), /tab0">Local<[\s\S]*tab1">Friends<[\s\S]*tab2">Random</);
+  host('right'); assert.equal(s.tab, 1);
+  host('right'); assert.equal(s.tab, 2);
+  host('right'); assert.equal(s.tab, 0);
+  s.lang = 'fa'; host('left'); assert.equal(s.tab, 1, 'the next tab is on the left in Persian');
+  assert.equal(tap(s.players[0], 'tab0'), 'select'); assert.equal(s.tab, 0);
+  guest('right'); guest('down'); guest('down'); guest(); assert.equal(s.notice, 'hostOnly', 'friends belong to the owner of the phone');
+  guest('back'); assert.equal(s.screen, 'hub');
+});
+
+test('Local lists the phones on the Wi-Fi and invites one; a busy one is not asked', () => {
+  const [s, host, guest, tap] = multiplayer();
+  assert.deepEqual(menuKeys(s), ['here']);
+  s.online.near = [{ id: 'lan-a', name: 'Ali <b>', busy: false, ping: 12 }, { id: 'lan-b', name: 'Sara', busy: true, ping: null }];
+  const page = layout(s);
+  assert.match(page, /data-tap="lan-a"[\s\S]*Ali &lt;b&gt;[\s\S]*12 ms[\s\S]*data-tap="lan-b"[\s\S]*Busy[\s\S]*data-tap="here"/);
+  s.cursor = 0; assert.equal(okLabel(s), 'Invite');
+  guest(); assert.equal(s.notice, 'hostOnly'); assert.equal(s.online.outgoing, undefined);
+  host('down'); assert.equal(host(), undefined); assert.equal(s.notice, 'playerBusy');
+  tap(s.players[0], 'lan-a'); assert.equal(host(), 'online-invite');
+  assert.deepEqual(s.online.outgoing, { to: 'lan-a', name: 'Ali <b>' });
+  assert.equal(tap(s.players[0], 'lan-b'), null, 'the list is gone while waiting');
+  assert.equal(tap(s.players[0], 'tab1'), null);
+  assert.equal(host('back'), 'online-cancel');
+  s.online.outgoing = null; s.online.incoming = { from: { id: 'lan-b', name: 'Sara' } }; s.cursor = 0;
+  assert.match(layout(s), /Sara<\/b> invited you/);
+  assert.equal(guest(), undefined); assert.equal(host(), 'online-accept');
+  host('down'); assert.equal(host(), 'online-decline'); assert.equal(host('back'), 'online-decline');
+  s.online.incoming = null; s.online.peer = { id: 'lan-b', name: 'Sara', state: 'connecting' };
+  assert.equal(host(), 'online-leave');
+});
+
+test('Friends: requests first, a page for each friend, and the two buttons', () => {
+  const [s, host] = multiplayer();
+  host('right');
+  assert.match(layout(s), /ABCD-2345-EFGH/); assert.match(layout(s), /No friends here yet/);
+  assert.equal(host(), 'friend-ask'); host('down'); assert.equal(host(), 'friend-share');
+  Object.assign(s.online, { requests: [{ code: 'RRRRRRRRRRRR', name: 'Reza' }], friends: [
+    { code: 'AAAAAAAAAAAA', name: 'Ali', id: 7, state: 'online' }, { code: 'BBBBBBBBBBBB', name: 'Sara', id: 8, state: 'busy' }, { code: 'CCCCCCCCCCCC', name: '', id: null, state: 'asked' }] });
+  s.cursor = 0;
+  host(); assert.deepEqual(menuItems(s), ['Accept', 'Ignore']); assert.equal(host(), 'friend-accept'); assert.equal(s.online.act, 'RRRRRRRRRRRR');
+  host(); host('down'); assert.equal(host(), 'friend-ignore');
+  s.cursor = 1; host(); assert.deepEqual(menuItems(s), ['Ask to play', 'Remove friend']);
+  host('back'); assert.equal(menuKeys(s)[s.cursor], 'fr-AAAAAAAAAAAA', 'back on the same row');
+  host(); assert.equal(host(), 'online-invite'); assert.deepEqual(s.online.outgoing, { to: 7, name: 'Ali' });
+  s.online.outgoing = null; s.cursor = 2; host(); assert.equal(host(), undefined); assert.equal(s.notice, 'playerBusy');
+  s.cursor = 3; assert.match(layout(s), /CCCC-CCCC-CCCC[\s\S]*Waiting for them/);
+  host(); assert.deepEqual(menuItems(s), ['Remove friend']); assert.equal(host(), 'friend-remove');
+});
+
+test('Random searches until it is stopped, and stops behind another tab', () => {
+  const [s, host, guest, tap] = multiplayer(), on = s.online;
+  host('left'); assert.equal(s.tab, 2);
+  assert.equal(okLabel(s), 'Search');
+  host(); assert.equal(on.searching, true); assert.deepEqual(menuItems(s), ['Stop searching']);
+  host('right'); assert.equal(s.tab, 2, 'the stick does not end a search by accident');
+  guest(); assert.equal(on.searching, true);
+  host('back'); assert.deepEqual([on.searching, s.screen], [false, 'multi']);
+  host(); tap(s.players[0], 'tab0'); assert.deepEqual([on.searching, s.tab], [false, 0]);
+  host('back'); assert.equal(s.screen, 'hub');
+});
+
+test('friend codes: typed, pasted with the invitation around them, and kept in the book', () => {
+  assert.equal(readCode(' abcd-2345-efgh '), 'ABCD2345EFGH');
+  assert.equal(readCode('abcd 2345 efgh'), 'ABCD2345EFGH');
+  assert.equal(readCode('Play Kombat with me on Consolak! enter my code: 0BCD-2345-EFGH'), '0BCD2345EFGH');
+  assert.equal(readCode('OBCD-2345-EFGI'), '0BCD2345EFG1', 'letters that look like numbers');
+  assert.equal(readCode('ABCD-2345'), ''); assert.equal(readCode('Play Kombat with me'), ''); assert.equal(readCode(''), '');
+  assert.equal(showCode('ABCD2345EFGH'), 'ABCD-2345-EFGH');
+  const kept = new Map(), storage = { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) };
+  let book = createBook(storage);
+  assert.equal(book.add('ABCD2345EFGH'), true); assert.equal(book.add('ABCD2345EFGH'), false);
+  assert.equal(book.friends()[0].state, 'asked');
+  book.seen([{ code: 'ABCD2345EFGH', id: 4, name: 'Ali', busy: false }], [{ code: 'RRRRRRRRRRRR', name: 'Reza' }, { code: '<img>', name: 'x' }]);
+  assert.deepEqual(book.friends(), [{ code: 'ABCD2345EFGH', name: 'Ali', id: 4, state: 'online' }]);
+  assert.deepEqual(book.requests(), [{ code: 'RRRRRRRRRRRR', name: 'Reza' }]);
+  book.ignore('RRRRRRRRRRRR'); assert.deepEqual(book.requests(), []);
+  book = createBook(storage);
+  assert.deepEqual([book.friends()[0].name, book.friends()[0].state], ['Ali', 'offline']);
+  book.remove('ABCD2345EFGH'); assert.deepEqual(book.codes(), []);
+  kept.set('mc.friends', '{broken'); assert.deepEqual(createBook(storage).codes(), []);
+});
+
+test('the Wi-Fi scan covers the whole network without this phone, the closest addresses first', () => {
+  const all = addresses('192.168.1.20');
+  assert.equal(all.length, 253); assert.equal(new Set(all).size, 253);
+  assert.ok(!all.includes('192.168.1.20'));
+  assert.deepEqual(all.slice(0, 2).sort(), ['192.168.1.19', '192.168.1.21']);
+  assert.deepEqual(addresses('127.0.0.1'), []); assert.deepEqual(addresses(undefined), []);
+  assert.equal(isPeer('peer-00'), true); assert.equal(isPeer('ab12'), false); assert.equal(isPeer(undefined), false);
+});
+
+test('Football keeps its own list of online players', () => {
+  const [s, host, guest] = room();
+  s.games = [{ ...football, id: 'football' }];
   s.lang = 'en';
   host(); host();
   assert.equal(s.screen, 'hub');
-  assert.deepEqual(menuItems(s), ['Online Multiplayer', 'Local Multiplayer', 'Single Player', 'Practice']);
+  assert.deepEqual(menuItems(s).slice(0, 4), ['Online Multiplayer', 'Local Multiplayer', 'Single Player', 'Practice']);
   assert.equal(host(), 'online');
   assert.equal(s.screen, 'online');
   s.online = { status: 'ready', id: 1, players: [{ id: 2, name: 'Ali', ping: null }, { id: 3, name: 'Sara', ping: 24 }],

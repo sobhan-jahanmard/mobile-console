@@ -1,4 +1,4 @@
-import { cover, gameDownloads, GRAPHICS, HOME, installed, itemLabel, label, menuKeys, named, okLabel, rosterColumns, rosterSlots, SIZES, title, transferSize, tr } from './labels.js';
+import { cover, friendOf, gameDownloads, GRAPHICS, HOME, installed, itemLabel, label, menuKeys, named, okLabel, rosterColumns, rosterSlots, SIZES, title, transferSize, tr } from './labels.js';
 import { FIGHTER_MOVES, splitMoves } from '../../controllers/duel/moves.js';
 import { PAGES as FOOTBALL } from '../../controllers/football/moves.js';
 
@@ -111,6 +111,45 @@ function arenas(s) {
       ${tags(pair.map(p => !p.cpu && p.vote === i ? p : null), p => p.ready)}</div>`).join('')}</div></div>`;
 }
 
+// ---------------- Kombat's Multiplayer: this Wi-Fi, friends, or anyone ----------------
+const dashed = code => String(code || '').replace(/(.{4})(?=.)/g, '$1-');
+const button = (s, key, more = '') => `<div class="${menuKeys(s)[s.cursor] === key ? 'selected' : ''}" data-tap="${esc(key)}"><span>${label(s, key)}</span>${more ? `<em>${more}</em>` : ''}</div>`;
+const buttons = s => `<div class="choices">${menuKeys(s).map(key => button(s, key)).join('')}</div>`;
+// Three rows fit. With more the list moves along with the selection, and the arrows say so
+function rows(s, list) {
+  const at = list.findIndex(r => menuKeys(s)[s.cursor] === r.key), first = at < 0 ? Math.max(0, list.length - 3) : Math.max(0, Math.min(at - 1, list.length - 3));
+  const sel = key => menuKeys(s)[s.cursor] === key ? 'selected' : '';
+  return `<div class="onlineList ${first > 0 ? 'up' : ''} ${list.length > first + 3 ? 'down' : ''}">${list.slice(first, first + 3).map(r =>
+    `<div class="onlineRow ${sel(r.key)} is-${r.state}" data-tap="${esc(r.key)}"><b dir="auto">${esc(r.name)}</b><em dir="auto">${r.note}</em></div>`).join('')}</div>`;
+}
+function multi(s) {
+  const o = s.online || {}, tab = s.tab || 0, heading = `<h1>${title(s)}</h1>`, say = (key, cls = '') => `<p class="onlineStatus ${cls}">${label(s, key)}</p>`;
+  if (o.incoming) return heading + `<p><b>${esc(o.incoming.from.name)}</b> ${label(s, 'invitedYou')}</p>${buttons(s)}`;
+  if (o.outgoing) return heading + `<p>${label(s, 'waitingReply')} <b>${esc(o.outgoing.name)}</b></p>${buttons(s)}`;
+  if (o.peer) return heading + `<p>${label(s, o.peer.state === 'connected' ? 'connectedWith' : 'connectingPeer')} <b>${esc(o.peer.name)}</b></p>${buttons(s)}`;
+  if (o.page) {
+    const who = o.page.kind === 'request' ? o.requests.find(r => r.code === o.page.code) : friendOf(s, o.page.code);
+    return heading + `<p><b>${esc(who && who.name || dashed(o.page.code))}</b> ${label(s, o.page.kind === 'request' ? 'wantsFriend' : 'state.' + (who ? who.state : 'offline'))}</p>${buttons(s)}`;
+  }
+  const tabs = `<div class="tabs">${[0, 1, 2].map(i => `<div class="${i === tab ? 'open' : ''}" data-tap="tab${i}">${label(s, 'tab' + i)}</div>`).join('')}</div>`;
+  const server = o.status === 'ready' ? '' : say(o.status === 'connecting' ? 'connecting' : 'onlineOffline');
+  let body;
+  if (tab === 1) {
+    const list = (o.requests || []).map(r => ({ key: 'rq-' + r.code, name: r.name, state: 'request', note: label(s, 'wantsFriend') }))
+      .concat((o.friends || []).map(f => ({ key: 'fr-' + f.code, name: f.name || dashed(f.code), state: f.state, note: label(s, 'state.' + f.state) })));
+    body = (server || `<p class="onlineStatus">${label(s, 'yourCode')}: <code dir="ltr">${dashed(o.code)}</code></p>`) + (list.length ? rows(s, list) : say('noFriends', 'empty')) +
+      `<div class="pair">${button(s, 'addFriend')}${button(s, 'shareCode')}</div>`;
+  } else if (tab === 2) {
+    body = `<div class="radar ${o.searching && !server ? 'on' : ''}"><i></i><i></i><i></i></div>` + (server || say(o.searching ? 'searching' : 'randomHint')) + `<div class="pair">${menuKeys(s).map(key => button(s, key)).join('')}</div>`;
+  } else {
+    const near = o.near || [], pads = s.players.filter(p => p.connected && !p.cpu).length;
+    body = (near.length ? say('nearFound') + rows(s, near.map(p => ({ key: p.id, name: p.name, state: p.busy ? 'busy' : 'online', note: p.busy ? label(s, 'state.busy') : p.ping === null ? label(s, 'state.online') : `<bdi dir="ltr">${Number(p.ping)} ms</bdi>` })))
+      : `<div class="radar ${s.joinUrl ? 'on' : ''}"><i></i><i></i><i></i></div>` + (s.joinUrl ? say('scanning') : `<p>${networkHint(s)}</p>`)) +
+      `<div class="pair">${button(s, 'here', pads > 1 ? `${pads.toLocaleString(s.lang === 'en' ? 'en' : 'fa')} ${tr(s, 'players', 'نفر')}` : '')}</div>`;
+  }
+  return heading + tabs + body;
+}
+
 // The two fighters face each other while the match loads
 function versus(s) {
   const pair = seats(s), list = s.game.characters, arena = s.game.arenas.find(a => a.id === s.arena);
@@ -127,7 +166,7 @@ function winner(s) {
 }
 
 // Behind those pages: the arena in the dark (its light: menu.css)
-const KOMBAT = ['video', 'hub', 'online', 'sides', 'characters', 'arenas', 'loading', 'results', 'guide'];
+const KOMBAT = ['video', 'hub', 'multi', 'online', 'sides', 'characters', 'arenas', 'loading', 'results', 'guide'];
 function backdrop(s) {
   if (!KOMBAT.includes(s.screen) || !(s.game && s.game.characters)) return '';
   return `<div class="backdrop">${art(s, s.game.arenas[0].id)}</div>`;
@@ -171,6 +210,7 @@ function content(s) {
       <p>${t('Bottom: OK · Right: Back · Start: Pause', 'پایین: تأیید · راست: بازگشت · شروع: توقف')}</p>
       <b>${s.players.filter(p => p.pad && p.connected).map(p => esc(p.name)).join(' · ') || t('No controllers found', 'دسته‌ای پیدا نشد')}</b>`;
     case 'invite': return heading + (s.offline ? `<p>${t('Switch to Wi-Fi or hotspot to invite phones.', 'برای دعوت، حالت وای‌فای یا هات‌اسپات را انتخاب کنید.')}</p>` : qr(s));
+    case 'multi': return multi(s);
     case 'online': {
       const o = s.online || {};
       if (o.incoming) return heading + `<p><b>${esc(o.incoming.from.name)}</b> ${label(s, 'invitedYou')}</p>${choices(s, 'in')}`;

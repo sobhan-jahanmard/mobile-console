@@ -1,7 +1,11 @@
+// Multiplayer with real pages: every part has its own two consoles and runs at the same time as the others.
+//   node tests/online.mjs            all of them
+//   node tests/online.mjs local      one: local, sweep, friends, random (with a whole match) or football
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { chromium } from 'playwright-core';
+import WebSocket from 'ws';
 
 const children = [], errors = [];
 let browser;
@@ -18,90 +22,245 @@ const tap = async (page, key) => {
   await page.keyboard.press(ARROW[key]);
 };
 const screen = (page, name) => page.waitForSelector('#view .' + name);
-const addr = '127.0.0.1:18787';
-const server = () => run('server/target/debug/consolak-online', [], { ONLINE_ADDR: addr });
-async function player(port, name) {
-  await run(process.execPath, ['scripts/dev-host.mjs'], { PORT: String(port), HOST_IP: '127.0.0.1' });
+const lobbyAt = port => run('server/target/debug/consolak-online', [], { ONLINE_ADDR: '127.0.0.1:' + port });
+const health = async port => (await (await fetch('http://127.0.0.1:' + port + '/health')).json()).players;
+const row = (page, name) => page.locator('.onlineRow', { hasText: name });
+const S = (page, fn) => page.evaluate(fn);
+
+// A console on its own port, on the first page. lobby: port of the server · near: ports of the consoles on "this Wi-Fi"
+async function player(port, name, { lobby, near = [], game = 0, ip = '127.0.0.1', network } = {}) {
+  await run(process.execPath, ['scripts/dev-host.mjs'], { PORT: String(port), HOST_IP: ip });
   const page = await browser.newPage({ viewport: { width: 844, height: 390 }, hasTouch: true });
-  page.setDefaultTimeout(25000);
-  page.on('pageerror', e => errors.push(String(e)));
-  page.on('console', m => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) console.error(name, m.text().slice(0, 200)); });
-  await page.addInitScript(n => { localStorage.setItem('mc.hostName', n); localStorage.setItem('mc.lang', 'en'); }, name);
-  await page.goto('http://127.0.0.1:' + port + '/host?online=ws://' + addr + '/ws');
+  page.setDefaultTimeout(15000);
+  page.on('pageerror', e => errors.push(name + ': ' + e));
+  await page.addInitScript(n => { if (!localStorage.getItem('mc.hostName')) localStorage.setItem('mc.hostName', n); localStorage.setItem('mc.lang', 'en'); }, name);
+  await network?.(page);
+  const query = [lobby && 'online=ws://127.0.0.1:' + lobby + '/ws', near.length && 'lan=' + near.map(p => '127.0.0.1:' + p)].filter(Boolean).join('&');
+  await page.goto('http://127.0.0.1:' + port + '/host' + (query ? '?' + query : ''));
   await page.waitForFunction(() => window.__mc?.S.games.length);
   for (const id of [2, 9, 9]) await page.tap('[data-option="' + id + '"]');
   await screen(page, 'catalog');
+  if (game) { await page.tap('#view [data-tap="game' + game + '"]'); await page.waitForTimeout(150); }
   await tap(page, 'ok');
-  await screen(page, 'transfer');                         // the game itself is a download: asked first
-  await tap(page, 'ok');
+  if (!game) {
+    await screen(page, 'transfer');                         // the game itself is a download: asked first
+    await tap(page, 'ok');
+  }
   await screen(page, 'video');
   await page.waitForFunction(() => __mc.S.video && !__mc.S.video.checking);
   await tap(page, 'ok');
   await screen(page, 'hub');
-  await tap(page, 'ok');
-  await screen(page, 'online');
   return page;
 }
+async function open(page, tab) {
+  await tap(page, 'ok');
+  await screen(page, 'multi');
+  await page.tap('#view [data-tap="tab' + tab + '"]');
+  await page.waitForFunction(t => __mc.S.tab === t, tab);
+}
+const pick = async (page, name) => { await row(page, name).tap(); await page.waitForTimeout(100); await tap(page, 'ok'); };
+const choose = async (page, id) => { await page.tap('#view [data-tap="' + id + '"]'); await page.waitForTimeout(100); await tap(page, 'ok'); };
+
+const parts = {
+  // No lobby server at all: the two find each other on the network
+  async local() {
+    const ports = [18670, 18674];
+    const [a, b] = await Promise.all([player(ports[0], 'Ali', { near: ports }), player(ports[1], 'Sam', { near: ports })]);
+    await open(a, 0);
+    await row(a, 'Sam').waitFor();
+    await a.waitForFunction(() => Number.isFinite(__mc.S.online.near[0]?.ping));
+    assert.deepEqual(await S(a, () => __mc.S.online.near.map(p => p.name)), ['Sam'], 'one row, and never this phone itself');
+    assert.equal(await S(b, () => __mc.S.players.length), 1, 'the other console is not a pad here');
+    await pick(a, 'Sam');                                              // Sam is still in the game's own menu
+    await b.getByText('Ali invited you').waitFor();
+    await choose(b, 'decline');
+    await screen(b, 'hub');
+    await a.getByText('Invitation declined.').waitFor();
+    await tap(b, 'down'); await tap(b, 'ok');                          // choosing a fighter: not now
+    await screen(b, 'characters');
+    await row(a, 'Sam').getByText('Busy').waitFor();
+    await tap(b, 'back');
+    await screen(b, 'hub');
+    await row(a, 'Sam').getByText('ms').waitFor();
+    await pick(a, 'Sam');
+    await b.getByText('Ali invited you').waitFor();
+    await choose(b, 'accept');
+    await Promise.all([screen(a, 'sides'), screen(b, 'sides')]);
+    await a.waitForTimeout(500);
+    await tap(a, 'back');                                              // the inviter goes back: both can play again
+    await screen(a, 'multi');
+    await b.waitForFunction(() => !__mc.S.online?.peer);
+    await row(a, 'Sam').getByText('ms').waitFor();
+    await b.close();
+    await a.getByText('Looking for players on this Wi-Fi').waitFor();
+  },
+
+  // The scan itself, on a network that only exists here: one phone answers like an iPhone (no /ws on the page's port),
+  // a printer answers with something else, and every other address stays silent
+  async sweep() {
+    const phone = '192.168.77.143', printer = '192.168.77.9', asked = new Set();
+    await player(18720, 'Sam');
+    const a = await player(18724, 'Ali', { ip: '192.168.77.20', async network(page) {
+      await page.route(/^http:\/\/192\.168\.77\./, route => {
+        const { hostname } = new URL(route.request().url());
+        asked.add(hostname);
+        if (hostname === phone) return route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>' });
+        if (hostname === printer) return route.fulfill({ status: 404, body: 'printer' });
+      });
+      await page.routeWebSocket(/^ws:\/\/192\.168\.77\./, ws => {
+        if (ws.url().replace(/\/$/, '') !== `ws://${phone}:8081`) return ws.close();
+        const line = new WebSocket('ws://127.0.0.1:18721'), early = [];
+        ws.onMessage(m => { if (line.readyState === 1) line.send(m); else early.push(m); });
+        line.on('open', () => early.splice(0).forEach(m => line.send(m)));
+        line.on('message', m => ws.send(m.toString()));
+      });
+    } });
+    const from = performance.now();
+    await open(a, 0);
+    await row(a, 'Sam').waitFor();
+    console.log(`Sweep: found after ${((performance.now() - from) / 1000).toFixed(1)} s`);
+    for (let i = 0; asked.size < 253 && i < 100; i++) await a.waitForTimeout(100);
+    assert.equal(asked.size, 253, 'every other address, and not this phone');
+    assert.deepEqual(await S(a, () => __mc.S.online.near.map(p => p.name)), ['Sam']);
+  },
+
+  async friends() {
+    const lobby = 18788;
+    await lobbyAt(lobby);
+    const [a, b] = await Promise.all([player(18680, 'Ali', { lobby }), player(18684, 'Sam', { lobby })]);
+    await Promise.all([open(a, 1), open(b, 1)]);
+    await b.waitForFunction(() => __mc.S.online.code.length === 12);
+    const code = await S(b, () => __mc.S.online.code), mine = await S(a, () => __mc.S.online.code);
+    await choose(a, 'addFriend');
+    await a.fill('#friendCode', 'nonsense'); await a.tap('#friendAdd');
+    assert.equal(await a.locator('#friend').isVisible(), true, 'a wrong code keeps the form open');
+    await a.fill('#friendCode', mine); await a.tap('#friendAdd');
+    assert.equal(await a.locator('#friend').isVisible(), true, 'so does the own code');
+    await a.fill('#friendCode', 'Play with me! My code: ' + code.replace(/(.{4})(?=.)/g, '$1-')); await a.tap('#friendAdd');
+    await a.getByText('Waiting for them to accept').waitFor();
+    await pick(b, 'Ali');                                              // the request
+    await choose(b, 'befriend');
+    await row(a, 'Sam').getByText('Online').waitFor();
+    await row(b, 'Ali').getByText('Online').waitFor();
+    assert.equal(await S(a, () => __mc.S.online.players.length), 0, 'friends are not in the list of the random search');
+    await tap(b, 'back'); await tap(b, 'back');                        // an invitation arrives anywhere in the menus
+    await screen(b, 'video'); await tap(b, 'back');
+    await screen(b, 'catalog');
+    await pick(a, 'Sam'); await tap(a, 'ok');                          // his page, then Ask to play
+    await b.getByText('Ali invited you').waitFor();
+    await tap(a, 'back');
+    await screen(b, 'catalog');                                        // taken back: Sam is where he was
+    await pick(a, 'Sam'); await tap(a, 'ok');
+    await b.getByText('Ali invited you').waitFor();
+    await choose(b, 'accept');
+    await Promise.all([screen(a, 'sides'), screen(b, 'sides')]);
+    await b.reload();                                                  // gone in the middle, and still friends afterwards
+    await screen(a, 'multi');
+    await a.waitForFunction(() => __mc.S.online.friends[0]?.name === 'Sam' && __mc.S.online.status === 'ready');
+    await b.waitForFunction(() => window.__mc?.S.games.length);
+    for (const id of [2, 9, 9]) await b.tap('[data-option="' + id + '"]');
+    await row(a, 'Sam').getByText('Online').waitFor();
+    await pick(a, 'Sam'); await choose(a, 'unfriend');
+    await a.getByText('No friends here yet').waitFor();
+  },
+
+  // Three search at once: two of them play, the third goes on searching. Then a whole match, without the server.
+  async random() {
+    const port = 18787, lobby = await lobbyAt(port);
+    const all = await Promise.all([player(18690, 'Ali', { lobby: port }), player(18694, 'Sam', { lobby: port }), player(18698, 'Nik', { lobby: port })]);
+    await Promise.all(all.map(p => open(p, 2)));
+    await tap(all[0], 'ok');
+    await all[0].getByText('Looking for an opponent').waitFor();
+    await tap(all[0], 'back');
+    await all[0].getByText('Find an opponent').waitFor();
+    await Promise.all(all.map(p => tap(p, 'ok')));
+    const inMatch = p => p.waitForSelector('#view .sides').then(() => p);
+    const first = await Promise.race(all.map(inMatch));
+    const second = await Promise.race(all.filter(p => p !== first).map(inMatch));
+    const third = all.find(p => p !== first && p !== second);
+    await third.waitForTimeout(1500);
+    assert.deepEqual(await S(third, () => [__mc.S.screen, __mc.S.online.searching, !!__mc.S.online.peer]), ['multi', true, false]);
+    await third.close();
+    const host = await S(first, () => __mc.S.players.some(p => p.online));
+    const [a, b] = host ? [first, second] : [second, first], both = fn => Promise.all([a, b].map(fn));
+    assert.equal(await health(port), 0);
+    lobby.kill();
+    console.log('Random: matched, lobby stopped');
+    await tap(a,'left'); await tap(a,'ok');
+    await tap(b,'right'); await tap(b,'ok');
+    await both(p => screen(p,'characters'));
+    await both(p => tap(p,'ok'));
+    await both(p => screen(p,'arenas'));
+    await tap(a,'ok');
+    await screen(a,'transfer');
+    await tap(a,'ok');
+    await both(p => screen(p,'arenas'));
+    await both(p => tap(p,'ok'));
+    await both(p => p.waitForSelector('#stage:not(.off) canvas', { timeout: 90000 }));
+    await both(async p => assert.equal(await p.evaluate(() => __mc.senders.size), 0));
+    await b.waitForFunction(() => {
+      const canvas = document.querySelector('#stage canvas');
+      const sample = document.createElement('canvas');
+      sample.width = 64; sample.height = 36;
+      const ctx = sample.getContext('2d');
+      ctx.drawImage(canvas, 0, 0, 64, 36);
+      return new Set(ctx.getImageData(0, 0, 64, 36).data).size > 20;
+    }, null, { timeout: 60000 });
+    await b.keyboard.down('KeyJ');
+    await a.waitForFunction(() => __mc.inputs[__mc.S.players.find(p => p.online).key]?.b > 0);
+    await b.keyboard.up('KeyJ');
+    await a.waitForFunction(() => __mc.inputs[__mc.S.players.find(p => p.online).key]?.b === 0);
+    await tap(b,'pause');
+    await both(p => screen(p,'paused'));
+    await tap(a,'ok');
+    await b.waitForSelector('#pause');
+    await lobbyAt(port);
+    await a.close();
+    await b.waitForFunction(() => __mc.S.online?.status === 'ready' && !__mc.S.online.peer);
+    await tap(b, 'back');
+    await screen(b, 'hub');
+  },
+
+  // Football keeps its own page: a list of everyone who has it open, with pings
+  async football() {
+    const lobby = 18789;
+    await lobbyAt(lobby);
+    const [a, b, c] = await Promise.all([player(18710, 'Ali', { lobby, game: 1 }), player(18714, 'Sam', { lobby, game: 1 }), player(18718, 'Nik', { lobby })]);
+    await open(c, 2); await tap(c, 'ok');                              // searches in Kombat: not in Football's list
+    await Promise.all([a, b].map(async p => { await tap(p, 'ok'); await screen(p, 'online'); }));
+    await Promise.all([a, b].map(p => p.waitForFunction(() => Number.isFinite(__mc.S.online.players[0]?.ping))));
+    assert.deepEqual(await S(a, () => __mc.S.online.players.map(p => p.name)), ['Sam']);
+    await tap(a, 'ok');
+    await b.getByText('Accept', { exact: true }).waitFor();
+    await tap(a, 'back');
+    await b.waitForSelector('.onlineRow');
+    await tap(a, 'ok');
+    await b.getByText('Decline', { exact: true }).waitFor();
+    await tap(b, 'back');
+    await a.waitForSelector('.onlineRow');
+    await tap(a, 'ok');
+    await b.getByText('Accept', { exact: true }).waitFor();
+    await tap(b, 'ok');
+    await Promise.all([a, b].map(p => screen(p, 'sides')));
+    assert.deepEqual(await S(c, () => [__mc.S.screen, __mc.S.online.searching]), ['multi', true]);
+  },
+};
+
+const wanted = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(parts);
 try {
-  const lobby = await server();
   browser = await chromium.launch({
     ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : { channel: 'chrome' }),
     args: ['--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'],
   });
-  const [a,b] = await Promise.all([player(18670,'Ali'), player(18672,'Sam')]);
-  const both = fn => Promise.all([a,b].map(fn));
-  await both(p => p.waitForFunction(() => Number.isFinite(__mc.S.online.players[0]?.ping)));
-  console.log('Peer ping measured');
-  await tap(a,'ok');
-  await b.getByText('Accept', { exact:true }).waitFor();
-  await tap(a,'back');
-  await b.waitForSelector('.onlineRow');
-  await tap(a,'ok');
-  await b.getByText('Decline', { exact:true }).waitFor();
-  await tap(b,'back');
-  await a.waitForSelector('.onlineRow');
-  await tap(a,'ok');
-  await b.getByText('Accept', { exact:true }).waitFor();
-  await tap(b,'ok');
-  await both(p => screen(p,'sides'));
-  assert.equal((await (await fetch('http://' + addr + '/health')).json()).players, 0);
-  lobby.kill();
-  console.log('Lobby stopped');
-  await tap(a,'left'); await tap(a,'ok');
-  await tap(b,'right'); await tap(b,'ok');
-  await both(p => screen(p,'characters'));
-  await both(p => tap(p,'ok'));
-  await both(p => screen(p,'arenas'));
-  await tap(a,'ok');
-  await screen(a,'transfer');
-  await tap(a,'ok');
-  await both(p => screen(p,'arenas'));
-  await both(p => tap(p,'ok'));
-  await both(p => p.waitForSelector('#stage:not(.off) canvas', { timeout: 90000 }));
-  await both(async p => assert.equal(await p.evaluate(() => __mc.senders.size), 0));
-  await b.waitForFunction(() => {
-    const canvas = document.querySelector('#stage canvas');
-    const sample = document.createElement('canvas');
-    sample.width = 64; sample.height = 36;
-    const ctx = sample.getContext('2d');
-    ctx.drawImage(canvas, 0, 0, 64, 36);
-    return new Set(ctx.getImageData(0, 0, 64, 36).data).size > 20;
-  }, null, { timeout: 60000 });
-  await b.keyboard.down('KeyJ');
-  await a.waitForFunction(() => __mc.inputs[__mc.S.players.find(p => p.online).key]?.b > 0);
-  await b.keyboard.up('KeyJ');
-  await a.waitForFunction(() => __mc.inputs[__mc.S.players.find(p => p.online).key]?.b === 0);
-  await tap(b,'pause');
-  await both(p => screen(p,'paused'));
-  await tap(a,'ok');
-  await b.waitForSelector('#pause');
-  await server();
-  await a.close();
-  await b.waitForFunction(() => __mc.S.online.status === 'ready' && !__mc.S.online.peer);
-  await tap(b,'back');
-  await screen(b,'hub');
+  const done = await Promise.allSettled(wanted.map(async name => {
+    const from = performance.now();
+    await parts[name]();
+    console.log(`Passed: ${name} (${Math.round((performance.now() - from) / 1000)} s)`);
+  }));
+  done.forEach((r, i) => { if (r.status === 'rejected') console.error('FAILED: ' + wanted[i] + '\n', r.reason); });
+  if (process.env.SHOTS) for (const [i, p] of browser.contexts().flatMap(c => c.pages()).entries()) await p.screenshot({ path: `${process.env.SHOTS}/end-${i}.png` });
   assert.deepEqual(errors, []);
-  console.log('Passed invites, direct play, guest pause, resume and lobby recovery');
+  if (done.some(r => r.status === 'rejected')) process.exitCode = 1;
 } finally {
   await browser?.close();
   for (const child of children) if (!child.killed) child.kill();

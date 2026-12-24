@@ -12,7 +12,7 @@ const KEYS = {
   Enter: 'ok', Space: 'ok', KeyJ: 'ok', KeyK: 'back', Backspace: 'back', Escape: 'back', KeyP: 'pause',
 };
 
-export function mount(root, { host = false, navigate, rename, setLobbyAddress, toggleStats }) {
+export function mount(root, { host = false, navigate, rename, setLobbyAddress, addFriend, toggleStats }) {
   root.innerHTML = `
     <div id="view" hidden></div>
     <div id="nav" dir="ltr">
@@ -37,13 +37,19 @@ export function mount(root, { host = false, navigate, rename, setLobbyAddress, t
         </label>
         <div><button id="save">ذخیره</button><button type="button" id="cancel">انصراف</button></div>
       </form>
+    </div>
+    <div id="friend" hidden>
+      <form><label for="friendCode"></label>
+        <input id="friendCode" dir="ltr" autocapitalize="characters" spellcheck="false" autocomplete="off" maxlength="400" placeholder="XXXX-XXXX-XXXX">
+        <div><button id="friendAdd"></button><button type="button" id="friendCancel"></button></div>
+      </form>
     </div>`;
   const $ = id => root.querySelector('#' + id);
   const { on, off } = listeners();
   let screenName = '', shownHelp = '', shownView = '';
 
   function send(key) {
-    if (!$('edit').hidden) return;
+    if (!$('edit').hidden || !$('friend').hidden) return;
     if (key === 'pause' ? screenName !== 'paused' : $('nav').hidden) return;
     haptic();
     navigate(key);
@@ -73,6 +79,10 @@ export function mount(root, { host = false, navigate, rename, setLobbyAddress, t
       if (e.code === 'Escape') closeEdit();
       return;
     }
+    if (!$('friend').hidden) {
+      if (e.code === 'Escape') closeFriend();
+      return;
+    }
     const key = KEYS[e.code];
     if (!key) return;
     e.preventDefault();
@@ -98,7 +108,7 @@ export function mount(root, { host = false, navigate, rename, setLobbyAddress, t
   }
   tap($('identity'), () => {
     const field = $('lobbyField');
-    field.hidden = !setLobbyAddress || screenName !== 'online' || new URLSearchParams(location.search).has('online');
+    field.hidden = !setLobbyAddress || !['online', 'multi'].includes(screenName) || new URLSearchParams(location.search).has('online');
     if (!field.hidden) {
       field.querySelector('span').textContent = root.dir === 'rtl' ? 'سرور بازی (اختیاری)' : 'Lobby server (optional)';
       $('lobbyAddress').value = localStorage.getItem('mc.onlineUrl') || '';
@@ -113,6 +123,26 @@ export function mount(root, { host = false, navigate, rename, setLobbyAddress, t
   tap($('cancel'), closeEdit);
   tap($('save'), save);
   root.querySelector('form').onsubmit = e => { e.preventDefault(); save(); };
+
+  // ---------- A friend's code (Multiplayer, only on the host phone) ----------
+  // The whole invitation can be pasted: addFriend finds the code in it. It returns what is wrong, or ''
+  function closeFriend() { $('friendCode').blur(); $('friend').hidden = true; }
+  function askFriend() {
+    $('friend').hidden = false;
+    $('friendCode').value = '';
+    $('friendCode').setCustomValidity('');
+    $('friendCode').focus();
+  }
+  function saveFriend() {
+    const wrong = addFriend($('friendCode').value);
+    if (!wrong) return closeFriend();
+    $('friendCode').setCustomValidity(wrong);
+    $('friendCode').reportValidity();
+  }
+  on($('friendCode'), 'input', () => $('friendCode').setCustomValidity(''));
+  tap($('friendCancel'), closeFriend);
+  tap($('friendAdd'), saveFriend);
+  root.querySelector('#friend form').onsubmit = e => { e.preventDefault(); saveFriend(); };
 
   // ---------- ابزارها ----------
   if (host && toggleStats) {
@@ -181,6 +211,7 @@ export function mount(root, { host = false, navigate, rename, setLobbyAddress, t
     $('statsBtn').classList.toggle('on', !!s.stats);
     $('identity').disabled = paused;
     if (paused) closeEdit();
+    if (s.screen !== 'multi') closeFriend();
     $('name').textContent = me.name;
     $('number').textContent = 'P' + me.number;
     $('address').textContent = watching && !host ? label(s, 'spectator') : '';
@@ -194,6 +225,9 @@ export function mount(root, { host = false, navigate, rename, setLobbyAddress, t
     $('homeText').innerHTML = homeSteps(t);
     $('homeOk').textContent = t('OK', 'باشه');
     root.querySelector('label').textContent = t('Player name', 'نام بازیکن');
+    root.querySelector('#friend label').textContent = t('Your friend’s code, or the whole invitation', 'کد دوستتان، یا کل متن دعوت');
+    $('friendAdd').textContent = t('Add', 'افزودن');
+    $('friendCancel').textContent = t('Cancel', 'انصراف');
   }
-  return { update, destroy: off };
+  return { update, askFriend, destroy: off };
 }

@@ -307,6 +307,14 @@ public class MainActivity extends Activity {
             gamepads.rumble(id, pattern);
         }
 
+        /** The phone's share sheet with this text: an invitation with the friend code */
+        @JavascriptInterface
+        public void share(String text) {
+            android.content.Intent send = new android.content.Intent(android.content.Intent.ACTION_SEND)
+                    .setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text);
+            main.post(() -> startActivity(android.content.Intent.createChooser(send, null)));
+        }
+
         @JavascriptInterface
         public void ready() {
             pageReady = true;

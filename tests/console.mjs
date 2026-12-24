@@ -48,7 +48,12 @@ async function wiredScreen(host, tv, guest, tap) {
   await tap(host, 'ok');
   await menu(screen, 'video');
   await host.waitForFunction(() => window.__mc.S.video && !window.__mc.S.video.checking);
-  for (const key of ['ok', 'down', 'ok']) await tap(host, key);
+  await tap(host, 'ok');
+  await menu(screen, 'hub');
+  await tap(host, 'ok');
+  await menu(screen, 'multi');
+  await host.tap('#view [data-tap="here"]');
+  await tap(host, 'ok');
   await menu(screen, 'sides');
   await tap(host, 'left'); await tap(host, 'ok');
   await tap(guest, 'right'); await tap(guest, 'ok');
@@ -301,10 +306,13 @@ try {
   }
   await tap(a, 'ok');
   await menu('hub');
-  assert.deepEqual(await tv.locator('.hub .choices > div span').allTextContents(), ['Online Multiplayer','Local Multiplayer','Single Player','Practice']);
-  await b.tap('#view .choices > div:nth-child(2)');
-  await selected(2);
+  assert.deepEqual(await tv.locator('.hub .choices > div span').allTextContents(), ['Multiplayer','Single Player','Practice']);
+  await b.tap('#view .choices > div:nth-child(1)');
+  await selected(1);
   await menu('hub');
+  await tap(b, 'ok');
+  await menu('multi');
+  await b.tap('#view [data-tap="here"]');                      // a guest may open the match on this console
   await tap(b, 'ok');
   await menu('sides');
   assert.equal(await tv.locator('.queue .device').count(), 2);

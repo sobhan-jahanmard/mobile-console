@@ -32,6 +32,18 @@ const labels = {
   'about.480p': ['Fastest', 'سبک‌ترین'], 'about.720p': ['HD', 'اچ‌دی'], 'about.1080p': ['Full HD · sharpest', 'فول اچ‌دی · واضح‌ترین'],
   checkingPhone: ['Checking this phone…', 'در حال بررسی این گوشی…'],
   play: ['Play', 'اجرا'], online: ['Online Multiplayer', 'چندنفره آنلاین'], local: ['Local Multiplayer', 'چندنفره محلی'], solo: ['Single Player', 'تک‌نفره'], practice: ['Practice', 'تمرین'],
+  multi: ['Multiplayer', 'چندنفره'], tab0: ['Local', 'محلی'], tab1: ['Friends', 'دوستان'], tab2: ['Random', 'حریف تصادفی'],
+  here: ['Play on this console', 'بازی روی همین کنسول'], scanning: ['Looking for players on this Wi-Fi…', 'در جستجوی بازیکنان روی همین وای‌فای…'],
+  nearFound: ['On your Wi-Fi. Choose someone to invite.', 'روی وای‌فای شما هستند. یکی را دعوت کنید.'],
+  addFriend: ['Add friend', 'افزودن دوست'], shareCode: ['Invite a friend', 'دعوت از دوست'], yourCode: ['Your code', 'کد شما'],
+  noFriends: ['No friends here yet. Send them your code, or add theirs.', 'هنوز دوستی ندارید. کد خود را بفرستید یا کد دوستتان را وارد کنید.'],
+  'state.online': ['Online', 'آنلاین'], 'state.busy': ['Busy', 'مشغول'], 'state.offline': ['Offline', 'آفلاین'], 'state.asked': ['Waiting for them to accept', 'در انتظار پذیرش'],
+  wantsFriend: ['wants to be your friend', 'می‌خواهد دوست شما باشد'], askPlay: ['Ask to play', 'درخواست بازی'], unfriend: ['Remove friend', 'حذف از دوستان'],
+  befriend: ['Accept', 'پذیرفتن'], ignore: ['Ignore', 'نادیده گرفتن'],
+  findOpponent: ['Find an opponent', 'پیدا کردن حریف'], stopSearch: ['Stop searching', 'توقف جستجو'], searching: ['Looking for an opponent…', 'در جستجوی حریف…'],
+  randomHint: ['The first player who is also looking becomes your opponent.', 'اولین بازیکنی که او هم دنبال حریف است، حریف شما می‌شود.'], search: ['Search', 'جستجو'],
+  playerBusy: ['They are busy right now. Try again later.', 'الان مشغول است. بعداً دوباره امتحان کنید.'], friendAsked: ['Saved. You are friends as soon as they accept.', 'ذخیره شد. بعد از پذیرش دوستتان، با هم دوست می‌شوید.'],
+  copied: ['Invitation copied. Send it to your friend.', 'متن دعوت کپی شد. آن را برای دوستتان بفرستید.'],
   inviteMatch: ['Invite', 'دعوت'], accept: ['Accept', 'پذیرفتن'], decline: ['Decline', 'رد کردن'], disconnect: ['Disconnect', 'قطع اتصال'],
   cancelInvite: ['Cancel', 'لغو'], connecting: ['Connecting…', 'در حال اتصال…'], onlineOffline: ['Server unreachable. Tap your name to edit the server address.', 'سرور در دسترس نیست. برای تغییر آدرس روی نام خود بزنید.'],
   onlineEmpty: ['No one else is online yet.', 'هنوز کسی آنلاین نیست.'], onlineChoose: ['Choose a player to invite.', 'بازیکنی را برای دعوت انتخاب کنید.'],
@@ -75,7 +87,18 @@ export function menuKeys(s) {
   switch (s.screen) {
     case 'settings': return ['language', 'gamepads', 'setup'];
     case 'language': return ['en', 'fa'];
-    case 'hub': return ['online', 'local', 'solo', 'practice'].concat(game.guidePages ? 'guide' : []);
+    case 'hub': return (game.multiplayer ? ['multi'] : ['online', 'local']).concat('solo', 'practice', game.guidePages ? 'guide' : []);
+    // The names of rows carry who they are, so a finger never takes the row that slid into its place
+    case 'multi': {
+      const o = s.online || {}, page = o.page;
+      if (o.incoming) return ['accept', 'decline'];
+      if (o.outgoing) return ['cancelInvite'];
+      if (o.peer) return ['disconnect'];
+      if (page) return page.kind === 'request' ? ['befriend', 'ignore'] : [].concat((friendOf(s, page.code) || { id: null }).id !== null ? 'askPlay' : [], 'unfriend');
+      if (s.tab === 1) return [...(o.requests || []).map(r => 'rq-' + r.code), ...(o.friends || []).map(f => 'fr-' + f.code), 'addFriend', 'shareCode'];
+      if (s.tab === 2) return [o.searching ? 'stopSearch' : 'findOpponent'];
+      return [...(o.near || []).map(p => p.id), 'here'];
+    }
     case 'paused': return ['resume', choice ? 'repick' : 'restart', 'mainMenu', 'home'];
     case 'results': return ['rematch'].concat(choice ? 'repick' : [], 'mainMenu', 'home');
     case 'transfer':
@@ -87,6 +110,8 @@ export function menuKeys(s) {
   }
   return [];
 }
+export const TABS = 3;                                   // Multiplayer: local, friends, random
+export const friendOf = (s, code) => (s.online && s.online.friends || []).find(f => f.code === code);
 export function itemLabel(s, key) {
   if (key === 'en') return 'English';
   if (key === 'fa') return 'فارسی';
@@ -96,6 +121,10 @@ export function itemLabel(s, key) {
 // The word on A (Enter): what it does on this screen
 export function okLabel(s) {
   const o = s.online;
+  if (s.screen === 'multi') {
+    const key = menuKeys(s)[s.cursor] || '';
+    return label(s, /^lan-/.test(key) ? 'inviteMatch' : key === 'findOpponent' ? 'search' : 'ok');
+  }
   if (s.screen === 'online' && o && o.players.length && !o.incoming && !o.outgoing && !o.peer) return label(s, 'inviteMatch');
   return label(s, { sides: 'ready', video: 'play' }[s.screen] || 'ok');
 }

@@ -16,14 +16,25 @@ export function onlineUrls() {
   return [`${proto}//${location.hostname}:8787/ws`];
 }
 
-/** Lobby WebSocket with automatic reconnect. */
-export function createLobby({ name, urls, onChange, onInvite, onInviteReply, onInviteCancel, onSignal }) {
-  let index = 0, deadline;
+// Is there a server to be present on all the time? An app without an address in it only knows its own phone, where none runs.
+export function hasServer() {
+  try { if (new URLSearchParams(location.search).get('online') || localStorage.getItem('mc.onlineUrl')) return true; } catch (e) { /* ignore */ }
+  return bundledUrls.length > 0 || !['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
+}
+
+/**
+ * Lobby WebSocket with automatic reconnect. Connected means present: friends see this phone and can invite it.
+ * Only look(true, game) puts it in the list of players who want a match.
+ * key, friends(): who this is and the friend codes it knows (web/host/friends.js)
+ * eager(): someone is looking at a page that needs the server, so try again at once. Otherwise less and less often.
+ */
+export function createLobby({ name, urls, key, friends = () => [], eager = () => true, onChange, onFriends, onInvite, onInviteReply, onInviteCancel, onSignal }) {
+  let index = 0, deadline, wait = 800, looking = null, busy = false;
   let ws = null, closed = false, retry = null, currentName = name;
-  const state = { status: 'connecting', id: null, players: [] };
+  const state = { status: 'connecting', id: null, code: '', players: [] };
 
   const emit = () => {
-    try { onChange && onChange({ status: state.status, id: state.id, players: state.players.slice() }); }
+    try { onChange && onChange({ status: state.status, id: state.id, code: state.code, players: state.players.slice() }); }
     catch (e) { console.error(e); }
   };
   const send = (msg) => {
@@ -34,25 +45,33 @@ export function createLobby({ name, urls, onChange, onInvite, onInviteReply, onI
     clearTimeout(deadline);
     clearTimeout(retry);
     index = (index + 1) % urls.length;
-    retry = setTimeout(connect, index ? 0 : 800);
+    wait = eager() ? 800 : Math.min(60000, wait * 2);
+    retry = setTimeout(connect, index ? 0 : wait);
   }
   function handle(m) {
     switch (m.t) {
       case 'welcome':
         clearTimeout(deadline);
         state.id = m.id;
+        state.code = typeof m.code === 'string' ? m.code : '';
         state.status = 'ready';
+        wait = 800;
+        if (looking) send({ t: 'look', on: true, game: looking });
+        if (busy) send({ t: 'busy', on: true });
         emit();
+        break;
+      case 'friends':
+        onFriends && onFriends(Array.isArray(m.friends) ? m.friends : [], Array.isArray(m.requests) ? m.requests : []);
         break;
       case 'players':
         state.players = Array.isArray(m.players) ? m.players : [];
         emit();
         break;
       case 'invite':
-        if (m.from) onInvite && onInvite(m.from);
+        if (m.from) onInvite && onInvite(m.from, { game: m.game, auto: !!m.auto });
         break;
       case 'invite-reply':
-        if (m.from) onInviteReply && onInviteReply(m.from, !!m.accept);
+        if (m.from) onInviteReply && onInviteReply(m.from, !!m.accept, !!m.busy);
         break;
       case 'invite-cancel':
         if (m.from) onInviteCancel && onInviteCancel(m.from);
@@ -76,7 +95,7 @@ export function createLobby({ name, urls, onChange, onInvite, onInviteReply, onI
     }, 4000);
     sock.onopen = () => {
       if (ws !== sock) return;
-      sock.send(JSON.stringify({ t: 'hello', name: currentName }));
+      sock.send(JSON.stringify({ t: 'hello', name: currentName, key, friends: friends(), lobby: false }));
     };
     sock.onmessage = (e) => {
       if (ws !== sock) return;
@@ -102,8 +121,19 @@ export function createLobby({ name, urls, onChange, onInvite, onInviteReply, onI
     get id() { return state.id; },
     get status() { return state.status; },
     get players() { return state.players; },
-    invite(to) { send({ t: 'invite', to }); },
-    reply(to, accept) { send({ t: 'invite-reply', to, accept: !!accept }); },
+    /** In the list of players who want a match of this game, or (null) out of it */
+    look(game) {
+      if (looking === game) return;
+      looking = game;
+      if (!game) state.players = [];
+      send({ t: 'look', on: !!game, game });
+    },
+    busy(on) { if (busy !== on) { busy = on; send({ t: 'busy', on }); } },
+    friendsChanged() { send({ t: 'friends', friends: friends() }); },
+    /** Someone waits for it now */
+    hurry() { if (!closed && !ws && wait > 800) { wait = 800; clearTimeout(retry); connect(); } },
+    invite(to, { game, auto } = {}) { send({ t: 'invite', to, game, auto: !!auto }); },
+    reply(to, accept, busy) { send({ t: 'invite-reply', to, accept: !!accept, busy: !!busy }); },
     cancel(to) { send({ t: 'invite-cancel', to }); },
     signal(to, data) { send({ t: 'signal', to, data }); },
     rename(next) {

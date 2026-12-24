@@ -3,14 +3,16 @@ import { connect, getInfo } from '/shared/net.js';
 import { createController } from '/controllers/index.js';
 import { changeScreen, dropPlayer, inMatch, navigate, resetPlayer, roster, screensChanged, returnFromTransfer, touch } from './menu.js';
 import { createSetup } from './setup.js';
-import { cover, GRAPHICS, packOf, sameScene, viewKey, viewOptions, tr } from '../shared/labels.js';
+import { cover, gameDownloads, GRAPHICS, menuKeys, packOf, sameScene, viewKey, viewOptions, tr } from '../shared/labels.js';
 import { createFit, measure, phoneName, readChoice, readFit, recommend, saveChoice } from './hardware.js';
 import { checkForUpdates, needsUpdateCheck, inventory, download, discard } from '/games/duel/packs.js';
 import { createMenuAudio } from '../shared/menu-audio.js';
 import { createGamepads, createGestureInputs, gameButtons, rumble, watchGamepads } from './gamepads.js';
 import { cleanInput, queueInput, nextInputs } from './inputs.js';
 import { createSender, drawFrameCode, RESOLUTIONS } from '/shared/rtc.js';
-import { createLobby, createDataPeer, onlineUrls } from '/shared/online.js';
+import { createLobby, createDataPeer, hasServer, onlineUrls } from '/shared/online.js';
+import { createBook, own, readCode, showCode } from './friends.js';
+import { createLan, isPeer } from './lan.js';
 import { createGuestStage } from './online-stage.js';
 import { canvasFor } from '/controllers/columns.js';
 import { createTicker, STEP } from './ticker.js';
@@ -26,7 +28,7 @@ const S = {
   screen: 'setup', games: [], game: null, cursor: 0, index: 0, phase: 0,
   lang: localStorage.getItem('mc.lang'),
   mode: null, packs: {}, transfer: null, arena: 'temple',
-  players: [me], tvs: new Set(), info: null, results: null, online: null,
+  players: [me], tvs: new Set(), info: null, results: null, online: null, tab: 0,
   res: RESOLUTIONS[localStorage.getItem('mc.res')] ? localStorage.getItem('mc.res') : '720p',
   gfx: GRAPHICS.includes(localStorage.getItem('mc.gfx')) ? localStorage.getItem('mc.gfx') : 'medium',
   // The recommended picture of this phone (hardware.js); adapt: it was taken, so it may get simpler when a match runs slowly
@@ -563,6 +565,7 @@ function addPlayer(key, label) {
 }
 
 function onJoin({ id, role, name, deviceId }) {
+  if (role !== 'tv' && isPeer(deviceId)) return;        // another console on this Wi-Fi, not a pad (lan.js)
   if (role === 'tv') {
     const first = handheld();
     S.tvs.add(id);
@@ -608,6 +611,7 @@ function onJoin({ id, role, name, deviceId }) {
 }
 
 function onLeave(id) {
+  lan?.left(id);
   if (S.tvs.delete(id)) {
     mutedTvs.delete(id);
     const wasWired = wired.delete(id);
@@ -727,6 +731,7 @@ function onVideo(connId, msg) {
 
 function onFrom(connId, msg) {
   if (!msg || typeof msg.t !== 'string') return;
+  if (msg.t === 'lan') { lan?.receive(connId, msg); return; }
   if (msg.t === 'sync') { to(connId, { t: 'sync', c: msg.c, h: performance.now() }); return; }
   if (S.tvs.has(connId)) {
     // Chrome suspends a background tab's rAF and throttles its timer fallback.
@@ -779,9 +784,9 @@ setInterval(() => {
 const colorOf = p => p.cpu ? '#58e6b8' : PALETTE[(p.number - 1) % PALETTE.length];
 const address = () => S.info ? S.info.ip + ':' + S.info.httpPort : '';
 function state() {
-  const { screen, cursor, index, phase, results, notice, res, gfx, adapt, stats } = S;
+  const { screen, cursor, index, phase, results, notice, res, gfx, adapt, stats, tab } = S;
   return {
-    screen, cursor, phase, results, notice, res, gfx, adapt, stats, tv: S.tv, phoneAudio: phoneOutput(), cableSound: cableSound(),
+    tab, screen, cursor, phase, results, notice, res, gfx, adapt, stats, tv: S.tv, phoneAudio: phoneOutput(), cableSound: cableSound(),
     lang: S.lang, packs: S.packs, transfer: S.transfer, arena: S.arena, index,
     // The first page lists every game: only what its cards show
     games: screen === 'catalog' ? S.games.map(g =>
@@ -807,6 +812,7 @@ function broadcastState() {
 
 let lastPhase = -1;
 function refresh() {
+  syncOnline();
   if (guestMode) return;
   setup.update();
   if (S.phase !== lastPhase) {
@@ -935,10 +941,11 @@ function command(p, key, checked = false) {
   else if (effect === 'online-cancel') onlineCancel();
   else if (effect === 'online-accept') onlineAccept();
   else if (effect === 'online-decline') onlineDecline();
-  else if (effect === 'online-leave') onlineLeave();
+  else if (effect === 'online-leave') { S.online.searching = false; onlineLeave(); }
+  else if (effect?.startsWith('friend-')) friendEffect(effect);
   else if (['download', 'pause', 'close', 'cancel'].includes(effect)) transfer(effect);
   if (effect === 'stop' || effect === 'restart') { stopLoop(); sim = null; for (const a of matchAudio()) a.stopMusic(0); }
-  if (onlineCtl?.peer && (S.screen === 'catalog' || S.screen === 'hub')) {
+  if (onlineCtl?.matched && ['catalog', 'hub', 'multi'].includes(S.screen)) {
     stopLoop(); sim = null;
     for (const a of matchAudio()) a.stopMusic(0);
     closeOnline();
@@ -1095,15 +1102,165 @@ function finishGame() {
 // menus, inputs and snapshots travel directly between the two phones over a WebRTC data channel.
 function publicOnline() {
   const o = S.online;
-  if (!o) return null;
+  if (!o || !['online', 'multi'].includes(S.screen)) return null;
+  const { status, id, incoming, outgoing, peer, code, near, friends, requests, page, searching } = o;
   return {
-    status: o.status, id: o.id, incoming: o.incoming, outgoing: o.outgoing, peer: o.peer,
-    players: (o.players || []).map(p => ({ id: p.id, name: p.name, ping: p.ping ?? null })),
+    status, id, incoming, outgoing, peer,
+    ...(S.screen === 'multi' ? { code, near, friends, requests, page, searching } : {}),
+    players: S.screen === 'online' ? o.players.map(p => ({ id: p.id, name: p.name, ping: p.ping ?? null })) : [],
   };
 }
 function ensureOnlineState() {
-  if (!S.online) S.online = { status: 'connecting', id: null, players: [], cursor: 0, incoming: null, outgoing: null, peer: null };
+  if (!S.online) {
+    S.online = { status: 'connecting', id: null, players: [], cursor: 0, incoming: null, outgoing: null, peer: null,
+      code: localStorage.getItem('mc.friendCode') || '', near: [], friends: [], requests: [], page: null, searching: false, back: null };
+    fillOnline();
+  }
   return S.online;
+}
+// ---------- Multiplayer (Kombat): this Wi-Fi, friends, or anyone ----------
+// All three find a player in their own way and then use the same invitation and the same direct line. An id like "lan-…" is a
+// phone on this Wi-Fi (lan.js); a number is a session on the lobby server. While the menus are open this phone is present on
+// both, so it can be invited on any page.
+const book = createBook();
+let lan = null;
+const line = (ctl, id) => typeof id === 'string' ? lan : ctl.lobby;
+const gameKey = game => game ? `${game.id}@${rulesOf(game)}` : null;
+const RESTING = ['catalog', 'hub', 'settings', 'language', 'guide', 'gamepads', 'invite', 'multi', 'online'];
+const canPlay = game => !!game && !gameDownloads(S, game).length;
+const reachable = () => !!S.mode && !guestMode && RESTING.includes(S.screen) && !(S.online?.peer || S.online?.incoming || S.online?.outgoing);
+const onlineShown = () => !guestMode && ['online', 'multi'].includes(S.screen);
+let wasBusy = null;
+
+// Who is there changes under the player's thumb: the selection stays on the row it was on
+function fillOnline() {
+  const o = S.online;
+  if (!o) return;
+  const key = S.screen === 'multi' ? menuKeys(S)[S.cursor] : null;
+  o.near = lan ? lan.players.sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1)) : [];
+  o.friends = book.friends();
+  o.requests = book.requests();
+  if (o.page && ![...o.friends, ...o.requests].some(f => f.code === o.page.code)) o.page = null;
+  if (S.screen !== 'multi') return;
+  const keys = menuKeys(S), at = keys.indexOf(key);
+  S.cursor = at >= 0 ? at : Math.min(S.cursor, keys.length - 1);
+}
+// Everything that follows from the page that is open: looking around on the Wi-Fi, the lobby, and what others see of us
+function syncOnline() {
+  if (!S.info || !window.RTCPeerConnection) return;
+  lan ??= createLan({
+    id: own('mc.lanId', 8), name: () => me.name, busy: () => !!wasBusy, address: () => S.info,
+    targets: new URLSearchParams(location.search).get('lan')?.split(','),
+    reply: (connId, msg) => to(connId, msg),
+    onChange() { checkInvitation(); fillOnline(); if (S.screen === 'multi') refresh(); },
+    onInvite: (from, about) => onlineCtl && handleInvite(onlineCtl, from, about),
+    onInviteReply: (from, accept, busy) => onlineCtl && handleInviteReply(onlineCtl, from, accept, busy),
+    onInviteCancel: from => onlineCtl && handleInviteCancel(onlineCtl, from),
+    onSignal: (from, data) => onlineCtl && handleSignal(onlineCtl, from, data),
+  });
+  if (!onlineCtl && !guestMode && S.mode && S.games.length && RESTING.includes(S.screen)) newOnlineCtl();
+  const ctl = onlineCtl, o = S.online, open = S.screen === 'multi' && !guestMode;
+  const eager = onlineShown() && (S.screen === 'online' || S.tab > 0);
+  if (ctl && !ctl.lobby && !ctl.matched && !ctl.starting && (eager || hasServer())) startLobby(ctl);
+  if (ctl?.lobby) {
+    if (eager) ctl.lobby.hurry();
+    if (!o.searching && ctl.auto) { ctl.lobby.cancel(ctl.auto.to); ctl.auto = null; }
+    ctl.lobby.look(S.screen === 'online' && !guestMode ? gameKey(S.game) : open && o.searching && !o.peer ? gameKey(S.game) : null);
+  }
+  lan.look(open && S.tab === 0 && !o?.peer);
+  const busy = !reachable() || !S.games.some(g => g.multiplayer && canPlay(g));
+  if (busy !== wasBusy) { wasBusy = busy; lan.tell(); }
+  ctl?.lobby?.busy(busy);
+}
+function startLobby(ctl) {
+  ctl.starting = true;
+  ctl.lobby = createLobby({
+    name: me.name, urls: onlineUrls(), key: own('mc.friendKey', 24), friends: book.codes,
+    eager: () => onlineShown() && (S.screen === 'online' || S.tab > 0),
+    onChange: info => handleLobbyChange(ctl, info),
+    onFriends(friends, requests) {
+      if (onlineCtl !== ctl) return;
+      const before = book.requests().length;
+      book.seen(friends, requests);
+      checkInvitation();
+      fillOnline();
+      if (book.requests().length > before && reachable()) cue('join');
+      if (S.screen === 'multi') refresh();
+    },
+    onInvite: (from, about) => handleInvite(ctl, from, about),
+    onInviteReply: (from, accept, busy) => handleInviteReply(ctl, from, accept, busy),
+    onInviteCancel: from => handleInviteCancel(ctl, from),
+    onSignal: (from, data) => handleSignal(ctl, from, data),
+  });
+  ctl.starting = false;
+}
+// The other player of an invitation went away
+function checkInvitation() {
+  const o = S.online;
+  const there = id => typeof id === 'string' ? lan.has(id) : o.players.some(p => p.id === id) || book.friends().some(f => f.id === id);
+  if (o?.outgoing && !there(o.outgoing.to)) { o.outgoing = null; S.cursor = 0; S.notice = 'onlineLost'; refresh(); }
+  if (o?.incoming && !there(o.incoming.from.id)) endInvitation('onlineLost');
+}
+// An invitation can open the page from another one: then back to where the player was
+function endInvitation(notice = '') {
+  const o = S.online, back = o.back;
+  o.incoming = o.back = null;
+  S.cursor = 0;
+  if (back) {
+    S.game = null;
+    changeScreen(S, back.screen);
+    S.index = back.index;
+    S.cursor = back.cursor;
+  }
+  S.notice = notice;
+  refresh();
+}
+// Random: the first player in the lobby's list who looks for the same game. Only the later one of two asks, so they never
+// ask each other at the same time; who is asked while searching says yes by itself (handleInvite).
+setInterval(() => {
+  const ctl = onlineCtl, o = S.online;
+  if (!ctl?.lobby || !o?.searching || o.peer || o.incoming || guestMode || o.status !== 'ready') return;
+  const now = performance.now();
+  if (ctl.auto) {
+    if (now - ctl.auto.at < 5000) return;
+    ctl.lobby.cancel(ctl.auto.to);
+    ctl.skip.set(ctl.auto.to, now + 15000);
+    ctl.auto = null;
+  }
+  const first = o.players.find(p => p.game === gameKey(S.game) && p.id < o.id && !(ctl.skip.get(p.id) > now));
+  if (!first) return;
+  ctl.auto = { to: first.id, at: now };
+  ctl.lobby.invite(first.id, { game: gameKey(S.game), auto: true });
+}, 600);
+
+function friendsChanged() { onlineCtl?.lobby?.friendsChanged(); fillOnline(); }
+// Typed or pasted on this phone. Returns what is wrong with it, for the form
+function addFriend(text) {
+  const code = readCode(text);
+  if (!code) return tr(S, 'A code has 12 letters and numbers', 'کد دوست ۱۲ حرف و عدد دارد');
+  if (code === S.online?.code) return tr(S, 'This is your own code', 'این کد خود شماست');
+  if (book.add(code)) { friendsChanged(); S.notice = 'friendAsked'; }
+  refresh();
+  return '';
+}
+function friendEffect(effect) {
+  const code = S.online?.act, request = book.requests().find(r => r.code === code);
+  if (effect === 'friend-ask') { controller.askFriend(); return; }
+  if (effect === 'friend-share') { shareCode(); return; }
+  if (effect === 'friend-accept') book.add(code, request?.name || '');
+  else if (effect === 'friend-ignore') book.ignore(code);
+  else if (effect === 'friend-remove') { book.remove(code); book.ignore(code); }
+  friendsChanged();
+}
+// The phone's own share sheet, or the clipboard in a desktop browser
+function shareCode() {
+  const code = showCode(S.online?.code);
+  if (!code) { S.notice = 'onlineOffline'; return; }
+  const text = tr(S, `Play Kombat with me on Consolak! Open Multiplayer › Friends › Add friend and enter my code: ${code}`,
+    `بیا توی کنسولک با هم کامبت بازی کنیم! چندنفره › دوستان › افزودن دوست را باز کن و کد من را وارد کن: ${code}`);
+  if (window.webkit?.messageHandlers?.share) window.webkit.messageHandlers.share.postMessage(text);
+  else if (window.AndroidBridge?.share) window.AndroidBridge.share(text);
+  else navigator.clipboard?.writeText(text).then(() => { S.notice = 'copied'; refresh(); }).catch(console.warn);
 }
 function cleanupOnlinePlayer() {
   if (!S.players.some(p => p.online)) return;
@@ -1117,6 +1274,7 @@ function setOnlinePing(ctl, id, value) {
   p.ping = value;
   if (S.screen === 'online' && !guestMode) refresh();
 }
+// Pings of Football's list of players, before anyone is invited
 function makeProbe(ctl, to, initiator, offer) {
   const existing = ctl.probes.get(to);
   if (existing && !offer) return existing;
@@ -1180,11 +1338,15 @@ function handleLobbyChange(ctl, info) {
   const o = ensureOnlineState();
   o.status = info.status;
   o.id = info.id;
+  if (info.code && info.code !== o.code) localStorage.setItem('mc.friendCode', o.code = info.code);
   if (info.status !== 'ready') {
-    if (o.peer) onlineLeave();
+    const far = id => typeof id === 'number';               // a match over this Wi-Fi does not need the server
+    ctl.auto = null;
+    book.offline();
+    if (far(o.peer?.id)) onlineLeave();
     o.players = [];
-    o.incoming = null;
-    o.outgoing = null;
+    if (far(o.outgoing?.to)) { o.outgoing = null; S.cursor = 0; }
+    if (far(o.incoming?.from.id)) endInvitation('onlineLost');
     for (const [id, probe] of [...ctl.probes]) {
       if (probe.timer) clearInterval(probe.timer);
       ctl.probes.delete(id);
@@ -1193,51 +1355,81 @@ function handleLobbyChange(ctl, info) {
   } else {
     const selected = o.players[S.cursor]?.id;
     const old = new Map(o.players.map(p => [p.id, p.ping]));
-    o.players = info.players.filter(p => p.id !== info.id).map(p => ({
-      id: p.id, name: p.name, ping: old.get(p.id) ?? null,
+    o.players = info.players.filter(p => p.id !== info.id && (S.screen !== 'online' || !p.game || p.game === gameKey(S.game))).map(p => ({
+      id: p.id, name: p.name, game: p.game, ping: old.get(p.id) ?? null,
     }));
-    const present = id => o.players.some(p => p.id === id);
-    if ((o.incoming && !present(o.incoming.from.id)) || (o.outgoing && !present(o.outgoing.to))) {
-      o.incoming = o.outgoing = null;
-      S.notice = 'onlineLost';
+    checkInvitation();
+    if (S.screen === 'online') {
+      if (!o.incoming) S.cursor = Math.max(0, o.players.findIndex(p => p.id === selected));
+      syncProbes(ctl);
     }
-    if (!o.incoming) S.cursor = Math.max(0, o.players.findIndex(p => p.id === selected));
-    syncProbes(ctl);
   }
-  refresh();
+  fillOnline();
+  if (onlineShown()) refresh();
 }
-function handleInvite(ctl, from) {
+// game: '<id>@<rules>' · auto: from someone who searches for anyone
+function handleInvite(ctl, from, { game, auto } = {}) {
   if (onlineCtl !== ctl) return;
-  const o = ensureOnlineState();
-  if (guestMode || S.screen !== 'online' || o.peer || o.incoming || o.outgoing) {
-    ctl.lobby?.reply(from.id, false);
+  const o = ensureOnlineState(), via = line(ctl, from.id);
+  if (auto) {
+    const yes = o.searching && !o.peer && !o.incoming && !ctl.auto && from.id > o.id;
+    via.reply(from.id, yes, !yes);
+    if (yes) startOnlinePeer(ctl, from.id, from.name, false);
     return;
+  }
+  // Both asked at the same moment: that is a yes from both, and the lower id goes on as the inviter
+  if (o.outgoing?.to === from.id) {
+    if ((typeof from.id === 'string' ? 'lan-' + own('mc.lanId', 8) : o.id) < from.id) return;
+    o.outgoing = null;
+    via.reply(from.id, true);
+    startOnlinePeer(ctl, from.id, from.name, false);
+    return;
+  }
+  const mine = game ? S.games.find(g => g.id === game.split('@')[0]) : S.game;
+  if (!reachable() || !canPlay(mine)) {
+    via.reply(from.id, false, true);
+    return;
+  }
+  o.searching = false;
+  o.page = null;
+  if (!onlineShown()) {
+    o.back = { screen: S.screen, index: S.index, cursor: S.cursor };
+    S.index = S.games.indexOf(mine);
+    S.game = mine;
+    changeScreen(S, 'multi');
   }
   o.incoming = { from: { id: from.id, name: from.name } };
   S.cursor = 0;
   S.notice = '';
+  cue('join');
   refresh();
 }
-function handleInviteReply(ctl, from, accept) {
+function handleInviteReply(ctl, from, accept, busy) {
   if (onlineCtl !== ctl) return;
   const o = S.online;
-  if (!o?.outgoing || o.outgoing.to !== from.id) return;
+  if (ctl.auto?.to === from.id) {
+    ctl.auto = null;
+    if (accept) startOnlinePeer(ctl, from.id, from.name, true);
+    else ctl.skip.set(from.id, performance.now() + 4000);
+    return;
+  }
+  if (o?.outgoing?.to !== from.id) {
+    if (accept && o?.peer?.id !== from.id) line(ctl, from.id)?.cancel(from.id);         // a yes that came too late
+    return;
+  }
   o.outgoing = null;
   if (accept) startOnlinePeer(ctl, from.id, from.name, true);
-  else { S.notice = 'declined'; refresh(); }
+  else { S.notice = busy ? 'playerBusy' : 'declined'; refresh(); }
 }
 function handleInviteCancel(ctl, from) {
   if (onlineCtl !== ctl) return;
   const o = S.online;
-  if (o?.peer?.id === from.id) { onlineLeave(); return; }
+  if (o?.peer?.id === from.id) { ctl.skip.set(from.id, performance.now() + 10000); onlineLeave(); return; }
   if (!o?.incoming || o.incoming.from.id !== from.id) return;
-  o.incoming = null;
-  S.cursor = 0;
-  S.notice = 'cancelled';
-  refresh();
+  endInvitation('cancelled');
 }
 function handleSignal(ctl, from, data) {
-  if (onlineCtl !== ctl || !data || !ctl.lobby) return;
+  if (onlineCtl !== ctl || !data) return;
   const o = S.online;
   if (data.k === 'game') {
     if (o?.peer?.id === from && ctl.peer) ctl.peer.onSignal(data);
@@ -1251,18 +1443,21 @@ function startOnlinePeer(ctl, id, name, initiator) {
   if (onlineCtl !== ctl) return;
   if (ctl.peer) { const old = ctl.peer; ctl.peer = null; old.close(); }
   const o = ensureOnlineState();
-  o.incoming = o.outgoing = null;
+  o.incoming = o.outgoing = o.back = ctl.auto = null;
   S.cursor = 0;
+  S.notice = '';
   o.peer = { id, name, state: 'connecting' };
   const peer = createDataPeer({
     initiator, kind: 'game', localIp: S.info?.ip,
-    signal: data => { if (onlineCtl === ctl) ctl.lobby?.signal(id, data); },
+    signal: data => { if (onlineCtl === ctl) line(ctl, id)?.signal(id, data); },
     onOpen() {
       if (onlineCtl !== ctl || ctl.peer !== peer) return;
       clearTimeout(ctl.timeout);
       // ICE is connected. Drop presence, signaling and unrelated ping channels.
-      ctl.lobby.close();
+      ctl.matched = true;
+      ctl.lobby?.close();
       ctl.lobby = null;
+      S.online.searching = false;
       for (const probe of ctl.probes.values()) { clearInterval(probe.timer); probe.close(); }
       ctl.probes.clear();
       S.online.players = [];
@@ -1292,6 +1487,7 @@ function startOnlinePeer(ctl, id, name, initiator) {
   ctl.peer = peer;
   ctl.timeout = setTimeout(() => {
     if (onlineCtl !== ctl || ctl.peer !== peer) return;
+    ctl.skip.set(id, performance.now() + 60000);
     onlineLeave();
     S.notice = 'onlineLost';
     refresh();
@@ -1302,17 +1498,13 @@ function openOnline() {
   closeOnline();
   const o = ensureOnlineState();
   if (!window.RTCPeerConnection) { o.status = 'error'; S.notice = 'error'; return; }
-  const ctl = { lobby: null, probes: new Map(), peer: null };
-  onlineCtl = ctl;
-  ctl.lobby = createLobby({
-    name: me.name, urls: onlineUrls(),
-    onChange: info => handleLobbyChange(ctl, info),
-    onInvite: from => handleInvite(ctl, from),
-    onInviteReply: (from, accept) => handleInviteReply(ctl, from, accept),
-    onInviteCancel: from => handleInviteCancel(ctl, from),
-    onSignal: (from, data) => handleSignal(ctl, from, data),
-  });
+  newOnlineCtl();
   refresh();
+}
+// auto: the invitation of the random search · skip: who it leaves out for a while · matched: the direct line is open
+function newOnlineCtl() {
+  ensureOnlineState();
+  onlineCtl = { lobby: null, probes: new Map(), peer: null, auto: null, skip: new Map(), matched: false };
 }
 function closeOnline() {
   const ctl = onlineCtl;
@@ -1328,18 +1520,19 @@ function closeOnline() {
     ctl.lobby?.close();
   }
   cleanupOnlinePlayer();
+  book.offline();
   S.online = null;
 }
 function onlineInvite() {
   if (!onlineCtl || !S.online?.outgoing) return;
-  onlineCtl.lobby?.invite(S.online.outgoing.to);
+  line(onlineCtl, S.online.outgoing.to)?.invite(S.online.outgoing.to, { game: gameKey(S.game) });
   S.notice = '';
   refresh();
 }
 function onlineCancel() {
   const out = S.online?.outgoing;
   if (!onlineCtl || !out) return;
-  onlineCtl.lobby?.cancel(out.to);
+  line(onlineCtl, out.to)?.cancel(out.to);
   S.online.outgoing = null;
   S.cursor = 0;
   S.notice = '';
@@ -1349,22 +1542,20 @@ function onlineAccept() {
   const inv = S.online?.incoming;
   if (!onlineCtl || !inv) return;
   S.online.incoming = null;
-  onlineCtl.lobby?.reply(inv.from.id, true);
+  line(onlineCtl, inv.from.id)?.reply(inv.from.id, true);
   startOnlinePeer(onlineCtl, inv.from.id, inv.from.name, false);
 }
 function onlineDecline() {
   const inv = S.online?.incoming;
   if (!onlineCtl || !inv) return;
-  S.online.incoming = null;
-  S.cursor = 0;
-  onlineCtl.lobby?.reply(inv.from.id, false);
-  refresh();
+  line(onlineCtl, inv.from.id)?.reply(inv.from.id, false);
+  endInvitation();
 }
 function onlineLeave() {
   const ctl = onlineCtl;
   if (!ctl) return;
   clearTimeout(ctl.timeout);
-  if (S.online?.peer) ctl.lobby?.cancel(S.online.peer.id);
+  if (S.online?.peer) line(ctl, S.online.peer.id)?.cancel(S.online.peer.id);
   const peer = ctl.peer;
   ctl.peer = null;
   if (peer) peer.close();
@@ -1400,7 +1591,7 @@ function onlineHostLost(ctl) {
   S.players.forEach(p => resetPlayer(p));
   if (S.online) { S.online.peer = null; S.online.incoming = null; S.online.outgoing = null; }
   S.cursor = 0;
-  changeScreen(S, 'online');
+  changeScreen(S, S.game?.multiplayer ? 'multi' : 'online');
   openOnline();
   S.notice = 'onlineLost';
   refresh();
@@ -1428,6 +1619,7 @@ function enterGuestMode() {
   guestMode = true;
   if (streamCv) streamCv.hidden = true;
   menuAudio.enable(false);
+  syncOnline();
   guestUi = null;
   guestLatest = { x: 0, y: 0, b: 0 };
   S.notice = '';
@@ -1526,8 +1718,9 @@ const controller = createController({
     localStorage.setItem('mc.stats', S.stats ? '1' : '0');
     refresh();
   },
+  addFriend,
   setLobbyAddress(raw) {
-    if (S.screen !== 'online' || guestMode || S.online?.peer) return false;
+    if (!onlineShown() || S.online?.peer) return false;
     try {
       let next = '';
       if (raw) {
@@ -1551,6 +1744,7 @@ const controller = createController({
     localStorage.setItem('mc.hostName', name);
     me.name = name;
     onlineCtl?.lobby?.rename(name);
+    lan?.tell();
     refresh();
   },
 });

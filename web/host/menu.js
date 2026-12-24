@@ -1,4 +1,4 @@
-import { gameDownloads, GRAPHICS, HOME, installed, menuKeys, rosterColumns, SIZES } from '../shared/labels.js';
+import { friendOf, gameDownloads, GRAPHICS, HOME, installed, menuKeys, rosterColumns, SIZES, TABS } from '../shared/labels.js';
 
 export const roster = s => [0, 1].map(side => side === 1 && s.cpu ? s.cpu : s.players.find(p => p.side === side));
 export const inMatch = s => ['game', 'paused'].includes(s.screen);
@@ -12,10 +12,10 @@ export function changeScreen(s, screen) {
   s.cursor = screen === 'catalog' ? s.index : 0;              // back on the game you came from
   s.notice = '';
   if (screen !== 'results' && screen !== 'transfer') s.results = null;
-  if (['catalog', 'video', 'sides', 'setup', 'hub'].includes(screen)) {
+  if (['catalog', 'video', 'sides', 'setup', 'hub', 'multi'].includes(screen)) {
     s.cpu = null;
     s.practice = false;
-    if (screen !== 'sides') s.game = null;
+    if (screen !== 'sides' && screen !== 'multi') s.game = null;
     s.arena = 'temple';
     s.players.forEach(resetPlayer);
   }
@@ -90,6 +90,14 @@ export function touch(s, p, id) {
     case 'transfer': return host || s.transfer.requester === p.number ? pick(2) : null;
     case 'hub': case 'settings': return pick(menuKeys(s).length);
     case 'language': return host ? pick(2) : null;
+    case 'multi': {
+      const on = s.online || {}, tab = /^tab([0-2])$/.exec(id), at = menuKeys(s).indexOf(id);
+      if (!host && (on.incoming || on.outgoing || on.peer)) return null;
+      if (tab && !on.incoming && !on.outgoing && !on.peer && (host || !on.searching)) { openTab(s, +tab[1]); return 'select'; }
+      if (at < 0) return null;
+      s.cursor = at;
+      return 'select';
+    }
     case 'online': {
       // The names carry what was on the screen: a finger meant for the list never selects in an invitation that pops up
       const on = s.online, [, kind, value] = /^(in|out|peer|id)(\d+)$/.exec(id) || [];
@@ -112,6 +120,13 @@ export function touch(s, p, id) {
     case 'paused': case 'results': return seated || p.local ? pick(menuKeys(s).length) : null;
   }
   return null;
+}
+
+// Local, friends or random. A search does not go on behind another tab.
+function openTab(s, tab) {
+  s.tab = tab;
+  s.cursor = 0;
+  if (s.online) { s.online.page = null; s.online.searching = false; }
 }
 
 export function navigate(s, p, key) {
@@ -183,6 +198,7 @@ export function navigate(s, p, key) {
       if (ok && item === 'guide') return go('guide');
       if (ok && item === 'online' && !p.local) { s.notice = 'hostOnly'; break; }
       if (ok && gamePacks().length) return get(game.id, gamePacks(), true);
+      if (ok && item === 'multi') { s.game = game; go('multi'); break; }
       if (ok && item === 'online') {
         s.game = game;
         go('online');
@@ -199,6 +215,57 @@ export function navigate(s, p, key) {
         return;
       }
       if (ok) { s.game = game; go('sides'); }
+      break;
+    }
+    // Kombat's Multiplayer: three tabs (←/→) and the rows of one of them. host.js looks for players as long as it is open.
+    case 'multi': {
+      const on = s.online || {}, host = p.local || p.pad, keys = menuKeys(s), item = keys[s.cursor] || '';
+      if (on.incoming || on.outgoing || on.peer) {
+        if (!host) break;
+        move(keys.length);
+        if (on.incoming) { if (ok || back) return ok && item === 'accept' ? 'online-accept' : 'online-decline'; }
+        else if (ok || back) return on.outgoing ? 'online-cancel' : 'online-leave';
+        break;
+      }
+      if (on.searching) { if (host && (ok || back)) on.searching = false; break; }
+      if (on.page) {
+        if (!host) break;
+        move(keys.length);
+        const { code } = on.page;
+        if (back || ok) on.page = null;
+        if (back) { s.cursor = Math.max(0, menuKeys(s).findIndex(k => k.slice(3) === code)); break; }
+        if (!ok) break;
+        s.cursor = 0;
+        on.act = code;
+        if (item === 'askPlay') {
+          const f = friendOf(s, code);
+          if (f.state === 'busy') { s.notice = 'playerBusy'; break; }
+          on.outgoing = { to: f.id, name: f.name };
+          return 'online-invite';
+        }
+        return { unfriend: 'friend-remove', befriend: 'friend-accept', ignore: 'friend-ignore' }[item];
+      }
+      if (key === 'left' || key === 'right') {               // the tabs stand in reading direction
+        openTab(s, wrap((s.tab || 0) + ((key === 'right') === (s.lang === 'en') ? 1 : -1), TABS));
+        break;
+      }
+      move(keys.length);
+      if (back) return go('hub');
+      if (!ok) break;
+      if (item === 'here') { go('sides'); break; }           // friends with a pad of this console: TV, QR code or Bluetooth
+      if (!host) { s.notice = 'hostOnly'; break; }
+      if (item === 'addFriend') return 'friend-ask';
+      if (item === 'shareCode') return 'friend-share';
+      if (item === 'findOpponent') { on.searching = true; break; }
+      if (item.startsWith('lan-')) {
+        const near = on.near.find(x => x.id === item);
+        if (near.busy) { s.notice = 'playerBusy'; break; }
+        on.outgoing = { to: near.id, name: near.name };
+        s.cursor = 0;
+        return 'online-invite';
+      }
+      on.page = { kind: item.startsWith('rq-') ? 'request' : 'friend', code: item.slice(3) };
+      s.cursor = 0;
       break;
     }
     case 'online': {
@@ -255,8 +322,8 @@ export function navigate(s, p, key) {
       if (back) {
         if (seated || p.aim !== null) resetPlayer(p);
         else if (!s.players.some(x => x.side !== null) || p.local) {
-          s.game = null;
-          go('hub');
+          if (s.game.multiplayer) go('multi');
+          else { s.game = null; go('hub'); }
         }
         break;
       }

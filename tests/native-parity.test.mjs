@@ -85,6 +85,20 @@ test('both hosts play the same vibration patterns from the page', () => {
   assert.match(swift, /as\? \[\[Double\]\]/);
 });
 
+test('both hosts open the share sheet for an invitation', () => {
+  assert.match(java, /@JavascriptInterface\s+public void share\(String/);
+  assert.match(swift, /name: "share"/);
+  const page = fs.readFileSync(path.join(root, 'web/host/host.js'), 'utf8');
+  assert.match(page, /AndroidBridge\.share\(/);
+  assert.match(page, /messageHandlers\.share\.postMessage\(/);
+});
+
+test('the Wi-Fi scan knocks on the first port of both hosts', () => {
+  const lan = fs.readFileSync(path.join(root, 'web/host/lan.js'), 'utf8'), [first] = /PORTS = \[(\d+)/.exec(lan).slice(1);
+  assert.ok(java.includes(`HTTP_PORTS = {${first},`) && swift.includes(`httpPort: UInt16 = ${first}`));
+  assert.ok(java.includes(`WS_PORTS = {${+first + 1},`) && swift.includes(`wsPort: UInt16 = ${+first + 1}`));
+});
+
 test('both hosts pass gamepads to the page in the same form', () => {
   for (const src of [java, swift]) {
     assert.match(src, /window\.__gamepads=/);

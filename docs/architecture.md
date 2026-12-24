@@ -25,6 +25,7 @@ The host phone runs the server and the simulation in one app. Its WebView opens 
 | `web/shared/net.js`, `rtc.js`, `video.js` | Reconnecting WebSocket transport, WebRTC, and the receiver with its live timing (TV and guests' phones) |
 | `games/index.json`, `games/duel/` | Active game list, manifest, simulation (`sim.js`), grabs and finishers as data (`grabs.js`, `scenes.js`), Babylon renderer (`view.js`), sound and assets. See [its guide](../games/README.md) |
 | `games/football/` | Football, eleven against eleven: match and laws (`sim.js`), what players do (`actions.js`), team mates and computer (`brain.js`), ball flight (`ball.js`), renderer (`view.js`, `squads.js`, `moves.js`, `players.js`, `stadium.js`, `camera.js`, `hud.js`). No packs: `builtIn` in its manifest |
+| `web/shared/online.js`, `web/host/lan.js`, `friends.js`, `online-stage.js` | Multiplayer: the lobby server's client and the direct line, the scan of the Wi-Fi, the friend book, and the picture on the invited phone |
 | `web/host/ticker.js`, `recover.js` | The match clock (one simulation step for each 60 Hz frame), and the way back to a running match after the phone ended the page |
 | `scripts/dev-host.mjs` | Development HTTP server and relay. The Android and Swift hosts implement the same envelope |
 
@@ -33,7 +34,7 @@ The host phone runs the server and the simulation in one app. Its WebView opens 
 ```text
 catalog → (transfer) → video → hub → sides → characters → arenas → loading → game → results
    ↕                            ↕                                             ↕        │
-invite, settings             online, guide (football)                      paused      │
+invite, settings   multi (Kombat) · online, guide (football)               paused      │
                                                                               └────────┴→ characters, hub or catalog
 ```
 
@@ -49,6 +50,21 @@ invite, settings             online, guide (football)                      pause
 - Players and the host may pause or resume. Pause stops simulation advancement and clears inputs. Losing a fighter or the last TV during a match pauses play; the match can then go on without a TV. A returning guest uses the same tab's session ID. A disconnected fighter keeps their seat until reconnect or exit. Losing a seated controller during setup returns both players to side selection.
 - Browsers may refuse sound until someone presses a key or clicks on the TV page, again after every reload. `tv.js` tries a silent clip as soon as it opens. While the browser refuses, it covers the page with `#soundGate`, retries on every key, click and second, and sends `{t:'sound', ok:false}`. When no connected TV may play sound, the host pauses a running match, ignores menu commands and sets `soundWait` in `state`, so the phones show what to do. A TV that has not reported counts as allowed.
 - The TV renders menus locally. Only gameplay uses the WebRTC video track. The visible frame excludes the bottom timing strip. The latency sampler still reads it from the original stream. Press D or open `/tv?stats` for diagnostics. F toggles TV fullscreen.
+
+## Multiplayer
+
+Kombat's menu has one **Multiplayer** (`"multiplayer": true` in the manifest, screen `multi`, `S.tab`). ←/→ or a touch changes the tab. Football keeps its own Online and Local.
+
+| Tab | How it finds a player |
+|---|---|
+| Local | `lan.js` knocks on port 8080 of every address of the network (`/24`), now and then also on 8088. Who answers with `/shared/nearby.svg` is Consolak. The page then joins that phone's relay as a `ctrl` with the id `peer-<id>`, which is not a pad there. No server, no internet, no native code. One side finding the other is enough. **Play on this console** opens the sides for pads of this phone (QR code, TV, Bluetooth) |
+| Friends | A friend is a code (`friends.js`, saved on the phone). The code is a hash of a secret key, made by the server. Two players are friends when each has the other's code. Whoever has your code and is not in your list yet shows as a request. Invite a friend opens the phone's share sheet (`share` on both bridges) |
+| Random | Only while searching is the phone in the lobby's list (`look`). Every 0.6 s the search asks the first player in the list who looks for the same game and rules. Of two who search, only the later one asks, and the other one accepts by itself |
+
+- All three then use the same invitation and the same WebRTC line. An id `lan-…` goes over the relay of the other phone, a number over the lobby server (`line()` in `host.js`).
+- `syncOnline()` runs on every `refresh()` and derives everything from the open page: scan, lobby, search, and `busy`.
+- In the menus the phone is present on both, so an invitation can open on any resting page (`RESTING`); declining goes back there. In a match, while choosing, or without Kombat's content it answers "busy".
+- Without a server address (`hasServer()`) the app connects to the lobby only while Friends or Random is open.
 
 ## The picture page before a game
 
