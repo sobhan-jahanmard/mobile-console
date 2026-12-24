@@ -26,13 +26,13 @@ export const char = {
     jab:       { s: 6,  a: 3, r: 11, dmg: 3,   reach: [0.2, 1.05], h: 'high', hs: 14, bs: 8,  push: 0.6 },
     jab2:      { s: 8,  a: 3, r: 14, dmg: 3,   reach: [0.2, 1.1],  h: 'mid',  hs: 16, bs: 8,  push: 0.5, k: FP },
     // An arrow at arm's length, the bow lying flat at the hip: the end of his strings
-    nock:      { s: 15, a: 3, r: 28, dmg: 5,   reach: [0.2, 1.9],  h: 'mid',  hs: 0,  bs: 12, push: 1.6, kd: 'knock', fire: true, heavy: true, k: BP },
+    nock:      { s: 15, a: 3, r: 28, dmg: 5.5, reach: [0.2, 1.9],  h: 'mid',  hs: 0,  bs: 12, push: 1.6, kd: 'knock', fire: true, heavy: true, k: BP },
     // The arrow in the fist, out of the quiver and down
     cross:     { s: 10, a: 3, r: 17, dmg: 5.5, reach: [0.2, 1.2],  h: 'mid',  hs: 18, bs: 9,  push: 0.8 },
     crossEnd:  { s: 12, a: 4, r: 25, dmg: 7,   reach: [0.2, 1.4],  h: 'mid',  hs: 0,  bs: 12, push: 1.7, kd: 'knock', fire: true, heavy: true, k: BP },
     snare:     { s: 13, a: 4, r: 28, dmg: 6,   reach: [0.2, 1.35], h: 'low',  hs: 0,  bs: 12, push: 0.2, kd: 'trip', heavy: true, k: BK },
-    limb:      { s: 12, a: 3, r: 20, dmg: 3.5,  reach: [0.2, 1.35], h: 'mid',  hs: 17, bs: 9,  push: 0.6 },
-    limb2:     { s: 10, a: 3, r: 23, dmg: 3.5,  reach: [0.2, 1.3],  h: 'high', hs: 18, bs: 9,  push: 0.5, k: FP },
+    limb:      { s: 12, a: 3, r: 20, dmg: 4,   reach: [0.2, 1.35], h: 'mid',  hs: 17, bs: 9,  push: 0.6 },
+    limb2:     { s: 10, a: 3, r: 23, dmg: 4,   reach: [0.2, 1.3],  h: 'high', hs: 18, bs: 9,  push: 0.5, k: FP },
     hook:      { s: 13, a: 4, r: 28, dmg: 7.5, reach: [0.1, 1.2],  h: 'mid',  hs: 0,  bs: 15, push: 0.4, kd: 'launch', fire: true, heavy: true },
     crack:     { s: 18, a: 4, r: 20, dmg: 7.5, reach: [0.2, 1.3],  h: 'over', hs: 20, bs: 12, push: 0.8, fire: true, heavy: true },
     crackEnd:  { s: 13, a: 5, r: 28, dmg: 6.5, reach: [0.1, 1.25], h: 'mid',  hs: 0,  bs: 14, push: 0.4, kd: 'launch', fire: true, heavy: true, k: BP },
@@ -54,8 +54,8 @@ export const char = {
     dashatk:   { ...COMMON.dashatk, s: 7, r: 20, dmg: 7.5, reach: [0.2, 1.25] },
     dashkick:  { s: 9,  a: 4, r: 21, dmg: 8,   reach: [0.2, 1.35], h: 'mid',  hs: 21, bs: 12, push: 1.3, vx: 3, crouch: true, heavy: true },
     // R2 at the last moment: the arm is caught between string and wood, the string goes back and snaps
-    riposte:   { s: 17, a: 3, r: 24, dmg: 8,   reach: [0, 1.7],    h: 'mid',  hs: 0,  bs: 12, push: 1.8, kd: 'knock', fire: true, heavy: true, stop: 10 },
-    arrow:     { s: 23, a: 1, r: 30, proj: 'arrow' },
+    riposte:   { s: 17, a: 3, r: 24, dmg: 9,   reach: [0, 1.7],    h: 'mid',  hs: 0,  bs: 12, push: 1.8, kd: 'knock', fire: true, heavy: true, stop: 10 },
+    arrow:     { s: 23, a: 1, r: 27, proj: 'arrow' },
     // Runs in with the bow at the trail and swings it up from there
     swift:     { ...base.comet, s: 24, r: 24, dmg: 8, reach: [0.2, 1.35], vx: 7.2, vxFrom: 6, fire: true },
     skyshot:   { s: 16, a: 1, r: 30, proj: 'skyarrow' },
@@ -65,14 +65,14 @@ export const char = {
     dawn:      { s: 40, a: 1, r: 32, proj: 'dawnarrow', heavy: true },
     // Three arrows go up and come down one after the other, each a step further
     rain:      { s: 24, a: 1, r: 37, proj: 'rainarrow', volley: [14, 21, 28], ahead: [1.5, 2.5, 3.5] },
-    leapshot:  { s: 19, a: 1, r: 25, proj: 'leaparrow', vx: -5, vxFrom: 4 },
+    leapshot:  { s: 19, a: 1, r: 22, proj: 'leaparrow', vx: -5, vxFrom: 4 },
     stoop:     { s: 9,  a: 1, r: 0,  proj: 'airarrow', volley: [0, 7], air: true },
   },
 };
 
 // body: height counted from the thrower · grav: arc · unblock: no guard stops it · own: drawn by the fighter's own module
 export const proj = {
-  arrow:    { speed: 12, y: 1.42, dmg: 3.3, hs: 14, bs: 11, push: 0.5, h: 'high', life: 52, stop: 5 },
+  arrow:    { speed: 12, y: 1.42, dmg: 3.5, hs: 14, bs: 11, push: 0.5, h: 'high', life: 52, stop: 5 },
   lowarrow: { speed: 12, y: 0.3, dmg: 4, hs: 18, bs: 11, push: 0.6, h: 'low', life: 52, stop: 5 },
   skyarrow: { speed: 6.5, vy: 9, grav: 5, y: 1.7, dmg: 7.5, hs: 0, bs: 12, push: 0.8, h: 'mid', kd: 'knock', life: 45, stop: 6 },
   dawnarrow:{ speed: 18, y: 1.12, dmg: 11, hs: 0, bs: 16, push: 1.8, h: 'mid', kd: 'knock', chip: 2, pierce: true, life: 40, stop: 9 },
