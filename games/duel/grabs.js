@@ -12,6 +12,8 @@
 //   about      with path: the frame in which the attacker, seen exactly from the front or from behind, changes to his mirror image: from there on he
 //              faces the other side, and his clip is made for that side. So the turn costs him no jump at the end
 //   room       with path: [behind the attacker, behind the victim], the room it needs, when that is less than the whole path: a body thrown further stops at the wall
+//   grip       [[frame, x, y], …]: the point by which the victim is held, in front of its middle and above the floor (0, 0: nothing holds it).
+//              A body larger than the others (`size`) is moved so that this point stays in the hand
 //   gap, swap  a distance that changes over time and half a turn around the middle between the two frames of swap
 //   turns      with swap: whole turns on top of the half one (2 = two and a half times round before they are on the other sides)
 //   share      with swap: [[frame, k], …], how much of the distance is on the attacker's side of the middle (0.5 without it; 0 = he stands in the
@@ -38,6 +40,12 @@ export function shareAt(G, t) {
   let i = 0; while (i < S.length - 1 && t >= S[i + 1][0]) i++;
   if (t <= S[0][0] || i === S.length - 1) return S[t <= S[0][0] ? 0 : i][1];
   const u = (t - S[i][0]) / (S[i + 1][0] - S[i][0]); return S[i][1] + (S[i + 1][1] - S[i][1]) * u * u * (3 - 2 * u);
+}
+/** The point by which the victim is held at frame t, see `grip` → [x, y] */
+export function gripAt(G, t) {
+  const L = G.grip; let i = 1; while (i < L.length - 1 && t >= L[i][0]) i++;
+  const [a, b] = [L[i - 1], L[i]], u = Math.max(0, Math.min(1, (t - a[0]) / (b[0] - a[0])));
+  return [a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
 }
 /** How far the bodies reach from the middle: [behind the attacker, behind the victim] */
 export function reach(G) {

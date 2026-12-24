@@ -26,17 +26,17 @@ export const char = {
     jab:       { s: 6,  a: 3, r: 11, dmg: 3,   reach: [0.2, 1.05], h: 'high', hs: 14, bs: 8,  push: 0.6 },
     jab2:      { s: 8,  a: 3, r: 14, dmg: 3,   reach: [0.2, 1.1],  h: 'mid',  hs: 16, bs: 8,  push: 0.5, k: FP },
     // An arrow at arm's length, the bow lying flat at the hip: the end of his strings
-    nock:      { s: 15, a: 3, r: 28, dmg: 4.5, reach: [0.2, 1.9],  h: 'mid',  hs: 0,  bs: 12, push: 1.6, kd: 'knock', fire: true, heavy: true, k: BP },
+    nock:      { s: 15, a: 3, r: 28, dmg: 5,   reach: [0.2, 1.9],  h: 'mid',  hs: 0,  bs: 12, push: 1.6, kd: 'knock', fire: true, heavy: true, k: BP },
     // The arrow in the fist, out of the quiver and down
     cross:     { s: 10, a: 3, r: 17, dmg: 5.5, reach: [0.2, 1.2],  h: 'mid',  hs: 18, bs: 9,  push: 0.8 },
     crossEnd:  { s: 12, a: 4, r: 25, dmg: 7,   reach: [0.2, 1.4],  h: 'mid',  hs: 0,  bs: 12, push: 1.7, kd: 'knock', fire: true, heavy: true, k: BP },
     snare:     { s: 13, a: 4, r: 28, dmg: 6,   reach: [0.2, 1.35], h: 'low',  hs: 0,  bs: 12, push: 0.2, kd: 'trip', heavy: true, k: BK },
-    limb:      { s: 12, a: 3, r: 20, dmg: 3,   reach: [0.2, 1.35], h: 'mid',  hs: 17, bs: 9,  push: 0.6 },
-    limb2:     { s: 10, a: 3, r: 23, dmg: 3,   reach: [0.2, 1.3],  h: 'high', hs: 18, bs: 9,  push: 0.5, k: FP },
+    limb:      { s: 12, a: 3, r: 20, dmg: 3.5,  reach: [0.2, 1.35], h: 'mid',  hs: 17, bs: 9,  push: 0.6 },
+    limb2:     { s: 10, a: 3, r: 23, dmg: 3.5,  reach: [0.2, 1.3],  h: 'high', hs: 18, bs: 9,  push: 0.5, k: FP },
     hook:      { s: 13, a: 4, r: 28, dmg: 7.5, reach: [0.1, 1.2],  h: 'mid',  hs: 0,  bs: 15, push: 0.4, kd: 'launch', fire: true, heavy: true },
     crack:     { s: 18, a: 4, r: 20, dmg: 7.5, reach: [0.2, 1.3],  h: 'over', hs: 20, bs: 12, push: 0.8, fire: true, heavy: true },
     crackEnd:  { s: 13, a: 5, r: 28, dmg: 6.5, reach: [0.1, 1.25], h: 'mid',  hs: 0,  bs: 14, push: 0.4, kd: 'launch', fire: true, heavy: true, k: BP },
-    kick:      { s: 11, a: 3, r: 18, dmg: 6,   reach: [0.25, 1.35], h: 'mid', hs: 19, bs: 11, push: 1.6 },
+    kick:      { s: 11, a: 3, r: 18, dmg: 6.5,  reach: [0.25, 1.35], h: 'mid', hs: 19, bs: 11, push: 1.6 },
     round:     { s: 13, a: 4, r: 22, dmg: 7.5, reach: [0.25, 1.45], h: 'mid', hs: 19, bs: 12, push: 1.7, fire: true, heavy: true },
     cjab:      { s: 6,  a: 3, r: 11, dmg: 3,   reach: [0.2, 1.05], h: 'mid',  hs: 14, bs: 7,  push: 0.5, crouch: true },
     lowkick:   { s: 8,  a: 3, r: 13, dmg: 4,   reach: [0.25, 1.2], h: 'low',  hs: 15, bs: 8,  push: 0.3, crouch: true },
@@ -57,7 +57,7 @@ export const char = {
     riposte:   { s: 17, a: 3, r: 24, dmg: 8,   reach: [0, 1.7],    h: 'mid',  hs: 0,  bs: 12, push: 1.8, kd: 'knock', fire: true, heavy: true, stop: 10 },
     arrow:     { s: 23, a: 1, r: 30, proj: 'arrow' },
     // Runs in with the bow at the trail and swings it up from there
-    swift:     { ...base.comet, s: 24, r: 28, dmg: 8, reach: [0.2, 1.35], vx: 7.2, vxFrom: 6, fire: true },
+    swift:     { ...base.comet, s: 24, r: 24, dmg: 8, reach: [0.2, 1.35], vx: 7.2, vxFrom: 6, fire: true },
     skyshot:   { s: 16, a: 1, r: 30, proj: 'skyarrow' },
     // Slides in on one knee and shoots from there
     lowshot:   { s: 21, a: 1, r: 27, proj: 'lowarrow', crouch: true, vx: 3, vxFrom: 6 },
@@ -72,7 +72,7 @@ export const char = {
 
 // body: height counted from the thrower · grav: arc · unblock: no guard stops it · own: drawn by the fighter's own module
 export const proj = {
-  arrow:    { speed: 12, y: 1.42, dmg: 3, hs: 14, bs: 11, push: 0.5, h: 'high', life: 52, stop: 5 },
+  arrow:    { speed: 12, y: 1.42, dmg: 3.3, hs: 14, bs: 11, push: 0.5, h: 'high', life: 52, stop: 5 },
   lowarrow: { speed: 12, y: 0.3, dmg: 4, hs: 18, bs: 11, push: 0.6, h: 'low', life: 52, stop: 5 },
   skyarrow: { speed: 6.5, vy: 9, grav: 5, y: 1.7, dmg: 7.5, hs: 0, bs: 12, push: 0.8, h: 'mid', kd: 'knock', life: 45, stop: 6 },
   dawnarrow:{ speed: 18, y: 1.12, dmg: 11, hs: 0, bs: 16, push: 1.8, h: 'mid', kd: 'knock', chip: 2, pierce: true, life: 40, stop: 9 },
@@ -84,7 +84,7 @@ export const proj = {
 // Arash: the rival becomes the arrow. The bow hooks the neck and he goes round behind them, the grip knocks them flat, the ankles go on the
 // string, he draws them back over the floor and lets go: they fly to the end of the arena or to the wall
 export const grab = {
-  len: 158, release: 112, down: 10, prone: true, about: 28, room: [-1.9, 0.9], path: PATH,
+  len: 158, release: 112, down: 10, prone: true, about: 28, room: [-1.9, 0.9], path: PATH, grip: [[54, 0, 0], [58, -0.32, 0.44], [62, -0.54, 0.78], [66, -0.74, 1.17], [72, -0.82, 1.52], [112, -0.82, 1.42], [131, 0, 0]],
   beats: [
     { t: 4, swing: 1 },
     { t: 10, dmg: 2, power: 0.45, fx: ['hit', -0.1, 1.45], say: [['grab', 'att']], shake: 0.2, stop: 3 },
@@ -96,9 +96,9 @@ export const grab = {
   ],
   shots: [
     { t: 0, from: { at: [0, 1.3], ang: 0.3, r: 3.6, h: 1.3 }, to: { at: [0.05, 1.2], ang: -0.2, r: 3.0, h: 0.9 } },
-    { t: 46, from: { at: [0.05, 1.2], ang: -0.2, r: 3.0, h: 0.9 }, to: { at: [-0.35, 0.9], ang: -0.25, r: 3.2, h: 0.5 } },
-    { t: 70, cut: true, from: { at: [-0.1, 1.05], ang: 0.5, r: 3.5, h: 0.9 }, to: { at: [-0.05, 1.05], ang: 0.25, r: 3.0, h: 1.0 } },
-    { t: 112, from: { at: [-0.05, 1.05], ang: 0.25, r: 3.0, h: 1.0 }, to: { at: [-2.7, 1.0], ang: 0, r: 6.3, h: 1.2 } },
+    { t: 46, from: { at: [0.05, 1.2], ang: -0.2, r: 3.0, h: 0.9 }, to: { at: [-0.35, 0.9], ang: -0.25, r: 3.5, h: 0.5 } },
+    { t: 70, cut: true, from: { at: [-0.2, 1.15], ang: 0.5, r: 3.8, h: 0.9 }, to: { at: [-0.1, 1.15], ang: 0.25, r: 3.3, h: 1.0 } },
+    { t: 112, from: { at: [-0.1, 1.15], ang: 0.25, r: 3.3, h: 1.0 }, to: { at: [-2.7, 1.0], ang: 0, r: 6.3, h: 1.2 } },
     { t: 132, from: { at: [-2.7, 1.0], ang: 0, r: 6.3, h: 1.2 }, to: { at: [-2.9, 0.9], ang: 0, r: 6.3, h: 1.2 } },
   ],
 };

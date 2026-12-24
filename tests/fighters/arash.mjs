@@ -1,7 +1,7 @@
 // arash: what only this fighter does. Loaded by tests/duel.test.mjs; alone: node --test tests/fighters/arash.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BTN, CHARS, PROJ } from '../../games/duel/sim.js';
+import { BTN, CHARS, PROJ, moveData } from '../../games/duel/sim.js';
 import { N, F, B, D, DF, DB, btn, fight, run, walkIn, UP, near } from './kit.mjs';
 
 test('arash: every string of the move list, and every special', () => {
@@ -55,7 +55,7 @@ test('arash: he runs in with the bow and hits from three metres', () => {
 
 test('arash: a guard at the last moment catches the arm in the string', () => {
   const play = (early) => {
-    const sim = near(fight('ember', 'arash'), 0.9), at = 30 + CHARS.ember.moves.jab.s, seen = new Set();
+    const sim = near(fight('ember', 'arash'), 0.9), at = 30 + moveData('ember', 'jab').s, seen = new Set();
     for (let i = 0; i < 110; i++) { sim.step(1 / 60, { a: i >= 30 && i < 32 ? btn(N, BTN.FP) : N, b: i >= at - early && i < at + 6 ? btn(N, BTN.BLOCK) : N }); const p = sim.snapshot().p[1]; if (p.st === 'atk') seen.add(p.mv); }
     return { hp: sim.snapshot().p.map((p) => p.hp), seen: [...seen] };
   };

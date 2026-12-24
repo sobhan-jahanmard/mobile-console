@@ -5,7 +5,7 @@
 // جابه‌جایی مبارز فقط دست sim ـه؛ حرکت ریشه‌ی کلیپ‌ها کنار گذاشته می‌شه.
 
 import { moveData, GETUP } from './sim.js';
-import { GRABS } from './grabs.js';
+import { GRABS, gripAt } from './grabs.js';
 import { asset } from './packs.js';
 import { SCENES, clipAt, within } from './scenes.js';
 import { EDGE, edgeLight } from './cinema.js';
@@ -436,7 +436,9 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
         const depth = held && !(held.path && s.gl === held.len) ? Math.sin(PI * clamp(s.t / (s.gl || (held.path ? 66 : held.len)), 0, 1)) * (s.st === 'throwing' ? -.105 : .105) : 0;
         // The grab turns both bodies half a circle (sim: x, z, tw); the small depth offset turns with them
         const tw = s.tw || 0;
-        outer.position.set(s.x + shift * s.f + depth * Math.sin(tw), s.y + (s.st === 'getup' && clip?.rise * BIG || 0), (s.z || 0) + depth * Math.cos(tw));
+        // Held by one point (`grip`): a body larger than the others has it at the same place
+        const grip = s.st === 'thrown' && BIG !== 1 && held?.grip ? gripAt(held, s.t) : null;
+        outer.position.set(s.x + shift * s.f + depth * Math.sin(tw) - (grip ? grip[0] * (BIG - 1) * s.f : 0), s.y + (s.st === 'getup' && clip?.rise * BIG || 0) - (grip ? grip[1] * (BIG - 1) : 0), (s.z || 0) + depth * Math.cos(tw));
         outer.rotation.y = tw;
         // چرخش بدن دور کمر (بلند شدن)؛ بعدش نرم به صفر برمی‌گرده
         pitch = clip?.pitch !== undefined && s.st === 'getup' ? clip.pitch * PI / 180 : lerp(pitch, 0, 1 - Math.pow(0.6, dtFrames));
