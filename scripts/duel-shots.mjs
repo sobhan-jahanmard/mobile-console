@@ -6,7 +6,8 @@
 //   node scripts/duel-shots.mjs moves ember em_jab,em_cross [name]   one row per clip: anticipation, contact, follow-through, recovery
 //   node scripts/duel-shots.mjs grab frost [ember] [left|right|wall_left|wall_right]   strip and silhouettes of a grab;
 //                                                               add --video 1 for a film at full speed and at a third of it
-//   node scripts/duel-shots.mjs play ember "6:F 2:FP 30:"        strip of any input: frames:keys (F B U D FP BP FK BK BL TH PW)
+//   node scripts/duel-shots.mjs play ember "6:F 2:FP 30:"        strip of any input: frames:keys (F B U D FP BP FK BK BL TH PW),
+//                                                               and after a slash what the rival presses: 6:BL/FP
 //
 // Options: --out <folder> (default C:/Projects/KombatReview/now, never inside the repository) · --gfx low|medium|high · --every n
 //          --at 12,60,120 only these frames of a grab, large
@@ -72,8 +73,8 @@ try {
   } else if (mode === 'moves') {
     save(`${ch}_moves${more ? '_' + more : ''}.jpg`, await page.evaluate((o) => window.shots.moves(o), { ch, ids: extra.split(','), cells: +(opts.every || 9) }));
   } else if (mode === 'play') {
-    const r = await page.evaluate((o) => window.shots.play(o), { ch, foe: 'frost', script: extra || '30:', every: +(opts.every || 4) });
-    save(`${ch}_play.jpg`, r.sheet);
+    const r = await page.evaluate((o) => window.shots.play(o), { ch, foe: more || 'frost', script: extra || '30:', every: +(opts.every || 4) });
+    save(`${ch}_play${opts.name ? '_' + opts.name : ''}.jpg`, r.sheet);
   } else {
     const foe = extra || (ch === 'ember' ? 'frost' : 'ember');
     for (const [tag, o] of [['left', {}], ['right', { index: 1 }], ['wall_left', { wall: -1 }], ['wall_right', { wall: 1 }]].filter(([t]) => !more || t === more)) {
@@ -276,9 +277,9 @@ async function boot({ gfx }) {
       approach(sim, 1.1); showHud(false);
       let n = 0;
       for (const part of script.trim().split(/\s+/)) {
-        const [len, keys] = part.split(':'), k = (keys || '').split('+').filter(Boolean);
-        const inp = { x: k.includes('F') ? 1 : k.includes('B') ? -1 : 0, y: k.includes('U') ? -1 : k.includes('D') ? 1 : 0, b: k.reduce((s, q) => s | (BTN[q] || 0), 0) };
-        for (let i = 0; i < +len; i++) { sim.step(1 / 60, { a: inp }); const s = sim.snapshot(); draw(s); if (n++ % every === 0) strip.add(n + ' ' + (s.p[0].mv || s.p[0].st)); }
+        const [len, all] = part.split(':'), [k, r] = [0, 1].map((n) => ((all || '').split('/')[n] || '').split('+').filter(Boolean));
+        const pad = (k, f) => ({ x: k.includes('F') ? f : k.includes('B') ? -f : 0, y: k.includes('U') ? -1 : k.includes('D') ? 1 : 0, b: k.reduce((s, q) => s | (BTN[q] || 0), 0) });
+        for (let i = 0; i < +len; i++) { sim.step(1 / 60, { a: pad(k, 1), b: pad(r, -1) }); const s = sim.snapshot(); draw(s); if (n++ % every === 0) strip.add(n + ' ' + (s.p[0].mv || s.p[0].st)); }
       }
       return { sheet: strip.url() };
     },
