@@ -26,8 +26,8 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         # Overridden by the cloud build with package.json's version (scripts/version.mjs)
-        MARKETING_VERSION: "0.23.0"
-        CURRENT_PROJECT_VERSION: "2300"
+        MARKETING_VERSION: "0.24.0"
+        CURRENT_PROJECT_VERSION: "2400"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"
         # Unsigned build: Sideloadly signs it with your Apple ID on Windows
