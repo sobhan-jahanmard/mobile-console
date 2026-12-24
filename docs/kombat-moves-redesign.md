@@ -40,7 +40,7 @@ Started on 2026-12-24 because the owner found the movements bad and too much ali
 | Sohrab | tall and springy, spear low in front, always a little on the move | spear fencing, a rider's legs |
 | Ember Dancer | on the balls of his feet, hips swaying, never square | turns; every blow comes out of a turn |
 | Fire Hashashin | half low, hands high at the temples, leaning in, bouncing | short range: elbows, knees, hooks |
-| Hashashin | the only really low one, one hand near the floor | acrobatics: hands on the floor, scissors, rolls |
+| Hashashin | upright and light on his feet, one open hand low, one before the breast (the owner does not want him to crouch, 2026-12-24) | acrobatics: hands on the floor, scissors, rolls |
 
 ## Fighter by fighter
 

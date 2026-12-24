@@ -49,8 +49,8 @@ test('hashashin: the dagger turns in the air from one end of the arena to the ot
 });
 
 test('hashashin: he has no block, he leads the arm past him, and both feet come up under the chin', () => {
-  const jab = CHARS.ember.moves.jab.s, play = (early) => {
-    const sim = near(fight('ember', 'hashashin'), 0.9), seen = new Set();
+  const jab = CHARS.hashashin.moves.jab.s, play = (early) => {
+    const sim = near(fight('hashashin', 'hashashin'), 0.9), seen = new Set();
     for (let i = 0; i < 110; i++) {
       sim.step(1 / 60, { a: i >= 30 && i < 32 ? btn(N, BTN.FP) : N, b: i >= 30 + jab - early && i < 36 + jab ? btn(N, BTN.BLOCK) : N });
       const p = sim.snapshot().p[1]; if (p.st === 'atk') seen.add(p.mv);

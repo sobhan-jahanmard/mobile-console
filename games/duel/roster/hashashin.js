@@ -26,7 +26,7 @@ export const char = {
     ...Object.fromEntries('apunch'.split(' ').map((k) => [k, COMMON[k]])),
     ult: FINISHER, jab: { ...COMMON.jab, r: 11 }, cjab: { ...COMMON.cjab, s: 6, dmg: 3.5 }, akick: { ...COMMON.akick, dmg: 8 },
     jab2:      { s: 7,  a: 3, r: 13, dmg: 3,   reach: [0.2, 1.0],  h: 'high', hs: 15, bs: 8,  push: 0.5, k: FP },
-    // A palm out of a whole turn just above the floor
+    // A palm out of a whole turn
     cross:     { ...COMMON.cross, s: 11, r: 16, dmg: 6, h: 'mid', hs: 18 },
     // The back of the fist out of a whole turn
     fist:      { s: 11, a: 3, r: 19, dmg: 5.5, reach: [0.2, 1.1],  h: 'high', hs: 20, bs: 10, push: 0.7, k: FP },
