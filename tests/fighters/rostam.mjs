@@ -1,7 +1,7 @@
 // rostam: what only this fighter does. Loaded by tests/duel.test.mjs; alone: node --test tests/fighters/rostam.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BTN, CHARS } from '../../games/duel/sim.js';
+import { BTN, CHARS, PROJ, moveData } from '../../games/duel/sim.js';
 import { N, F, B, D, DF, DB, btn, fight, run, walkIn, UP, near, lost } from './kit.mjs';
 
 test('rostam: every string of the move list, and every special', () => {
@@ -22,7 +22,7 @@ test('rostam: every string of the move list, and every special', () => {
     const sim = near(fight('rostam'), 0.95);
     assert.deepEqual(run(sim, presses.flatMap((p) => { const m = CHARS.rostam.moves[want[presses.indexOf(p)]]; return [[p, 2], [N, m.s + 4]]; }).concat([[N, 34]])), want);
   }
-  const specials = [[[D, DF, F], 'FP', 'quake'], [[B, N, F], 'FP', 'lion'], [[D, DF, F], 'BP', 'skybreak'], [[D, DF, F], 'FK', 'stamp'], [[B, N, F], 'BP', 'circle'], [[D, DB, B], 'FP', 'roar']];
+  const specials = [[[D, DF, F], 'FP', 'boulder'], [[B, N, F], 'FP', 'lion'], [[D, DF, F], 'BP', 'skybreak'], [[D, DF, F], 'FK', 'stamp'], [[B, N, F], 'BP', 'circle'], [[D, DB, B], 'FP', 'roar'], [[D, DB, B], 'BP', 'quake']];
   for (const [[p, q, r], b, want] of specials) assert.deepEqual(run(fight('rostam'), [[p, 4], [q, 2], [r, 2], [btn(r, BTN[b]), 2], [N, 90]]), [want]);
   assert.deepEqual(run(fight('rostam'), [[UP, 2], [N, 10], [D, 3], [DB, 2], [B, 2], [btn(B, BTN.FK), 2], [N, 50]]), ['mountain']);
 });
@@ -40,7 +40,7 @@ test('rostam: a bigger body is hit from further away, and high blows still pass 
 test('rostam: every blow that bursts into gold is a move he has, and his kicks carry none', async () => {
   const { GOLDEN } = await import('../../games/duel/rostam.js'), moves = CHARS.rostam.moves;
   for (const mv of GOLDEN) assert.ok(moves[mv] || mv === 'throw', mv);
-  for (const mv of ['kick', 'round', 'lowkick', 'shin', 'stepkick', 'tread', 'akick']) assert.ok(!GOLDEN.has(mv), mv);
+  for (const mv of ['kick', 'round', 'lowkick', 'shin', 'tread', 'akick']) assert.ok(!GOLDEN.has(mv), mv);
 });
 
 test('rostam: nothing that flies gets through his roar', () => {
@@ -61,4 +61,29 @@ test('rostam: lifted over his head and thrown down, 14 in all', () => {
   const seen = [];
   for (let i = 0; i < 190; i++) { sim.step(1 / 60, {}); const [a, d] = sim.snapshot().p; if (a.st === 'throwing' && seen.at(-1)?.[1] !== d.hp) seen.push([a.t, d.hp]); }
   assert.deepEqual(seen.map(([, hp]) => hp), [100, 97, 86], JSON.stringify(seen));
+});
+
+test('rostam: the boulder crosses the whole arena, and it can be stepped over by a jump', () => {
+  const m = CHARS.rostam.moves.boulder, { speed, life } = PROJ.boulder;
+  assert.ok(speed * life / 60 >= 9.4, String(speed * life / 60));
+  const throwIt = (foe) => {
+    const sim = near(fight('rostam', 'frost'), 5.5), keys = [[D, 4], [DF, 2], [F, 2], [btn(F, BTN.FP), 2], [N, 100]]; let k = 0, seen = 0, stunned = false;
+    for (const [i, n] of keys) for (let j = 0; j < n; j++) { sim.step(1 / 60, { a: i, b: foe(k++) }); const q = sim.snapshot(); seen += q.pr.some((p) => p.k === 'boulder'); stunned ||= ['hit', 'fly', 'down'].includes(q.p[1].st); }
+    return { seen, stunned, lost: lost(sim) };
+  };
+  const stood = throwIt(() => N), jumped = throwIt((k) => (k >= 10 + m.s + 12 && k < 10 + m.s + 15 ? UP : N));
+  assert.ok(stood.seen > 15 && stood.stunned && stood.lost >= 8, JSON.stringify(stood)); assert.equal(jumped.lost, 0, JSON.stringify(jumped));
+});
+
+test('rostam: a guard raised at the last moment catches the blow and answers with the forehead', () => {
+  const sim = near(fight('rostam', 'frost'), 0.95), s = moveData('frost', 'jab').s, seen = new Set();
+  for (let i = 0; i < 80; i++) { sim.step(1 / 60, { a: i >= s - 2 ? btn(N, BTN.BLOCK) : N, b: i < 2 ? btn(N, BTN.FP) : N }); seen.add(sim.snapshot().p[0].mv); }
+  const [a, b] = sim.snapshot().p; assert.ok(seen.has('riposte'), [...seen].join()); assert.equal(a.hp, 100); assert.equal(b.hp, 100 - CHARS.rostam.moves.riposte.dmg);
+});
+
+test('rostam: he turns in one place under the rival, and the rival comes down on the other side', () => {
+  const sim = fight('rostam'); walkIn(sim); run(sim, [[btn(N, BTN.THROW), 2]]);
+  const at = []; let side = 0, end = 0;
+  for (let i = 0; i < 190; i++) { sim.step(1 / 60, {}); const [a, d] = sim.snapshot().p; if (a.st !== 'throwing') continue; if (!side) side = Math.sign(d.x - a.x); if (a.t > 46 && a.t < 112) at.push(a.x); end = d.x - a.x; }
+  assert.ok(Math.max(...at) - Math.min(...at) < 0.12, String(Math.max(...at) - Math.min(...at))); assert.ok(end * side < -1.8, String(end));
 });

@@ -1,58 +1,66 @@
 // rostam: his whole table. char: buttons, strings, blows · proj: what he throws · grab: R1 · scene: L1. What each field means: ../sim.js, ../grabs.js, ../scenes.js
-import { BTN, FINISHER, COMMON, wakeHigh, wakeLow, sp, rise, pillar, routes, base } from './common.js';
+import { BTN, FINISHER, COMMON, wakeHigh, wakeLow, sp, rise, pillar, routes } from './common.js';
 
 const { FP, BP, FK, BK } = BTN;
+export const remade = true;
 
-// Rostam: a head taller than anyone, with a mace nobody else can lift. `size` makes his body bigger in the rules as well: he reaches further
-// and is easier to hit. Everything he does starts late and comes back later
+// Rostam: a head taller than anyone, a wrestler of the zurkhaneh with a mace nobody else can lift. `size` makes his body bigger in the rules as well:
+// he reaches further and is easier to hit. Everything he does starts late and comes back later
 export const char = {
   name: 'رستم', nameEn: 'Rostam', size: 1.2, walkF: 2.3, walkB: 1.65, link: [2, 12],
   normals: {
     5: { [FP]: 'jab', [BP]: 'cross', [FK]: 'kick', [BK]: 'round' },
     2: { [FP]: 'cjab', [BP]: 'upper', [FK]: 'lowkick', [BK]: 'sweep' },
     4: { [FP]: 'backhand', [BP]: 'hoist', [FK]: 'shin' },
-    6: { [BP]: 'crusher', [FK]: 'stepkick', [BK]: 'tread' },
+    6: { [FP]: 'butt', [BP]: 'crusher', [FK]: 'stepkick', [BK]: 'tread' },
   },
   air: { [FP]: 'apunch', [BP]: 'amace', [FK]: 'akick' },
   wake: { [BP]: 'wakeRise', [FK]: 'wakeLow' },
   dash: { [FK]: 'dashkick' },
   routes: routes(['jab jab2 hook', 'jab cross topple', 'cross crossEnd', 'kick round', 'backhand backhand2', 'backhand backhand2 topple', 'crusher crusherEnd', 'stepkick stepEnd', 'shin hook']),
-  specials: [sp('DF', FP, 'quake'), sp('BF', FP, 'lion'), sp('DF', BP, 'skybreak'), sp('DF', FK, 'stamp'), sp('BF', BP, 'circle'), sp('DB', FP, 'roar'), sp('DB', FK, 'mountain', true)],
+  specials: [sp('DF', FP, 'boulder'), sp('BF', FP, 'lion'), sp('DF', BP, 'skybreak'), sp('DF', FK, 'stamp'), sp('BF', BP, 'circle'), sp('DB', FP, 'roar'), sp('DB', BP, 'quake'), sp('DB', FK, 'mountain', true)],
   moves: {
     ult: FINISHER,
-    jab:       { ...COMMON.jab, s: 7, r: 14, dmg: 4, reach: [0.2, 1.09] },
-    jab2:      { s: 9,  a: 3, r: 16, dmg: 4,   reach: [0.2, 1.08], h: 'mid',  hs: 17, bs: 9,  push: 0.7, k: FP },
-    // The mace: out of the hips, back again, and down
-    cross:     { s: 17, a: 4, r: 29, dmg: 7.5, reach: [0.2, 1.04],  h: 'mid',  hs: 18, bs: 5, push: 0.7, heavy: true },
-    hook:      { s: 16, a: 4, r: 28, dmg: 8.5,   reach: [0.2, 1.15],  h: 'mid',  hs: 0,  bs: 13, push: 1.6, kd: 'knock', heavy: true, k: BP },
-    crossEnd:  { s: 15, a: 4, r: 30, dmg: 7, reach: [0.2, 1.2], h: 'mid',  hs: 22, bs: 5, push: 1.7, heavy: true, k: FP },
-    topple:    { s: 16, a: 4, r: 32, dmg: 7.5, reach: [0.2, 1.32],  h: 'low',  hs: 0,  bs: 13, push: 0.8, kd: 'trip', heavy: true, k: BK },
-    kick:      { ...COMMON.kick, s: 12, r: 19, dmg: 7.5, reach: [0.25, 1.35] },
-    round:     { ...COMMON.round, s: 14, r: 24, dmg: 9, reach: [0.3, 1.42] },
-    cjab:      { ...COMMON.cjab, s: 7, r: 12, dmg: 3.5, reach: [0.2, 1.1] },
-    upper:     { ...COMMON.upper, s: 13, r: 31, dmg: 11, reach: [0.15, 1.25] },
-    lowkick:   { ...COMMON.lowkick, s: 9, r: 14, dmg: 4.5, reach: [0.25, 1.4] },
-    sweep:     { ...COMMON.sweep, s: 14, a: 5, r: 29, dmg: 8, reach: [0.25, 1.45] },
-    backhand:  { s: 14, a: 4, r: 23, dmg: 6,   reach: [0.2, 1.3],  h: 'mid',  hs: 19, bs: 11, push: 0.9, heavy: true },
-    backhand2: { s: 14, a: 4, r: 26, dmg: 6.5, reach: [0.2, 1.3],  h: 'high', hs: 21, bs: 12, push: 0.8, heavy: true, k: FP },
-    hoist:     { s: 16, a: 5, r: 33, dmg: 9,   reach: [0.1, 1.25],  h: 'mid',  hs: 0,  bs: 16, push: 0.4, kd: 'launch', heavy: true },
-    shin:      { s: 10, a: 3, r: 17, dmg: 5,   reach: [0.25, 1.35], h: 'low', hs: 16, bs: 9,  push: 0.6 },
-    crusher:   { s: 22, a: 4, r: 24, dmg: 10,  reach: [0.2, 1.4], h: 'over', hs: 23, bs: 15, push: 0.8, heavy: true },
+    // An open palm like a door, straight from the hip; then the pommel; then the mace falls off the shoulder
+    jab:       { s: 7,  a: 3, r: 14, dmg: 4,   reach: [0.2, 1.12], h: 'high', hs: 14, bs: 8,  push: 0.6 },
+    jab2:      { s: 9,  a: 3, r: 16, dmg: 4,   reach: [0.2, 1.12], h: 'mid',  hs: 17, bs: 9,  push: 0.7, k: FP },
+    hook:      { s: 16, a: 4, r: 28, dmg: 8.5, reach: [0.2, 1.3], h: 'mid',  hs: 0,  bs: 13, push: 1.6, kd: 'knock', heavy: true, k: BP },
+    // Behind the back like a club of the zurkhaneh, out of the hips, and back again
+    cross:     { s: 16, a: 4, r: 29, dmg: 8.5, reach: [0.2, 1.2], h: 'mid',  hs: 18, bs: 5,  push: 0.7, heavy: true },
+    crossEnd:  { s: 15, a: 4, r: 30, dmg: 8,   reach: [0.2, 1.3],  h: 'mid',  hs: 22, bs: 5,  push: 1.7, heavy: true, k: FP },
+    topple:    { s: 16, a: 4, r: 32, dmg: 7.5, reach: [0.2, 1.4], h: 'low',  hs: 0,  bs: 13, push: 0.8, kd: 'trip', heavy: true, k: BK },
+    // Fist on the hip and mace on the shoulder: only the leg moves. The whole sole, then a stamp from the height of the knee
+    kick:      { s: 12, a: 3, r: 19, dmg: 7.5, reach: [0.25, 1.35], h: 'mid', hs: 17, bs: 11, push: 1.2 },
+    round:     { s: 14, a: 4, r: 24, dmg: 9,   reach: [0.3, 1.42], h: 'mid',  hs: 19, bs: 12, push: 1.6, vx: 1.2, heavy: true },
+    cjab:      { s: 8,  a: 3, r: 13, dmg: 3.5, reach: [0.2, 1.15], h: 'low',  hs: 14, bs: 7,  push: 0.3, crouch: true },
+    upper:     { s: 13, a: 4, r: 31, dmg: 11,  reach: [0.15, 1.25], h: 'mid', hs: 0,  bs: 16, push: 0.4, kd: 'launch', crouch: true, heavy: true },
+    lowkick:   { s: 9,  a: 3, r: 14, dmg: 4.5, reach: [0.25, 1.4], h: 'low',  hs: 14, bs: 8,  push: 0.6, crouch: true },
+    sweep:     { s: 15, a: 5, r: 29, dmg: 8,   reach: [0.25, 1.5], h: 'low',  hs: 0,  bs: 14, push: 0.6, kd: 'trip', crouch: true, heavy: true },
+    backhand:  { s: 13, a: 3, r: 22, dmg: 6,   reach: [0.2, 1.3],  h: 'mid',  hs: 19, bs: 11, push: 0.9, heavy: true },
+    backhand2: { s: 13, a: 3, r: 26, dmg: 6.5, reach: [0.2, 1.3],  h: 'high', hs: 21, bs: 12, push: 0.8, heavy: true, k: FP },
+    hoist:     { s: 16, a: 5, r: 33, dmg: 9,   reach: [0.1, 1.25], h: 'mid',  hs: 0,  bs: 16, push: 0.4, kd: 'launch', heavy: true },
+    shin:      { s: 10, a: 3, r: 17, dmg: 5,   reach: [0.25, 1.3], h: 'low',  hs: 16, bs: 9,  push: 0.4 },
+    butt:      { s: 12, a: 3, r: 22, dmg: 8,   reach: [0.1, 1.1],  h: 'high', hs: 22, bs: 11, push: 1.0, heavy: true },
+    crusher:   { s: 22, a: 4, r: 24, dmg: 10,  reach: [0.2, 1.4],  h: 'over', hs: 23, bs: 15, push: 0.8, heavy: true },
     crusherEnd:{ s: 15, a: 5, r: 30, dmg: 8,   reach: [0.1, 1.32], h: 'mid',  hs: 0,  bs: 15, push: 0.4, kd: 'launch', heavy: true, k: BP },
-    stepkick:  { ...base.stepkick, s: 13, r: 18, reach: [0.25, 1.45] },
-    stepEnd:   { ...base.cinder, s: 13, r: 25, dmg: 8.5, reach: [0.25, 1.5] },
-    tread:     { ...COMMON.kick, s: 14, r: 22, dmg: 8.5, reach: [0.25, 1.38], push: 2.3, heavy: true },
+    stepkick:  { s: 13, a: 4, r: 18, dmg: 7,   reach: [0.25, 1.45], h: 'mid', hs: 18, bs: 11, push: 1.0, vx: 2.4 },
+    stepEnd:   { s: 13, a: 4, r: 25, dmg: 8.5, reach: [0.25, 1.5], h: 'mid',  hs: 0,  bs: 14, push: 1.5, kd: 'knock', heavy: true, k: BK },
+    tread:     { s: 14, a: 3, r: 22, dmg: 8.5, reach: [0.25, 1.38], h: 'mid', hs: 17, bs: 11, push: 2.3, heavy: true },
     apunch:    { ...COMMON.apunch, s: 6, dmg: 6.5, reach: [0.15, 1.1] },
     amace:     { s: 10, a: 7, r: 0,  dmg: 9,   reach: [0.15, 1.4], h: 'air',  hs: 19, bs: 11, push: 0.9, air: true, heavy: true },
     akick:     { ...COMMON.akick, s: 8, reach: [0.2, 1.3] },
     wakeRise:  { ...wakeHigh, s: 9, a: 5, r: 26, dmg: 9, reach: [0.1, 1.35], inv: [0, 10] },
     wakeLow:   { ...wakeLow, s: 9, r: 24, dmg: 7, reach: [0.2, 1.55] },
     dashatk:   { ...COMMON.dashatk, s: 9, r: 20, dmg: 9.5, reach: [0.2, 1.45], heavy: true },
-    dashkick:  { ...base.dashkick, s: 10, r: 21, reach: [0.2, 1.45] },
+    dashkick:  { s: 10, a: 4, r: 21, dmg: 8,   reach: [0.2, 1.45], h: 'mid',  hs: 21, bs: 12, push: 1.3, vx: 3, heavy: true },
+    // R2 at the last moment: the blow is caught in his hand, the rival pulled in, forehead against forehead
+    riposte:   { s: 17, a: 4, r: 24, dmg: 8,   reach: [0, 1.7], h: 'mid', hs: 0, bs: 12, push: 1.2, kd: 'knock', heavy: true, stop: 12 },
+    // Torn out of the floor and hurled with both hands. It breaks what comes against it
+    boulder:   { s: 34, a: 3, r: 27, proj: 'boulder', ahead: [0.85], volley: [0], heavy: true },
     // The mace goes into the floor, a crack runs from it and stones stand up along it
     quake:     { ...pillar, s: 29, a: 10, r: 42, dmg: 6.5, bs: 10, chip: 1, reach: [0.1, 3.1], h: 'low', kd: 'trip' },
-    // Shoulder first, the pelt flying behind him. What is thrown at head height goes over him
-    lion:      { ...base.comet, s: 15, r: 32, dmg: 13.5, reach: [0.2, 1.35], vx: 8.2, crouch: true, fire: false },
+    // He runs, heavy at first, and falls on the rival with both paws
+    lion:      { s: 28, a: 6, r: 32, dmg: 14, reach: [0.2, 1.35], h: 'mid', hs: 0, bs: 14, push: 1.4, kd: 'knock', vx: 7, vxFrom: 8, heavy: true },
     skybreak:  { ...rise, s: 7, a: 9, r: 34, dmg: 11, reach: [0, 1.15], vx: 0.8, vy: 4.6 },
     // One step that shakes the floor all round him
     stamp:     { s: 18, a: 4, r: 28, dmg: 6, reach: [0, 1.5], h: 'low', hs: 0, bs: 13, push: 0.7, kd: 'trip', around: true, heavy: true },
@@ -64,18 +72,30 @@ export const char = {
 };
 
 // body: height counted from the thrower · grav: arc · unblock: no guard stops it · own: drawn by the fighter's own module
-export const proj = {};
+export const proj = {
+  boulder: { speed: 8.6, y: 1.12, h: 'mid', dmg: 8, hs: 0, bs: 17, push: 1.5, kd: 'knock', chip: 2, life: 72, stop: 9, pierce: true, own: true },
+};
 
-// Rostam: one hand on the chest, up over his head at arm's length, half a turn with the rival held there, and down into the floor
+// Rostam: both hands under the rival, up over his head at arm's length, two and a half times round with them up there, and away to the other side.
+// He stands in the middle of the turn (`share`): the rival goes round him, not he round the rival
 export const grab = {
-  len: 122, release: 68, down: 14, swap: [26, 54], lift: [25, 66], gap: [[10, 0.9], [24, 0.72], [38, 0.3], [58, 0.3], [68, 0.95], [94, 1.4], [122, 1.5]],
+  len: 162, release: 113, land: 134, down: 14, swap: [42, 122], turns: 2, lift: [25, 130], share: [[24, 0.5], [44, 0]], back: [8, 140],
+  gap: [[10, 0.92], [24, 0.70], [44, 0.05], [113, 0.12], [134, 2.35], [148, 2.6], [162, 2.62]],
   beats: [
-    { t: 10, power: 0.4, fx: ['hit', 0, 1.35], say: [['grab', 'att']], shake: 0.2 },
+    { t: 10, power: 0.4, fx: ['hit', 0, 1.1], say: [['grab', 'att']], shake: 0.2 },
     { t: 26, swing: 1 },
-    { t: 38, dmg: 3, power: 0.6, gain: true, shake: 0.3, stop: 4 },
-    { t: 60, swing: 2 },
-    { t: 68, dmg: 11, power: 1, heavy: true, echo: true, fx: ['slam', 0, 0.1], say: [['fall', 'def']], shake: 1, zoom: 0.5, stop: 10 },
-    { t: 70, fx: ['dust', 0, 0.05] },
+    { t: 44, dmg: 3, power: 0.6, gain: true, shake: 0.45, stop: 6 },
+    { t: 62, swing: 2 }, { t: 80, swing: 2 }, { t: 97, swing: 2 },
+    { t: 113, power: 0.5, swing: 2, shake: 0.3, stop: 4 },
+    { t: 134, dmg: 11, power: 1, heavy: true, echo: true, fx: ['slam', 0, 0.1], say: [['fall', 'def']], shake: 1, zoom: 0.5, stop: 10 },
+    { t: 136, fx: ['dust', 0, 0.05] },
+  ],
+  shots: [
+    { t: 0, from: { at: [0, 1.2], ang: 0.1, r: 4.4, h: 1.5 }, to: { at: [0, 1.25], ang: 0.45, r: 3.7, h: 0.9 } },
+    { t: 30, from: { at: [0, 1.3], ang: 0.45, r: 3.7, h: 0.9 }, to: { at: [0, 1.75], ang: 0.25, r: 4.3, h: 0.45 } },
+    { t: 56, from: { at: [0, 1.75], ang: 0.25, r: 4.3, h: 0.45 }, to: { at: [-0.1, 1.7], ang: -0.35, r: 4.8, h: 0.6, roll: 0.05 } },
+    { t: 108, from: { at: [-0.1, 1.7], ang: -0.35, r: 4.8, h: 0.6, roll: 0.05 }, to: { at: [-1.3, 1.1], ang: -0.2, r: 5.0, h: 1.1 } },
+    { t: 138, from: { at: [-1.3, 1.1], ang: -0.2, r: 5.0, h: 1.1 }, to: { at: [-1.25, 1.1], ang: 0, r: 5.2, h: 1.5 } },
   ],
 };
 
@@ -85,7 +105,7 @@ export const scene = {
   hits: [[24, 0.5, 4], [42, 0.6, 4], [60, 0.7, 5], [80, 0.8, 6], [102, 0.9, 7], [124, 1.1, 8], [160, 1.6, 14]],
   att: [[0, 214, 'ro_labours', 0, 214, 5]], def: [[0, 214, 'ro_prey', 0, 214, 4]],
   move: {
-    att: [[0, -0.6, 0, 0], [24, -0.56, 0, 0], [42, -0.48, 0, 0], [56, -0.86, 0, 0], [66, -0.86, 0, 0], [80, -0.36, 0, 0], [92, -0.5, 0, 0], [102, -0.34, 0, 0], [116, -0.62, 0, 0], [124, -0.58, 0, 0], [138, -0.5, 0, 0], [150, -0.42, 0.75, 0], [160, -0.42, 0, 0], [214, -0.4, 0, 0]],
+    att: [[0, -0.6, 0, 0], [24, -0.56, 0, 0], [42, -0.48, 0, 0], [56, -0.72, 0, 0], [66, -0.72, 0, 0], [80, -0.42, 0, 0], [92, -0.5, 0, 0], [102, -0.34, 0, 0], [116, -0.62, 0, 0], [124, -0.58, 0, 0], [138, -0.5, 0, 0], [150, -0.42, 0.75, 0], [160, -0.42, 0, 0], [214, -0.4, 0, 0]],
     def: [[0, 0.6, 0, 0], [24, 0.6, 0, 0], [59, 0.66, 0, 0], [66, 0.84, 0, 0], [80, 0.66, 0, 0], [92, 0.78, 0, 0], [102, 0.78, 0, 0], [114, 0.9, 0, 0], [124, 0.82, 0, 0], [138, 0.9, 0.95, 0], [152, 0.9, 1.0, 0], [160, 0.9, 0, 0], [214, 0.95, 0, 0]],
   },
   hide: {}, turn: [],
