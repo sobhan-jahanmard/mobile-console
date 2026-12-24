@@ -79,6 +79,9 @@ The sections below describe the older pipeline. The shared clips, the effects an
   - `sh make.sh [1-5]` in that folder goes from the design to `games/duel/assets/arash/`; `sh hero.sh` and `pack_hero.py` make the menu pictures. His clips are key poses in `art/moves11/arash.py`; after a change in `sim.js` run `node art/moves11/timing-arash.mjs` and `sh bake.sh arash`.
   - The string and the arrows are not in the clips: `games/duel/arash.js` draws the string from the tips of the bow to the right hand, puts an arrow on it (table `SHOTS`), and shows every arrow in flight and those that stay stuck.
   - His energy is Zahhak's silk of light in green, in both outfits (`GREEN` in `redlight.js`, round the fists by `fistlight.js`): round the fists, behind the bow, along every arrow, as a rising whirl in the upward blows and as pillars in the finisher.
+  - Hair of the five bare-headed heroes (`art/hair2/`, not in git), since 2026-12-24. The owner's wishes: no parting in the middle, and every hero has a cut of his own. Rostam: long silver mane combed back. Kaveh: short, ruffled on top. Zahhak: long, straight and slick under the crown. Sohrab: waves to the jaw, swept to one side. Arash: tied in a knot, with loose strands.
+  - `hair.py` holds one function per cut and writes the hair, beard and eyebrows straight into the finished `.glb` (no Blender); `tex.py` paints the strands. After a `make.sh` of one of the five the old hair is back: run `bash art/hair2/put.sh <fighter>`. `shot.mjs` photographs the head in the game's renderer, `menu.sh` renders the menu pictures with this hair.
+  - `games/duel/hairlight.js` gives every material whose name ends in `Locks` the light of real strands (two shiny bands across the hair, light through the tips, fine soft edges). The fur pelts keep their old material.
 
 ## Ice fighter
 

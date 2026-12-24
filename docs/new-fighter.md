@@ -17,6 +17,7 @@ Write these down and show them to the owner with two or three quick studio pictu
 
 - **Body:** athletic and strong, with readable shoulders, chest, arms and thighs, wide at the top and narrower at the waist. Heavy fighters are broad and hard, never soft. Quick fighters are lean, still with clear muscle. Clothes follow the muscles and don't hide the shape.
 - **Face or mask** that holds up in a close-up: eyes with a catch of light, skin with pores, scars or sweat, hair and beard in strands, never one solid piece.
+- **A haircut of his own** when the head is bare: not parted in the middle, and different in length and shape from the others. Use the hair tool and its light (`art/hair2/`, `games/duel/hairlight.js`, see `docs/art.md`).
 - **Materials that differ:** at least cloth, leather and metal (or skin), each worn in its own way: seams, folds, scratches, dirt.
 - **Something that moves** after the body: scarf, coat, cape, hair, belt cloth (`drape.js`, `mane.js`, `cape.js`, `ribbon.js`).
 - **Something that glows** in the colour of the element, small on the body and strong only during blows.

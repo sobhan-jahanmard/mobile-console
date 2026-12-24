@@ -10,6 +10,7 @@ import { asset } from './packs.js';
 import { SCENES, clipAt, within } from './scenes.js';
 import { EDGE, edgeLight } from './cinema.js';
 import { createDrape } from './drape.js';
+import { hairLight } from './hairlight.js';
 import { coarseCopy } from './coarse.js';
 
 const PI = Math.PI;
@@ -79,6 +80,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
   let container = null, second = null, dye = null, closed = false;
   const made = [];               // everything build() put into the scene, for dispose()
   const dyed = new Map();        // material → the same one for the second outfit
+  const locks = new Map();       // hair material → its light (hairlight.js)
   const edges = new Map();       // material → its edge light (cinema.js)
 
   const ready = B.SceneLoader.LoadAssetContainerAsync('', new Uint8Array(data.glb), scene, undefined, '.glb').then((c) => {
@@ -118,7 +120,11 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
     const tone = EDGE[Object.keys(KINDS).find((k) => KINDS[k] === kind)] || EDGE.ember;
     for (const [a, b] of dyed) for (const [m, i] of [[a, 0], [b, 1]]) {
       m.maxSimultaneousLights = 7;
-      try { const e = edgeLight(B, m); e.edge(tone[i], kind.edge ?? 1); edges.set(m, e); } catch (err) { console.warn('edge light', err); }
+      try {
+        const e = edgeLight(B, m), hair = /Locks2?$/.test(m.name);
+        if (hair) { m.twoSidedLighting = false; m.directIntensity = 0.32; locks.set(m, hairLight(B, m, scene)); }      // strands have a light of their own
+        e.edge(tone[i], (kind.edge ?? 1) * (hair ? 0.15 : 1)); edges.set(m, e);
+      } catch (err) { console.warn('edge light', err); }
     }
   }
 
@@ -144,6 +150,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
     for (const m of meshes) {
       m.isPickable = false; m.alwaysSelectAsActiveMesh = true; m.doNotSyncBoundingInfo = true; m.overlayAlpha = 0.14;
       if (opts.shadow) opts.shadow.addShadowCaster(m);
+      if (locks.has(m.material)) locks.get(m.material).wear(m);
     }
     const light = opts.mirror ? meshes.map((m) => [m, coarseCopy(B, m)]).filter((p) => p[1]) : [];      // what the wet floor shows
     const both = [...meshes, ...light.map((p) => p[1])];
