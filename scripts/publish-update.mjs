@@ -64,11 +64,14 @@ if (!same) {
   git(['commit', '-q', '-m', `Publish update: Consolak ${content.versions.consolak}, Kombat ${content.versions.duel}`, '--', PUBLISHED], { stdio: 'pipe' });
   git(['push', '-q', 'origin', 'HEAD:refs/heads/main']);
 }
-// 2. The copy on GitHub: a commit with this one file, made without touching the folder or the current branch
+// 2. The copy on GitHub: a commit with the list alone, made without touching the folder or the current branch. The server's
+// vercel.json goes with it: it tells Vercel to build only main. Without it Vercel tries this branch too, and fails
 const tip = spawnSync('git', ['fetch', '-q', 'origin', `+refs/heads/${BRANCH}:refs/remotes/origin/${BRANCH}`], { cwd: ROOT }).status === 0
   ? git(['rev-parse', `origin/${BRANCH}`]).trim() : null;
 const blob = git(['hash-object', '-w', '--stdin'], { input: text }).trim();
-const tree = git(['mktree'], { input: `100644 blob ${blob}\tcontent.json\n` }).trim();
+const settings = git(['rev-parse', commit + ':server/vercel.json']).trim();
+const folder = git(['mktree'], { input: `100644 blob ${settings}\tvercel.json\n` }).trim();
+const tree = git(['mktree'], { input: `100644 blob ${blob}\tcontent.json\n040000 tree ${folder}\tserver\n` }).trim();
 if (!tip || git(['rev-parse', tip + '^{tree}']).trim() !== tree) {
   const next = git(['commit-tree', tree, ...tip ? ['-p', tip] : [], '-m', `Update ${content.batch} from ${commit.slice(0, 7)}`]).trim();
   git(['push', '-q', 'origin', `${next}:refs/heads/${BRANCH}`]);

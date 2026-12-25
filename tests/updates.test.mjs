@@ -84,6 +84,8 @@ test('the server and the scripts agree on where the newest version is', () => {
   assert.match(server, /route\("\/api\/version"/); assert.match(server, /route\("\/api\/content"/); assert.match(server, /include_str!\("\.\.\/content\.json"\)/);
   const now = JSON.parse(fs.readFileSync(new URL('../' + PUBLISHED, import.meta.url), 'utf8'));
   assert.ok(now.from.startsWith(ORIGIN) && now.batch && now.app);
+  // Vercel builds main only; the branch with the copy of the list carries the same settings (publish-update.mjs)
+  assert.deepEqual(JSON.parse(fs.readFileSync(new URL('../server/vercel.json', import.meta.url), 'utf8')).git.deploymentEnabled, { '**': false, main: true });
   assert.doesNotMatch(Object.keys(contentOf(workingFiles(), { time: 1 }).files).join('\n'), /server\//, 'publishing does not change what it publishes');
 });
 
