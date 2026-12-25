@@ -5,11 +5,11 @@
 // Env:  ONLINE_ADDR (default 0.0.0.0:8787), or PORT (set in the container) for that port on every address
 // On Vercel it runs as a container (Dockerfile). Everything is in the memory of one instance, and gone when it stops.
 //
-// HTTP: /  the website · /health and /api/health  {ok, players, searching, rooms, instance, uptime} · /api/players
+// HTTP: /  the website · /health and /api/health  {ok, players, searching, rooms, instance, started, uptime} · /api/players
 //
 // WebSocket /ws protocol (JSON):
 //   client -> server: {t:'hello', name, key?, friends?, lobby?}
-//   server -> client: {t:'welcome', id, code}
+//   server -> client: {t:'welcome', id, code, started}
 //   client -> server: {t:'find', on, game, skip:[id]}   match me with anyone who searches for the same game, except those
 //   server -> both:   {t:'match', room, peer:{id,name}, first}   first: makes the WebRTC offer and runs the match
 //   client -> server: {t:'look', on, game}        Football's list: who has it open. Everyone else is only present
@@ -28,6 +28,11 @@
 //
 // Rooms: a match of the search puts its two players in a room. It lets them send each other the WebRTC setup, and ends when
 // one of them leaves: normally because the direct line is open and both closed their connection to this server.
+//
+// Copies: the host may run more than one copy of this server, for example a new one while the old one still has connections.
+// Players on two copies can't find each other. So an app compares the 'started' of its copy with /api/health now and then
+// and moves to the newer one, and no connection lives longer than MAX_AGE: Vercel cuts one off after 300 s, and starts a
+// new copy after it did.
 //
 // Friends: every app keeps a secret key. Its friend code is a hash of that key, so knowing a code is not enough to
 // pose as its owner. Two players are friends when each has the other's code in the list. The server keeps no lists:
@@ -53,19 +58,18 @@ struct AppState {
     inner: Arc<Mutex<Lobby>>,
     /// Two different names in /health: the host runs more than one copy, and their players don't see each other
     instance: String,
+    /// Unix time in ms: which of two copies is the newer one
+    started: u64,
     since: Instant,
 }
 
 impl Default for AppState {
     fn default() -> Self {
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
         Self {
             inner: Arc::new(Mutex::new(Lobby::default())),
-            instance: format!(
-                "{:08x}",
-                SystemTime::now()
-                    .duration_since(UNIX_EPOCH)
-                    .map_or(0, |d| d.as_nanos() as u32)
-            ),
+            instance: format!("{:08x}", now.as_nanos() as u32),
+            started: now.as_millis() as u64,
             since: Instant::now(),
         }
     }
@@ -108,6 +112,7 @@ struct Player {
 const MAX_FRIENDS: usize = 200;
 /// Vercel allows 1024 open files for one instance
 const MAX_PLAYERS: usize = 900;
+const MAX_AGE: Duration = Duration::from_secs(280);
 
 /// 12 characters (60 bits) without the ones people mix up (I, L, O, U)
 fn friend_code(key: &str) -> String {
@@ -336,7 +341,7 @@ fn handle_text(state: &AppState, id: u64, text: &str) {
             let me = me.clone();
             let _ = me
                 .tx
-                .try_send(json!({ "t": "welcome", "id": id, "code": me.code }).to_string());
+                .try_send(json!({ "t": "welcome", "id": id, "code": me.code, "started": state.started }).to_string());
             tell_friends(&lobby, &me, &HashSet::new());
         }
         broadcast_players(&lobby);
@@ -500,6 +505,8 @@ async fn handle_socket(mut socket: WebSocket, state: AppState) {
     // Detect sleeping or disconnected devices even if TCP never delivers a close.
     let mut heartbeat = interval(Duration::from_secs(15));
     let mut alive = true;
+    let end = tokio::time::sleep(MAX_AGE);
+    tokio::pin!(end);
     loop {
         let outbound = tokio::select! {
             msg = socket.recv() => {
@@ -515,6 +522,10 @@ async fn handle_socket(mut socket: WebSocket, state: AppState) {
                 Some(text) => Message::Text(text.into()),
                 None => break, // replaced by a newer connection of the same app
             },
+            _ = &mut end => {
+                let _ = timeout(Duration::from_secs(5), socket.send(Message::Close(None))).await;
+                break;
+            }
             _ = heartbeat.tick() => {
                 if !alive { break; }
                 alive = false;
@@ -552,6 +563,7 @@ async fn health(State(state): State<AppState>) -> impl IntoResponse {
             "searching": lobby.players.values().filter(|p| p.search.is_some()).count(),
             "rooms": lobby.rooms.len(),
             "instance": state.instance,
+            "started": state.started,
             "uptime": state.since.elapsed().as_secs(),
         })
     };

@@ -1,6 +1,6 @@
 // Multiplayer with real pages: every part has its own two consoles and runs at the same time as the others.
 //   node tests/online.mjs            all of them
-//   node tests/online.mjs local      one: local, sweep, codes, friends, random (with a whole match), blocked or football
+//   node tests/online.mjs local      one: local, sweep, codes, friends, random (with a whole match), copies, blocked or football
 //   LOBBY=wss://… node tests/online.mjs random     against a server that runs somewhere else
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -8,6 +8,7 @@ import { once } from 'node:events';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import net from 'node:net';
 import { networkInterfaces } from 'node:os';
 import { chromium } from 'playwright-core';
 import WebSocket from 'ws';
@@ -294,6 +295,31 @@ const parts = {
     await b.waitForFunction(() => __mc.S.online?.status === 'ready' && !__mc.S.online.peer);
     await tap(b, 'back');
     await screen(b, 'hub');
+  },
+
+  // Vercel starts a second copy of the server while Ali is still connected to the first: he moves to the new one by himself
+  async copies() {
+    const ports = [18791, 18792], found = {};
+    let now = ports[0];
+    const front = net.createServer(a => { const b = net.connect(now, '127.0.0.1'); a.pipe(b).pipe(a); a.on('error', () => b.destroy()); b.on('error', () => a.destroy()); });
+    await new Promise(r => front.listen(18793, '127.0.0.1', r));
+    globalThis.WebSocket = WebSocket;
+    const { createLobby } = await import('../web/shared/online.js');
+    const search = name => {
+      const lobby = createLobby({ name, urls: ['ws://127.0.0.1:18793/ws'], key: name + '-secret-key-0001', idle: () => !found[name], onMatch: peer => { found[name] = peer.name; } });
+      lobby.find('duel@1');
+      return lobby;
+    };
+    await lobbyAt(ports[0]);
+    const lobbies = [search('Ali')];
+    while (await health(ports[0]) < 1) await new Promise(r => setTimeout(r, 100));
+    await lobbyAt(ports[1]);
+    now = ports[1];
+    lobbies.push(search('Sam'));
+    for (let i = 0; i < 150 && Object.keys(found).length < 2; i++) await new Promise(r => setTimeout(r, 100));
+    lobbies.forEach(l => l.close());
+    front.close();
+    assert.deepEqual(found, { Ali: 'Sam', Sam: 'Ali' });
   },
 
   // The server finds them, but their networks don't let them reach each other: both are told, and can try again

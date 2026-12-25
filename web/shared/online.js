@@ -30,12 +30,12 @@ export function hasServer() {
  * Lobby WebSocket with automatic reconnect. Connected means present: friends see this phone and can invite it.
  * look(game) puts it in Football's list, find(game) has the server match it with anyone who searches (onMatch).
  * key, friends(): who this is and the friend codes it knows (web/host/friends.js)
- * idle(): nothing is going on, so the connection may be renewed. Vercel ends every connection after 5 minutes.
+ * idle(): nothing is going on, so the connection may be renewed. The server ends every one after 280 s (Vercel would after 300).
  * eager(): someone is looking at a page that needs the server, so try again at once. Otherwise less and less often.
  */
 export function createLobby({ name, urls, key, friends = () => [], eager = () => true, idle = () => false, onChange, onMatch, onFriends, onInvite, onInviteReply, onInviteCancel, onSignal }) {
   let index = 0, deadline, wait = 800, looking = null, finding = '', busy = false;
-  let since = 0;
+  let since = 0, started = 0, before = null;
   let ws = null, closed = false, retry = null, currentName = name;
   const state = { status: 'connecting', id: null, code: '', players: [] };
 
@@ -63,6 +63,9 @@ export function createLobby({ name, urls, key, friends = () => [], eager = () =>
         state.status = 'ready';
         wait = 800;
         since = performance.now();
+        started = m.started || 0;
+        before?.close();
+        before = null;
         if (finding) ws.send(finding);
         if (looking) send({ t: 'look', on: true, game: looking });
         if (busy) send({ t: 'busy', on: true });
@@ -128,12 +131,26 @@ export function createLobby({ name, urls, key, friends = () => [], eager = () =>
     sock.onerror = () => { try { sock.close(); } catch (e) { /* ignore */ } };
   }
   connect();
-  const renewal = setInterval(() => {
-    if (state.status !== 'ready' || !ws || performance.now() - since < 240000 || !idle()) return;
-    const old = ws;
+  // A second connection first, then the old one goes: the server swaps the two, so friends never see this phone leave
+  function renew() {
+    const old = before = ws;
     since = performance.now();
-    connect();                                                  // the server swaps the two, so friends never see this phone leave
+    if (finding) send({ t: 'find', on: false });                // nobody may be matched with the old one
+    connect();
     setTimeout(() => old.close(), 10000);
+  }
+  // Two players on two copies of the server can't find each other, so everyone goes to the newest one
+  async function newerCopy() {
+    const mine = started, sock = ws;
+    try {
+      const res = await fetch(new URL('/api/health', urls[index].replace(/^ws/, 'http')), { cache: 'no-store', signal: AbortSignal.timeout(4000) });
+      const health = await res.json();
+      return mine > 0 && health.started > mine && ws === sock;
+    } catch (e) { return false; }
+  }
+  const renewal = setInterval(async () => {
+    if (state.status !== 'ready' || !ws || before || !idle()) return;
+    if (performance.now() - since > 240000 || eager() && await newerCopy() && state.status === 'ready' && idle()) renew();
   }, 5000);
 
   return {

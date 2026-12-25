@@ -28,7 +28,7 @@ Each host defaults to its own hostname on port 8787 with path `/ws`. For separat
 - `/ws` handles presence, invitations and WebRTC setup. The protocol is documented in `server/src/main.rs`. The lobby retries dropped connections. Football's list initiates direct ping probes to other participants, which can expose network addresses to peers. A dash means there is no measured round trip yet.
 - Once the match channel opens, both players leave the lobby and close their probes. The inviter runs the simulation. Inputs, menu changes, game snapshots and events use the WebRTC data channel. Each device uses its own game assets and downloads missing selected packs via the normal content system. Both displays must be ready before play starts.
 - Use matching game builds. Public STUN assists discovery. There is no TURN fallback, so some networks cannot connect. After at most 20 seconds of setup both phones say that no direct connection was possible, and offer another try. A disconnected fight cannot be resumed.
-- `npm run test:online` runs its parts at the same time, each with its own game hosts in Chrome: Local without a server, the scan on a simulated network, invitation codes (one pair takes 40 s to reply; needs a network), the friends list, Random with a whole match after the lobby stopped, two phones that can't reach each other, and Football's list. `LOBBY=wss://…/ws node tests/online.mjs random` plays the match over a server that runs somewhere else. `node tests/online.mjs codes` runs one part. Set `CHROMIUM_PATH` to use a different Chromium executable. Run `cargo test --manifest-path server/Cargo.toml` for the server tests.
+- `npm run test:online` runs its parts at the same time, each with its own game hosts in Chrome: Local without a server, the scan on a simulated network, invitation codes (one pair takes 40 s to reply; needs a network), the friends list, Random with a whole match after the lobby stopped, two phones that can't reach each other, a second copy of the server, and Football's list. `LOBBY=wss://…/ws node tests/online.mjs random` plays the match over a server that runs somewhere else. `node tests/online.mjs codes` runs one part. Set `CHROMIUM_PATH` to use a different Chromium executable. Run `cargo test --manifest-path server/Cargo.toml` for the server tests.
 
 ### The server on Vercel
 
@@ -36,7 +36,7 @@ The Vercel project `consolak` (personal account `sjahanmards-projects`, https://
 
 - Deploy from `server/`: `npx vercel@latest login` once, then `npx vercel@latest deploy --prod`. No push is needed, so it does not start the app builds. If the project is connected to GitHub instead, set its Root Directory to `server`.
 - Check `/api/health`, then run the `random` test above against it.
-- **Memory only.** Everything is lost when Vercel stops or replaces the instance, and the apps connect again by themselves. When Vercel runs more than one copy (`instance` differs between two calls of `/api/health`), players on different copies don't see each other. That needs a shared store such as Redis.
+- **Memory only.** Everything is lost when Vercel stops or replaces the instance, and the apps connect again by themselves. When Vercel runs more than one copy (`instance` differs between two calls of `/api/health`), the apps gather on the newest one within seconds. Many players at once would need a shared store such as Redis.
 - An open connection keeps the instance running and counts as memory time (the free plan has 360 GB-hours a month, about 180 hours of one 2 GB instance).
 
 ## Folders
