@@ -1,6 +1,6 @@
 {
   "name": "consolak",
-  "version": "0.26.0",
+  "version": "0.26.1",
   "private": true,
   "type": "module",
   "scripts": {
