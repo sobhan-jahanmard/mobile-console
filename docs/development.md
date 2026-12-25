@@ -34,7 +34,8 @@ Each host defaults to its own hostname on port 8787 with path `/ws`. For separat
 
 The Vercel project `consolak` (personal account `sjahanmards-projects`, https://consolak.vercel.app) runs `server/` as a container (`Dockerfile`, `vercel.json`). Vercel's own Rust runtime can't be used: its `vercel_runtime` crate has no WebSockets.
 
-- Deploy from `server/`: `npx vercel@latest login` once, then `npx vercel@latest deploy --prod`. No push is needed, so it does not start the app builds. If the project is connected to GitHub instead, set its Root Directory to `server`.
+- **A push to `main` deploys it**, but only when something in `server/` changed since the last deployment (`ignoreCommand` in `server/vercel.json`). Other branches are not deployed. The project is connected to the GitHub repository with Root Directory `server`.
+- To go back to an older version: `npx vercel@latest rollback` in `server/`, or **Instant Rollback** in the Vercel panel.
 - Check `/api/health`, then run the `random` test above against it.
 - **Memory only.** Everything is lost when Vercel stops or replaces the instance, and the apps connect again by themselves.
 - **Several copies act as one**, see [architecture.md](architecture.md). They need `ONLINE_COPIES` (`wss://consolak.vercel.app/copies`) and `ONLINE_COPIES_KEY` (any secret of 32 characters or more) in the project's environment variables. Without them every copy stays alone, as on the dev host.
@@ -91,7 +92,7 @@ A gamepad connected to the PC also works on `/host`.
 | Test | `npm test` | Menu logic, plus `tests/native-parity.test.mjs`: the Java and Swift hosts must send and accept the same relay messages and report the same `/api/info` fields |
 | Build both | `npm run build:mobile` | Tests, `npm run sync:ios` (puts `ios/web` together), then `npm run build:android` → `dist/Consolak-<version>-android.apk` |
 | Android on USB | `npm run build:android -- --install` | Builds, installs with adb and starts the app |
-| iOS `.ipa` | push the branch (`main` or `mobile-host`), or `gh workflow run mobile-build.yml --ref <branch>` | GitHub Actions `Mobile build` (`.github/workflows/mobile-build.yml`) runs the tests, then builds the Android `.apk` (Linux runner) and an unsigned iOS `.ipa` (macOS runner) from the same commit. Artifacts: `Consolak-<version>-android` and `Consolak-<version>-ios`. A manual run can build only one of them |
+| iOS `.ipa` | push `main`, or `gh workflow run mobile-build.yml --ref <branch>` | GitHub Actions `Mobile build` (`.github/workflows/mobile-build.yml`) runs the tests, then builds the Android `.apk` (Linux runner) and an unsigned iOS `.ipa` (macOS runner) from the same commit. Artifacts: `Consolak-<version>-android` and `Consolak-<version>-ios`. A manual run can build only one of them |
 
 - A native change goes into `android/app/src/main/java/com/mobileconsole/host/` and `ios/Sources/Consolak/` in the same commit. The Android package id still uses the old `mobileconsole` name.
 - On this workstation Gradle uses the `maven.myket.ir` mirror (Google Maven is blocked from Iran). On GitHub's runners (`CI` is set) it uses Google directly.

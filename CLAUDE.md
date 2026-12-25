@@ -2,7 +2,7 @@
 
 ## Current focus: phone host, iOS and Android together
 
-Since 2026-12-15 this branch (`mobile-host`) continues **version 1**, where a phone is the console. The games run in a WebView with Babylon.js, a TV browser opens `/tv`, and other phones are the controllers.
+The branch `main` (until 2026-12-25 `mobile-host`) continues **version 1**, where a phone is the console. The games run in a WebView with Babylon.js, a TV browser opens `/tv`, and other phones are the controllers.
 
 - Every change must be ready to ship on **both iOS and Android**. Put it in `games/`, `controllers/` or `web/` whenever possible: both apps load the same files.
 - A native change (servers, relay, `/api/info`, permissions, a bridge to the page) goes into **both** `android/` (Java) and `ios/` (Swift) in the same commit. `tests/native-parity.test.mjs` fails when the two hosts drift apart.
@@ -27,14 +27,14 @@ Since 2026-12-17 the user gives changes to several sessions and later asks one o
 
 When you make a change:
 
-- Work in the main folder `D:\projects\consolak` on the branch `mobile-host`. Don't make a worktree or a new branch unless the user asks. If your session is already in a worktree, merge its branch into `mobile-host` in the main folder when the change is done.
-- When the change is done and the tests pass, **commit it right away** on `mobile-host`, without asking. Commit only the files you changed, by name (no `git add -A`): other sessions may be in the middle of their own work.
-- **Don't push, build, install or change the version.** A push to `mobile-host` starts the iOS and Android build.
+- Work in the main folder `D:\projects\consolak` on the branch `main`. Don't make a worktree or a new branch unless the user asks. If your session is already in a worktree, merge its branch into `main` in the main folder when the change is done.
+- When the change is done and the tests pass, **commit it right away** on `main`, without asking. Commit only the files you changed, by name (no `git add -A`): other sessions may be in the middle of their own work.
+- **Don't push, build, install or change the version.** A push to `main` starts the iOS and Android build, and puts a changed `server/` live on Vercel.
 - Never undo what you didn't make: no `git stash`, `git restore`, `git checkout -- <file>`, `git reset --hard` or `git clean`. If a file you need has someone else's uncommitted edits, build on top of them.
 
 When the user asks for a build or a device test:
 
-1. Run `git status`, `git worktree list` and `git log origin/mobile-host..HEAD`, and gather everything: commit finished leftovers from other sessions and merge finished worktree branches. If something looks half done, ask the user before including it.
+1. Run `git status`, `git worktree list` and `git log origin/main..HEAD`, and gather everything: commit finished leftovers from other sessions and merge finished worktree branches. If something looks half done, ask the user before including it.
 2. Raise the version, run the tests and commit.
 3. Push once (asking for the build is the permission to push), and build Android with `npm run build:mobile`.
 4. Download the `.ipa` from the `Mobile build` run and install it on the device the user chose.
