@@ -70,11 +70,11 @@ async function measure(ch) {
 
   // Everything he can strike with: [joint, how much further the limb goes], and the weapons, point by point
   const LIMBS = [['hand_l', .09], ['hand_r', .09], ['ball_l', .07], ['ball_r', .07], ['foot_l', .04], ['foot_r', .04], ['lowerarm_l', .05], ['lowerarm_r', .05], ['calf_l', .06], ['calf_r', .06], ['head', .1], ['snake_l_head', .08], ['snake_r_head', .08]];
-  const WEAPON = /K_Axe_Mesh|R_Mace_Mesh|S_Spear_Mesh|A_Bow_Mesh|^ring_[lr]$|hashashin blade|^iceAxe|H_Dagger_Mesh|Azar_Blade|Azar_Sword$|sickle/i;
+  const WEAPON = /K_Axe_Mesh|R_Mace_Mesh|S_Spear_Mesh|A_Bow_Mesh|^ring_[lr]$|hashashin blade|^iceAxe|H_Dagger_Mesh|Azar_Blade|Azar_Sword$|sickle|kaveh spear (shaft|blade)/i;
   function strikes(o, N) {
     const out = LIMBS.filter(([n]) => N[n]).map(([n, e]) => { const [x, y] = at(N, n); return [x + e, y]; });
     for (const m of o.getChildMeshes()) {
-      if (!WEAPON.test(m.name) || !m.isEnabled() || !m.isVisible || m.visibility < .1) continue;
+      if (!WEAPON.test(m.name) || !m.isEnabled() || !m.isVisible || m.visibility < .1 || m.metadata?.sheathed) continue;
       const v = m.skeleton ? m.getPositionData(true) : m.getVerticesData('position'), W = m.computeWorldMatrix(true), step = v ? Math.max(1, Math.floor(v.length / 180)) * 3 : 1;
       for (let i = 0; v && i < v.length; i += step) { B.Vector3.TransformCoordinatesFromFloatsToRef(v[i], v[i + 1], v[i + 2], W, tmp); out.push([tmp.x, tmp.y]); }
     }

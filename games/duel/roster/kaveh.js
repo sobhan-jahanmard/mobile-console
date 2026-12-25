@@ -8,7 +8,7 @@ const { FP, BP, FK, BK } = BTN;
 export const remade = true;
 
 export const char = {
-  name: 'کاوه', nameEn: 'Kaveh', walkF: 2.2, walkB: 1.65, link: [2, 12],
+  name: 'کاوه آهنگر', nameEn: 'Kaveh Ahangar', walkF: 2.2, walkB: 1.65, link: [2, 12],
   normals: {
     5: { [FP]: 'jab', [BP]: 'cross', [FK]: 'kick', [BK]: 'round' },
     2: { [FP]: 'cjab', [BP]: 'upper', [FK]: 'lowkick', [BK]: 'sweep' },
@@ -18,7 +18,7 @@ export const char = {
   air: { [FP]: 'apunch', [BP]: 'ahammer', [FK]: 'akick' },
   wake: { [BP]: 'wakeRise', [FK]: 'wakeLow' },
   routes: routes(['jab jab2 hook', 'jab cross hook', 'cross crossJab crossEnd', 'tap tap2 tapEnd', 'mallet malletEnd', 'stepkick stepEnd', 'kick round', 'shin hook']),
-  specials: [sp('DF', FP, 'horseshoe'), sp('BF', FP, 'bellows'), sp('DF', BP, 'quake'), sp('BF', BP, 'ram'), sp('DF', BK, 'mill'), sp('DB', BP, 'temper'), sp('DB', FK, 'dropforge', true)],
+  specials: [sp('DF', FP, 'hurl'), sp('BF', FP, 'lance'), sp('DF', BP, 'quake'), sp('BF', BP, 'ram'), sp('DF', BK, 'mill'), sp('DB', BP, 'temper'), sp('DB', FK, 'dropforge', true)],
   moves: {
     ult: FINISHER,
     // Bare fist, forearm, shoulder
@@ -57,10 +57,10 @@ export const char = {
     // R2 at the last moment: the blow rings on the hammer, the haft comes up under the chin
     riposte:   { s: 15, a: 4, r: 24, dmg: 8,   reach: [0, 1.6], h: 'mid', hs: 0, bs: 10, push: 0.5, kd: 'launch', fire: true, heavy: true, inv: [0, 15] },
     // ---- specials
-    // A white-hot horseshoe, tossed up and struck away
-    horseshoe: { s: 24, a: 1, r: 26, proj: 'horseshoe', heavy: true },
-    // The palm on the end of the haft, and the fire that sleeps in the stone comes out of it
-    bellows:   { ...base.palm, s: 18, a: 13, r: 30, dmg: 7, bs: 11, chip: 1, reach: [0.2, 2.0] },
+    // The spear of the Derafsh comes over his shoulder and flies; it is on his back again once it has burnt out
+    hurl:      { s: 24, a: 1, r: 26, proj: 'derafsh', heavy: true },
+    // Drawn from the back, one long thrust, and back over the shoulder
+    lance:     { s: 18, a: 5, r: 30, dmg: 7, reach: [0.2, 2.0], h: 'mid', hs: 22, bs: 11, push: 1.5, chip: 1, fy: 1.35, fire: true, heavy: true },
     // The hammer on the floor: a low wave runs forward
     quake:     { ...pillar, s: 26, r: 37, dmg: 7, bs: 9, chip: 1, reach: [0.1, 2.9], h: 'low', kd: 'trip' },
     // A heavy run, then the shoulder. What is thrown at head height goes over him
@@ -73,7 +73,7 @@ export const char = {
 
 // body: height counted from the thrower · grav: arc · unblock: no guard stops it · own: drawn by the fighter's own module
 export const proj = {
-  horseshoe: { speed: 9, y: 1.24, dmg: 6, hs: 20, bs: 12, push: 0.9, h: 'mid', life: 66, stop: 6, own: true },
+  derafsh: { speed: 9, y: 1.3, dmg: 6, hs: 20, bs: 12, push: 0.9, h: 'mid', life: 66, stop: 6, own: true },
 };
 
 // Kaveh: glowing tongs close round the waist, half a turn, and the rival lies on an anvil that has come up out of the floor.

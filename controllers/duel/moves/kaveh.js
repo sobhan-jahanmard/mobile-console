@@ -2,7 +2,7 @@ import { G, M, always } from './common.js';
 
 export default [
   G('Specials|حرکات ویژه'),
-  M('↓ → 1', 'White-hot horseshoe|نعل گداخته'), M('← → 1', 'Bellows (fire)|دم آهنگری (آتش)'), M('↓ → 2', 'The floor rings (low)|لرزش زمین (پایین)'),
+  M('↓ → 1', 'Throw the Derafsh spear|پرتاب نیزه‌ی درفش'), M('← → 1', 'Spear of the Derafsh|زخم نیزه‌ی درفش'), M('↓ → 2', 'The floor rings (low)|لرزش زمین (پایین)'),
   M('← → 2', 'Run and ram|دویدن و تنه‌ی آهنین'), M('↓ → 4', 'Millstone, two turns|سنگ آسیاب، دو دور'), M('↓ ← 2', 'Out of the coals|از دل زغال'),
   M('↓ ← 3', 'Drop forge (jumping)|پتک از آسمان (در پرش)'),
   G('Strings|رشته‌ها'),

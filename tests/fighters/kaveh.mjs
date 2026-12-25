@@ -18,7 +18,7 @@ test('kaveh: every string of the move list, and every special', () => {
   ];
   assert.equal(strings.length, CHARS.kaveh.routes.length);
   for (const [presses, want] of strings) assert.deepEqual(run(near(fight('kaveh'), 0.85), presses.flatMap(([p, w]) => [[p, 2], [N, w]]).concat([[N, 30]])), want);
-  const specials = [[[D, DF, F], 'FP', 'horseshoe'], [[B, N, F], 'FP', 'bellows'], [[D, DF, F], 'BP', 'quake'], [[B, N, F], 'BP', 'ram'], [[D, DF, F], 'BK', 'mill'], [[D, DB, B], 'BP', 'temper']];
+  const specials = [[[D, DF, F], 'FP', 'hurl'], [[B, N, F], 'FP', 'lance'], [[D, DF, F], 'BP', 'quake'], [[B, N, F], 'BP', 'ram'], [[D, DF, F], 'BK', 'mill'], [[D, DB, B], 'BP', 'temper']];
   for (const [[p, q, r], b, want] of specials) assert.deepEqual(run(fight('kaveh'), [[p, 4], [q, 2], [r, 2], [btn(r, BTN[b]), 2], [N, 90]]), [want]);
   assert.deepEqual(run(fight('kaveh'), [[UP, 2], [N, 10], [D, 3], [DB, 2], [B, 2], [btn(B, BTN.FK), 2], [N, 50]]), ['dropforge']);
 });
@@ -29,12 +29,17 @@ test('kaveh: the wave of the hammer trips a standing guard, a low guard stops it
   assert.ok(lost(after(btn(D, BTN.BLOCK))) < 3, 'low guard');
 });
 
-test('kaveh: the horseshoe leaves with the blow of the hammer and flies across the arena', () => {
-  const sim = near(fight('kaveh'), 3.4), m = CHARS.kaveh.moves.horseshoe;
+test('kaveh: the spear of the Derafsh leaves his hand and flies across the arena', () => {
+  const sim = near(fight('kaveh'), 3.4), m = CHARS.kaveh.moves.hurl;
   run(sim, [[D, 4], [DF, 2], [F, 2], [btn(F, BTN.FP), 2]]);
   let born = 0, hit = 0;
-  for (let i = 0; i < 90 && !hit; i++) { sim.step(1 / 60, {}); const s = sim.snapshot(); if (!born && s.pr.length) { born = s.p[0].t; assert.equal(s.pr[0].k, 'horseshoe'); } if (s.p[1].hp < 100) hit = i; }
+  for (let i = 0; i < 90 && !hit; i++) { sim.step(1 / 60, {}); const s = sim.snapshot(); if (!born && s.pr.length) { born = s.p[0].t; assert.equal(s.pr[0].k, 'derafsh'); } if (s.p[1].hp < 100) hit = i; }
   assert.ok(Math.abs(born - m.s) <= 1, String(born)); assert.ok(hit);
+});
+
+test('kaveh: the spear of the Derafsh reaches further than any other blow of his body, and a guard stops it', () => {
+  const thrust = (gap, other) => { const sim = near(fight('kaveh'), gap); run(sim, [[B, 4], [N, 2], [F, 2], [btn(F, BTN.FP), 2], [N, 50]], other); return lost(sim); };
+  assert.ok(thrust(1.8) > 5, 'far'); assert.ok(thrust(1.8, btn(N, BTN.BLOCK)) < 2, 'guard');
 });
 
 test('kaveh: a guard raised at the last moment rings, and the haft comes up under the chin', () => {
