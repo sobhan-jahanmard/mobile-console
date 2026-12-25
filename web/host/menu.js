@@ -1,10 +1,11 @@
+import { MOVE_TABS } from '../../controllers/duel/moves.js';
 import { friendOf, GRAPHICS, HOME, homeKeys, menuKeys, needsUpdate, rosterColumns, SIZES, TABS } from '../shared/labels.js';
 
 export const roster = s => [0, 1].map(side => side === 1 && s.cpu ? s.cpu : s.players.find(p => p.side === side));
 export const inMatch = s => ['game', 'paused'].includes(s.screen);
 const wrap = (n, size) => (n + size) % size;
 export function resetPlayer(p) {
-  return Object.assign(p, { side: null, aim: null, character: 0, skin: 0, vote: 0, locked: false, ready: false });
+  return Object.assign(p, { side: null, aim: null, character: 0, skin: 0, vote: 0, locked: false, ready: false, moves: 0 });
 }
 export function changeScreen(s, screen) {
   s.screen = screen;
@@ -20,7 +21,7 @@ export function changeScreen(s, screen) {
     s.players.forEach(resetPlayer);
   }
   if (screen === 'characters') {
-    for (const p of s.players) { p.locked = false; p.skin = 0; }
+    for (const p of s.players) { p.locked = false; p.skin = p.moves = 0; }
     if (s.cpu) {
       s.cpu.character = Math.floor(Math.random() * s.game.characters.length);
       s.cpu.locked = true;
@@ -110,7 +111,11 @@ export function touch(s, p, id) {
       p[fighter ? 'character' : 'vote'] = n;
       return 'select';
     }
-    case 'paused': case 'results': return seated || p.local ? pick(menuKeys(s).length) : null;
+    case 'paused':
+      // The pages of the player's own move list
+      if (seated && s.game.id === 'duel' && /^moves\d$/.test(id) && MOVE_TABS[id[5]]) { p.moves = +id[5]; return 'select'; }
+      return seated || p.local ? pick(menuKeys(s).length) : null;
+    case 'results': return seated || p.local ? pick(menuKeys(s).length) : null;
   }
   return null;
 }
@@ -390,6 +395,10 @@ export function navigate(s, p, key) {
       break;
     case 'paused': {
       if (!seated && !p.local) break;
+      if (seated && s.game.id === 'duel' && (key === 'left' || key === 'right')) {
+        p.moves = wrap((p.moves || 0) + ((key === 'right') === (s.lang === 'en') ? 1 : -1), MOVE_TABS.length);
+        break;
+      }
       const keys = menuKeys(s);
       move(keys.length);
       const item = ok ? keys[s.cursor] : back || key === 'pause' ? 'resume' : '';

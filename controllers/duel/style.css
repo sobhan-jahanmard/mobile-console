@@ -110,12 +110,14 @@
 @media (prefers-reduced-motion:reduce) { .c-duel.charged .l1 .cap:after { animation:none; } }
 
 /* ---------- لیست حرکات در توقف (داخل دسته‌ی منو نشون داده می‌شه) ---------- */
-/* دو ستون؛ اندازه‌ی خط از ارتفاع دسته میاد تا بلندترین ستون (حدود ۱۸ خط) روی گوشی کوتاه هم جا بشه */
-.duel-moves .cols { display:flex; gap:14px; align-items:flex-start; }
-.duel-moves .cols dl { flex:1; }
-.duel-moves { --f:min(calc(var(--h1)*3.6),calc(var(--w1)*1.3),13px); height:100%; padding:4px 9px; border-radius:16px; background:#10141b; border:1px solid #ffffff24; overflow:hidden; font-size:var(--f); line-height:1.2; }
-.duel-moves h2 { font-size:1.1em; margin:0; color:var(--player); text-align:center; }
-.duel-moves dl { margin:0; display:grid; grid-template-columns:1fr auto; gap:0 10px; align-items:baseline; }
+/* One page at a time, with tabs above it. A page that is longer is moved with a finger (controllers/menu/index.js) */
+.duel-moves { --f:clamp(14px,calc(var(--h1)*4.4),22px); height:100%; display:flex; flex-direction:column; padding:.4em .6em 0; border-radius:16px; background:#10141b; border:1px solid #ffffff24; overflow:hidden; font-size:var(--f); line-height:1.25; pointer-events:auto; }
+.duel-moves .moveTabs { flex:none; margin:0 0 .35em; font-size:.88em; }
+.duel-moves .moveTabs>div { height:2.3em; cursor:pointer; }
+.duel-moves .movePage { flex:1; min-height:0; overflow:hidden; padding:0 .3em .5em; }
+.duel-moves .movePage.more { -webkit-mask-image:linear-gradient(#000 calc(100% - 2.4em),transparent); mask-image:linear-gradient(#000 calc(100% - 2.4em),transparent); }
+.duel-moves dl { margin:0; display:grid; grid-template-columns:1fr auto; gap:0 .7em; align-items:center; }
+.duel-moves dt { padding:.3em 0; }
 .duel-moves dt { color:#dbe1ec; }
 .duel-moves dt.g { grid-column:1/-1; color:var(--muted); font-size:.85em; border-bottom:1px solid #ffffff1a; }
-.duel-moves dd { margin:0; font:800 1em/1.2 system-ui; color:var(--lime); white-space:nowrap; unicode-bidi:isolate; }
+.duel-moves dd { margin:0; padding:.3em 0; font:800 1em/1.2 system-ui; color:var(--lime); white-space:nowrap; unicode-bidi:isolate; }

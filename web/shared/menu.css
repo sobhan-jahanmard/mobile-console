@@ -146,8 +146,9 @@
 .pauseGuide .side:empty { visibility:hidden; }
 .pauseGuide h3 { margin:0 0 .25em; font-size:1.45em; display:flex; align-items:center; gap:.5em; justify-content:center; }
 .pauseGuide h3 b { background:var(--c); color:#0b1218; font-size:.75em; padding:.1em .45em; border-radius:.35em; }
-.pauseGuide .cols { display:flex; gap:.9em; align-items:flex-start; }
-.pauseGuide .cols dl { flex:1; }
+.g-duel .pauseGuide .side { font-size:1em; }
+.moveTabs { width:auto; margin:.2em 0 .5em; padding:.2em; font-size:.86em; }
+.g-duel .pauseGuide dl { gap:.18em .8em; line-height:1.4; }
 .pauseMid .choices { min-width:0; width:92%; }
 .pauseGuide dl { margin:0; display:grid; grid-template-columns:1fr auto; gap:0 .5em; align-items:baseline; line-height:1.34; }
 .pauseGuide dt.g { grid-column:1/-1; color:var(--cyan); border-bottom:1px solid #86d7ff33; margin-top:.3em; }

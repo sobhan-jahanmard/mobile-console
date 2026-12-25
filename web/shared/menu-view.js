@@ -1,5 +1,5 @@
 import { cover, friendOf, GRAPHICS, HOME, itemLabel, label, menuKeys, named, okLabel, PARTS, partOf, rosterColumns, rosterSlots, SIZES, title, tr } from './labels.js';
-import { FIGHTER_MOVES, splitMoves } from '../../controllers/duel/moves.js';
+import { FIGHTER_MOVES, MOVE_TABS, movePage } from '../../controllers/duel/moves.js';
 import { PAGES as FOOTBALL } from '../../controllers/football/moves.js';
 
 export function esc(s) {
@@ -234,14 +234,20 @@ function content(s) {
 // The move list of the fighter on one side of the picture while paused. The one on the right faces left, so its
 // arrows are turned around: they show the way to push the stick right now.
 export const facing = (text, right) => right ? text.replace(/[←→]/g, c => c === '←' ? '→' : '←') : text;
+const moveRows = (s, list, right) => '<dl>' + list.map(m => m.g ? `<dt class="g">${m[s.lang] || m.en}</dt>` :
+  `<dt>${m[s.lang] || m.en}</dt><dd dir="ltr">${s.lang === 'fa' && m.ifa || facing(m.i, right)}</dd>`).join('') + '</dl>';
+/** Kombat: one page of the list, and the tabs to the others. Every player turns their own; the computer's follows the human */
+export function moveTabs(s, p, right) {
+  const human = p.cpu ? s.players.find(x => !x.cpu && x.side !== null) : p, tab = human && human.moves || 0;
+  return `<div class="tabs moveTabs">${MOVE_TABS.map((t, i) => `<div class="${i === tab ? 'open' : ''}" data-tap="moves${i}">${t[s.lang] || t.en}</div>`).join('')}</div>
+    <div class="movePage">${moveRows(s, movePage(FIGHTER_MOVES[s.game.characters[p.character].id] || [], tab), right)}</div>`;
+}
 function pauseMoves(s, p, right) {
   const c = p && s.game.characters[p.character];
   if (!c) return '<div class="side"></div>';
   const tag = p.cpu ? 'CPU' : 'P' + p.number;
-  const col = part => '<dl>' + part.map(m => m.g ? `<dt class="g">${m[s.lang] || m.en}</dt>` :
-    `<dt>${m[s.lang] || m.en}</dt><dd dir="ltr">${s.lang === 'fa' && m.ifa || facing(m.i, right)}</dd>`).join('') + '</dl>';
   return `<div class="side ${right ? 'right' : 'left'}" style="--c:${p.color}"><h3><b>${tag}</b>${esc(named(s, c))}${p.skin ? ' II' : ''}</h3>
-    <div class="cols">${(s.game.id === 'football' ? [FOOTBALL[right ? 2 : 0].list] : splitMoves(FIGHTER_MOVES[c.id] || [])).map(col).join('')}</div></div>`;
+    ${s.game.id === 'football' ? moveRows(s, FOOTBALL[right ? 2 : 0].list, right) : moveTabs(s, p, right)}</div>`;
 }
 
 // The version, very small in the corner of every menu: the console's own on its pages, the game's on the pages of a game.

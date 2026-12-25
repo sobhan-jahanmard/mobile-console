@@ -50,7 +50,8 @@ export function mount(root, { host, navigate, input, rename, toggleStats }) {
     destroy() {},           // remove listeners on window and document
   };
 }
-// Optional: HTML shown on this player's phone while the game is paused. Escape names.
+// Optional: HTML shown on this player's phone while the game is paused. Escape names. A `.movePage` in it can be scrolled,
+// and an item with `data-tap` reaches `touch()` in web/host/menu.js.
 export function pauseHelp(state, me) { return ''; }
 ```
 

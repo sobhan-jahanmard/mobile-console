@@ -13,7 +13,7 @@ import { BUTTONS } from '../controllers/duel/buttons.js';
 import { hitKeys } from '../controllers/duel/keys.js';
 import { hitPattern, PRESS, pressPattern } from '../controllers/duel/haptics.js';
 import { forMotor, onOff } from '../controllers/kit.js';
-import { FIGHTER_MOVES } from '../controllers/duel/moves.js';
+import { FIGHTER_MOVES, MOVE_TABS, movePage } from '../controllers/duel/moves.js';
 import { GRAPHICS, HOME, menuItems, menuKeys, okLabel, SIZES, viewKey, viewOptions } from '../web/shared/labels.js';
 
 const read = id => JSON.parse(readFileSync(new URL(`../games/${id}/manifest.json`, import.meta.url)));
@@ -692,6 +692,31 @@ test('duel buttons match the bits the simulation reads, and every fighter has a 
   const bits = Object.fromEntries(BUTTONS.map((b, i) => [b.at, 1 << i]));
   assert.deepEqual(bits, { left: BTN.FP, top: BTN.BP, bottom: BTN.FK, right: BTN.BK, hub: BTN.BLOCK, l1: BTN.POWER, r1: BTN.THROW });
   for (const c of game.characters) assert.ok(FIGHTER_MOVES[c.id]?.length, c.id);
+});
+
+test('the move list while paused: tabs from easy to hard, each player turns their own', () => {
+  for (const c of game.characters) {
+    const list = FIGHTER_MOVES[c.id], shown = MOVE_TABS.flatMap((t, i) => movePage(list, i)).filter(m => !m.g);
+    assert.deepEqual(new Set(shown), new Set(list.filter(m => !m.g)), c.id + ': every move is on a page');
+    assert.equal(shown.length, new Set(shown).size, c.id + ': and only once');
+    MOVE_TABS.forEach((t, i) => assert.ok(movePage(list, i).length > 1 && movePage(list, i).length <= 14, c.id + ' ' + t.en));
+    assert.equal(movePage(list, 0)[0].i, 'R2');
+  }
+  assert.deepEqual(MOVE_TABS.map(t => t.en), ['Basics', 'Strikes', 'Strings', 'Specials']);
+  const [s, host, a, b] = room(), [p, q, r] = s.players;
+  Object.assign(s, { lang: 'en', game }); changeScreen(s, 'characters'); changeScreen(s, 'paused');
+  s.players.forEach(x => Object.assign(x, { name: 'P', color: '#fff' })); p.side = 0; q.side = 1; q.character = 1;
+  const open = () => [...layout(s).matchAll(/class="open" data-tap="moves(\d)"/g)].map(m => +m[1]);
+  assert.deepEqual(open(), [0, 0]);
+  host('right'); assert.deepEqual([open(), s.cursor], [[1, 0], 0]);
+  a('left'); assert.deepEqual(open(), [1, 3]);
+  assert.equal(touch(s, q, 'moves2'), 'select'); assert.deepEqual(open(), [1, 2]);
+  assert.equal(touch(s, r, 'moves1'), null, 'who only watches has no list'); assert.equal(touch(s, q, 'moves7'), null);
+  host('down'); assert.equal(s.cursor, 1); host('up');
+  s.lang = 'fa'; host('left'); assert.deepEqual(open(), [2, 2], 'the next tab is on the left in Persian');
+  q.side = null; s.cpu = { ...resetPlayer({ number: 0, connected: true }), cpu: true, side: 1, color: '#fff' }; s.players = [p, q, r, s.cpu];
+  assert.deepEqual(open(), [2, 2], 'the list of the computer follows the player');
+  s.players = [p, q, r]; changeScreen(s, 'characters'); assert.equal(p.moves, 0, 'a new fighter starts with the basics');
 });
 
 test('the split square gives one button, and two on a shared edge', () => {

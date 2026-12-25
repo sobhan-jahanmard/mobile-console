@@ -794,7 +794,7 @@ function state() {
     players: S.players.concat(S.cpu || []).map(p => ({
       number: p.number, name: p.name, connected: p.connected, rtt: p.rtt, color: colorOf(p),
       pad: !!p.pad, local: !!p.local, side: p.side, aim: p.aim, character: p.character, locked: p.locked, ready: p.ready,
-      skin: p.skin, vote: p.vote, cpu: !!p.cpu,
+      skin: p.skin, vote: p.vote, cpu: !!p.cpu, moves: p.moves,
     })),
   };
 }

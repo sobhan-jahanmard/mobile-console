@@ -403,6 +403,10 @@ try {
   await tap(a, 'pause');
   await menu('paused');
   assert.deepEqual(await tv.locator('.pauseMid .choices span').allTextContents(), ['Resume', 'Select new fighter', 'Kombat main menu', 'Consolak home']);
+  // Each player turns the pages of the own move list: here the guest, on the left side
+  assert.deepEqual(await tv.locator('.moveTabs .open').allTextContents(), ['Basics', 'Basics']);
+  await b.tap('#help [data-tap="moves3"]');
+  await tv.waitForFunction(() => [...document.querySelectorAll('.moveTabs .open')].map(e => e.textContent).join() === 'Specials,Basics');
   await b.tap('#view .choices > div:nth-child(4)');
   await selected(4);
   await menu('paused');

@@ -57,10 +57,10 @@ export function mount(root, { host = false, navigate, rename, setLobbyAddress, a
 
   // ---------- لمس خود منو ----------
   // هر چیز قابل لمس data-tap (یا data-key) داره. موقع لمس ممکنه منو دوباره کشیده بشه، پس خود مقدار مقایسه می‌شه نه عنصر.
-  const target = el => { const at = el?.closest?.('#view [data-tap],#view [data-key]'); return at && { at, key: at.dataset.key || 'tap:' + at.dataset.tap }; };
+  const target = el => { const at = el?.closest?.('#view [data-tap],#view [data-key],#help [data-tap]'); return at && { at, key: at.dataset.key || 'tap:' + at.dataset.tap }; };
   let held = null;
-  const lift = () => { root.querySelector('#view .pressed')?.classList.remove('pressed'); held = null; };
-  on($('view'), 'pointerdown', e => {
+  const lift = () => { root.querySelector('#view .pressed,#help .pressed')?.classList.remove('pressed'); held = null; };
+  for (const part of [$('view'), $('help')]) on(part, 'pointerdown', e => {
     const hit = !held && target(e.target);
     if (!hit) return;
     held = { id: e.pointerId, key: hit.key };
@@ -73,6 +73,40 @@ export function mount(root, { host = false, navigate, rename, setLobbyAddress, a
     if (same) send(key);
   });
   on(window, 'pointercancel', e => { if (held?.id === e.pointerId) lift(); });
+  // ---------- A long list in the help of a game (.movePage) ----------
+  // Moved by hand: the pages of the console switch off the browser's own touches (web/c/ctrl.js, shell.css)
+  let drag = null, glide = 0;
+  const page = () => $('help').querySelector('.movePage');
+  const showMore = () => { const el = page(); el?.classList.toggle('more', el.scrollTop + el.clientHeight < el.scrollHeight - 4); };
+  on($('help'), 'pointerdown', e => {
+    const el = !drag && e.target.closest('.movePage');
+    if (!el) return;
+    cancelAnimationFrame(glide);
+    drag = { id: e.pointerId, el, y: e.clientY, x: e.clientX, at: performance.now(), speed: 0 };
+  });
+  on(window, 'pointermove', e => {
+    if (drag?.id !== e.pointerId) return;
+    // A phone held upright: the page is turned a quarter (layout() in controllers/index.js), and so is the finger's way
+    const turned = innerHeight > innerWidth, by = turned ? e.clientX - drag.x : drag.y - e.clientY, now = performance.now();
+    drag.el.scrollTop += by;
+    drag.speed = drag.speed * .6 + by / Math.max(1, now - drag.at) * .4;
+    Object.assign(drag, { x: e.clientX, y: e.clientY, at: now });
+    showMore();
+  });
+  for (const type of ['pointerup', 'pointercancel']) on(window, type, e => {
+    if (drag?.id !== e.pointerId) return;
+    let { el, speed, at } = drag, last = performance.now();
+    drag = null;
+    if (last - at > 80) return;
+    const run = now => {                                      // goes on a little, like every list on a phone
+      el.scrollTop += speed * (now - last);
+      speed *= .994 ** (now - last);
+      last = now;
+      showMore();
+      if (Math.abs(speed) > .03) glide = requestAnimationFrame(run);
+    };
+    glide = requestAnimationFrame(run);
+  });
   root.querySelectorAll('.round').forEach(el => tap(el, () => send(el.dataset.key)));
   on(window, 'keydown', e => {
     if (!$('edit').hidden) {
@@ -210,7 +244,7 @@ export function mount(root, { host = false, navigate, rename, setLobbyAddress, a
     $('nav').hidden = busy;
     root.classList.toggle('with-help', !!help);
     $('help').hidden = !help;
-    if (help !== shownHelp) $('help').innerHTML = shownHelp = help;
+    if (help !== shownHelp) { $('help').innerHTML = shownHelp = help; cancelAnimationFrame(glide); showMore(); }
     $('statsBtn').classList.toggle('on', !!s.stats);
     $('identity').disabled = paused;
     if (paused) closeEdit();
