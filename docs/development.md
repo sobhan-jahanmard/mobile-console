@@ -36,7 +36,7 @@ The Vercel project `consolak` (personal account `sjahanmards-projects`, https://
 
 - Deploy from `server/`: `npx vercel@latest login` once, then `npx vercel@latest deploy --prod`. No push is needed, so it does not start the app builds. If the project is connected to GitHub instead, set its Root Directory to `server`.
 - Check `/api/health`, then run the `random` test above against it.
-- **Memory only.** Everything is lost when Vercel stops or replaces the instance, and the apps connect again by themselves. When Vercel runs more than one copy (`instance` differs between two calls of `/api/health`), the apps gather on the newest one within seconds. Many players at once would need a shared store such as Redis.
+- **Memory only.** Everything is lost when Vercel stops or replaces the instance, and the apps connect again by themselves. When Vercel runs more than one copy (`instance` differs between two calls of `/api/health`), each app moves to the newest one as soon as `/api/health` answers from it. Until then, a few minutes at worst, two players may not find each other. Only a shared store such as Redis removes that.
 - An open connection keeps the instance running and counts as memory time (the free plan has 360 GB-hours a month, about 180 hours of one 2 GB instance).
 
 ## Folders
