@@ -2,6 +2,8 @@
 
 Written 2026-12-22. The prompt that starts the work is in [ember-quality-prompt.md](ember-quality-prompt.md).
 
+**2026-12-25:** Ember Dancer (`dancer`), made in this plan, was taken out of the game because the owner no longer wants him. The notes below are history.
+
 **Status 2026-12-22, evening:**
 
 - Grabs of Frost and Shadow: approved by the owner.

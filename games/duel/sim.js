@@ -65,7 +65,7 @@ const DRAG = 0.86;          // کم شدن سرعت در هر فریم بعد ا
 // Every fighter has his tables in roster/<id>.js
 export const CHARS = each('char');
 for (const ch in CHARS) CHARS[ch].grab = GRABS[ch];
-const BURNS = new Set(['ember', 'dancer', 'kaveh', 'zahhak', 'sohrab', 'arash']);      // their blows are fire (Zahhak's and Arash's: red and gold light that burns the same way)
+const BURNS = new Set(['ember', 'kaveh', 'zahhak', 'sohrab', 'arash']);      // their blows are fire (Zahhak's and Arash's: red and gold light that burns the same way)
 // دکمه‌ی هر ضربه وسط رشته: ضربه‌های ایستاده‌ی بی‌جهت، یا k خود حرکت
 for (const C of Object.values(CHARS)) {
   C.key = {};
@@ -205,7 +205,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
   }
   // What the eye sees counts: a blow reaches as far as hand, foot or weapon does on the screen, and who strikes is met where
   // his chest is, not where he stood. Measured from the picture by scripts/duel-reach.mjs (roster/seen.js)
-  const farOf = (f, name, mv) => (mv.grow || mv.returning ? mv.reach[1] : Math.max(mv.reach[1], SEEN[f.ch]?.[name]?.[0] || 0));
+  const farOf = (f, name, mv) => (mv.grow ? mv.reach[1] : Math.max(mv.reach[1], SEEN[f.ch]?.[name]?.[0] || 0));
   function frontOf(f, dir) {
     const R = BODY_R * sizeOf(f), lean = f.st === 'atk' && f.face === dir && SEEN[f.ch]?.[f.mv]?.[1];
     return lean ? Math.max(R, parseInt(lean[Math.min(lean.length - 1, f.t >> 2)], 36) * 0.05) : R;
@@ -349,10 +349,6 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     const R = BODY_R * sizeOf(d), side = mv.around ? Math.sign(d.x - f.x) || f.face : f.face, rel = (d.x - f.x) * side;
     // زنجیر: هر فریم کمی دورتر می‌رسه
     const far = farOf(f, name, mv) * (mv.grow ? 0.12 + 0.88 * (t - mv.s + 1) / mv.a : 1);
-    if (mv.returning) {
-      const axe = .6 + (mv.reach[1] - .6) * Math.sin(Math.PI * (t - mv.s) / (mv.a - 1)) ** 1.2;
-      if (Math.abs(rel - axe) > R + .25) return null;
-    }
     if (rel + R < mv.reach[0] || rel - (mv.throw ? R : frontOf(d, -side)) > far) return null;
     const at = { mv, side, rel, R, far };
     if (mv.throw) return at;

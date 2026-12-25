@@ -388,7 +388,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
           for (let i = 0; i < size.s; i++) cur.s[i] = e < 1 ? lerp(from.s[i], tgt.s[i], e) : tgt.s[i];
           applyPose();
           // Secondary motion layered over the fighter-specific captured strikes.
-          if (c.atk && !kind.own && s.ch !== 'ember' && s.ch !== 'dancer' && !kind.pose) {
+          if (c.atk && !kind.own && s.ch !== 'ember' && !kind.pose) {
             const envelope = smooth(s.t / c.m.s) * smooth((c.m.s + c.m.a + (c.m.r || 8) - s.t) / 12);
             const dark = s.ch === 'shadow';
             if (['round','lowkick','lunge','akick','sweep','rush'].includes(s.mv)) {

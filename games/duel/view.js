@@ -14,7 +14,6 @@ import { createElements } from './elements.js';
 import { clipLibrary, createFighters } from './rig.js';
 import { TINT, createContacts, createGrabFx, createImpacts, createSceneFx, grabCamera, createTrails, levelCamera, sceneCamera, sceneLight, sceneName } from './cinema.js';
 import { azarKind, loadAzar } from './azar.js';
-import { dancerKind, loadDancer } from './dancer.js';
 import { kavehKind, loadKaveh } from './kaveh.js';
 import { loadZahhak, zahhakKind } from './zahhak.js';
 import { createRedlight, BLUE, GOLD, GRAVE, MOON } from './redlight.js';
@@ -35,10 +34,10 @@ let MODELS = null;
 // the GPU, and a phone that runs out of memory throws the whole page away. Ember and Frost also hold clips and pictures
 // that every match uses, so those parts are always here.
 let BODIES = null;
-const LOADERS = { ember: loadAzar, frost: loadFrost, shadow: loadShadow, dancer: loadDancer, kaveh: loadKaveh, zahhak: loadZahhak, rostam: loadRostam, sohrab: loadSohrab, arash: loadArash, hashashin: loadHashashin };
-const PARTS = new Set(['ember', 'frost', 'shadow', 'dancer', 'kaveh', 'zahhak', 'rostam', 'sohrab', 'arash', 'hashashin']);       // loaders that split clips and body
-const OWN_MOVES = new Set(['ember', 'frost', 'shadow', 'dancer', 'kaveh', 'zahhak', 'rostam', 'sohrab', 'arash', 'hashashin']);   // fighters with a move file of their own (moves.js)
-const MAKE_KIND = { ember: (fire, ice, data, red, earth, wind, blue, gold) => azarKind(fire, red, gold), frost: (fire, ice) => frostKind(ice), shadow: (fire, ice, data, red, earth, wind, blue, gold, moon, grave) => shadowKind(fire, grave), dancer: (fire) => dancerKind(fire), kaveh: (fire, ice, data, red, earth) => kavehKind(fire, earth), zahhak: (fire, ice, data, red) => zahhakKind(fire, red), rostam: (fire, ice, data, red, earth, wind, blue, gold) => rostamKind(earth, fire, gold), sohrab: (fire, ice, data, red, earth, wind, blue) => sohrabKind(wind, earth, fire, blue), arash: (fire, ice, data, red, earth, wind, blue, gold) => arashKind(gold, earth, fire), hashashin: (fire, ice, data, red, earth, wind, blue, gold, moon) => hashashinKind(moon, earth, fire) };
+const LOADERS = { ember: loadAzar, frost: loadFrost, shadow: loadShadow, kaveh: loadKaveh, zahhak: loadZahhak, rostam: loadRostam, sohrab: loadSohrab, arash: loadArash, hashashin: loadHashashin };
+const PARTS = new Set(['ember', 'frost', 'shadow', 'kaveh', 'zahhak', 'rostam', 'sohrab', 'arash', 'hashashin']);       // loaders that split clips and body
+const OWN_MOVES = new Set(['ember', 'frost', 'shadow', 'kaveh', 'zahhak', 'rostam', 'sohrab', 'arash', 'hashashin']);   // fighters with a move file of their own (moves.js)
+const MAKE_KIND = { ember: (fire, ice, data, red, earth, wind, blue, gold) => azarKind(fire, red, gold), frost: (fire, ice) => frostKind(ice), shadow: (fire, ice, data, red, earth, wind, blue, gold, moon, grave) => shadowKind(fire, grave), kaveh: (fire, ice, data, red, earth) => kavehKind(fire, earth), zahhak: (fire, ice, data, red) => zahhakKind(fire, red), rostam: (fire, ice, data, red, earth, wind, blue, gold) => rostamKind(earth, fire, gold), sohrab: (fire, ice, data, red, earth, wind, blue) => sohrabKind(wind, earth, fire, blue), arash: (fire, ice, data, red, earth, wind, blue, gold) => arashKind(gold, earth, fire), hashashin: (fire, ice, data, red, earth, wind, blue, gold, moon) => hashashinKind(moon, earth, fire) };
 async function loadBodies(ids) {
   for (const id in BODIES) if (!ids.includes(id)) { delete BODIES[id].glb; delete BODIES[id].cloth; if (!PARTS.has(id)) delete BODIES[id]; }
   await Promise.all(ids.map(async (id) => {
@@ -111,7 +110,6 @@ const LOOK = {
     second: { cloth: '#34353b', armor2: '#2a2b30' },
   },
 };
-LOOK.dancer = { ...LOOK.ember, armor2: '#127a80', cloth: '#c98636', trim: '#d9a24a', rim: '#ff9a40' };
 LOOK.zahhak = { ...LOOK.ember, cloth: '#1c1412', trim: '#b98240', rim: '#ff4a4a' };
 LOOK.rostam = { ...LOOK.ember, cloth: '#1d2f5c', trim: '#c79a4a', rim: '#4f7fe0' };
 LOOK.sohrab = { ...LOOK.ember, cloth: '#173a86', trim: '#d8a75c', rim: '#35d0c0' };
@@ -1486,7 +1484,7 @@ export function createView(canvas, opts = {}) {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   let stop = false;                                // صحنه بسته شد یا مسابقه‌ی واقعی شروع شد
   // A move that shows the fighter's own effects, and its frame
-  const WARM = { ember: ['lash', 20], frost: ['shot', 12], shadow: ['orb', 14], dancer: ['crown', 20], kaveh: ['horseshoe', 20], zahhak: ['crescent', 20], rostam: ['quake', 30], sohrab: ['wheel', 22], arash: ['dawn', 38], hashashin: ['vow', 24] };
+  const WARM = { ember: ['lash', 20], frost: ['shot', 12], shadow: ['orb', 14], kaveh: ['horseshoe', 20], zahhak: ['crescent', 20], rostam: ['quake', 30], sohrab: ['wheel', 22], arash: ['dawn', 38], hashashin: ['vow', 24] };
   const calm = () => { ice?.calm(); fire?.calm(); redlight?.calm(); bluelight?.calm(); goldlight?.calm(); moonlight?.calm(); gravelight?.calm(); earth?.calm(); wind?.calm(); };
   let warming = 0;
   async function warmUp() {
@@ -1496,7 +1494,7 @@ export function createView(canvas, opts = {}) {
     if (off()) return;
     const t0 = performance.now();
     const p = (ch, x, f, sk) => ({ ch, sk, x, y: 0, f, st: 'intro', t: 30, mv: null, hp: 100, m: 0, s: 0, cb: 0, fl: 0, n: '', c: '#fff' });
-    const pairs = cast ? [cast] : [['kaveh', 'dancer'], ['zahhak', 'dancer'], ['rostam', 'dancer'], ['sohrab', 'dancer'], ['arash', 'dancer'], ['hashashin', 'dancer'], ['ember', 'shadow'], ['ember', 'frost']].filter((c) => c.every((id) => bodies[id]));
+    const pairs = cast ? [cast] : [['kaveh', 'ember'], ['zahhak', 'ember'], ['rostam', 'ember'], ['sohrab', 'ember'], ['arash', 'ember'], ['hashashin', 'ember'], ['ember', 'shadow'], ['ember', 'frost']].filter((c) => c.every((id) => bodies[id]));
     const snap = { ph: 'fight', pt: 0, p: [], pr: [], fx: [], tm: 90, sk: 0, zm: 0, msg: '', sub: '' };
     // fl: رنگ پوشش لحظه‌ی ضربه هم شیدر خودش رو داره
     const settle = async (limit, [a, b]) => {

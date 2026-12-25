@@ -11,7 +11,6 @@ const SEAM = [[-0.172, 0.176, -0.16], [-0.128, 0.19, -0.173], [-0.085, 0.199, -0
 export const BODY = [['pelvis', 'spine_02', 0.135], ['spine_02', 'spine_03', 0.115], ['thigh_l', 'calf_l', 0.105], ['thigh_r', 'calf_r', 0.105], ['calf_l', 'foot_l', 0.085], ['calf_r', 'foot_r', 0.085], ['upperarm_l', 'lowerarm_l', 0.09], ['upperarm_r', 'lowerarm_r', 0.09]];
 // The cape lies over the crossed straps, the belt and the rear cloth of Shadow's armour
 const ARMOUR = [['pelvis', 'spine_02', 0.212], ['spine_02', 'spine_03', 0.19], ['spine_03', 'neck_01', 0.184], ['thigh_l', 'thigh_r', 0.125], ['thigh_l', 'calf_l', 0.14], ['thigh_r', 'calf_r', 0.15], ...BODY.slice(4)];
-export const CAPE_NODES = [...new Set(ARMOUR.flatMap((b) => b.slice(0, 2)))];
 // The torn cloth that hangs behind him, on its own chain (drape.js): two rails, this far left and right of the chain. The cape rides over it
 const TAIL = [-0.09, 0.09].flatMap((x) => [['skirt_b_01', 'skirt_b_03', 0.045, x], ['skirt_b_03', 'skirt_b_04', 0.05, x]]);
 

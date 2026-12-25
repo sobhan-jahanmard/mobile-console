@@ -4,14 +4,13 @@ import frost from './moves/frost.js';
 import ember from './moves/ember.js';
 import shadow from './moves/shadow.js';
 import kaveh from './moves/kaveh.js';
-import dancer from './moves/dancer.js';
 import zahhak from './moves/zahhak.js';
 import rostam from './moves/rostam.js';
 import sohrab from './moves/sohrab.js';
 import arash from './moves/arash.js';
 import hashashin from './moves/hashashin.js';
 
-export const FIGHTER_MOVES = { frost, ember, shadow, kaveh, dancer, zahhak, rostam, sohrab, arash, hashashin };
+export const FIGHTER_MOVES = { frost, ember, shadow, kaveh, zahhak, rostam, sohrab, arash, hashashin };
 
 // Two columns for the TV guide and the pause help: the cut falls on a group heading near the middle.
 export function splitMoves(list) {

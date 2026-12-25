@@ -38,7 +38,6 @@ Started on 2026-12-24 because the owner found the movements bad and too much ali
 | Arash | upright archer, side on, bow in the front hand | the bow as a staff, kicks that make room, arrows |
 | Kaveh | upright, broad, hammer hanging from a straight arm | work at the anvil: hammer rhythm, shoulders, boots |
 | Sohrab | tall and springy, spear low in front, always a little on the move | spear fencing, a rider's legs |
-| Ember Dancer | on the balls of his feet, hips swaying, never square | turns; every blow comes out of a turn |
 | Fire Hashashin | his old stance: left fist burning in front, the big sword on his back | his old moves: sword, chain, fire palm |
 | Hashashin | upright and light on his feet, one open hand low, one before the breast (the owner does not want him to crouch, 2026-12-24) | acrobatics: hands on the floor, scissors, rolls |
 
@@ -74,13 +73,6 @@ Started on 2026-12-24 because the owner found the movements bad and too much ali
 - R1: tongs around the waist, laid on an anvil of glowing iron that rises from the floor, three blows in the rhythm of a smith, the third sends the victim off.
 - L1: a heavy run with the hammer trailing sparks behind him.
 - He needs his own move file first: `art/moves11/kaveh.py`, `kind.own`, and his id in `PARTS` and `OWN_MOVES` of `view.js`.
-
-**Ember Dancer** (`dancer`)
-- 1 back of the hand out of half a turn, 2 ring pushed with a straight arm, 3 high kick with a pointed foot out of a pirouette, 4 cartwheel kick. Low: floor turn on one hand, foot drawn in a circle.
-- Throws: a flat ring of fire across the whole arena.
-- R2: both rings turn crossed in front of him. Counter: he turns along the blow, a ring closes round the neck, over the hip.
-- R1: takes the victim's hand and leads a dance: two turns with the partner, a deep dip, the ring closes, and out of the last turn the victim flies.
-- L1: runs in long leaps.
 
 **Zahhak** (`zahhak`)
 - He hardly uses his fists: 1 a flick of two fingers and the left serpent bites, 2 the back of the hand, slow and full of contempt, 3 the flat sole put on the chest like on a stair, 4 a turn of the cape that hides the serpents' strike. Low: a serpent along the floor, the heel.

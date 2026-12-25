@@ -72,7 +72,7 @@ export function createElements(B, scene, fire, ice) {
         }
         return;
       }
-      if (p.st !== 'atk' || p.ch === 'ember' || p.ch === 'dancer' || p.ch === 'kaveh' || p.ch === 'zahhak' || p.ch === 'rostam' || p.ch === 'sohrab' || p.ch === 'arash' || p.ch === 'hashashin') return;
+      if (p.st !== 'atk' || p.ch === 'ember' || p.ch === 'kaveh' || p.ch === 'zahhak' || p.ch === 'rostam' || p.ch === 'sohrab' || p.ch === 'arash' || p.ch === 'hashashin') return;
       const frost = p.ch === 'frost';
       const target = x + d * Math.min(6.2, Math.abs(x - other.x));
       if (s.cin?.a === i) {                        // finisher: effects in cinema.js, here only Shadow's rifts
