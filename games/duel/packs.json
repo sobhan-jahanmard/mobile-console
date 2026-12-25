@@ -1,7 +1,7 @@
 {
   "format": 1,
-  "version": 12,
-  "revision": "21498220bb6d171469e5512d806c1071426cbfee",
+  "version": 13,
+  "revision": "10c4fb665d1367e25c63a26802ed69823db147b9",
   "packs": {
     "duel": {
       "version": 2,
@@ -214,12 +214,12 @@
       ]
     },
     "ember": {
-      "version": 6,
+      "version": 7,
       "files": [
         [
           "models/azar/azar.glb",
-          5759408,
-          "ebedec1b3406dff2e043d180d1fe61ef5ff793441ffe26c7abc473bd50d90bc2"
+          6563480,
+          "5852e074486ed8ffa74d138353ba355fb44bae4522a90d234055f9dff1776b13"
         ],
         [
           "models/azar/azar_anim.bin",
