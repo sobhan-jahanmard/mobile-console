@@ -15,7 +15,7 @@ const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 export const EDGE = {
   ember: [[1.0, 0.42, 0.12], [1.0, 0.26, 0.16]],
   frost: [[0.24, 0.6, 1.0], [0.62, 0.92, 1.0]],
-  shadow: [[0.46, 0.27, 1.0], [1.0, 0.1, 0.13]],
+  shadow: [[0.30, 0.31, 0.34], [0.62, 0.64, 0.70]],
   kaveh: [[1.0, 0.62, 0.38], [1.0, 0.5, 0.26]],
   zahhak: [[1.0, 0.44, 0.28], [1.0, 0.22, 0.2]],
   rostam: [[0.62, 0.72, 1.0], [0.72, 0.92, 0.72]],
@@ -63,8 +63,8 @@ export function edgeLight(B, material) {
 // A ribbon behind the hand or foot that strikes. The limb is the one that reaches furthest when the blow lands; it is
 // measured the first time a move is seen and remembered.
 const TRAIL = 14, LIMBS = ['hand_l', 'hand_r', 'ball_l', 'ball_r'];
-export const TINT = { ember: [1.5, 0.55, 0.12], frost: [0.5, 1.05, 1.7], shadow: [0.6, 0.38, 1.35], kaveh: [1.5, 0.5, 0.2], zahhak: [1.5, 0.05, 0.10], rostam: [1.5, 0.82, 0.12], sohrab: [0.07, 0.42, 1.6], arash: [1.5, 0.82, 0.12], hashashin: [0.95, 0.90, 0.74] };
-const TINT2 = { ember: [1.6, 0.3, 0.12], frost: [1.1, 1.5, 1.7], shadow: [1.5, 0.14, 0.18], kaveh: [1.6, 0.42, 0.14], zahhak: [1.5, 0.03, 0.07], rostam: [1.45, 0.84, 0.16], sohrab: [0.07, 0.42, 1.6], arash: [1.45, 0.84, 0.16], hashashin: [1.05, 0.84, 0.56] };
+export const TINT = { ember: [1.5, 0.55, 0.12], frost: [0.5, 1.05, 1.7], shadow: [0.40, 0.41, 0.45], kaveh: [1.5, 0.5, 0.2], zahhak: [1.5, 0.05, 0.10], rostam: [1.5, 0.82, 0.12], sohrab: [0.07, 0.42, 1.6], arash: [1.5, 0.82, 0.12], hashashin: [0.95, 0.90, 0.74] };
+const TINT2 = { ember: [1.6, 0.3, 0.12], frost: [1.1, 1.5, 1.7], shadow: [0.52, 0.53, 0.57], kaveh: [1.6, 0.42, 0.14], zahhak: [1.5, 0.03, 0.07], rostam: [1.45, 0.84, 0.16], sohrab: [0.07, 0.42, 1.6], arash: [1.45, 0.84, 0.16], hashashin: [1.05, 0.84, 0.56] };
 const best = {};
 
 export function createTrails(B, scene) {
@@ -221,7 +221,7 @@ export function sceneLight(cin) {
   if (!cin) return null;
   const S = SCENES[cin.k] || SCENES.ember, u = cin.t;
   const near = S.hits.reduce((m, h) => (u >= h[0] && u < h[0] + 14 ? Math.max(m, (1 - (u - h[0]) / 14) * h[1]) : m), 0);
-  return { dim: 0.22 + 0.5 * near, tint: { ember: [1, 0.62, 0.36], frost: [0.52, 0.8, 1], shadow: [0.68, 0.55, 1], kaveh: [1, 0.72, 0.5], zahhak: [1, 0.52, 0.46], rostam: [1, 0.86, 0.66], sohrab: [0.5, 0.7, 1], arash: [1, 0.86, 0.66], hashashin: [0.78, 0.86, 1] }[cin.k] || [1, 1, 1] };
+  return { dim: (cin.k === 'shadow' ? 0.36 : 0.22) + 0.5 * near, tint: { ember: [1, 0.62, 0.36], frost: [0.52, 0.8, 1], shadow: [0.80, 0.84, 0.94], kaveh: [1, 0.72, 0.5], zahhak: [1, 0.52, 0.46], rostam: [1, 0.86, 0.66], sohrab: [0.5, 0.7, 1], arash: [1, 0.86, 0.66], hashashin: [0.78, 0.86, 1] }[cin.k] || [1, 1, 1] };
 }
 
 /** The camera of a grab: shots from grabs.js, mirrored with the side of the attacker */
@@ -265,7 +265,7 @@ export function createGrabFx(B, fire, ice, impacts) {
       if (at(a1 - 11)) { fire.smoke(tx, 1.1, 1, 1); fire.smoke(tx, 0.4, 1, 1); }
       const near = span(a0, a0 + 22) + span(a1 - 14, a1 + 4);
       for (let j = 0; j < 6 && near > 0.02; j++) { const w = j * 1.05 + T * 0.05; fire.flame('shade', tx + Math.cos(w) * 0.35, 0.02, 0.1 + Math.sin(w) * 0.25, 0, 1, 0, 1.1 + 0.3 * Math.sin(j * 1.9), 0, 0.1, 0, T * 1.2 + j * 17, 1.1 * Math.min(1, near), j & 1); }
-      if (at(131)) impacts.slam(v.x, 0.8, [0.8, 0.3, 1.7]);
+      if (at(131)) impacts.slam(v.x, 0.8, [0.5, 0.51, 0.56]);
       fire.hue(0);
     }
     last = t;
@@ -316,14 +316,14 @@ export function createSceneFx(B, scene, fire, ice, impacts) {
         for (let i = 0; i < 10; i++) { const w = i / 10 * 6.283; ice.spike(v.x + Math.cos(w) * 0.7, Math.sin(w) * 0.45, 0.2 + (i % 3) * 0.12, 0.10, Math.cos(w) * 0.8, 0.9, 0, true); }
       }
     } else if (c.k === 'shadow') {
-      const veil = span(30, 212);
-      for (let i = 0; i < 8 && veil > 0.02; i++) { const w = i / 8 * 6.283 + T * 0.012, x = c.x + f * 0.2 + Math.cos(w) * 2.1, z = 0.7 + Math.sin(w) * 0.9; fire.flame('shade', x, 0, z, 0, 1, 0, 1.5 + 0.3 * Math.sin(i * 1.9), 0, 0.1, 0, T + i * 23, 1.1 * veil, i & 1); }
-      if (at(62)) fire.smoke(a.x, 1, 1.1, 1);
-      for (const n of [75, 97, 120]) if (at(n)) fire.smoke(a.x, a.y + 0.9, 1);
-      for (const n of [95, 118]) if (at(n)) fire.smoke(a.x, a.y + 0.9, 0.9);
-      if (t > 122 && t < 150) for (let i = 0; i < 5; i++) fire.flame('shade', a.x - f * 0.1, a.y + 0.9 + i * 0.3, -0.05, 0, 1, 0, 1.2, 0, 0.2, 0, T * 1.3 + i * 13, 1.3, i & 1);
-      if (at(145)) { fire.smoke(v.x, 0.25, 1.3); impacts.slam(v.x, 1.1, [0.8, 0.3, 1.7]); }
-      if (t > 158) { const k = ease((t - 158) / 40); for (let i = 0; i < 9; i++) { const w = i * 0.7 + T * 0.09, r = 1.15 * (1.1 - k); fire.flame('shade', v.x + Math.cos(w) * r, 0.05 + k * 0.5, Math.sin(w) * r * 0.55, 0, 1, 0, 0.7 + k * 0.9, -Math.cos(w) * 0.3 * k, 0.1, 0, T + i * 11, 1.2, i & 1); } fire.lamp(1, v.x, 0.7, -0.5, 1.5 + 3.5 * k, 'violet'); }
+      const veil = span(30, 176);
+      for (let i = 0; i < 8 && veil > 0.02; i++) { const w = i / 8 * 6.283 + T * 0.012, x = c.x + f * 0.4 + Math.cos(w) * 2.3, z = 0.8 + Math.sin(w) * 0.9; fire.flame('shade', x, 0, z, 0, 1, 0, 1.4 + 0.3 * Math.sin(i * 1.9), 0, 0.1, 0, T + i * 23, 1.0 * veil, i & 1); }
+      // He and his ghost are gone and there again: both sides of the victim, twice, then overhead
+      const g = 2 * v.x - a.x;
+      for (const n of [52, 66, 89, 93, 107, 111]) if (at(n)) { fire.smoke(a.x, a.y + 0.9, 0.95, n === 52 ? 1 : 0); if (n > 52) { fire.smoke(g, a.y + 0.9, 0.95); fire.ash(g, a.y + 0.2, a.y + 1.7, 0, 8, 0.5, 1); } }
+      if (at(80) || at(100)) fire.ash(v.x, v.y + 0.7, v.y + 1.4, -0.2, 16, 0.4, 2.4);
+      if (t > 112 && t < 128) for (let i = 0; i < 6; i++) fire.flame('shade', (i & 1 ? a.x : g), a.y + 0.9 + i * 0.2, -0.05, 0, 1, 0, 1.2, 0, 0.2, 0, T * 1.3 + i * 13, 1.2, i & 1);
+      if (at(128)) { fire.smoke(v.x, 0.25, 1.4); fire.ash(v.x, 0.05, 0.3, -0.1, 34, 1.5, 2.8); impacts.slam(v.x, 1.1, [0.55, 0.56, 0.62]); }
     } else if (c.k === 'kaveh' && at(154)) impacts.slam(v.x, 1.1, [1.6, 0.6, 0.15]);
     else if (c.k === 'zahhak') { if (at(30)) impacts.slam(v.x, 0.6, [1.5, 0.12, 0.16]); if (at(160)) impacts.slam(v.x, 1.4, [1.5, 0.14, 0.18]); }
     else if (c.k === 'rostam') { if (at(124)) impacts.slam(v.x, 0.7, [1.5, 0.85, 0.14]); if (at(160)) impacts.slam(v.x, 1.3, [1.5, 0.88, 0.16]); }

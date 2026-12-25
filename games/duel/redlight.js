@@ -5,8 +5,9 @@ import { writeVertices } from './buffers.js';
 const STRIPS = 84, SEG = 15, ROW = SEG + 1;
 const VS = `precision highp float; attribute vec3 position; attribute vec2 uv; attribute vec4 color; uniform mat4 viewProjection; varying vec2 q; varying vec4 c;
 void main() { q = uv; c = color; gl_Position = viewProjection * vec4(position, 1.); }`;
+// ink: the same strips in black. They cover what is behind them and give no light, only the thin ends are grey
 // color: power, seed, kind (0 silk, 1 round glow), how fine the threads are
-const FS = `precision highp float; varying vec2 q; varying vec4 c; uniform float lin; uniform float time; uniform vec3 hue; uniform vec3 core;
+const FS = `precision highp float; varying vec2 q; varying vec4 c; uniform float lin; uniform float time; uniform vec3 hue; uniform vec3 core; uniform float ink;
 float line(float x, float w) { float d = abs(fract(x) - .5) * 2.; return smoothstep(1. - w, 1., d); }
 void main() {
   float k;
@@ -21,17 +22,22 @@ void main() {
     float run = .70 + .30 * sin(u * 9. - time * 9. + s * 5.);
     k = (body * body * .30 + hair * run) * edge * ends * c.x;
   }
+  if (ink > .5) {
+    float a = 1. - exp(-k * 2.6); vec3 g = core * a * (1. - a) * 2.4;
+    if (lin < .5) g = pow(g, vec3(.4545)) * .6;
+    gl_FragColor = vec4(g, a * .94); return;
+  }
   vec3 col = hue * min(k, 1.6) + core * smoothstep(.95, 2.1, k);
   if (lin < .5) col = pow(clamp(col, 0., 1.), vec3(.4545)) * .8 * smoothstep(0., .08, k);
   gl_FragColor = vec4(col, 1.);
 }`;
 
-export const RED = { name: 'redlight', hue: [1, 0.012, 0.035], core: [0.55, 0.30, 0.34] }, BLUE = { name: 'bluelight', hue: [0.018, 0.25, 1.15], core: [0.34, 0.46, 0.50] }, GOLD = { name: 'goldlight', hue: [1.0, 0.46, 0.045], core: [0.42, 0.46, 0.34] }, GRAVE = { name: 'gravelight', hue: [0.36, 0.085, 1.05], core: [0.40, 0.36, 0.50] }, MOON = { name: 'moonlight', hue: [0.62, 0.60, 0.50], core: [0.40, 0.42, 0.44] };
+export const RED = { name: 'redlight', hue: [1, 0.012, 0.035], core: [0.55, 0.30, 0.34] }, BLUE = { name: 'bluelight', hue: [0.018, 0.25, 1.15], core: [0.34, 0.46, 0.50] }, GOLD = { name: 'goldlight', hue: [1.0, 0.46, 0.045], core: [0.42, 0.46, 0.34] }, INK = { name: 'blackink', hue: [0, 0, 0], core: [0.014, 0.0145, 0.016], ink: true }, MOON = { name: 'moonlight', hue: [0.62, 0.60, 0.50], core: [0.40, 0.42, 0.44] };
 
-export function createRedlight(B, scene, { name, hue, core } = RED) {
+export function createRedlight(B, scene, { name, hue, core, ink } = RED) {
   B.Effect.ShadersStore.redlightVertexShader = VS; B.Effect.ShadersStore.redlightFragmentShader = FS;
-  const mat = new B.ShaderMaterial(name, scene, { vertex: 'redlight', fragment: 'redlight' }, { attributes: ['position', 'uv', 'color'], uniforms: ['viewProjection', 'lin', 'time', 'hue', 'core'], needAlphaBlending: true });
-  mat.backFaceCulling = false; mat.alphaMode = B.Engine.ALPHA_ADD; mat.disableDepthWrite = true; mat.setFloat('lin', 1); mat.setFloat('time', 0); mat.setVector3('hue', new B.Vector3(...hue)); mat.setVector3('core', new B.Vector3(...core));
+  const mat = new B.ShaderMaterial(name, scene, { vertex: 'redlight', fragment: 'redlight' }, { attributes: ['position', 'uv', 'color'], uniforms: ['viewProjection', 'lin', 'time', 'hue', 'core', 'ink'], needAlphaBlending: true });
+  mat.backFaceCulling = false; mat.alphaMode = ink ? B.Constants.ALPHA_PREMULTIPLIED : B.Engine.ALPHA_ADD; mat.setFloat('ink', ink ? 1 : 0); mat.disableDepthWrite = true; mat.setFloat('lin', 1); mat.setFloat('time', 0); mat.setVector3('hue', new B.Vector3(...hue)); mat.setVector3('core', new B.Vector3(...core));
   const P = new Float32Array(STRIPS * ROW * 2 * 3), U = new Float32Array(STRIPS * ROW * 2 * 2), C = new Float32Array(STRIPS * ROW * 2 * 4), idx = [];
   for (let n = 0; n < STRIPS; n++) for (let j = 0; j < SEG; j++) { const a = (n * ROW + j) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   const mesh = new B.Mesh(name, scene);

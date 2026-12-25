@@ -76,7 +76,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
   const { CLIPS } = lib, ATK = kind.atk, BIG = kind.size || 1;      // BIG: how much larger than the skeleton he is drawn (sim.js has the same number)
   const isLash = (n) => n.startsWith('lash_');
   const free = [];
-  let container = null, second = null, dye = null, closed = false;
+  let shade = null, container = null, second = null, dye = null, closed = false;
   const made = [];               // everything build() put into the scene, for dispose()
   const dyed = new Map();        // material → the same one for the second outfit
   const locks = new Map();       // hair material → its light (hairlight.js)
@@ -86,7 +86,9 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
     if (closed) { c.dispose(); return; }
     for (const m of c.materials) {
       m.maxSimultaneousLights = 7;                 // پنج نور میدان + دو نور آتش و یخ
-      m.environmentIntensity = 1.05;
+      m.environmentIntensity = 1.05 * (kind.sheen ?? 1);
+      if (kind.sheen) m.metallicF0Factor = kind.sheen;      // black cloth: what it throws back would make it grey
+      if (kind.deep) m.albedoColor.set(kind.deep, kind.deep, kind.deep);      // darker than its picture; the second outfit has `dye`
     }
     container = c;
     const body = c.materials.find((m) => m.name === kind.body);
@@ -282,7 +284,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
           return once(m && m.h === 'low' ? 'rx03_hit_low' : m && m.h === 'over' ? 'rx04_hit_overhead' : s.hh && !heavy ? 'rx01_hit_light' : 'rx02_hit_heavy', 2);
         }
         case 'cin': return loop('rx15_stagger', 4);
-        case 'portal': return t < 12 ? once('rx05_launch', 2) : loop('rx06_tumble', 2, 1.5, -18);
+        case 'portal': return t < 12 ? once('rx05_launch', 2) : CLIPS.sd_skyPrey ? { id: 'sd_skyPrey', f: Math.min(t, 40), b: t < 14 ? 0 : 2 } : loop('rx06_tumble', 2, 1.5, -18);
         case 'fly': return inAir();
         case 'thrown': return grabClip(KINDS[opp && opp.ch] || kind, opp?.ch, 'thrown', s.gl);
         case 'ko': return s.y > 0.02 ? inAir() : lying();
@@ -335,7 +337,14 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
 
     // رنگ پوشش: یخ‌زده ، حرکت قدرتی. موقع ضربه خوردن رنگی روی بدن نمیاد: لباس سیاهش هم‌رنگ کف میدان می‌شد و انگار
     // تکه‌هایی از بدنش غیب می‌شدن
-    const OVERLAY = { ice: new B.Color3(0.15, 0.35, 0.55), ex: new B.Color3(0.28, 0.02, 0.01), ghost: new B.Color3(0.016, 0.005, 0.045) };
+    // A ghost is black all over, whatever he wears: a material of its own, with a little grey at the edge of the body so that arms and legs can be told apart
+    const black = () => {
+      if (shade) return shade;
+      const m = shade = new B.StandardMaterial('ghost', scene), f = m.emissiveFresnelParameters = new B.FresnelParameters();
+      m.disableLighting = true; m.backFaceCulling = false; m.emissiveColor = B.Color3.White(); f.leftColor = new B.Color3(0.045, 0.047, 0.052); f.rightColor = new B.Color3(0.0025, 0.0025, 0.003); f.power = 2.6; f.bias = 0.05;
+      return m;
+    };
+    const OVERLAY = { ice: new B.Color3(0.15, 0.35, 0.55), ex: new B.Color3(0.28, 0.02, 0.01) };
     const off = (i) => { for (let j = 0; j < 3; j++) tgt.s[i + j] = 0.001; };
 
     const self = {
@@ -344,7 +353,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
       update(s, now, dtFrames, opp, cin, index, pr) {
         const iced = !!cin && cin.a !== index && within(SCENES[cin.k]?.ice, cin.t);
         const hidden = !!s.hd, frozen = s.st === 'frozen' || iced;
-        if (skin !== (s.sk | 0)) { skin = s.sk | 0; for (const o of outfits) o.m.material = skin ? o.b : o.a; }
+        if (skin !== (s.sk | 0)) { skin = s.sk | 0; tinted = ''; for (const o of outfits) o.m.material = skin ? o.b : o.a; }
         if (outer.isEnabled() === hidden) outer.setEnabled(!hidden);
         const dist = opp ? (opp.x - s.x) * s.f : 9;
         if (s.st === 'jump' && s.t <= 3) jumpDir = Math.abs(s.x - lastX) < 0.012 ? 0 : Math.sign((s.x - lastX) * s.f);
@@ -461,9 +470,11 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
         const tint = frozen ? 'ice' : s.ghost ? 'ghost' : s.ex ? 'ex' : '';
         if (tint !== tinted) {
           tinted = tint;
-          for (const m of both) { m.renderOverlay = !!tint; if (tint) m.overlayColor = OVERLAY[tint]; m.overlayAlpha = tint === 'ghost' ? 0.8 : 0.14; }
-          for (const m of [...both, ...self.extra]) m.visibility = tint === 'ghost' ? 0.85 : 1;
+          for (const m of both) { m.renderOverlay = !!OVERLAY[tint]; if (OVERLAY[tint]) m.overlayColor = OVERLAY[tint]; m.overlayAlpha = 0.14; }
+          for (const m of [...both, ...self.extra]) m.visibility = 1;
+          for (const o of outfits) o.m.material = tint === 'ghost' ? black() : skin ? o.b : o.a;
         }
+        if (s.ghost) for (const m of [...both, ...self.extra]) m.visibility = s.ghost > 0.98 ? 1 : s.ghost;      // 1 = whole; on its way to 0 it comes apart
         if (shell && s.ice) shell.statue(s.ice.grown, s.ice.crack);
         else if (shell) shell.set(frozen && !hidden, iced ? (cin.t - SCENES[cin.k].ice[0]) / 60 : s.t / 60, iced ? 9 : (s.fr || 0) / 60);
         drape?.update(dtFrames / 60, frozen);
@@ -497,7 +508,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
       for (const [k, list] of made) for (const x of list) if (k === 'particleSystems') x.dispose(false); else if (k === 'skeletons') x.dispose(); else x.dispose(true, false);
       made.length = 0;
       for (const m of dyed.values()) m.dispose(false, true);        // the copies hold copies of the textures
-      dye?.dispose();
+      dye?.dispose(); shade?.dispose();
       container?.dispose();
       container = null;
     },

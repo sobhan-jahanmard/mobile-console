@@ -5,7 +5,7 @@ import { GRABS, middleOf, sideOf } from './grabs.js';
 export function createElements(B, scene, fire, ice) {
   const portals = [0, 1].map(i => {
     const root = new B.TransformNode('rift' + i, scene);
-    const rim = B.MeshBuilder.CreateTorus('rim', { diameter:1.6, thickness:.047, tessellation:48 }, scene);
+    const rim = B.MeshBuilder.CreateTorus('rim', { diameter:1.6, thickness:.03, tessellation:48 }, scene);
     const hole = B.MeshBuilder.CreateDisc('void', { radius:.8, tessellation:48 }, scene);
     hole.rotation.x = Math.PI / 2;
     for (const m of [rim, hole]) {
@@ -13,12 +13,12 @@ export function createElements(B, scene, fire, ice) {
       const mat = m.material = new B.StandardMaterial(m.name, scene);
       mat.disableLighting = true;
       mat.backFaceCulling = false;
-      mat.emissiveColor = m === rim ? new B.Color3(.62,.2,1.7) : new B.Color3(.012,.003,.026);
+      mat.emissiveColor = m === rim ? new B.Color3(.085,.087,.095) : new B.Color3(.0015,.0015,.002);      // black, and just enough grey at the edge to see where it ends
     }
     root.setEnabled(false);
     return root;
   });
-  function rift(i, x, y, k, t) {
+  function rift(i, x, y, k, t, thin = 1) {
     const root = portals[i];
     root.setEnabled(true);
     root.position.set(x, y, 0);
@@ -26,9 +26,9 @@ export function createElements(B, scene, fire, ice) {
     for (let j = 0; j < 9; j++) {
       const a = j * .698 + t * .065;
       fire.flame('shade', x + .69 * Math.cos(a) * k, y, .51 * Math.sin(a) * k, 0, i ? -1 : 1, 0,
-        k * .62, -.24 * Math.sin(a), 0, 0, t + j * 11, .85, j % 2);
+        k * .62, -.24 * Math.sin(a), 0, 0, t + j * 11, .85 * thin, j % 2);
     }
-    fire.lamp(1,x,y+.3,-.33,2.3*k,'violet');
+    fire.lamp(1,x,y+.3,-.33,1.6*k,'ash');
   }
   const last = ['', ''];
   return s => {
@@ -42,8 +42,8 @@ export function createElements(B, scene, fire, ice) {
       const G = p.st === 'throwing' && p.ch === 'shadow' && p.gl === GRABS.shadow.len && GRABS.shadow;
       if (G) G.pools.forEach(([a, b, at], i) => { if (t > a && t < b) rift(i % 2, middleOf(G, p) + sideOf(G, p) * at, .055, .8 * Math.min(1, (t - a) / 8, (b - t) / 10), age); });
       if (p.st === 'portal') {
-        rift(0,x,.055,Math.min(1,(34-t)/7),age);
-        if (t > 6 && t < 23) rift(1,x,3.2,Math.sin(Math.PI*(t-6)/17),age);
+        if (t < 24) rift(0,x,.055,Math.min(1,(24-t)/7),age);
+        if (t > 6 && t < 32) rift(1,x,4.15,Math.sin(Math.PI*(t-6)/26)**.6,age,.3);
       }
       // بلند شدن (شکلش در rig.js): یخ‌زاد با جهش از زمین یخ می‌پرونه، شبگرد روی انرژی سیاه بلند می‌شه، آتشبان با پشتک تو حلقه‌ی آتش
       if (p.st === 'getup') {
@@ -59,7 +59,7 @@ export function createElements(B, scene, fire, ice) {
             const px = x + (j - 3) * .26 * flat - d * .15 * flat, a = j * 1.7 + age * .09;
             fire.flame('shade', px, .02, Math.sin(a) * .22, 0, 1, 0, (.55 + up * .9) * k, 0, .1, 0, age * 1.3 + j * 13, 1.2 * k, j & 1);
           }
-          fire.lamp(1, x, .4 + up * .5, -.3, 2.2 * k, 'violet');
+          fire.lamp(1, x, .4 + up * .5, -.3, 1.4 * k, 'ash');
         } else if (p.ch !== 'zahhak' && p.ch !== 'rostam' && p.ch !== 'sohrab' && p.ch !== 'arash' && p.ch !== 'hashashin') {            // his serpents set him on his feet (zahhak.js)
           // حلقه‌ی آتش دور کمر، هم‌پای چرخش
           const k = p.pn ? 0 : sm(3, 7) * (1 - sm(18, 23)), rise = .55 * Math.sin(Math.PI * Math.min(1, Math.max(0, (t - 5) / 16)));
@@ -77,8 +77,8 @@ export function createElements(B, scene, fire, ice) {
       const target = x + d * Math.min(6.2, Math.abs(x - other.x));
       if (s.cin?.a === i) {                        // finisher: effects in cinema.js, here only Shadow's rifts
         const u = s.cin.t;
-        if (!frost && u > 32 && u < 72) rift(0,other.x,.055,Math.min(1,(u-32)/10,(72-u)/8),age);
-        if (!frost && u > 54 && u < 86) rift(1,other.x,3.5,Math.min(1,(u-54)/7,(86-u)/8),age);
+        if (!frost && u > 30 && u < 68) rift(0,other.x,.055,Math.min(1,(u-30)/11,(68-u)/8),age);
+        if (!frost && u > 54 && u < 80) rift(1,other.x,3.9,Math.min(1,(u-54)/6,(80-u)/9),age,.4);
         return;
       }
       if (p.mv === 'portal' && t < 35 && other.st !== 'portal') rift(0,target,.055,Math.min(1,t/21),age);
@@ -86,18 +86,17 @@ export function createElements(B, scene, fire, ice) {
         for (const w of [t, t + 2.1]) ice.spike(target + Math.sin(w)*.24, Math.cos(w)*.19, .3 + .27*Math.sin((t-17)*.24), .09, .30*Math.sin(w), .6, 0, true);
         ice.chill(target,.12,0,.25,4);
       }
-      if (p.mv === 'tether' && t >= 9 && t < 37) {
+      if (p.mv === 'tether' && frost && t >= 9 && t < 37) {
         const length = Math.min(Math.abs(other.x-x), Math.max(.4,(t-13)*.66)) * Math.min(1,(37-t)/9);
         for (let j=0; j<5; j++) {
           const px = x + d * (.28 + length*j/5), y = 1.24 + Math.sin(age*.27+j)*.075;
-          if (frost) ice.dart(px,y,-.16,d,.29+length*.14,age+j,.35);
-          else fire.flame('shade',px,y,-.14,d,.05,0,.8+length*.1,0,.1,0,age+j*6,1.2,j%2);
+          ice.dart(px,y,-.16,d,.29+length*.14,age+j,.35);
         }
       }
       if (p.mv === 'spire' && fresh && t < 15) ice.spike(x+d*.52, -.1, .45+t*.095, .17, d*.22, .3);
       if ((p.mv === 'eclipse' || p.mv === 'dive') && t < 38) {
         fire.flame('shade',x,p.y+.5,-.08,-d,.35,0,2,0,.3,0,age,1.25,false);
-        fire.lamp(1,x,p.y+.85,-.25,1.85,'violet');
+        fire.lamp(1,x,p.y+.85,-.25,1.2,'ash');
       }
       // یخ خزنده: دست روی زمین، سرما دورش
       if (p.mv === 'creep' && t >= 12 && t < 26) ice.chill(x + d * .5, .15, 0, .4, 8);

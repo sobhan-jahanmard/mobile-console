@@ -6,7 +6,7 @@ const { FP, BP, FK, BK } = BTN;
 
 
 export const char = {
-  ...STREET, name: 'حشاشین نامیرا', nameEn: 'Undead Hashashin',
+  ...STREET, name: 'حشاشین شبح', nameEn: 'Ghost Hashashin',
   normals: {
     5: { [FP]: 'jab', [BP]: 'straight', [FK]: 'fkick', [BK]: 'round' },
     2: { [FP]: 'cjab', [BP]: 'upper', [FK]: 'bootslide', [BK]: 'lowsickle' },
@@ -42,11 +42,12 @@ export const char = {
     riposte:  { s: 19, a: 4, r: 26, dmg: 8,   reach: [0, 1.25],    h: 'mid',  hs: 0,  bs: 14, push: 0.6, stop: 8, kd: 'knock', inv: [0, 19], hide: 4, tele: 9, near: 4, heavy: true },
     // گوی روح: بالا؛ دفاع نمی‌شه، فقط باید نشست
     orb:      { s: 18, a: 1, r: 24, proj: 'orb' },
-    tackle:   { s: 14, a: 1, r: 22, proj: 'clone' },
-    shslide:  { s: 12, a: 1, r: 22, proj: 'cloneLow' },
+    // His ghosts need these frames to run up to him and past him: from close by too they are seen to run before they strike. The short recovery makes up for it
+    tackle:   { s: 16, a: 1, r: 14, proj: 'clone' },
+    shslide:  { s: 16, a: 1, r: 12, proj: 'cloneLow' },
     toss:     { s: 15, a: 1, r: 24, proj: 'sickle' },
-    // قلاب داس: حریف رو می‌گیره و می‌بره هوا
-    tether:   { ...pull, s: 16, reach: [.2, 4.2], pull: 0, hs: 0, kd: 'launch', dmg: 4 },
+    // سیخ سیاه: از کف دست درمیاد، فرو می‌ره و حریف رو می‌کشه طرفش
+    tether:   { ...pull, s: 16, reach: [.2, 4.2], pull: 0, haul: 1.6, hs: 0, kd: 'launch', dmg: 4 },
     eclipse:  { ...rise, vx: 2.1 },
     portal:   { ...pillar, s: 26, dmg: 7.5, portal: true, both: true },
     // شیرجه از هوا با سایه
@@ -59,7 +60,7 @@ export const char = {
 export const proj = {
   orb:      { speed: 8, y: 1.45, dmg: 2, hs: 26, bs: 12, push: 0.5, h: 'high', unblock: true, life: 80, stop: 6, own: true },
   sickle:   { speed: 5, vy: 3.5, grav: 7, y: 1.5, dmg: 6, hs: 22, bs: 14, push: 0.6, h: 'air', stop: 6, own: true },
-  clone:    { speed: 7.5, y: 1.0, dmg: 5, hs: 0, bs: 14, push: 1.4, h: 'mid', kd: 'knock', life: 42, clone: true, after: 22, stop: 6, own: true },
+  clone:    { speed: 7.5, y: 1.0, dmg: 6, hs: 0, bs: 14, push: 1.4, h: 'mid', kd: 'knock', life: 42, clone: true, after: 26, stop: 6, own: true },
   cloneLow: { speed: 8, y: 0.3, dmg: 7, hs: 0, bs: 14, push: 0.6, h: 'low', kd: 'trip', life: 40, clone: true, after: 28, stop: 6, own: true },
 };
 
@@ -97,28 +98,27 @@ export const grab = {
   ],
 };
 
-// Abyss: dropped through the floor, struck from three sides in the fall, buried by the last blow
+// Abyss: a palm, the pit, and a ghost pulls the victim in. High above the two of them take him between them, he and one ghost: feet from both sides, sickles from both
+// sides, then down on him together to the floor. There he stays; the ghost comes apart
 export const scene = {
-  name: { en: 'Abyss', fa: 'مغاک' }, len: 216,
-  hits: [[15, 0.7, 5], [88, 0.8, 6], [110, 0.8, 6], [136, 1.2, 9], [146, 1, 6], [200, 0.5, 0]],
-  att: [[0, 15, 'sh11_straight', 0, 11, 4], [15, 30, 'sh11_straight', 11, 26, 0], [30, 62, 'sh02_victory', 6, 38, 8], [62, 80, 'sh21_jump_kick', 0, 6, 0], [80, 98, 'sh21_jump_kick', 6, 18, 0],
-    [98, 108, 'ar05_hop_spin_kick', 6, 15, 0], [108, 120, 'ar05_hop_spin_kick', 15, 25, 0], [120, 134, 'ar06_descending_blade', 2, 12, 0], [134, 142, 'ar06_descending_blade', 12, 21, 0],
-    [142, 160, 'ar06_descending_blade', 21, 48, 0], [160, 216, 'sh02_victory', 0, 44, 10]],
-  def: [[0, 14, STAGGER, 0, 10, 4], [14, 44, 'rx02_hit_heavy', 0, 30, 2], [44, 70, 'rx05_launch', 0, 20, 4], [70, 145, TUMBLE, 0, 'loop', 2], [145, 200, LYING, 0, 'loop', 2], [200, 216, TUMBLE, 0, 'loop', 5]],
+  name: { en: 'Abyss', fa: 'مغاک' }, len: 182,
+  hits: [[12, 0.7, 5], [80, 0.9, 7, 1.0], [100, 0.9, 7, 1.0], [118, 0.9, 6, 0.4], [128, 1.4, 10, 0.2]],
+  att: [[0, 182, 'sd_abyss', 0, 182, 5]],
+  def: [[0, 136, 'sd_abyssPrey', 0, 136, 4], [136, 182, LYING, 0, 'loop', 6]],
   move: {
-    att: [[0, -0.5, 0, 0], [66, -0.55, 0, 0], [67, -0.75, 1.25, 0], [84, -0.4, 1.2, 0], [96, -0.3, 1.15, 0], [97, 1.55, 1.35, 0], [108, 1.3, 1.25, 0], [119, 1.2, 1.15, 0],
-      [120, -0.1, 2.05, 0], [132, 0.0, 1.9, 0], [144, 0.1, 0.4, 0], [152, -0.35, 0, 0], [216, -0.5, 0, 0]],
-    def: [[0, 0.5, 0, 0], [44, 0.6, 0, 0], [60, 0.6, -1.9, 0], [61, 0.55, 3.6, 0], [84, 0.5, 1.25, 0], [96, 0.6, 1.25, 0], [108, 0.55, 1.2, 0], [120, 0.45, 1.25, 0], [135, 0.5, 1.15, 0], [145, 0.6, 0, 0],
-      [198, 0.6, 0, 0], [216, 0.6, 0.8, 0]],
+    att: [[0, -0.5, 0, 0], [54, -0.5, 0, 0], [55, -1.9, 1.75, 0], [66, -1.9, 1.75, 0], [80, -0.36, 1.35, 0], [88, -0.42, 1.4, 0], [89, 2.2, 1.6, 0], [94, 2.2, 1.6, 0], [100, 1.32, 1.35, 0], [106, 1.2, 1.35, 0],
+      [107, 0.12, 2.7, 0], [111, 0.12, 2.6, 0], [118, 0.12, 1.42, 0], [128, 0.12, 0.2, 0], [134, 0.12, 0.2, 0], [144, -0.42, 0, 0], [182, -0.42, 0, 0]],
+    def: [[0, 0.5, 0, 0], [12, 0.5, 0, 0], [18, 0.62, 0, 0], [44, 0.62, 0, 0], [57, 0.62, -1.95, 0], [58, 0.55, 3.7, 0], [80, 0.55, 1.35, 0], [100, 0.55, 1.35, 0], [112, 0.55, 1.45, 0], [118, 0.55, 1.2, 0], [128, 0.55, 0, 0], [182, 0.55, 0, 0]],
   },
-  hide: { att: [62, 74, 95, 100, 118, 123], def: [57, 66] }, turn: [97, 119],
+  hide: { att: [53, 67, 88, 94, 106, 111], def: [56, 60] }, turn: [89, 107],
+  twin: [66, 172], poof: 146,          // his ghost: from which frame to which, and from when it comes apart (shadow.js)
   shots: [
-    { t: 0, cut: true, from: { at: [0, 1.25], ang: 0.6, r: 2.5, h: 1.3 }, to: { at: [0.2, 1.2], ang: 0.3, r: 2.4, h: 1.2 } },
-    { t: 32, cut: true, from: { at: [0.3, 0.5], ang: -0.65, r: 2.9, h: 1.9, roll: 0.07 }, to: { at: [0.5, 0.1], ang: -0.45, r: 2.5, h: 1.7, roll: 0.03 } },
-    { t: 61, cut: true, from: { at: [0.5, 3.0], ang: 0.1, r: 4.0, h: 1.2 }, to: { at: [0.5, 2.1], ang: 0.0, r: 3.5, h: 1.6 } },
-    { t: 97, from: { at: [0.7, 2.2], ang: -0.3, r: 3.2, h: 1.7, roll: -0.06 }, to: { at: [0.6, 2.4], ang: -0.35, r: 3.1, h: 1.5, roll: -0.04 } },
-    { t: 124, from: { at: [0.4, 2.5], ang: 0.35, r: 3.5, h: 1.0, roll: 0.05 }, to: { at: [0.4, 0.8], ang: 0.45, r: 3.7, h: 0.8 } },
-    { t: 160, cut: true, from: { at: [0.1, 1.0], ang: 0.7, r: 3.1, h: 0.55 }, to: { at: [0.1, 1.2], ang: 0.4, r: 3.6, h: 0.7 } },
+    { t: 0, cut: true, from: { at: [0, 1.25], ang: 0.55, r: 2.7, h: 1.3 }, to: { at: [0.15, 1.1], ang: 0.35, r: 2.8, h: 1.2 } },
+    { t: 27, cut: true, from: { at: [0.35, 0.9], ang: -0.55, r: 3.5, h: 1.7, roll: 0.05 }, to: { at: [0.5, 0.55], ang: -0.4, r: 2.9, h: 1.6, roll: 0.03 } },
+    { t: 58, cut: true, from: { at: [0.55, 3.3], ang: 0.05, r: 4.6, h: 1.6 }, to: { at: [0.55, 2.35], ang: 0.0, r: 4.1, h: 1.9 } },
+    { t: 89, from: { at: [0.55, 2.35], ang: 0.0, r: 4.1, h: 1.9 }, to: { at: [0.55, 2.45], ang: -0.3, r: 4.0, h: 1.7, roll: -0.04 } },
+    { t: 110, from: { at: [0.55, 2.45], ang: -0.3, r: 4.0, h: 1.7, roll: -0.04 }, to: { at: [0.5, 0.75], ang: -0.15, r: 3.9, h: 0.9 } },
+    { t: 136, cut: true, from: { at: [0.35, 0.85], ang: 0.45, r: 3.7, h: 0.6 }, to: { at: [0.3, 1.05], ang: 0.25, r: 4.1, h: 0.9 } },
   ],
-  blow: { dmg: 30, kd: 'launch', push: 1 },
+  blow: { dmg: 30, kd: 'floor', push: 0 },
 };

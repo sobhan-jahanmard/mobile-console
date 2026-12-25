@@ -36,6 +36,7 @@ const MAX_ROUNDS = 5;
 const BUFFER = 10;
 const CHORD = 4;            // buttons pressed within this many frames belong together (1+3); later ones wait for their turn
 const WAIT = 30;            // a second press that waits behind the first is forgotten after this many frames
+const PORTAL = 40;          // Ghost Hashashin's pit: from the grip under the floor to the slam
 const LATE = 4;             // a motion that is finished this many frames after its button still counts
 const HIST = 72;            // تاریخچه‌ی جهت‌ها برای تشخیص حرکت ویژه (فریم)
 const MOTION_WIN = 20;      // دسته‌ی لمسی دقیق نیست: پنجره‌ی بلندتر از دسته‌ی واقعی
@@ -273,6 +274,10 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     const wasFrozen = def.st === 'frozen';
     if (wasFrozen) { addFx('shatter', def.x, 1.1, { ch: 'frost' }); events.push({ type: 'shatter', id: def.id }); }
     def.mv = null;
+    if (mv.kd === 'floor') {      // a finisher that ends with him on the floor: he stays there, alive or not
+      setState(def, def.hp <= 0 ? 'ko' : 'down'); def.stun = 42; def.vx = def.vy = def.y = 0;
+      return;
+    }
     if (def.hp <= 0) {
       setState(def, 'ko');
       def.vy = 5.5; def.vx = dir * 2.4; def.y = Math.max(def.y, 0.01);
@@ -297,7 +302,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       // بعد از چند ضربه‌ی هوایی، حریف دیگه بالا نمی‌ره (جلوی کمبوی بی‌پایان)
       const tooMany = def.juggle > JUGGLE_MAX;
       def.vy = tooMany ? 1.5 : mv.kd === 'launch' ? 7.6 : mv.air ? 3.4 : 4.4;
-      def.vx = dir * (mv.kd === 'launch' ? 1.2 : mv.air ? 0.9 : 1.7);
+      def.vx = mv.haul ? -dir * Math.min(3, Math.max(0, Math.abs(def.x - att.x) - mv.haul)) : dir * (mv.kd === 'launch' ? 1.2 : mv.air ? 0.9 : 1.7);      // haul: dragged towards him, down to that distance
       // The last hit of an air string drives the opponent into the floor
       if (mv.air && !tooMany && att.route.length >= AIR_CHAIN) { def.vy = -9.5; def.vx = dir * 1.6; }
       def.y = Math.max(def.y, 0.01);
@@ -867,11 +872,11 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       if (f.t >= GETUP) setState(f, 'idle');
     }
     if (f.st === 'portal') {
-      // Drop through a floor rift and emerge high above it, then accelerate into the slam.
-      f.y = f.t < 12 ? -1.9 * (f.t / 12) ** 2 : 3.1 * (1 - ((f.t - 12) / 22) ** 2);
+      // A ghost drags him through the floor (12), brings him out high above it, lets go and drives him down with its heel (28). The ghost itself: `doubles` in shadow.js
+      const t = f.t; f.y = t < 12 ? -1.9 * (t / 12) ** 2 : t < 28 ? 1.75 + 0.9 * Math.max(0, 1 - (t - 12) / 10) ** 2 : 1.75 * (1 - ((t - 28) / (PORTAL - 28)) ** 1.4);
       f.hidden = f.t >= 10 && f.t < 13;
-      if (f.t === 12) addFx('appear', f.x, 3, { ch:'shadow' });
-      if (f.t >= 34) {
+      if (f.t === 28) { addFx('heavy', f.x, f.y + .25, { ch:'shadow' }); f.flash = 6; shake = Math.min(1, shake + .4); freeze = 5; events.push({ type:'hit', ids:[f.id], heavy:true, dark:true, power:.7, echo:true }); }
+      if (f.t >= PORTAL) {
         f.y = 0; setState(f, 'down'); f.stun = 21;
         addFx('slam', f.x, .1, { ch:'shadow', dir:-f.face });
         shake = .85; freeze = 6; zoom = .45;

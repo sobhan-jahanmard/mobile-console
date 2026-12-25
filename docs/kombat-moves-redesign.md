@@ -11,7 +11,7 @@ Started on 2026-12-24 because the owner found the movements bad and too much ali
 5. R2 and R1 are very unique and very cinematic for each one.
 6. Movements and collisions are smooth.
 7. Shadow does not bend over any more. Some fighters stand tall and proud, Rostam first of all.
-8. Ember, Frost and Shadow get the stature and the look of Hashashin, and are called **Hellbound Hashashin** (Fire Hashashin until 2026-12-25), **Ice Hashashin** and **Undead Hashashin**. The ids `ember`, `frost` and `shadow` stay.
+8. Ember, Frost and Shadow get the stature and the look of Hashashin, and are called **Hellbound Hashashin** (Fire Hashashin until 2026-12-25), **Ice Hashashin** and **Ghost Hashashin** (Undead Hashashin until 2026-12-25). The ids `ember`, `frost` and `shadow` stay.
 
 ## Rules for all
 
@@ -33,7 +33,7 @@ Started on 2026-12-24 because the owner found the movements bad and too much ali
 |---|---|---|
 | Rostam | tallest, chest out, chin up, feet planted, mace on the shoulder | wrestling, open palms, mace |
 | Zahhak | tall and still like a king, hands low and open, looks down on you | gestures; the serpents do the work |
-| Undead Hashashin | upright and dead still, arms hanging, head a little to one side | whipping dead arms, claws, sickles |
+| Ghost Hashashin | stands, walks and guards like Hashashin | sickles, black ghosts of himself, a black spike |
 | Ice Hashashin | upright and calm, weight on the back leg, one open palm forward | straight lines: knife hands, long straight kicks |
 | Arash | upright archer, side on, bow in the front hand | the bow as a staff, kicks that make room, arrows |
 | Kaveh | upright, broad, hammer hanging from a straight arm | work at the anvil: hammer rhythm, shoulders, boots |
@@ -58,8 +58,8 @@ Started on 2026-12-24 because the owner found the movements bad and too much ali
 - R1: clinch at the neck, three knees in a quickening rhythm, each with more fire, then both palms on the belly and an explosion that blows the victim across.
 - L1: a low, hungry sprint with flames at the heels.
 
-**Undead Hashashin** (`shadow`)
-- **Not used.** The owner kept his new look and took his old moves back, upright and with a faster orb (2026-12-24). Of what follows only the counter, the running shadows and the run of L1 stayed. The rest was tried in commit bc81e2c.
+**Ghost Hashashin** (`shadow`)
+- **Not used** (written for the undead one; what he is now: [art.md](art.md)). The owner kept his new look and took his old moves back, upright and with a faster orb (2026-12-24). Of what follows only the counter, the running shadows and the run of L1 stayed. The rest was tried in commit bc81e2c.
 - 1 dead arm thrown from the shoulder like a whip, 2 claw torn downwards, 3 leg that swings like a hanged man's and snaps at the end, 4 a turn of the body with the head staying behind. Low: hand out of the floor's shadow, sickle at the ankles. Holds, then impossibly quick.
 - Throws: a wailing spirit at 8–9 m/s (the old orb crept at 3.4). The shadows he sends out **run** like he does.
 - R2: he does not guard; his cloak turns to smoke around crossed sickles. Counter: the blow goes through him and he stands behind the attacker.

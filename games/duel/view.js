@@ -16,7 +16,7 @@ import { TINT, createContacts, createGrabFx, createImpacts, createSceneFx, grabC
 import { azarKind, loadAzar } from './azar.js';
 import { kavehKind, loadKaveh } from './kaveh.js';
 import { loadZahhak, zahhakKind } from './zahhak.js';
-import { createRedlight, BLUE, GOLD, GRAVE, MOON } from './redlight.js';
+import { createRedlight, BLUE, GOLD, INK, MOON } from './redlight.js';
 import { GOLDEN, loadRostam, rostamKind } from './rostam.js';
 import { createEarth } from './earth.js';
 import { loadSohrab, sohrabKind } from './sohrab.js';
@@ -104,9 +104,9 @@ const LOOK = {
     aura: ['#fff0a0', '#ff5010'],
   },
   shadow: {
-    suit: '#08080a', armor: '#1b1c20', armor2: '#111216', trim: '#4a4c55', glow: '#a98bff', ice: '#5a4a8a', cloth: '#0d0d10',
-    rim: '#8a7ad0', spec: { armor: 0.7, trim: 0.8, ice: 0.6 }, emis: { glow: 1, ice: 0.3 },
-    aura: ['#4a3a80', '#141020'],
+    suit: '#08080a', armor: '#1b1c20', armor2: '#111216', trim: '#4a4c55', glow: '#c9ccd4', ice: '#3a3b40', cloth: '#0d0d10',
+    rim: '#85888f', spec: { armor: 0.7, trim: 0.8, ice: 0.6 }, emis: { glow: 1, ice: 0.3 },
+    aura: ['#26272b', '#0c0c0e'],
     second: { cloth: '#34353b', armor2: '#2a2b30' },
   },
 };
@@ -829,7 +829,7 @@ export function createView(canvas, opts = {}) {
   const bluelight = fire && createRedlight(B, scene, BLUE);   // and in blue for Sohrab
   const goldlight = fire && createRedlight(B, scene, GOLD);   // and in gold for Rostam and Arash
   const moonlight = fire && createRedlight(B, scene, MOON);   // and pale as the moon for the blades of Hashashin
-  const gravelight = fire && createRedlight(B, scene, GRAVE); // and violet for Undead Hashashin
+  const gravelight = fire && createRedlight(B, scene, INK);   // and black ink for Ghost Hashashin
   const earth = fire && createEarth(B, scene);                // Rostam's dust and stones
   const wind = fire && createWind(B, scene);                  // Sohrab's strands of air
   const elements = ice && createElements(B, scene, fire, ice);
@@ -943,8 +943,8 @@ export function createView(canvas, opts = {}) {
     heavy: { c1: C4(1, 1, 0.85), c2: C4(1, 0.25, 0.1), n: 50, size: 1.15, flash: new B.Color3(1, 0.6, 0.35), grav: -9 },
     heavyIce: { c1: C4(1, 1, 1), c2: C4(0.25, 0.65, 1), n: 50, size: 1.15, flash: new B.Color3(0.55, 0.85, 1), grav: -9 },
     fire: { c1: C4(1, 0.85, 0.3), c2: C4(1, 0.25, 0.02), n: 60, size: 0.6, flash: new B.Color3(1, 0.5, 0.1), grav: 3 },
-    hitShade: { c1: C4(0.5, 0.47, 0.62), c2: C4(0.2, 0.15, 0.36), n: 12, size: 0.01, flash: new B.Color3(0, 0, 0), grav: -9 },
-    heavyShade: { c1: C4(0.6, 0.56, 0.74), c2: C4(0.2, 0.14, 0.4), n: 22, size: 0.01, flash: new B.Color3(0, 0, 0), grav: -9 },
+    hitShade: { c1: C4(0.46, 0.47, 0.5), c2: C4(0.13, 0.133, 0.145), n: 12, size: 0.01, flash: new B.Color3(0, 0, 0), grav: -9 },
+    heavyShade: { c1: C4(0.55, 0.56, 0.6), c2: C4(0.14, 0.143, 0.155), n: 22, size: 0.01, flash: new B.Color3(0, 0, 0), grav: -9 },
     silk: { c1: C4(1, 0.25, 0.22), c2: C4(0.8, 0.02, 0.05), n: 30, size: 0.34, flash: new B.Color3(0.8, 0.05, 0.07), grav: -4 },
     heavySilk: { c1: C4(1, 0.35, 0.3), c2: C4(0.85, 0.02, 0.05), n: 56, size: 0.55, flash: new B.Color3(0.9, 0.07, 0.09), grav: -4 },
     gold: { c1: C4(1, 0.86, 0.4), c2: C4(0.95, 0.5, 0.05), n: 30, size: 0.34, flash: new B.Color3(0.8, 0.44, 0.07), grav: -4 },
@@ -1233,7 +1233,7 @@ export function createView(canvas, opts = {}) {
       c.update(cs.s, now, dtFrames, s.p[1 - cs.o], null, 2 + i);
       c.outer.position.z += cs.z;
       // دنباله‌ی دود سیاه پشت سایه
-      if (fire && ch === 'shadow' && !cs.s.grab) for (let j = 0; j < 4; j++) fire.flame('shade', cs.s.x - cs.s.f * (0.2 + j * 0.22), 0.25 + j * 0.3, -0.1 + cs.z, -cs.s.f, 0.15, 0, 1.0 - j * 0.12, 0, 0.1, 0, fire.frame() + j * 11 + i * 31, 0.8, j & 1);
+      if (fire && ch === 'shadow' && (cs.s.dbl.id === 'sd_run' || cs.s.dbl.id.startsWith('sd_shade'))) for (let j = 0; j < 4; j++) fire.flame('shade', cs.s.x - cs.s.f * (0.2 + j * 0.22), 0.25 + j * 0.3, -0.1 + cs.z, -cs.s.f, 0.15, 0, 1.0 - j * 0.12, 0, 0.1, 0, fire.frame() + j * 11 + i * 31, 0.8 * cs.s.ghost, j & 1);
     });
     elements?.(s);
     const red = s.p.find((p) => p.ch === 'shadow');
@@ -1254,7 +1254,7 @@ export function createView(canvas, opts = {}) {
         if (f.k === 'vanish' || f.k === 'appear') fire.smoke(f.x, f.y, 1.05, f.k === 'vanish' ? 1 : 2);
         else if (f.k === 'hit' || f.k === 'heavy' || f.k === 'slam') fire.smoke(f.x, f.k === 'slam' ? 0.25 : f.y, f.k === 'hit' ? 0.45 : f.k === 'heavy' ? 0.8 : 1.15);
       }
-      if (fire && f.k === 'fade') fire.smoke(f.x, f.y, 0.5);
+      if (fire && f.k === 'fade') { fire.smoke(f.x, f.y, dark ? 0.9 : 0.5); if (dark) fire.ash(f.x - Math.sign(f.x - s.p.find((p) => p.ch === 'shadow').x) * 0.3, 0.1, f.y < 0.6 ? 0.7 : 1.7, 0, 40, 0.5, 2.6); }      // a ghost comes apart: poof
       if (silk) { if (f.k === 'hit' || f.k === 'heavy') (azure ? bluelight : redlight).burst(f.x, f.y, (f.k === 'heavy' ? 0.85 : 0.5) * (0.6 + 0.4 * close), f.o === undefined ? 0 : f.x > camTgt.x ? 1 : -1); }
       else if (gilt && fire) { if (f.k === 'hit' || f.k === 'heavy') goldlight.burst(f.x, f.y, (f.k === 'heavy' ? 0.85 : 0.5) * (0.6 + 0.4 * close), f.o === undefined ? 0 : f.x > camTgt.x ? 1 : -1); }
       else if (fire && f.fire && (f.k === 'hit' || f.k === 'heavy')) fire.puff(f.x, f.y, f.k === 'heavy' ? 0.85 : 0.6);
@@ -1274,13 +1274,13 @@ export function createView(canvas, opts = {}) {
         case 'hit': spawnBurst(gilt ? 'gold' : silk ? azure ? 'azure' : 'silk' : f.fire ? 'fire' : iceAtk ? 'hitIce' : dark ? 'hitShade' : 'hit', f.x, f.y, false, close); break;
         case 'heavy': spawnBurst(gilt ? 'heavyGold' : silk ? azure ? 'heavyAzure' : 'heavySilk' : f.fire ? 'fire' : iceAtk ? 'heavyIce' : dark ? 'heavyShade' : 'heavy', f.x, f.y, true, close); punch(f, 1); break;
         case 'block': guardBurst(f); break;
-        case 'slam': impacts.slam(f.x, 0.8, dark ? [0.8, 0.3, 1.6] : azure ? [0.14, 0.5, 1.6] : silk ? [1.5, 0.14, 0.18] : stone || archer ? [1.5, 0.85, 0.14] : veiled ? [0.9, 0.86, 0.7] : iceAtk ? [0.5, 1, 1.6] : [1.4, 0.7, 0.3]); spawnBurst(iceAtk ? 'shatter' : 'dust', f.x, f.y); punch(f, 1.2); break;
+        case 'slam': impacts.slam(f.x, 0.8, dark ? [0.5, 0.51, 0.56] : azure ? [0.14, 0.5, 1.6] : silk ? [1.5, 0.14, 0.18] : stone || archer ? [1.5, 0.85, 0.14] : veiled ? [0.9, 0.86, 0.7] : iceAtk ? [0.5, 1, 1.6] : [1.4, 0.7, 0.3]); spawnBurst(iceAtk ? 'shatter' : 'dust', f.x, f.y); punch(f, 1.2); break;
         case 'break': { const c = auraOf(f); impacts.hit(f.x, f.y, 1.3, c); impacts.slam(f.x, 0.9, c); guardBurst(f); punch(f, 1); break; }
         case 'shatter': case 'freeze': spawnBurst(iceAtk ? 'shatter' : 'dust', f.x, f.y); break;
         case 'chips': spawnBurst(iceAtk ? 'hitIce' : dark ? 'hitShade' : 'hit', f.x, f.y); break;
         case 'text': showPop(f); break;
         case 'ult': {
-          ultHalo.material.emissiveColor = iceAtk ? new B.Color3(.18,.8,1.5) : dark ? new B.Color3(.65,.15,1.3) : f.ch === 'zahhak' ? new B.Color3(1.2, .06, .1) : stone || archer ? new B.Color3(1.2, .68, .1) : gale ? new B.Color3(.08, .4, 1.3) : veiled ? new B.Color3(.85, .8, .62) : new B.Color3(1, 0.45, 0.1);
+          ultHalo.material.emissiveColor = iceAtk ? new B.Color3(.18,.8,1.5) : dark ? new B.Color3(.10,.102,.112) : f.ch === 'zahhak' ? new B.Color3(1.2, .06, .1) : stone || archer ? new B.Color3(1.2, .68, .1) : gale ? new B.Color3(.08, .4, 1.3) : veiled ? new B.Color3(.85, .8, .62) : new B.Color3(1, 0.45, 0.1);
           ultHalo.position.set(f.x, 1.2, -0.3); ultHalo.setEnabled(true); ultLife = 40;
           break;
         }
@@ -1477,7 +1477,7 @@ export function createView(canvas, opts = {}) {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   let stop = false;                                // صحنه بسته شد یا مسابقه‌ی واقعی شروع شد
   // A move that shows the fighter's own effects, and its frame
-  const WARM = { ember: ['lash', 20], frost: ['shot', 12], shadow: ['orb', 14], kaveh: ['hurl', 20], zahhak: ['crescent', 20], rostam: ['quake', 30], sohrab: ['wheel', 22], arash: ['dawn', 38], hashashin: ['vow', 24] };
+  const WARM = { ember: ['lash', 20], frost: ['shot', 12], shadow: ['portal', 22], kaveh: ['hurl', 20], zahhak: ['crescent', 20], rostam: ['quake', 30], sohrab: ['wheel', 22], arash: ['dawn', 38], hashashin: ['vow', 24] };
   const calm = () => { ice?.calm(); fire?.calm(); redlight?.calm(); bluelight?.calm(); goldlight?.calm(); moonlight?.calm(); gravelight?.calm(); earth?.calm(); wind?.calm(); };
   let warming = 0;
   async function warmUp() {

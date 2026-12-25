@@ -2,15 +2,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BTN, moveData } from '../../games/duel/sim.js';
-import { N, F, B, D, btn, fight, near, run, P1, P2, UP, GUARD, lost, ORB, darkFight } from './kit.mjs';
-import { doubles } from '../../games/duel/shadow.js';
+import { N, F, B, D, btn, fight, near, run, P1, P2, UP, GUARD, lost, ORB, L1, darkFight } from './kit.mjs';
+import fs from 'node:fs';
+import { doubles, shadowKind } from '../../games/duel/shadow.js';
 
-test('portal (down, up) drops the opponent through the floor, reappears overhead, then lands once', () => {
-  const sim = fight('shadow');
+test('portal (down, up): a ghost drags the rival under, brings him out above and drives him down with its heel', () => {
+  const sim = fight('shadow'), seen = [];
   assert.deepEqual(run(sim, [[D,3],[UP,2]]), ['portal']);
-  const heights = [];
-  for (let i=0; i<80; i++) { sim.step(1/60,{}); heights.push(sim.snapshot().p[1].y); }
-  assert.ok(Math.min(...heights)<-1 && Math.max(...heights)>2.9);
+  for (let i = 0; i < 80; i++) { sim.step(1/60, {}); const s = sim.snapshot(), p = s.p[1]; seen.push({ st: p.st, t: p.t, y: p.y, ghosts: doubles(s).map((d) => d.s.dbl.id) }); }
+  const held = seen.filter((c) => c.st === 'portal'), under = held.filter((c) => c.t < 12), above = held.filter((c) => c.t >= 13 && c.t < 36);
+  assert.ok(Math.min(...held.map((c) => c.y)) < -1 && Math.max(...held.map((c) => c.y)) > 2.3);
+  assert.ok(under.length && under.every((c) => c.ghosts.join() === 'sd_pit'), 'nobody pulls him under');
+  assert.ok(above.length > 15 && above.every((c) => c.ghosts.join() === 'sd_sky'), 'nobody is with him above');
   assert.equal(sim.snapshot().p[1].st, 'down');
   assert.equal(lost(sim),7.5);
   // بالا تنها هنوز پرشه
@@ -26,7 +29,7 @@ test('ghost orb: crosses the arena, one in the air, a guard does not stop it, du
   sim = darkFight(3); run(sim, [...ORB, [N, 90]], D); assert.equal(lost(sim), 0, 'duck it');
 });
 
-test('shadow: twin shadows only inside a string; 1+3 alone is still a grab', () => {
+test('shadow: twin ghosts only inside a string; 1+3 alone is still a grab', () => {
   let sim = darkFight(0.85);
   assert.deepEqual(run(sim, [[btn(B, BTN.FP), 2], [N, 11], [btn(N, BTN.FP | BTN.FK), 2], [N, 14], [P2, 2], [N, 40]]), ['longpoke', 'twin', 'straight']);
   sim = darkFight(0.85);
@@ -39,7 +42,7 @@ test('shadow: four-hit string, clone tackle, clone slide is low, air dive', () =
   let sim = darkFight(0.85);
   assert.deepEqual(run(sim, [[btn(F, BTN.BP), 2], [N, 17], [P2, 2], [N, 12], [P1, 2], [N, 8], [P2, 2], [N, 40]]), ['turnchop', 'straight', 'jab', 'straight']);
   sim = darkFight(3); run(sim, [[B, 3], [btn(F, BTN.BP), 2], [N, 60]]);
-  assert.equal(lost(sim), 5);
+  assert.equal(lost(sim), 6);
   sim = darkFight(3); run(sim, [[B, 3], [btn(F, BTN.FK), 2], [N, 60]], GUARD);
   assert.equal(lost(sim), 7, 'a standing guard does not stop the low clone');
   sim = darkFight(2.2);
@@ -58,25 +61,45 @@ test('shadow, counter: the blow goes through him, he stands behind the attacker 
   assert.ok(behind, 'never behind him'); assert.ok(a.hp < 95 && b.hp === 100, `${a.hp} ${b.hp}`);
 });
 
-// What the shadows do from the moment the move starts: clip, frame and place before the rival
-const sent = (sim, key) => {
+test('shadow: the black spike hauls the rival in', () => {
+  const sim = darkFight(3), gap = () => { const [a, b] = sim.snapshot().p; return Math.abs(a.x - b.x); }, far = gap();
+  assert.deepEqual(run(sim, [[D, 3], [B, 3], [P1, 2], [N, 80]]), ['tether']);
+  assert.ok(gap() < far - 0.8, `${far} to ${gap()}`); assert.equal(lost(sim), 4);
+});
+
+// What the ghosts do from the moment the move starts: clip, frame, place before the rival and how whole they are
+const sent = (sim, key, bIn = () => N) => {
   const list = []; run(sim, [[B, 3], [btn(F, BTN[key]), 1]]);
-  for (let i = 0; i < 110; i++) { const s = sim.snapshot(), d = doubles(s); if (d.length) list.push({ ...d[0].s.dbl, n: d.length, gap: (s.p[1].x - d[0].s.x) * d[0].s.f, hp: s.p[1].hp }); sim.step(1 / 60, {}); }
+  for (let i = 0; i < 130; i++) { const s = sim.snapshot(), d = doubles(s); if (d.length) list.push({ ...d[0].s.dbl, n: d.length, k: d[0].s.ghost, gap: (s.p[1].x - d[0].s.x) * d[0].s.f, hp: s.p[1].hp }); sim.step(1 / 60, { b: bIn(i) }); }
   return list;
 };
 
-test('shadow: the shadows he sends out run, near and far: out from behind him, on moving legs, and only before the rival comes the blow', () => {
-  for (const [key, blow] of [['BP', 'sd_shadeRam'], ['FK', 'sd_shadeSlide']]) for (const d of [0.8, 1.6, 3]) {
-    const all = sent(darkFight(d), key), legs = all.filter((c) => c.id === 'sd_run'), at = all.findIndex((c) => c.id === blow);
-    assert.ok(legs.length >= 9, `${key} ${d}: hardly runs, ${legs.length}`);
-    assert.ok(new Set(legs.map((c) => Math.round(c.f))).size >= 8, 'the legs stand still');
-    assert.ok(legs[0].gap - legs.at(-1).gap > 0.9, `${key} ${d}: runs on the spot`);
-    assert.ok(at > 0 && all.slice(at).every((c) => c.id === blow) && all[at].gap < 1.3, `${key} ${d}: one run, then one blow close to the rival`);
+test('shadow: the ghosts he sends out run, near and far, and their blow is ready when they reach the rival', () => {
+  for (const [key, blow, ready] of [['BP', 'sd_shadeRam', 8], ['FK', 'sd_shadeSlide', 9]]) for (const d of [0.8, 1.6, 3, 5.5]) {
+    const all = sent(darkFight(d), key), legs = all.filter((c) => c.id === 'sd_run'), at = all.findIndex((c) => c.id === blow), hit = all.find((c) => c.hp < 100), name = `${key} ${d}`;
+    assert.ok(legs.length >= 6, `${name}: hardly runs, ${legs.length}`);
+    assert.ok(new Set(legs.map((c) => Math.round(c.f))).size >= legs.length - 1, `${name}: the legs stand still`);
+    assert.ok(legs[0].gap - legs.at(-1).gap > 0.6, `${name}: runs on the spot`);
+    assert.ok(at > 0 && all.slice(at).every((c) => c.id === blow), `${name}: one run, then one blow`);
+    assert.ok(hit && Math.abs(hit.f - ready) <= 2, `${name}: the blow is at ${hit?.f} when it hits`);
     assert.ok(all.every((c) => c.n === 1));
   }
 });
 
-test('shadow: the low one ends in a slide that goes on through the legs of the rival', () => {
+test('shadow: a ghost fades out little by little, whether it has hit or not', () => {
+  const fades = (all, name) => {
+    const end = all.slice(-16).map((c) => c.k);
+    assert.ok(end.at(-1) < 0.15, `${name}: gone at once, ${end.at(-1)}`); assert.ok(end.every((k, i) => !i || k <= end[i - 1] && end[i - 1] - k < 0.2), `${name}: ${end}`);
+  };
+  for (const key of ['BP', 'FK']) {
+    fades(sent(darkFight(2), key), key);
+    // the rival jumps over it: it goes on to the end of its way
+    const missed = Array.from({ length: 30 }, (_, t) => sent(darkFight(2), key, (i) => (i >= t && i < t + 3 ? UP : N))).filter((all) => all.every((c) => c.hp === 100));
+    assert.ok(missed.length, `${key}: nobody can jump over it`); for (const all of missed) fades(all, key + ' missed');
+  }
+});
+
+test('shadow: the low one slides on through the legs of the rival', () => {
   for (const d of [0.8, 1.6, 3]) {
     const slide = sent(darkFight(d), 'FK').filter((c) => c.id === 'sd_shadeSlide'), hit = slide.findIndex((c) => c.hp < 100);
     assert.ok(hit >= 0 && slide.length - hit >= 20, `${d}: gone after ${slide.length - hit}`);
@@ -86,8 +109,24 @@ test('shadow: the low one ends in a slide that goes on through the legs of the r
   const sim = darkFight(3); run(sim, [[B, 3], [btn(F, BTN.FK), 2], [N, 110]]); assert.equal(lost(sim), 7); assert.equal(sim.snapshot().pr.length, 0);
 });
 
-test('shadow: in the finisher a shadow runs on each side of him', () => {
-  const fin = structuredClone(darkFight(2).snapshot()); Object.assign(fin.p[0], { st: 'atk', mv: 'ult', mf: 20, t: 20 });
-  const pair = doubles(fin); assert.equal(pair.length, 2); assert.ok(pair[0].z * pair[1].z < 0, 'one on each side');
-  fin.cin = { a: 0, t: 5, len: 200, k: 'shadow', x: 0, f: 1 }; assert.equal(doubles(fin).length, 0, 'they are gone when the scene begins');
+test('shadow: he runs alone into the finisher, then he and one ghost strike, and the rival stays on the floor', () => {
+  const sim = darkFight(1.2); let last = '';
+  for (let round = 0; round < 6 && last !== 'ko'; round++) {
+    let most = 0, ran = 0, scene = 0; const after = [];
+    near(sim, 1.2); sim._debugMeter(0, 200); assert.deepEqual(run(sim, [[btn(N, L1), 2]]), ['ult'], 'round ' + round);
+    for (let i = 0; i < 420 && after.length < 40; i++) {
+      const s = sim.snapshot(), n = doubles(s).length;
+      if (s.cin) { scene++; most = Math.max(most, n); } else if (!scene) { ran++; assert.equal(n, 0, 'a ghost runs with him'); } else after.push(s.p[1]);
+      sim.step(1 / 60, {});
+    }
+    assert.ok(ran > 5 && scene > 150, `${ran} ${scene}`); assert.equal(most, 1, 'he and one ghost');
+    last = after[0].hp > 0 ? 'down' : 'ko'; assert.ok(after.every((p) => p.y === 0 && p.st === last), after.map((p) => p.st + p.y).join(' '));
+    run(sim, [[N, 90]]);
+  }
+  assert.equal(last, 'ko', 'never beaten by it');
+});
+
+test('shadow: every clip his ghosts use is in his file', () => {
+  const { clips } = JSON.parse(fs.readFileSync(new URL('../../games/duel/assets/moves/shadow.json', import.meta.url)));
+  for (const id of shadowKind(null, null).double) assert.ok(clips[id], id + ' is missing');
 });

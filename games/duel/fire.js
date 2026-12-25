@@ -39,11 +39,11 @@ const COLD_FS = READ + `
   gl_FragColor = vec4(col * a, a * .82);
 }`;
 
-// دود سیاه شبگرد: همون فریم‌های بخار و آتش، ولی نور نمی‌ده؛ پشتش رو می‌پوشونه و فقط لبه‌ی نازکش کمی بنفشه
+// دود سیاه شبگرد: همون فریم‌های بخار و آتش، ولی نور نمی‌ده؛ پشتش رو می‌پوشونه و فقط لبه‌ی نازکش کمی خاکستریه
 const SHADE_FS = READ + `
   float a = 1. - exp(-s * s * grid.w * gain * f.y);
   float rim = a * (1. - a) * (1. - a) * 4.;
-  vec3 edge = abs(f.z) > 1.5 ? vec3(.105, .010, .012) : vec3(.040, .025, .078);
+  vec3 edge = abs(f.z) > 1.5 ? vec3(.062, .063, .068) : vec3(.034, .035, .039);
   vec3 col = vec3(.0042, .0040, .0046) * (.5 + 1.6 * t.g) * a + edge * rim * glow;
   if (lin < .5) col = pow(col, vec3(.4545)) * .55;
   gl_FragColor = vec4(col, a * .93);
@@ -143,8 +143,20 @@ export function createFire(B, scene, meta) {
   ps.startDirectionFunction = (w, out) => out.set((Math.random() - 0.5) * 0.7, 0.5 + Math.random() * 1.1, (Math.random() - 0.5) * 0.7);
   ps.start();
 
+  // Black flecks: what is left of a ghost that comes apart. They fly out, slow down and rise a little
+  const flecks = new B.ParticleSystem('ghostAsh', 260, scene), born = [];      // born: [x, y, z, how far round it, speed] for every fleck of this frame
+  flecks.particleTexture = radialTexture(B, scene, 'ashDot', 32, [[0, [255, 255, 255, 1]], [0.55, [255, 255, 255, 0.95]], [1, [255, 255, 255, 0]]]);
+  flecks.blendMode = B.ParticleSystem.BLENDMODE_STANDARD; flecks.emitter = B.Vector3.Zero(); flecks.manualEmitCount = 0; flecks.gravity = new B.Vector3(0, 0.55, 0);
+  flecks.minLifeTime = 0.35; flecks.maxLifeTime = 1.0; flecks.minSize = 0.016; flecks.maxSize = 0.062; flecks.addDragGradient(0, 0.05); flecks.addDragGradient(1, 0.5);
+  flecks.color1 = new B.Color4(0.003, 0.003, 0.004, 1); flecks.color2 = new B.Color4(0.03, 0.031, 0.034, 0.95); flecks.colorDead = new B.Color4(0.01, 0.01, 0.011, 0);
+  let fleck = null;
+  flecks.startPositionFunction = (w, out) => { fleck = born.pop(); if (!fleck) { out.set(0, -20, 0); return; } const [x, y, z, r] = fleck; out.set(x + (Math.random() - 0.5) * r, y, z + (Math.random() - 0.5) * r * 0.6); };
+  flecks.startDirectionFunction = (w, out) => { const a = Math.random() * 6.283, k = (fleck?.[4] || 0) * (0.3 + 0.7 * Math.random()); out.set(Math.cos(a) * k, Math.sin(a) * k * 0.8 + 0.2 * k, (Math.random() - 0.5) * k); };
+  flecks.start();
+  const ash = (x, y0, y1, z, n, r = 0.3, speed = 1) => { for (let i = 0; i < n && born.length < 160; i++) born.push([x, y0 + (y1 - y0) * Math.random(), z, r, speed]); };
+
   const puffs = [], veils = [];
-  let ex = 0, ey = 0, ez = 0, time = 0, red = false;      // red: smoke of Shadow's second outfit
+  let ex = 0, ey = 0, ez = 0, time = 0, red = false;      // red: his second outfit (a paler edge on the smoke)
 
   // یک شعله: پایه p، جهت u (واحد)، بلندی H، کشیدگی نوک d، فریم، شدت. along: محور ثابت عرض (لبه‌ی شمشیر)
   function flame(name, px, py, pz, ux, uy, uz, H, dx, dy, dz, frame, power, flip, along) {
@@ -175,29 +187,31 @@ export function createFire(B, scene, meta) {
   const flicker = () => 0.82 + 0.12 * Math.sin(time * 23) + 0.09 * Math.sin(time * 37 + 1) + 0.06 * Math.sin(time * 61);
   const spark = (x, y, z, r) => { hot.push(x, y, z, r); };
   // قوی‌ترین منبع هر چراغ در این فریم برنده است
-  // cold: نور آبی یخ · 'violet': تیر سایه
-  const WARM = new B.Color3(1, 0.42, 0.1), COLD = new B.Color3(0.28, 0.62, 1), VIOLET = new B.Color3(0.42, 0.18, 1), RED = new B.Color3(1, 0.08, 0.1), BLUE = new B.Color3(0.08, 0.32, 1), GOLD = new B.Color3(1, 0.66, 0.16), MOONLIT = new B.Color3(0.92, 0.88, 0.74);
-  const lamp = (i, x, y, z, k, cold) => { const L = lamps[i]; if (k > L.want) { L.want = k; L.x = x; L.y = y; L.z = z; L.l.diffuse = L.l.specular = cold === 'red' ? RED : cold === 'blue' ? BLUE : cold === 'gold' ? GOLD : cold === 'moon' ? MOONLIT : cold === 'violet' ? (red ? RED : VIOLET) : cold ? COLD : WARM; } };
+  // cold: نور آبی یخ · 'ash': کنار انرژی سیاه، نوری کم و بی‌رنگ تا سیاهی دیده بشه
+  const WARM = new B.Color3(1, 0.42, 0.1), COLD = new B.Color3(0.28, 0.62, 1), ASH = new B.Color3(0.30, 0.31, 0.34), NONE = new B.Color3(0, 0, 0), RED = new B.Color3(1, 0.08, 0.1), BLUE = new B.Color3(0.08, 0.32, 1), GOLD = new B.Color3(1, 0.66, 0.16), MOONLIT = new B.Color3(0.92, 0.88, 0.74);
+  const lamp = (i, x, y, z, k, cold) => { const L = lamps[i]; if (k > L.want) { L.want = k; L.x = x; L.y = y; L.z = z; L.l.diffuse = cold === 'red' ? RED : cold === 'blue' ? BLUE : cold === 'gold' ? GOLD : cold === 'moon' ? MOONLIT : cold === 'ash' ? ASH : cold ? COLD : WARM; L.l.specular = cold === 'ash' ? NONE : L.l.diffuse; } };
 
   return {
     flame, flicker, spark, lamp,
+    /** n black flecks from y0 to y1 at (x, z): r how wide, speed how hard they fly apart */
+    ash,
     hue(second) { red = !!second; },
     meshes: Object.values(books).map((b) => b.mesh),
     frame: () => time * FPS,
     eye(out) { out.x = ex; out.y = ey; out.z = ez; return out; },
     // انفجار شعله موقع ضربه
     puff(x, y, size) { puffs.push({ x, y, size, t: 0, seed: Math.random() * 60 }); if (puffs.length > 4) puffs.shift(); },
-    calm() { puffs.length = veils.length = 0; },
+    calm() { puffs.length = veils.length = born.length = 0; flecks.reset(); },
     // دود سیاه: ضربه (کوچیک) یا غیب و ظاهر شدن (tall 1: ستون دود از زمین · 2: همون، ولی بیشترش پشت بدن تا خودش دیده بشه)
     smoke(x, y, size, tall) { veils.push({ x, y, size, tall, red, t: 0, seed: Math.random() * 60 }); if (veils.length > 5) veils.shift(); },
-    // تیر سایه: هسته‌ی سیاه با لبه‌ی بنفش و دنباله‌ی دود
+    // تیر سایه: هسته‌ی سیاه با لبه‌ی خاکستری و دنباله‌ی دود
     darkbolt(x, y, z, dir, age, size, power) {
       const T = time * FPS * 1.4, wob = Math.sin(age * 0.4) * 0.02;
       flame('shadeBall', x + dir * 0.05, y + wob, z + 0.04, dir, 0, 0, 1.75 * size, 0, 0, 0, T + 13, 0.8 * power, dir < 0);
       flame('shadeBall', x + dir * 0.07, y, z - 0.05, dir, 0, 0, 1.35 * size, 0, 0, 0, T, 1.25 * power, dir < 0);
       flame('shadeBall', x + dir * 0.03, y - wob, z - 0.09, -dir, 0, 0, 0.6 * size, 0, 0, 0, T + 7, 1.1 * power, dir > 0);
       for (let i = 0; i < 3; i++) flame('shade', x - dir * (0.1 + i * 0.16), y + Math.sin(age * 0.5 + i * 2) * 0.05, -0.12 + i * 0.06, -dir, 0.12 * (i - 1), 0, 1.3 * size, 0, 0.06, 0, T + i * 21, 1.2 * power, i & 1);
-      lamp(1, x, y + 0.1, z - 0.4, 1.1 * power * size, 'violet');
+      lamp(1, x, y + 0.1, z - 0.4, 1.1 * power * size, 'ash');
     },
     // گوی آتش: سر گرد و دنباله‌ی کشیده؛ دو لایه با فریم‌های جدا تا حجم داشته باشه
     fireball(x, y, dir, big, age) {
@@ -238,7 +252,7 @@ export function createFire(B, scene, meta) {
           if (p.tall) { const u = ((j * 5) % 12) / 12, w = Math.sin(a) * (0.16 + 0.3 * open); flame('shade', p.x + w, Math.max(0.02, p.y - 0.95 + u * 1.25 + 0.3 * open), z, w * 0.9, 1, 0, 1.15 + 0.6 * k, w * 0.3, 0.1, 0, T, 1.5 * Math.min(1, out * 1.6), j & 1); }
           else flame('shade', p.x + Math.cos(a) * 0.22 * open * p.size, p.y + Math.sin(a) * 0.22 * open * p.size, z, Math.cos(a), Math.sin(a) + 0.15, 0, p.size * (0.7 + 0.8 * open), 0, 0.12 * k, 0, T, 1.4 * out, j & 1);
         }
-        lamp(1, p.x, p.y, -0.6, 1.2 * out * p.size, 'violet');
+        lamp(1, p.x, p.y, -0.6, 1.2 * out * p.size, 'ash');
       }
       red = false;
     },
@@ -251,6 +265,7 @@ export function createFire(B, scene, meta) {
         b.mesh.isVisible = b.n > 0; b.last = b.n;
       }
       for (const L of lamps) { L.l.intensity = L.want; if (L.want > 0) L.l.position.set(L.x, L.y, L.z); }
+      flecks.manualEmitCount = born.length;
       ps.emitRate = hot.length * 4;                // هر جای داغ ~۱۶ جرقه در ثانیه
     },
   };
