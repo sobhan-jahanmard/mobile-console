@@ -1,5 +1,5 @@
-{"format":1,"shell":1,"time":1798197466,"batch":"d2c9a0c3b53d","parts":{"consolak":"10c8575636e0","duel":"f9ce61f0064c"},"games":{"duel":262563099,"football":165300609},"feed":["https://consolak.vercel.app/api/version","https://raw.githubusercontent.com/sobhan-jahanmard/mobile-console/consolak-updates/content.json"],
-"from":"https://raw.githubusercontent.com/sobhan-jahanmard/mobile-console/7b0db425ad3a970431e8e9b6934ef2112e87b94c/","app":"0.27.0","files":{"c/ctrl.js":[9978,"6b08d760820694e4e6210d7dad6f1c68a7a730c536bff01f8887db5d6daa4e96"],
+{"format":1,"shell":1,"time":1798197870,"batch":"3a42f4076da1","parts":{"consolak":"9ac3cb9042c2","duel":"f9ce61f0064c"},"games":{"duel":262563099,"football":165300609},"feed":["https://consolak.vercel.app/api/version","https://raw.githubusercontent.com/sobhan-jahanmard/mobile-console/consolak-updates/content.json"],
+"from":"https://raw.githubusercontent.com/sobhan-jahanmard/mobile-console/813a531f98c6a0067c16ec3626e4eeccb9d65c80/","app":"0.27.0","files":{"c/ctrl.js":[9978,"6b08d760820694e4e6210d7dad6f1c68a7a730c536bff01f8887db5d6daa4e96"],
 "c/index.html":[1068,"992f399e9c8aa9aeb86e377def20b03c669843b43077da50ab465c1d83072357"],
 "c/manifest.json":[413,"c96f01f616154af547eab117c911d36b0da15e4d8087bfbdd3cd832c3ba77b19"],
 "controllers/README.md":[4247,"dc466a8b7ffce2486037ca9ed9665306f6b4f1afef21062f7e638d2bf779c248"],
@@ -296,8 +296,8 @@
 "shared/icon-512.png":[94943,"24eeb6633e132c9be7b188b16dde10a5ca2cb0e5fc0c9fe03f61ed26c350f9d5"],
 "shared/labels.js":[17366,"7f85ec10ed8622f224c08a6571bcb4fbbe6406d14137196c0597adc8e0f2a1e3"],
 "shared/menu-audio.js":[3746,"deb556e4afb2bae09d7a969f7f8912c2da0d4211bee60b3784f0ef05f85eee80"],
-"shared/menu-view.js":[23206,"ee00fb792f96fda4e24d89b6c542978be31b155d6a630e1b3b544e8730740677"],
-"shared/menu.css":[25381,"07981338fb1336a61acb6bbab7dc900032c178747c7708354bd230f75e200838"],
+"shared/menu-view.js":[23423,"2f219fb1b05373d68086cde6c51ed50800bece45ca63683b7b71638159a96f12"],
+"shared/menu.css":[25371,"6f7584c16af3d05103f65b75353fa158a91a2de5ab80edd64b7214fc73e6fd20"],
 "shared/nav-icons.webp":[2400,"4a73b9049ab6ab4fe70feb6b8dee0d9ca1fffddaa7132c820fdc7ab7fa079f8f"],
 "shared/nearby.svg":[63,"38faf4153750fdb3d8b4ac3c34650dce4c2128f5c7b1dce0c1f5efb5c2522809"],
 "shared/net.js":[3727,"f3c389bc2ea2d4310d4ea853214e0c34c12cd89261df6683d6c2b0f1c631a7d3"],
@@ -323,4 +323,4 @@
 "vendor/babylon.gltf2.js":[280715,"ac239abca96840b94c2b96cb5c49024cc28b47fd8bd77c255f919d80847674a9"],
 "vendor/babylon.gui.js":[639084,"9c40956affd3b2012a0138d670669712ab16bdfb1769d2a2e6f49b436589b7da"],
 "vendor/babylon.js":[7901288,"37c77bf920c0d7a3912c28a6120479f3d08fccd87a75e1f7558f76bd124cc6c4"],
-"vendor/qrcode.js":[56694,"18ae399f81182bc9de916e9c77b195df20cc58d6f2d55a62b085a299f1bf1780"]},"versions":{"consolak":"0.27.101","duel":"0.27.0"}}
+"vendor/qrcode.js":[56694,"18ae399f81182bc9de916e9c77b195df20cc58d6f2d55a62b085a299f1bf1780"]},"versions":{"consolak":"0.27.102","duel":"0.27.0"}}
