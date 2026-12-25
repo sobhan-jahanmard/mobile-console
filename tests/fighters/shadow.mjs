@@ -74,11 +74,12 @@ const sent = (sim, key, bIn = () => N) => {
   return list;
 };
 
+const CLIPS = JSON.parse(fs.readFileSync(new URL('../../games/duel/assets/moves/shadow.json', import.meta.url))).clips, RUN_LEN = CLIPS.sd_run.len;
 test('shadow: the ghosts he sends out run, near and far, and their blow is ready when they reach the rival', () => {
   for (const [key, blow, ready] of [['BP', 'sd_shadeRam', 8], ['FK', 'sd_shadeSlide', 9]]) for (const d of [0.8, 1.6, 3, 5.5]) {
     const all = sent(darkFight(d), key), legs = all.filter((c) => c.id === 'sd_run'), at = all.findIndex((c) => c.id === blow), hit = all.find((c) => c.hp < 100), name = `${key} ${d}`;
     assert.ok(legs.length >= 6, `${name}: hardly runs, ${legs.length}`);
-    assert.ok(new Set(legs.map((c) => Math.round(c.f))).size >= legs.length - 1, `${name}: the legs stand still`);
+    assert.ok(legs.every((c, i) => c.f >= 0 && c.f <= RUN_LEN && (!i || ((c.f - legs[i - 1].f + RUN_LEN) % RUN_LEN) > 0.4)), `${name}: the legs stand still, ${legs.map((c) => c.f.toFixed(1))}`);      // a frame past the end is drawn as the last one
     assert.ok(legs[0].gap - legs.at(-1).gap > 0.6, `${name}: runs on the spot`);
     assert.ok(at > 0 && all.slice(at).every((c) => c.id === blow), `${name}: one run, then one blow`);
     assert.ok(hit && Math.abs(hit.f - ready) <= 2, `${name}: the blow is at ${hit?.f} when it hits`);
@@ -129,4 +130,13 @@ test('shadow: he runs alone into the finisher, then he and one ghost strike, and
 test('shadow: every clip his ghosts use is in his file', () => {
   const { clips } = JSON.parse(fs.readFileSync(new URL('../../games/duel/assets/moves/shadow.json', import.meta.url)));
   for (const id of shadowKind(null, null).double) assert.ok(clips[id], id + ' is missing');
+});
+
+test('shadow: his guard on R2 is that of Hashashin, bone by bone', () => {
+  const load = (ch) => { const f = (x) => fs.readFileSync(new URL(`../../games/duel/assets/moves/${ch}.${x}`, import.meta.url)); return { j: JSON.parse(f('json')), b: f('bin') }; }, a = load('shadow'), h = load('hashashin');
+  for (const id of ['guardIn', 'guard', 'cguard', 'gjolt', 'cgjolt']) for (const [k, w] of [['r', 4], ['t', 3], ['s', 3]]) {
+    const [mine, his] = [[a, 'sd_'], [h, 'ha_']].map(([x, pre]) => { const c = x.j.clips[pre + id], n = x.j.tracks[k].nodes.length * w * 2; return x.b.subarray(x.j.tracks[k].offset + c.o * n, x.j.tracks[k].offset + (c.o + c.n) * n); });
+    let far = mine.length === his.length ? 0 : Infinity; for (let i = 0; i < mine.length && far < 9; i += 2) far = Math.max(far, Math.abs(mine.readInt16LE(i) - his.readInt16LE(i)));
+    assert.ok(far <= 2, `${id} ${k}: ${far}`);
+  }
 });

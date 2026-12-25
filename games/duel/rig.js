@@ -341,7 +341,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
     const black = () => {
       if (shade) return shade;
       const m = shade = new B.StandardMaterial('ghost', scene), f = m.emissiveFresnelParameters = new B.FresnelParameters();
-      m.disableLighting = true; m.backFaceCulling = false; m.emissiveColor = B.Color3.White(); f.leftColor = new B.Color3(0.045, 0.047, 0.052); f.rightColor = new B.Color3(0.0025, 0.0025, 0.003); f.power = 2.6; f.bias = 0.05;
+      m.disableLighting = true; m.backFaceCulling = false; m.emissiveColor = B.Color3.White(); f.leftColor = new B.Color3(0.115, 0.12, 0.13); f.rightColor = new B.Color3(0.0025, 0.0025, 0.003); f.power = 2.6; f.bias = 0.05;
       return m;
     };
     const OVERLAY = { ice: new B.Color3(0.15, 0.35, 0.55), ex: new B.Color3(0.28, 0.02, 0.01) };

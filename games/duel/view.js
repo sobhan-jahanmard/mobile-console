@@ -1232,8 +1232,8 @@ export function createView(canvas, opts = {}) {
       if (!cs) return;
       c.update(cs.s, now, dtFrames, s.p[1 - cs.o], null, 2 + i);
       c.outer.position.z += cs.z;
-      // دنباله‌ی دود سیاه پشت سایه
-      if (fire && ch === 'shadow' && (cs.s.dbl.id === 'sd_run' || cs.s.dbl.id.startsWith('sd_shade'))) for (let j = 0; j < 4; j++) fire.flame('shade', cs.s.x - cs.s.f * (0.2 + j * 0.22), 0.25 + j * 0.3, -0.1 + cs.z, -cs.s.f, 0.15, 0, 1.0 - j * 0.12, 0, 0.1, 0, fire.frame() + j * 11 + i * 31, 0.8 * cs.s.ghost, j & 1);
+      // دنباله‌ی دود سیاه پشت سایه: عقب‌تر از بدن و پشتش، که پاهاش معلوم باشن
+      if (fire && ch === 'shadow' && (cs.s.dbl.id === 'sd_run' || cs.s.dbl.id.startsWith('sd_shade'))) for (let j = 0; j < 4; j++) fire.flame('shade', cs.s.x - cs.s.f * (0.62 + j * 0.2), 0.5 + j * 0.28, 0.3 + cs.z, -cs.s.f, 0.15, 0, 1.0 - j * 0.12, 0, 0.1, 0, fire.frame() + j * 11 + i * 31, 0.8 * cs.s.ghost, j & 1);
     });
     elements?.(s);
     const red = s.p.find((p) => p.ch === 'shadow');

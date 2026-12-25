@@ -10,24 +10,24 @@ import { clamp, defineKind, lerp, loadFiles, smooth, withParents } from './rig.j
 
 export const loadShadow = (part) => loadFiles(SHADOW_DIR, part === 'body' ? { glb: 'shadow.glb', cloth: 'shadow_grey.jpg' } : { bin: 'shadow_anim.bin', anim: 'shadow_anim.json' });
 
-const PI = Math.PI, RUN = 7;          // RUN: the speed the feet of sd_run stand still at (art/moves11/shadow.py)
+const PI = Math.PI, RUN = 7, STEPS = 22;      // RUN: the speed the feet of sd_run stand still at; STEPS: its length, one step of each leg (art/moves11/shadow.py)
 const limb = (l, names, more) => Object.fromEntries(names.split(' ').map((n) => [n, { clip: 'sd_' + n, limb: l, ...more }]));
 const ATK = {
   ...limb('hand_l', 'jab cjab'),
   ...limb('hand_r', 'straight longpoke darkpush lowslice apunch orb'),
   ...limb('hand_r', 'upper lowsickle turnchop twin nightrise wakeSickle dashchop asickle toss', { reach: 1.05 }),
-  ...limb('ball_l', 'bootslide dive'),
-  ...limb('ball_r', 'fkick round lowkick sweep sneakkick dashatk duskwheel twist akick wakeHeel eclipse'),
+  ...limb('ball_l', 'fkick bootslide dive'),
+  ...limb('ball_r', 'round lowkick sweep sneakkick dashatk duskwheel twist akick wakeHeel eclipse'),
   tackle: { clip: 'sd_tackle' }, shslide: { clip: 'sd_shslide' }, portal: { clip: 'sd_portal' }, riposte: { clip: 'sd_riposte' }, tether: { clip: 'sd_tether', mute: true, reach: 0.6 },
   throw: { clip: 'sd_two', map: (m) => [[0, 0], [m.s, 6], [m.s + m.a, 9], [m.s + m.a + m.r, 0]] },
   ult: { clip: 'sd_ult', run: [9, 46] },
 };
 
 // A ghost that is sent out: the move that sends it, the clip of its blow, the frame of it that meets the rival, its last frame, and how far its feet are behind the
-// point the rules move (`proj` in roster/shadow.js)
+// point the rules move (`proj` in roster/shadow.js); from: the frame of the run at which the blow takes over, so that no leg jumps
 const SENT = {
-  clone: { mv: 'tackle', id: 'sd_shadeRam', hit: 8, last: 36, back: 0.15 },
-  cloneLow: { mv: 'shslide', id: 'sd_shadeSlide', hit: 9, last: 44, back: 0.4 },
+  clone: { mv: 'tackle', id: 'sd_shadeRam', hit: 8, last: 36, back: 0.15, from: 14.5 },
+  cloneLow: { mv: 'shslide', id: 'sd_shadeSlide', hit: 9, last: 44, back: 0.4, from: 13.2 },
 };
 const LEAVES = 0.6, FRONT = 0.52;      // where the rules let it go, from him, and how near the rival is when they count the blow
 const PIT_X = 0.42, PIT_Y = -0.78;     // the ghost in the pit: before the rival, out of the floor to the waist
@@ -47,7 +47,7 @@ export function doubles(s) {
   const runner = (p, k, x, f, age, z, spent = 0) => {
     const S = SENT[k], P = PROJ[k], step = P.speed / 60, gap = (s.p[1 - s.p.indexOf(p)].x - x) * f - FRONT - S.back;
     const F = spent ? S.hit + spent : S.hit + Math.max(gap < 0 ? Math.min(12, -gap / step) : -gap / step, Math.min(0, age - P.life));
-    if (F >= 0) ghost(p, x, f, S.id, Math.min(S.last, F), { z, b: 3, k: 1 - smooth((spent - 5) / (P.after - 5)) }); else ghost(p, x, f, 'sd_run', (age + 40) * P.speed / RUN, { z, b: 2 });
+    if (F >= 0) ghost(p, x, f, S.id, Math.min(S.last, F), { z, b: 3, k: 1 - smooth((spent - 5) / (P.after - 5)) }); else ghost(p, x, f, 'sd_run', (S.from + STEPS * 12 + F * P.speed / RUN) % STEPS, { z, b: 2 });      // round and round: past the end of the clip its legs would stand still
   };
   for (const pr of s.pr) if (SENT[pr.k]) runner(s.p[pr.o], pr.k, pr.x - pr.f * SENT[pr.k].back, pr.f, pr.a, 0.34 * (1 - smooth(pr.a / 8)), pr.e || 0);
   s.p.forEach((p, i) => {
@@ -84,10 +84,11 @@ export const shadowKind = (fire, light) => defineKind('shadow', {
 
 // From which frame of a clip to which the sickle of a hand is out of its loop at the belt
 const both = (a, b) => ({ l: [a, b], r: [a, b] }), right = (a, b) => ({ r: [a, b] }), DRAWN = {
-  sd_run: both(0, 999), sd_shadeRam: both(0, 999), sd_shadeSlide: both(0, 999), sd_ult: both(5, 46), sd_abyss: both(60, 150), sd_abyssGhost: both(0, 999), sd_riposte: both(0, 44), sd_twin_b: right(0, 999),
+  sd_run: both(0, 999), sd_shadeRam: both(0, 999), sd_shadeSlide: both(0, 999), sd_ult: both(5, 46), sd_abyss: both(60, 150), sd_abyssGhost: both(0, 999), sd_riposte: both(5, 44), sd_twin_b: right(0, 999),
   sd_upper: right(3, 36), sd_lowsickle: right(3, 27), sd_longpoke: right(3, 26), sd_asickle: right(2, 40), sd_toss: right(3, 15),
   sd_turnchop: right(5, 33), sd_nightrise: right(3, 38), sd_wakeSickle: right(3, 32), sd_dashchop: right(3, 34), sd_win: right(14, 90),
 };
+const RUNS = new Set(['sd_run', 'sd_shadeRam', 'sd_shadeSlide']);
 const HOOKS = new Set(['sd_toss']);      // here the right sickle leaves the hand and comes back later
 
 /** Points between the frames on a Catmull-Rom curve: a fast blade draws an arc, not a polygon */
@@ -102,7 +103,7 @@ function curve(p) {
 }
 
 function graveLook({ B, scene, N }, fire, light) {
-  const nodes = withParents(N, ['hip_l', 'hip_r', 'grip_l', 'grip_r', 'hand_l', 'hand_r', 'ball_l', 'ball_r', 'head', 'spine_03', 'skirt_b_03', 'pelvis']), { wake, pillar } = createFistlight(N, light), I = B.Quaternion.Identity();
+  const nodes = withParents(N, ['hip_l', 'hip_r', 'grip_l', 'grip_r', 'hand_l', 'hand_r', 'ball_l', 'ball_r', 'head', 'spine_03', 'skirt_b_01', 'skirt_b_03', 'pelvis']), { wake, pillar } = createFistlight(N, light), I = B.Quaternion.Identity();
   const parts = (n) => [n, ...n.getChildMeshes()].filter((m) => m.getTotalVertices?.() > 0), prop = N.H_Sickle, still = (m) => Object.assign(m, { isPickable: false, alwaysSelectAsActiveMesh: true, doNotSyncBoundingInfo: true, renderOverlay: false });
   /** The sickle again under a node of its own, so the first one keeps its own turn */
   function copy(name, parent) {
@@ -174,6 +175,7 @@ function graveLook({ B, scene, N }, fire, light) {
         }
       }
       if (hidden) { spike.setEnabled(false); for (const b of blades) b.past.length = 0; return; }
+      N.skirt_b_01.scaling.setAll(ghost && RUNS.has(id) ? 0.5 : 1);
       for (const n of nodes) n.computeWorldMatrix(true);
       const plan = s.st === 'getup' ? null : DRAWN[id], jumped = Math.abs(s.x - seen) > 0.6 || s.f !== facing, under = N.spine_03.getAbsolutePosition().y < 0.1;
       // ---- the black spike: out of the palm and into the rival in four frames; then it is hauled in
@@ -204,8 +206,9 @@ function graveLook({ B, scene, N }, fire, light) {
       const hr = N.hand_r.getAbsolutePosition().clone(), hl = N.hand_l.getAbsolutePosition().clone(), pv = N.pelvis.getAbsolutePosition(), speed = Math.min(1, Math.hypot(pv.x - was.x, pv.y - was.y) / dt / 6); was.copyFrom(pv);
       const er = drag('r', hr, dt, 0.13), low = s.y < 0.3 && !under ? 1 : 0;
       if (hr.y > 0.05) f('shade', hr.x, hr.y - 0.06, hr.z + 0.03, 0, 1, 0, 0.55 + 0.2 * speed, er[0], er[1], 0, T, 0.55 * grow, false);
-      for (const [n, o] of [['ball_l', 7], ['ball_r', 43]]) { const q = N[n].getAbsolutePosition(); if (q.y < 0.4) f('shade', q.x - s.f * 0.06, 0.02, q.z + 0.05, -s.f * 0.25, 0.97, 0, 0.42 + 0.3 * speed, 0, 0, 0, T * 0.8 + o, (0.32 + 0.3 * speed) * grow * low, o > 20); }
-      for (let i = 0; i < 3; i++) {
+      const runs = ghost && RUNS.has(id);      // its legs stay clear of smoke, and the tail of its coat is shorter: one sees them move
+      if (!runs) for (const [n, o] of [['ball_l', 7], ['ball_r', 43]]) { const q = N[n].getAbsolutePosition(); if (q.y < 0.4) f('shade', q.x - s.f * 0.06, 0.02, q.z + 0.05, -s.f * 0.25, 0.97, 0, 0.42 + 0.3 * speed, 0, 0, 0, T * 0.8 + o, (0.32 + 0.3 * speed) * grow * low, o > 20); }
+      for (let i = 0; i < (runs ? 2 : 3); i++) {
         const u = (T / 62 + i * 0.37) % 1, k = Math.sin(PI * u), q = i < 2 ? N[i ? 'upperarm_r' : 'upperarm_l'].getAbsolutePosition() : N.skirt_b_03.getAbsolutePosition();
         if (q.y > 0.1) f('shade', q.x - s.f * 0.12 * u, Math.max(0.03, q.y + 0.10 * u), q.z + 0.04, -s.f * 0.35, 0.94, 0, 0.40 + 0.3 * u, -s.f * (0.05 + 0.25 * speed), 0.05, 0, T * 0.7 + i * 23, (0.24 + 0.4 * speed) * k * grow, i & 1);
       }
@@ -251,6 +254,6 @@ function graveLook({ B, scene, N }, fire, light) {
       if (id === 'sd_nightrise' && (t === 5 || t === 13)) fire.smoke(s.x + s.f * 0.15, 0.2, 0.7);
       if (id === 'sd_intro' && t === 1) fire.smoke(s.x, 0.3, 1.0);
     },
-    release() { grow = 0; last = ''; fire.hue(0); for (const k in lag) delete lag[k]; limbTrail.past.length = 0; flown.node.setEnabled(false); spike.setEnabled(false); for (const b of blades) { move(b, false, true); b.k = 0; settle(b, 1); b.past.length = 0; b.node.setEnabled(true); } },
+    release() { N.skirt_b_01.scaling.setAll(1); grow = 0; last = ''; fire.hue(0); for (const k in lag) delete lag[k]; limbTrail.past.length = 0; flown.node.setEnabled(false); spike.setEnabled(false); for (const b of blades) { move(b, false, true); b.k = 0; settle(b, 1); b.past.length = 0; b.node.setEnabled(true); } },
   };
 }
