@@ -268,9 +268,12 @@ function version(s) {
   return /^\d+\.\d+\.\d+$/.test(text || '') && !['setup', 'loading', 'results'].includes(s.screen) ? `<small class="version" dir="ltr">v${text}</small>` : '';
 }
 
+// Messages that only tell something wear light yellow; red is for what went wrong or cannot be done
+const INFO = ['checking', 'updated', 'copied', 'friendAsked', 'codeLocal', 'cancelled', 'recovered', 'recoveredLow'];
+
 export function layout(s) {
   return `${backdrop(s)}<section class="scene ${s.screen} ${s.game ? 'g-' + s.game.id : ''}" dir="${s.lang === 'en' ? 'ltr' : 'rtl'}">${content(s)}
-    ${s.notice ? `<div class="notice${s.notice === 'checking' ? ' waiting' : ''}">${label(s, s.notice)}</div>` : ''}</section>${version(s)}`;
+    ${s.notice ? `<div class="notice${INFO.includes(s.notice) ? ' info' : ''}">${label(s, s.notice)}</div>` : ''}</section>${version(s)}`;
 }
 export const players = s => s.screen === 'sides' ? '' : s.players.filter(p => !p.cpu).map(p =>
   `<div class="player ${p.connected ? '' : 'off'}" style="--c:${p.color}"><b>P${p.number}</b><span dir="auto">${esc(p.name)}</span></div>`).join('');

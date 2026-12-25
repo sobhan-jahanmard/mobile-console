@@ -107,6 +107,15 @@ test('every menu shows a small version in its corner: the console\'s, or that of
   s.versions = null; assert.equal(shown('hub'), undefined);
 });
 
+test('information is light yellow, a problem is red', () => {
+  const [s] = room();
+  Object.assign(s, { lang: 'en', games: [game], count: 1 });
+  const box = notice => /<div class="(notice[^"]*)">([^<]+)</.exec(layout({ ...s, notice, game }));
+  for (const notice of ['checking', 'updated', 'copied', 'recovered']) assert.equal(box(notice)[1], 'notice info', notice);
+  for (const notice of ['error', 'storage', 'onlineLost', 'hostOnly']) assert.equal(box(notice)[1], 'notice', notice);
+  assert.match(box('updated')[2], /newest version/);
+});
+
 test('settings: language, gamepads and the setup; a guest may only look at the gamepads', () => {
   const [s, host, a] = room();
   s.lang = 'en';
@@ -627,8 +636,8 @@ test('rematch preserves slots, repick unlocks fighters, Home clears slots', () =
 
 test('the menus are navy and cyan: no orange, gold or brown in their styles', () => {
   for (const file of ['web/shared/base.css', 'web/shared/menu.css', 'web/host/setup.css', 'controllers/menu/style.css', 'controllers/menu/phones.css']) {
-    // The one yellow thing, as the user asked: the box "Checking for updates…"
-    const css = readFileSync(new URL('../' + file, import.meta.url), 'utf8').replace(/^\.scene \.notice\.waiting \{.*\}$/m, '');
+    // The one yellow thing, as the user asked: the box of messages that are only information
+    const css = readFileSync(new URL('../' + file, import.meta.url), 'utf8').replace(/^\.scene \.notice\.info \{.*\}$/m, '');
     for (const [hex, long, short] of css.matchAll(/#(?:([0-9a-f]{6})(?:[0-9a-f]{2})?|([0-9a-f]{3})[0-9a-f]?)\b/gi)) {
       const [r, g, b] = (long || [...short].map(c => c + c).join('')).match(/../g).map(x => parseInt(x, 16));
       assert.ok(!(r > g && g > b && r - b > 40), `${file}: ${hex}`);
