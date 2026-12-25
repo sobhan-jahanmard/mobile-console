@@ -74,3 +74,14 @@ test('the light copy for the wet floor joins close points, but never two texture
   for (let t = 0; t < out.length; t += 3) assert.ok(island(out[t]) === island(out[t + 1]) && island(out[t]) === island(out[t + 2]));
   assert.ok(out.some((i) => island(i) === 0) && out.some((i) => island(i) === 1));
 });
+
+test('thrown on the face, the rear cloth comes down with the body and does not stand up from it', () => {
+  const { N, outer, drape } = body(), stand = outer.position.y;
+  for (let f = 0; f < 60; f++) drape.update(1 / 60, false);
+  // Which way round does he fall forwards? The way that turns his back to the sky
+  const tip = (a) => { outer.rotationQuaternion = B.Quaternion.RotationAxis(B.Axis.Z, a); const m = N.pelvis.computeWorldMatrix(true).m; return -m[9]; };
+  const way = tip(Math.PI / 2) > 0 ? 1 : -1; assert.ok(tip(way * Math.PI / 2) > 0.7, 'his back looks up');
+  for (let f = 1; f <= 10; f++) { tip(way * Math.PI / 2 * f / 10); outer.position.y = stand - 0.1 * f; drape.update(1 / 60, false); }
+  const c = chain(N, 'b'), high = Math.max(...c.map((p) => p.y - c[0].y));
+  assert.ok(high < 0.12, `the cloth stands ${high.toFixed(2)} m over the hips`);
+});

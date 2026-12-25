@@ -2,6 +2,7 @@
 // (skirt_f_01…04, skirt_b_01…04): it falls by its own weight, swings after the hips, and lies over the thighs.
 // Everything runs in the fighter's own mirrored space, so left and right need no special case. Only for the eye: sim.js knows nothing of it.
 const TIP = 0.21, R_THIGH = 0.094, R_CALF = 0.066;
+const LAID = 0.1;      // how far a cloth can stand off a body that lies under it, in radians
 const V = () => [0, 0, 0];
 
 /** N: node name → node of the model · wide: half the width of the cloth that has to clear a leg, { f, b } in metres; thigh: how thick his thigh is with the trousers on;
@@ -45,7 +46,7 @@ export function createDrape(B, N, wide = {}) {
     return false;
   }
   // A piece of the chain that would lie in a leg swings up, away from the body, until it is free. In 4 degree steps, then finer.
-  function swing(p, a, len, sign, w) {
+  function swing(p, a, len, sign, w, lift) {
     const y0 = p[1] - a[1], z0 = (p[2] - a[2]) * sign, x = p[0];
     let t = Math.atan2(z0, -y0); if (t < -1.6) t = -1.6; else if (t > lift) t = lift;
     const flat = Math.sqrt(Math.max(1e-6, len * len - (x - a[0]) ** 2)), at = (q) => covered(x, a[1] - Math.cos(q) * flat, a[2] + Math.sin(q) * flat * sign, sign, w);
@@ -84,6 +85,9 @@ export function createDrape(B, N, wide = {}) {
       if (!still) left = Math.min(left + dt, 4 / 60);
       const n = still ? 0 : Math.floor(left * 60 + 0.2); left -= n / 60;
       for (const c of chains) {
+        // Thrown on the face (or the back), the body falls faster than its cloth, which would stand up from it like a cone:
+        // the more this side of the body looks up, the closer the cloth lies on it
+        const e = m.m, up = e[9] * c.sign / (Math.hypot(e[8], e[9], e[10]) || 1), flat = Math.max(0, Math.min(1, (up - 0.25) / 0.4)), top = lift + (Math.min(lift, LAID) - lift) * flat;
         // a jump to another place or a turn to the other side: the cloth keeps its shape on the body and goes on from there
         v.set(...c.at[0]); B.Vector3.TransformCoordinatesToRef(v, m, u);
         if (!ready || Math.hypot(u.x - c.W[0][0], u.y - c.W[0][1], u.z - c.W[0][2]) > 0.45 || (m.determinant() < 0) !== c.flip) {
@@ -96,7 +100,7 @@ export function createDrape(B, N, wide = {}) {
           if (!n && !still) continue;
           for (let i = 1; i < 5; i++) {
             const p = c.P[i]; p[0] = Math.max(-0.05, Math.min(0.05, p[0]));
-            swing(p, c.P[i - 1], c.len[i - 1], c.sign, c.wide);
+            swing(p, c.P[i - 1], c.len[i - 1], c.sign, c.wide, top);
           }
           if (n) for (let i = 1; i < 5; i++) {          // a push moves the cloth, it does not throw it
             const W = c.W[i], O = c.O[i]; v.set(...c.P[i]); B.Vector3.TransformCoordinatesToRef(v, m, u);
