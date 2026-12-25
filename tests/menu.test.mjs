@@ -262,36 +262,38 @@ function seats(a, b) {
   a('left'); a(); b('right'); b();
 }
 
-test('an update of Kombat must be taken before Kombat, and belongs to whoever asked for it', () => {
+test('an update is required, has no way back, and belongs to whoever asked for it', () => {
   const [s, host, a, b] = room();
   Object.assign(s, { lang: 'en', games: [game, football], count: 2, update: waiting('duel') });
   s.players.forEach(p => Object.assign(p, { name: 'P', color: '#fff' }));
   const page = () => layout({ ...s, game: s.games[s.index] });
   a();
-  assert.deepEqual([s.screen, s.transfer.status, menuItems(s)], ['transfer', 'confirm', ['Update', 'Not now']]);
+  assert.deepEqual([s.screen, s.transfer.status, menuItems(s)], ['transfer', 'confirm', ['Update']]);
   assert.match(page(), /Update required/); assert.match(page(), /<h2>Kombat <bdi dir="ltr">0\.27\.103</); assert.match(page(), />1\.0 MB</);
   assert.equal(b(), undefined, 'another guest has no say in it');
-  a('down'); assert.equal(a(), 'close');
-  returnFromTransfer(s);
-  assert.equal(s.screen, 'catalog');
-  a(); assert.equal(s.screen, 'transfer', 'there is no way into Kombat without it');
-  assert.equal(a(), 'download');
+  for (const status of ['confirm', 'progress', 'paused', 'failed', 'applying']) {
+    s.transfer.status = status;
+    for (const p of [a, host]) for (const key of ['back', 'down', 'up', 'left', 'right', 'options', 'info']) assert.equal(p(key), undefined, status + ' ' + key);
+    assert.ok(menuItems(s).length < 2 && !/Not now|Cancel/.test(page()), status);
+    assert.equal(s.screen, 'transfer');
+  }
+  s.transfer.status = 'confirm'; assert.equal(a(), 'download');
   s.transfer.status = 'progress'; assert.equal(a(), 'pause'); assert.match(page(), /<progress/);
   s.transfer.status = 'paused'; assert.equal(host(), 'download', 'the host phone may always work it');
-  s.transfer.status = 'failed'; a('down'); assert.equal(a(), 'cancel');
+  s.transfer.status = 'failed'; assert.equal(a(), 'download');
   s.transfer.status = 'applying'; assert.equal(a(), undefined); assert.equal(a('back'), undefined); assert.match(page(), /Installing/);
   returnFromTransfer(s);
-  host('right'); host(); assert.equal(s.screen, 'video', 'football is part of the console and needs no new Kombat');
+  host('right'); host(); assert.equal(s.screen, 'transfer', 'football waits for it too');
 });
 
-test('an update of Consolak comes before every game; one for a newer app says so', () => {
+test('both parts in one update, and one for a newer app says so and can be closed', () => {
   const [s, host] = room();
   Object.assign(s, { lang: 'en', games: [game, football], count: 2, update: waiting('consolak', 'duel') });
   s.players.forEach(p => Object.assign(p, { name: 'P', color: '#fff' }));
   const page = () => layout({ ...s, game: s.games[s.index] });
   openUpdate(s, s.players[0]);
   assert.match(page(), /Consolak <bdi dir="ltr">0\.27\.102<\/bdi> \+ Kombat <bdi dir="ltr">0\.27\.103</);
-  assert.equal(host('back'), 'close'); returnFromTransfer(s);
+  assert.equal(host('back'), undefined); returnFromTransfer(s);
   host('right'); host(); assert.equal(s.screen, 'transfer'); returnFromTransfer(s);
   assert.deepEqual([s.screen, s.cursor], ['catalog', 1], 'back on the same game');
   s.update.app = true;

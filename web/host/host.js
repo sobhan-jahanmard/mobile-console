@@ -882,7 +882,7 @@ async function transfer(effect) {
   }
   refresh();
 }
-// A new console is offered once on the first page, without asking for it. A new Kombat waits until somebody opens Kombat
+// The first page asks for an update by itself, and there is no way around it. One that needs a newer app is only told once
 let offered = '';
 async function lookForUpdate() {
   S.update = await check().catch(() => S.update);
@@ -890,7 +890,7 @@ async function lookForUpdate() {
   refresh();
 }
 function offerUpdate() {
-  if (S.screen !== 'catalog' || guestMode || !S.update?.parts.includes('consolak') || offered === S.update.batch) return;
+  if (S.screen !== 'catalog' || guestMode || !S.update || S.update.app && offered === S.update.batch) return;
   offered = S.update.batch;
   openUpdate(S, me);
   refresh();
@@ -960,7 +960,7 @@ function command(p, key, checked = false) {
   else if (effect === 'code-ask') controller.askFriend();
   else if (effect === 'code-share') shareText(S.online.swap.text);
   else if (effect === 'code-cancel') onlineLeave();
-  else if (['download', 'pause', 'close', 'cancel'].includes(effect)) transfer(effect);
+  else if (['download', 'pause', 'close'].includes(effect)) transfer(effect);
   if (effect === 'stop' || effect === 'restart') { stopLoop(); sim = null; for (const a of matchAudio()) a.stopMusic(0); }
   if (onlineCtl?.matched && ['catalog', 'hub', 'multi'].includes(S.screen)) {
     stopLoop(); sim = null;
@@ -1145,7 +1145,7 @@ let lan = null;
 const line = (ctl, id) => typeof id === 'string' ? lan : ctl.lobby;
 const gameKey = game => game ? `${game.id}@${rulesOf(game)}` : null;
 const RESTING = ['catalog', ...SHELVES, 'hub', 'settings', 'language', 'guide', 'gamepads', 'invite', 'multi', 'online'];
-const canPlay = game => !!game && !needsUpdate(S, game);
+const canPlay = game => !!game && !needsUpdate(S);
 const reachable = () => !!S.mode && !guestMode && RESTING.includes(S.screen) && !(S.online?.peer || S.online?.incoming || S.online?.outgoing || S.online?.swap);
 const onlineShown = () => !guestMode && ['online', 'multi'].includes(S.screen);
 // The open page can't do without the lobby server

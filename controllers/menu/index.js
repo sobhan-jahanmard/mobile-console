@@ -1,7 +1,7 @@
 // دسته‌ی منو: خود منو (همون HTML تلویزیون) روی گوشیه و با لمس انتخاب می‌شه؛ کنارش فقط تأیید و بازگشت.
 // با تلویزیون و بی تلویزیون یکیه. ظاهر: style.css و /shared/menu.css
 import { haptic, icon, ICONS, listeners, tap } from '../kit.js';
-import { label, okLabel, tr } from '/shared/labels.js';
+import { blocked, label, okLabel, tr } from '/shared/labels.js';
 import { layout, players } from '/shared/menu-view.js';
 import { qrSvg } from '/shared/qr.js';
 
@@ -217,6 +217,7 @@ export function mount(root, { host = false, navigate, rename, setLobbyAddress, a
     $('address').textContent = watching && !host ? label(s, 'spectator') : '';
     $('action').textContent = okLabel(s);
     root.querySelector('.b .cap span').textContent = label(s, 'back');
+    root.querySelector('.round.b').style.visibility = blocked(s) ? 'hidden' : '';
     $('identity').ariaLabel = t('Rename', 'تغییر نام');
     $('fs').ariaLabel = t('Fullscreen', 'تمام‌صفحه');
     $('statsBtn').ariaLabel = t('Show FPS and latency', 'نمایش نرخ فریم و تأخیر');

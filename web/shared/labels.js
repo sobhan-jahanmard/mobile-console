@@ -7,10 +7,12 @@ export const rosterSlots = game => { const n = game.characters.length, c = roste
 export const tr = (s, en, fa) => s.lang === 'en' ? en : fa;
 export const named = (s, item) => tr(s, item.nameEn, item.name);
 // Updates come for the console as a whole and for Kombat as a whole (web/host/updates.js). s.update: the one that waits.
-// A new console is taken with any game, a new Kombat only before Kombat
+// It is required: nobody plays before it is here
 export const PARTS = { consolak: ['Consolak', 'کنسولک'], duel: ['Kombat', 'کامبت'] };
 export const partOf = game => game.id === 'duel' ? 'duel' : 'consolak';
-export const needsUpdate = (s, game) => !!s.update && (s.update.parts.includes('consolak') || s.update.parts.includes(partOf(game)));
+export const needsUpdate = s => !!s.update;
+/** The page of an update has no way back. Only when it takes a newer app there is nothing to do on it */
+export const blocked = s => s.screen === 'transfer' && !!s.update && !s.update.app;
 const labels = {
   home: ['Consolak home', 'خانه‌ی کنسولک'], catalog: ['Games', 'بازی‌ها'], invite: ['Invite players', 'دعوت بازیکنان'],
   library: ['Games', 'بازی‌ها'], recent: ['Recently played', 'بازی‌های اخیر'], installed: ['Installed', 'نصب‌شده'], downloads: ['Downloads', 'دانلودها'],
@@ -58,7 +60,7 @@ const labels = {
   sides: ['Choose sides', 'انتخاب سمت'], characters: ['Choose fighters', 'انتخاب مبارز'], arenas: ['Vote for an arena', 'انتخاب میدان'],
   loading: ['Loading…', 'در حال بارگذاری…'], paused: ['Paused', 'توقف بازی'], results: ['Match over', 'پایان بازی'],
   resume: ['Resume', 'ادامه'], rematch: ['Rematch', 'بازی دوباره'], restart: ['Restart match', 'شروع دوباره‌ی بازی'], repick: ['Select new fighter', 'انتخاب مبارز جدید'],
-  pause: ['Pause', 'توقف'], cancel: ['Cancel download', 'لغو دانلود'], later: ['Not now', 'الان نه'], retry: ['Retry', 'تلاش دوباره'],
+  pause: ['Pause', 'توقف'], retry: ['Retry', 'تلاش دوباره'],
   progress: ['Downloading', 'در حال دانلود'], failed: ['Download failed', 'دانلود ناموفق بود'],
   update: ['Update', 'به‌روزرسانی'], required: ['Update required', 'به‌روزرسانی لازم است'],
   applying: ['Installing…', 'در حال نصب…'], updated: ['Updated. You have the newest version.', 'به‌روز شد. جدیدترین نسخه را دارید.'],
@@ -110,9 +112,9 @@ export function menuKeys(s) {
     case 'paused': return ['resume', choice ? 'repick' : 'restart', 'mainMenu', 'home'];
     case 'results': return ['rematch'].concat(choice ? 'repick' : [], 'mainMenu', 'home');
     case 'transfer':
-      if (s.transfer.status === 'confirm') return s.update.app ? ['back'] : ['update', 'later'];
+      if (s.transfer.status === 'confirm') return s.update.app ? ['back'] : ['update'];
       if (s.transfer.status === 'applying') return [];
-      return [{ progress: 'pause', failed: 'retry', paused: 'resume' }[s.transfer.status], 'cancel'];
+      return [{ progress: 'pause', failed: 'retry', paused: 'resume' }[s.transfer.status]];
     case 'online':
       if (!s.online) return [];
       return s.online.incoming ? ['accept', 'decline'] : s.online.outgoing ? ['cancelInvite'] : s.online.peer ? ['disconnect'] : [];

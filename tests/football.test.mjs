@@ -81,9 +81,7 @@ test('the pad sends the bits the match reads, and every button has its own feel'
 test('menus: the Football tile opens the game, from the hub to the kick-off', () => {
   const read = id => JSON.parse(readFileSync(new URL(`../games/${id}/manifest.json`, import.meta.url)));
   const games = [read('duel'), read('football')], players = [1, 2].map(number => resetPlayer({ number, name: 'P' + number, color: '#fff', connected: true, local: number === 1 }));
-  // A new Kombat is waiting: football must not ask for it
-  const update = { batch: 'x', parts: ['duel'], total: 1, done: 0 };
-  const s = { phase: 0, index: 0, games, count: 2, players, update, lang: 'en', res: '720p' };
+  const s = { phase: 0, index: 0, games, count: 2, players, lang: 'en', res: '720p' };
   changeScreen(s, 'catalog');
   const host = (key = 'ok') => navigate(s, players[0], key);
   // What every page looks like for the pads and the TV
@@ -93,7 +91,7 @@ test('menus: the Football tile opens the game, from the hub to the kick-off', ()
   assert.equal(s.games[s.index].id, 'football');
   assert.match(page(), /football\/assets\/images\/park\.webp/);
   host();
-  assert.equal(s.screen, 'video', 'Football is part of the console');
+  assert.equal(s.screen, 'video');
   assert.doesNotMatch(page(), /games\/duel/);
   host();
   assert.equal(s.screen, 'hub');

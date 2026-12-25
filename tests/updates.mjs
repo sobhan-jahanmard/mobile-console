@@ -63,6 +63,13 @@ async function setup(page) {
 }
 /** As if the last check was more than a minute ago: the next OK on a game asks again before it does anything */
 const later = page => state(page, async () => (await import('/host/updates.js')).checkAgain());
+/** There is no way around an update: no second button, and Back is gone and does nothing */
+async function stuck(page) {
+  assert.equal(await page.locator('#view .choices [data-tap]').count(), 1);
+  assert.equal(await page.locator('#nav [data-key="back"]').isVisible(), false);
+  await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+  assert.equal(await state(page, () => __mc.S.screen), 'transfer');
+}
 const known = (page, batch) => page.waitForFunction(b => window.__mc.S.update?.batch === b, batch);
 
 try {
@@ -78,18 +85,16 @@ try {
   await tv.goto(base + '/tv'); await guest.goto(base + '/');
   await tv.evaluate(() => { window.__old = true; }); await guest.evaluate(() => { window.__old = true; });
   await setup(page);
-  await screen(page, 'catalog');
   await known(page, kombat.batch);
-  assert.equal(await state(page, () => __mc.S.screen), 'catalog', 'a new Kombat waits until somebody opens Kombat');
-  await later(page);
-  await tap(page, 'ok');
-  await screen(page, 'transfer');
+  await screen(page, 'transfer');                                                // the first page asks by itself
+  await stuck(page);
   await page.getByText('Update required').waitFor();
   assert.match(await page.locator('#view .transfer').innerText(), /Kombat 9\.9\.101[\s\S]*MB/);
   broken = 3;                                                                    // the connection breaks for good after three tries
   await tap(page, 'ok');
   await page.waitForFunction(() => __mc.S.transfer?.status === 'failed');
   assert.equal(await text('/games/duel/sim.js').then(t => t.endsWith('// new rules\n')), false, 'nothing changes before everything is here');
+  await stuck(page);
   asked = [];
   await tap(page, 'ok');
   await page.waitForFunction(() => window.__mc?.S.notice === 'updated');
@@ -122,23 +127,21 @@ try {
   feed = online;
   console.log('After a restart, offline: plays what is here');
 
-  // ---- Consolak changed: offered on the first page. The server is down, the list on GitHub does
+  // ---- Consolak changed while the page was open: the next game asks. The server is down, the list on GitHub does
   serverUp = false;
   const consolak = publish({ 'shared/labels.js': app.get('shared/labels.js') + '\n// new console\n' });
-  await page.close(); page = await console_(context);
-  await setup(page);
-  await screen(page, 'transfer');
-  assert.match(await page.locator('#view .transfer').innerText(), /Consolak/);
-  await tap(page, 'back'); await screen(page, 'catalog');
   await page.tap('#view [data-tap="game1"]'); await page.waitForTimeout(150);
+  await later(page);
   await tap(page, 'ok'); await screen(page, 'transfer');                        // football too comes with the new console
+  assert.match(await page.locator('#view .transfer').innerText(), /Consolak/);
+  await stuck(page);
   await tap(page, 'ok');
   await page.waitForFunction(() => window.__mc?.S.notice === 'updated');
   assert.ok((await text('/shared/labels.js')).endsWith('// new console\n') && (await text('/games/duel/sim.js')).endsWith('// new rules\n'));
   assert.equal(await state(page, () => __mc.S.games[__mc.S.index].id), 'football');
   assert.equal((await json('/api/content')).have.length, 3, 'only files in use are kept');
   serverUp = true;
-  console.log('Consolak: offered on the first page, asked for before a game');
+  console.log('Consolak: asked for before a game, no way around it');
 
   // ---- An update whose page does not start
   for (const times of [1, 2]) {

@@ -48,7 +48,7 @@ function home(s) {
 }
 // Library, recent, installed: one game with what Enter does. ‹ › goes to the next one
 function shelf(s) {
-  const g = s.game, heading = `<h1>${title(s)}</h1>`, update = needsUpdate(s, g), part = partOf(g);
+  const g = s.game, heading = `<h1>${title(s)}</h1>`, update = needsUpdate(s), part = partOf(g);
   const pager = s.count > 1 ? `<b class="pages" dir="ltr"><i data-key="left">‹</i>${named(s, g)}<i data-key="right">›</i></b>` : '';
   const size = update && !s.update.app ? ` · <bdi dir="ltr">${mb(s.update.total - s.update.done)}</bdi>` : '';
   const button = text => `<div class="choices"><div class="selected" data-tap="0">${text}</div></div>`;

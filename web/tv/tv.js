@@ -4,7 +4,7 @@
 import { connect } from '/shared/net.js';
 import { createVideo } from '/shared/video.js';
 import { esc, layout, players } from '/shared/menu-view.js';
-import { label, okLabel, tr } from '/shared/labels.js';
+import { blocked, label, okLabel, tr } from '/shared/labels.js';
 import { qrSvg } from '/shared/qr.js';
 import { createClock } from '/shared/clock.js';
 import { createMenuAudio } from '/shared/menu-audio.js';
@@ -157,8 +157,8 @@ function onState(m) {
   $('players').innerHTML = players(m);
   $('menu').classList.toggle('offline', m.offline || !m.joinUrl);
   $('joinText').textContent = tr(m, 'Scan to join as a controller', 'اسکن برای اتصال دسته');
-  $('tips').innerHTML = `<span><b>A</b>${okLabel(m)}</span>
-    <span><b class="back">B</b>${label(m, 'back')}</span>`;
+  $('tips').innerHTML = `<span><b>A</b>${okLabel(m)}</span>` +
+    (blocked(m) ? '' : `<span><b class="back">B</b>${label(m, 'back')}</span>`);
   const invite = $('content').querySelector('.qr');
   if (invite && m.joinUrl) qrSvg(m.joinUrl).then(svg => { invite.innerHTML = svg; });
 }

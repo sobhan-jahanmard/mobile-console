@@ -42,7 +42,8 @@ export function dropPlayer(s, p) {
   else if (s.screen === 'sides') resetPlayer(p);
 }
 
-// The page of an update, over the page that asked for it. The one who asked and the host's own controls work it
+// The page of an update, over the page that asked for it. It stays until the update is here. The one who asked and the host's
+// own controls work it
 export function openUpdate(s, p) {
   s.transfer = { from: s.screen, cursor: s.cursor, requester: p.number, status: 'confirm' };
   changeScreen(s, 'transfer');
@@ -156,7 +157,7 @@ export function navigate(s, p, key) {
       if (!ok) break;
       if (s.cursor === count) { s.cursor = s.index; break; }                   // Home: this page, back to the games
       if (s.cursor > count) return go(HOME[at]);
-      if (needsUpdate(s, game)) return openUpdate(s, p);
+      if (needsUpdate(s)) return openUpdate(s, p);
       go('video');
       break;
     }
@@ -164,7 +165,7 @@ export function navigate(s, p, key) {
       if (back) return go('catalog');
       if (delta) s.index = wrap(s.index + delta, s.games.length);
       if (!ok || !onShelf(s, game)) break;
-      if (needsUpdate(s, game)) return openUpdate(s, p);
+      if (needsUpdate(s)) return openUpdate(s, p);
       go('video');
       break;
     // The picture: one row for the quality, one for the resolution. host.js marks what suits this phone (s.video).
@@ -181,10 +182,8 @@ export function navigate(s, p, key) {
     }
     case 'transfer':
       if (!p.local && !p.pad && s.transfer.requester !== p.number || s.transfer.status === 'applying') return;
-      move(menuKeys(s).length);
-      if (back) return 'close';
-      if (ok && s.transfer.status === 'confirm') return s.cursor || s.update.app ? 'close' : 'download';
-      if (ok) return s.cursor ? 'cancel' : s.transfer.status === 'progress' ? 'pause' : 'download';
+      if (s.update.app) return ok || back ? 'close' : undefined;
+      if (ok) return s.transfer.status === 'progress' ? 'pause' : 'download';       // no way back: an update is required
       break;
     case 'hub': {
       const keys = menuKeys(s);
@@ -193,7 +192,7 @@ export function navigate(s, p, key) {
       if (back) return go('video');
       if (ok && item === 'guide') return go('guide');
       if (ok && item === 'online' && !p.local) { s.notice = 'hostOnly'; break; }
-      if (ok && needsUpdate(s, game)) return openUpdate(s, p);
+      if (ok && needsUpdate(s)) return openUpdate(s, p);
       if (ok && item === 'multi') { s.game = game; go('multi'); break; }
       if (ok && item === 'online') {
         s.game = game;
