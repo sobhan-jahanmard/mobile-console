@@ -62,6 +62,9 @@ const labels = {
   waitingReply: ['Waiting for reply…', 'در انتظار پاسخ…'], connectingPeer: ['Connecting to player…', 'در حال اتصال به بازیکن…'],
   invitedYou: ['invited you to a match.', 'شما را به بازی دعوت کرد.'], connectedWith: ['Connected with', 'متصل به'],
   declined: ['Invitation declined.', 'دعوت رد شد.'], cancelled: ['Invitation cancelled.', 'دعوت لغو شد.'], onlineLost: ['Connection lost.', 'اتصال قطع شد.'],
+  noDirect: ['No direct connection to this player:', 'اتصال مستقیم با این بازیکن برقرار نشد:'],
+  noDirectShort: ['No direct connection between the two phones.', 'اتصال مستقیم بین دو گوشی برقرار نشد.'],
+  noDirectHint: ['The game runs straight from phone to phone, and one of the networks probably blocks that. Join the same Wi-Fi, or switch between Wi-Fi and mobile data.', 'بازی مستقیم بین دو گوشی اجرا می‌شود و احتمالاً یکی از شبکه‌ها جلوی آن را گرفته است. هر دو به یک وای‌فای وصل شوید، یا بین وای‌فای و اینترنت همراه جابه‌جا شوید.'],
   otherVersion: ['The two apps have different versions of this game. Update both, then play.', 'نسخه‌ی این بازی روی دو گوشی فرق دارد. هر دو برنامه را به‌روز کنید.'],
   yes: ['Yes', 'بله'], no: ['No', 'خیر'],
   sides: ['Choose sides', 'انتخاب سمت'], characters: ['Choose fighters', 'انتخاب مبارز'], arenas: ['Vote for an arena', 'انتخاب میدان'],
@@ -106,6 +109,7 @@ export function menuKeys(s) {
       if (o.incoming) return ['accept', 'decline'];
       if (o.outgoing) return ['cancelInvite'];
       if (o.peer) return ['disconnect'];
+      if (o.failed) return /^code-/.test(o.failed.id) ? ['back'] : ['retry', 'back'];
       if (o.swap) return o.swap.making ? [] : o.swap.role === 'host' ? ['enterReply', 'shareAgain'] : ['shareAgain'];
       if (page) return page.kind === 'request' ? ['befriend', 'ignore'] : [].concat((friendOf(s, page.code) || { id: null }).id !== null ? 'askPlay' : [], 'unfriend');
       if (s.tab === 1 && !s.server) return ['makeInvite', 'enterCode'];

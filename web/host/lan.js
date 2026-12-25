@@ -81,9 +81,9 @@ export function createLan({ id, name, busy, address, reply, targets, onChange, o
     else if (m.k === 'pong') {
       const ms = Math.round(performance.now() - m.ts);
       if (ms >= 0 && ms < 5000 && ms !== p.ping) { p.ping = ms; changed(); }
-    } else if (m.k === 'invite') onInvite(from, { game: String(m.game || ''), auto: false });
+    } else if (m.k === 'invite') onInvite(from, { game: String(m.game || '') });
     else if (m.k === 'invite-reply') onInviteReply(from, !!m.accept, !!m.busy);
-    else if (m.k === 'invite-cancel') onInviteCancel(from);
+    else if (m.k === 'invite-cancel') onInviteCancel(from, !!m.failed);
     else if (m.k === 'signal') onSignal(from.id, m.data);
   }
 
@@ -152,7 +152,7 @@ export function createLan({ id, name, busy, address, reply, targets, onChange, o
     tell() { for (const p of peers.values()) post(p, hello()); },
     invite(to, { game } = {}) { post(find(to), { k: 'invite', game }); },
     reply(to, accept, isBusy) { post(find(to), { k: 'invite-reply', accept: !!accept, busy: !!isBusy }); },
-    cancel(to) { post(find(to), { k: 'invite-cancel' }); },
+    cancel(to, failed) { post(find(to), { k: 'invite-cancel', failed: !!failed }); },
     signal(to, data) { post(find(to), { k: 'signal', data }); },
     close() { closed = true; look(false); clearInterval(pings); for (const ws of lines.values()) ws.close(); },
   };

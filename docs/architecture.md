@@ -59,7 +59,7 @@ Kombat's menu has one **Multiplayer** (`"multiplayer": true` in the manifest, sc
 |---|---|
 | Local | `lan.js` knocks on port 8080 of every address of the network (`/24`), now and then also on 8088. Who answers with `/shared/nearby.svg` is Consolak. The page then joins that phone's relay as a `ctrl` with the id `peer-<id>`, which is not a pad there. No server, no internet, no native code. One side finding the other is enough. **Play on this console** opens the sides for pads of this phone (QR code, TV, Bluetooth) |
 | Friends | **For now: two codes, no server** (below). With a public lobby server (`S.server` in `host.js`; `/host?server` opens it): a friend is a code (`friends.js`, saved on the phone). The code is a hash of a secret key, made by the server. Two players are friends when each has the other's code. Whoever has your code and is not in your list yet shows as a request. Invite a friend opens the phone's share sheet (`share` on both bridges) |
-| Random | **Closed for now** ("Coming soon", `S.server`) until there is a public lobby server. Only while searching is the phone in the lobby's list (`look`). Every 0.6 s the search asks the first player in the list who looks for the same game and rules. Of two who search, only the later one asks, and the other one accepts by itself |
+| Random | **Closed** ("Coming soon", `S.server`) until the public server has an address in `PUBLIC_URLS` (`online.js`). The phone sends `find` with the game and its rules; the server puts the two who searched longest in a room and tells both (`match`). One of them (`first`) makes the offer and runs the match |
 
 Friends without a server (`codes.js`, `invite()` and `useCode()` in `host.js`):
 
@@ -77,6 +77,9 @@ All three then use the same line:
 - Local, Random and friends with a server use the same invitation and the same WebRTC line. An id `lan-…` goes over the relay of the other phone, a number over the lobby server (`line()` in `host.js`).
 - `syncOnline()` runs on every `refresh()` and derives everything from the open page: scan, lobby, search, and `busy`.
 - In the menus the phone is present on both, so an invitation can open on any resting page (`RESTING`); declining goes back there. In a match, while choosing, or without Kombat's content it answers "busy".
+- **The server only introduces.** `server/` (Rust, Axum) does friends, matchmaking, rooms and the exchange of WebRTC addresses. The match itself runs from phone to phone, and both close their connection to the server as soon as the direct line is open.
+- **No direct line** within 20 s (45 s with codes), or WebRTC gives up: `noDirectLine()` tells the other phone and both show a page with the reason, Retry and Back (`S.online.failed`; Football shows a notice). There is no relay for the game, so nothing else can be done then. A search leaves that player out for a minute.
+- Vercel ends every connection after 5 minutes, so the client renews an idle one after 4 (`idle` in `createLobby`).
 - Without a server address (`hasServer()`) the app connects to the lobby only while a page that needs it is open. While `S.server` is off, that is only Football's list.
 
 ## The picture page before a game

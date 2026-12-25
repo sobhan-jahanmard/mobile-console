@@ -376,6 +376,23 @@ test('Local lists the phones on the Wi-Fi and invites one; a busy one is not ask
   assert.equal(host(), 'online-leave');
 });
 
+test('When the two phones can not reach each other, the page says so and offers another try', () => {
+  const [s, host, guest, tap] = multiplayer();
+  s.online.failed = { id: 'lan-b', name: 'Sara <b>', search: false };
+  assert.match(layout(s), /No direct connection to this player:[\s\S]*Sara &lt;b&gt;[\s\S]*same Wi-Fi/);
+  assert.deepEqual(menuItems(s), ['Retry', 'Back']);
+  assert.equal(tap(s.players[0], 'tab1'), null);
+  guest(); assert.ok(s.online.failed, 'only the owner of the phone answers it');
+  assert.equal(host(), 'online-invite');
+  assert.deepEqual([s.online.outgoing, s.online.failed], [{ to: 'lan-b', name: 'Sara <b>' }, null]);
+  s.online.outgoing = null; s.online.failed = { id: 7, name: 'Ali', search: true };
+  host(); assert.deepEqual([s.online.searching, s.online.failed], [true, null]);
+  s.online.searching = false; s.online.failed = { id: 7, name: 'Ali', search: true };
+  assert.equal(host('back'), undefined); assert.deepEqual([s.online.searching, s.online.failed, s.screen], [false, null, 'multi']);
+  s.online.failed = { id: 'code-5', name: 'Nik', search: false };
+  assert.deepEqual(menuItems(s), ['Back'], 'a used code can not be tried again');
+});
+
 test('Friends: requests first, a page for each friend, and the two buttons', () => {
   const [s, host] = multiplayer();
   s.server = true;

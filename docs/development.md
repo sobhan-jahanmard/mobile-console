@@ -6,7 +6,7 @@ More: [architecture](architecture.md) (who does what, messages, latency) · [art
 
 ## Online multiplayer
 
-Install Rust with Cargo and run `npm run server` from the repository root. This starts the independent Axum lobby. The default bind address is `0.0.0.0:8787`. Set `ONLINE_ADDR` to change it. The lobby is in memory and has no accounts: a friend code belongs to whoever has its secret key. For players outside your network it has to run on a public address, which the apps do not have built in yet (`bundledUrls` in `web/shared/online.js`).
+Install Rust with Cargo and run `npm run server` from the repository root. This starts the Axum server: the website (`server/site/`, for now only a page with the state of the server) and the lobby. The default bind address is `0.0.0.0:8787`. Set `ONLINE_ADDR` or `PORT` to change it. The lobby is in memory and has no accounts: a friend code belongs to whoever has its secret key. For players outside your network it runs on Vercel ([below](#the-server-on-vercel)); its address goes into `PUBLIC_URLS` in `web/shared/online.js`.
 
 For two players on one PC, leave the server running and use two separate PowerShell terminals. Each game needs its own local host process because a local room allows one host.
 
@@ -19,16 +19,25 @@ Choose Phones for the display, enter Kombat and select **Multiplayer**. How the 
 
 - **Local** needs no server. Two hosts on one PC share an address, so name them: `/host?lan=127.0.0.1:8080,127.0.0.1:8090` on both.
 - **Friends** needs no server either: **Invite a friend** copies a message, paste it in **I got a code** of the other, and paste its reply back. On one PC, start both hosts with `HOST_IP` set to the PC's LAN address; Chrome hides it otherwise.
-- The friends list and **Random** wait for a public lobby server. Add `server` to the address of both hosts (`/host?server`) to try them with the local one.
+- The friends list and **Random** wait for the public server. Add `server` to the address of both hosts (`/host?server`) to try them with the local one.
 - Football still has **Online Multiplayer** with the list of everyone who has that page open.
 
 Each host defaults to its own hostname on port 8787 with path `/ws`. For separate devices, point both hosts to the same reachable lobby. For example, append `?online=ws://192.168.1.20:8787/ws` to the host URL, replacing the address with the development PC's LAN address. On the phone, open Football's Online Multiplayer, tap your player name and enter the PC address in **Lobby server**. A bare IP uses port 8787 and path `/ws`. Save to reconnect, or clear the field to restore automatic selection. A query setting takes priority. If the server is unreachable, open `http://<PC-IP>:8787/health` from the phone to check LAN access. HTTPS hosts need a secure WebSocket endpoint.
 
-- `GET /health` returns service status and how many are connected. `GET /api/players` lists the players who look for a match.
+- `GET /health` (also `/api/health`) returns the state of the server: players connected, searching, rooms, and `instance`, the name of this copy of the server. `GET /api/players` lists the players who look for a match.
 - `/ws` handles presence, invitations and WebRTC setup. The protocol is documented in `server/src/main.rs`. The lobby retries dropped connections. Football's list initiates direct ping probes to other participants, which can expose network addresses to peers. A dash means there is no measured round trip yet.
 - Once the match channel opens, both players leave the lobby and close their probes. The inviter runs the simulation. Inputs, menu changes, game snapshots and events use the WebRTC data channel. Each device uses its own game assets and downloads missing selected packs via the normal content system. Both displays must be ready before play starts.
-- Use matching game builds. Public STUN assists discovery. There is no TURN fallback, so some networks cannot connect. A failed connection returns to the lobby after at most 20 seconds of setup. A disconnected fight cannot be resumed.
-- `npm run test:online` runs its parts at the same time, each with its own game hosts in Chrome: Local without a server, the scan on a simulated network, invitation codes (one pair takes 40 s to reply; needs a network), the friends list, Random with a whole match after the lobby stopped, and Football's list. `node tests/online.mjs codes` runs one part. Set `CHROMIUM_PATH` to use a different Chromium executable. Run `cargo test --manifest-path server/Cargo.toml` for the server tests.
+- Use matching game builds. Public STUN assists discovery. There is no TURN fallback, so some networks cannot connect. After at most 20 seconds of setup both phones say that no direct connection was possible, and offer another try. A disconnected fight cannot be resumed.
+- `npm run test:online` runs its parts at the same time, each with its own game hosts in Chrome: Local without a server, the scan on a simulated network, invitation codes (one pair takes 40 s to reply; needs a network), the friends list, Random with a whole match after the lobby stopped, two phones that can't reach each other, and Football's list. `LOBBY=wss://…/ws node tests/online.mjs random` plays the match over a server that runs somewhere else. `node tests/online.mjs codes` runs one part. Set `CHROMIUM_PATH` to use a different Chromium executable. Run `cargo test --manifest-path server/Cargo.toml` for the server tests.
+
+### The server on Vercel
+
+The Vercel project `consolak` runs `server/` as a container (`Dockerfile`, `vercel.json`). Vercel's own Rust runtime can't be used: its `vercel_runtime` crate has no WebSockets.
+
+- Deploy from `server/`: `npx vercel@latest login` once, then `npx vercel@latest deploy --prod`. No push is needed, so it does not start the app builds. If the project is connected to GitHub instead, set its Root Directory to `server`.
+- Check `/api/health`, then run the `random` test above against it.
+- **Memory only.** Everything is lost when Vercel stops or replaces the instance, and the apps connect again by themselves. When Vercel runs more than one copy (`instance` differs between two calls of `/api/health`), players on different copies don't see each other. That needs a shared store such as Redis.
+- An open connection keeps the instance running and counts as memory time (the free plan has 360 GB-hours a month, about 180 hours of one 2 GB instance).
 
 ## Folders
 
@@ -38,6 +47,7 @@ Each host defaults to its own hostname on port 8787 with path `/ws`. For separat
 | `controllers/` | One folder per controller: `menu/`, and one for each game with the game's id |
 | `web/` | The console itself: `host/` (host phone), `tv/`, `c/` (guest phone), `shared/`, `vendor/` (Babylon.js, QR) |
 | `android/`, `ios/` | The two native apps |
+| `server/` | The website and online server (Rust, Axum) |
 | `scripts/` | Dev server, builds, version, `duel-shots.mjs` (review pictures and films of the fighters, usage at its top), `duel-reach.mjs` (measures on the screen how far every blow touches and how far its owner leans in, and writes `games/duel/roster/seen.js` for the rules; run it after a clip, a weapon or a move changed), `phone-budget.mjs` (how heavy a fighter may be: open the printed address in a phone's browser), `football-phones.mjs` (the same for football: 10 and 22 players while streaming), `football-pictures.mjs` (football's menu pictures), `app-icons.mjs` (every PNG of the app icon, from `web/shared/brand.svg`), and `blender/` (arena and simple fighter models) |
 | `tests/`, `docs/` | Tests and these guides |
 | `art/`, `dist/` | Art sources and finished builds. Not committed, only on the main PC |

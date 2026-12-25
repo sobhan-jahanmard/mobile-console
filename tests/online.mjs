@@ -1,12 +1,17 @@
 // Multiplayer with real pages: every part has its own two consoles and runs at the same time as the others.
 //   node tests/online.mjs            all of them
-//   node tests/online.mjs local      one: local, sweep, codes, friends, random (with a whole match) or football
+//   node tests/online.mjs local      one: local, sweep, codes, friends, random (with a whole match), blocked or football
+//   LOBBY=wss://… node tests/online.mjs random     against a server that runs somewhere else
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { chromium } from 'playwright-core';
 import WebSocket from 'ws';
+import { packFor } from '../games/duel/pack-catalog.js';
 
 const children = [], errors = [];
 let browser;
@@ -15,6 +20,16 @@ async function run(bin, args, env) {
   children.push(child);
   await Promise.race([once(child.stdout, 'data'), once(child, 'exit').then(() => { throw Error(bin + ' exited'); })]);
   return child;
+}
+// The download list as the next build will make it (scripts/game-packs.mjs). The committed one is older than the files after
+// every change of a fighter, and the download refuses files that don't match.
+const catalog = JSON.parse(readFileSync('games/duel/packs.json', 'utf8'));
+for (const pack of Object.values(catalog.packs)) pack.files = [];
+for (const file of execFileSync('git', ['ls-files', 'games/duel/assets/audio', 'games/duel/assets/models'], { encoding: 'utf8' }).trim().split('\n')) {
+  const path = file.slice('games/duel/assets/'.length), id = packFor(path);
+  if (!id) continue;
+  const data = readFileSync(file);
+  catalog.packs[id].files.push([path, data.length, createHash('sha256').update(data).digest('hex')]);
 }
 const ARROW = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown' };
 const tap = async (page, key) => {
@@ -35,8 +50,9 @@ async function player(port, name, { lobby, near = [], game = 0, ip = '127.0.0.1'
   page.setDefaultTimeout(15000);
   page.on('pageerror', e => errors.push(name + ': ' + e));
   await page.addInitScript(n => { if (!localStorage.getItem('mc.hostName')) localStorage.setItem('mc.hostName', n); localStorage.setItem('mc.lang', 'en'); }, name);
+  await page.route('**/games/duel/packs.json', route => route.fulfill({ json: catalog }));
   await network?.(page);
-  const query = [server && 'server', lobby && 'online=ws://127.0.0.1:' + lobby + '/ws', near.length && 'lan=' + near.map(p => '127.0.0.1:' + p)].filter(Boolean).join('&');
+  const query = [server && 'server', lobby && 'online=' + (typeof lobby === 'string' ? lobby : 'ws://127.0.0.1:' + lobby + '/ws'), near.length && 'lan=' + near.map(p => '127.0.0.1:' + p)].filter(Boolean).join('&');
   await page.goto('http://127.0.0.1:' + port + '/host' + (query ? '?' + query : ''));
   await page.waitForFunction(() => window.__mc?.S.games.length);
   for (const id of [2, 9, 9]) await page.tap('[data-option="' + id + '"]');
@@ -226,7 +242,7 @@ const parts = {
 
   // Three search at once: two of them play, the third goes on searching. Then a whole match, without the server.
   async random() {
-    const port = 18787, lobby = await lobbyAt(port);
+    const far = process.env.LOBBY, port = far || 18787, lobby = far ? null : await lobbyAt(port);
     const all = await Promise.all([player(18690, 'Ali', { lobby: port }), player(18694, 'Sam', { lobby: port }), player(18698, 'Nik', { lobby: port })]);
     await Promise.all(all.map(p => open(p, 2)));
     await tap(all[0], 'ok');
@@ -243,9 +259,8 @@ const parts = {
     await third.close();
     const host = await S(first, () => __mc.S.players.some(p => p.online));
     const [a, b] = host ? [first, second] : [second, first], both = fn => Promise.all([a, b].map(fn));
-    assert.equal(await health(port), 0);
-    lobby.kill();
-    console.log('Random: matched, lobby stopped');
+    if (lobby) { assert.equal(await health(port), 0); lobby.kill(); }
+    console.log('Random: matched' + (lobby ? ', lobby stopped' : ''));
     await tap(a,'left'); await tap(a,'ok');
     await tap(b,'right'); await tap(b,'ok');
     await both(p => screen(p,'characters'));
@@ -274,11 +289,34 @@ const parts = {
     await both(p => screen(p,'paused'));
     await tap(a,'ok');
     await b.waitForSelector('#pause');
-    await lobbyAt(port);
+    if (lobby) await lobbyAt(port);
     await a.close();
     await b.waitForFunction(() => __mc.S.online?.status === 'ready' && !__mc.S.online.peer);
     await tap(b, 'back');
     await screen(b, 'hub');
+  },
+
+  // The server finds them, but their networks don't let them reach each other: both are told, and can try again
+  async blocked() {
+    const lobby = 18790;
+    await lobbyAt(lobby);
+    const network = page => page.addInitScript(() => {
+      RTCPeerConnection.prototype.addIceCandidate = async () => {};
+      const set = RTCPeerConnection.prototype.setRemoteDescription;
+      RTCPeerConnection.prototype.setRemoteDescription = function (d) { return set.call(this, { type: d.type, sdp: d.sdp.replace(/a=candidate:.*\r\n/g, '') }); };
+    });
+    const both = await Promise.all([player(18750, 'Ali', { lobby, network }), player(18754, 'Sam', { lobby, network })]);
+    await Promise.all(both.map(p => open(p, 2)));
+    await Promise.all(both.map(p => tap(p, 'ok')));
+    await Promise.all(both.map(p => p.getByText('No direct connection to this player').waitFor({ timeout: 40000 })));
+    assert.deepEqual(await Promise.all(both.map(p => S(p, () => __mc.S.online.failed.name))), ['Sam', 'Ali']);
+    if (process.env.SHOTS) await both[0].screenshot({ path: process.env.SHOTS + '/blocked.png' });
+    const server = await (await fetch('http://127.0.0.1:' + lobby + '/api/health')).json();
+    assert.deepEqual([server.rooms, server.searching], [0, 0]);
+    await choose(both[0], 'retry');
+    await both[0].getByText('Looking for an opponent').waitFor();
+    await tap(both[1], 'back');
+    await both[1].getByText('Find an opponent').waitFor();
   },
 
   // Football keeps its own page: a list of everyone who has it open, with pings

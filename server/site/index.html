@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#061423">
+<title>Consolak</title>
+<style>
+  :root { color-scheme:dark; --ink:#f4faff; --soft:#c1d8ea; --cyan:#58ecff; --mint:#54ffb9; --rim:#5984a5; --bad:#ff7f94; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; display:grid; place-content:center; justify-items:center; gap:28px; padding:24px;
+    font-family:"Vazirmatn","Segoe UI",system-ui,Tahoma,sans-serif; color:var(--ink); background:radial-gradient(circle at 50% 30%,#0b2b4b,#061423 70%); }
+  svg { width:96px; height:96px; }
+  h1 { margin:0; font-size:2rem; letter-spacing:.02em; }
+  main { width:min(360px,100%); padding:20px 22px; border:1px solid var(--rim); border-radius:16px; background:#071c34eb; }
+  #state { display:flex; align-items:center; gap:10px; margin:0; font-weight:700; }
+  #state::before { content:""; width:12px; height:12px; border-radius:50%; background:var(--rim); }
+  .ok #state { color:var(--mint); } .ok #state::before { background:var(--mint); box-shadow:0 0 12px var(--mint); }
+  .bad #state { color:var(--bad); } .bad #state::before { background:var(--bad); }
+  dl { display:grid; grid-template-columns:1fr auto; gap:8px 16px; margin:18px 0 0; color:var(--soft); }
+  dd { margin:0; color:var(--ink); font-variant-numeric:tabular-nums; }
+  .bad dl { opacity:.35; }
+</style>
+</head>
+<body>
+<svg viewBox="0 0 1000 1000" aria-hidden="true">
+  <path fill="#14c4ff" d="M468 173H838L797 381H431Z"/>
+  <path fill="#0f9bff" d="M468.5 173L232 305L165 647L402 527L431.5 381Z"/>
+  <path fill="#16d2fb" d="M165 687L380 577L465 639H782L764 827H385Z"/>
+</svg>
+<h1 lang="en" dir="ltr">Consolak</h1>
+<main id="card">
+  <p id="state" role="status">در حال بررسی سرور…</p>
+  <dl>
+    <dt>بازیکن آنلاین</dt><dd id="players">–</dd>
+    <dt>در جستجوی حریف</dt><dd id="searching">–</dd>
+    <dt>اتاق باز</dt><dd id="rooms">–</dd>
+  </dl>
+</main>
+<script>
+  const $ = id => document.getElementById(id);
+  async function check() {
+    let health = null;
+    try { health = await (await fetch('/api/health', { cache: 'no-store' })).json(); } catch { /* shown as down */ }
+    const ok = health?.ok === true;
+    $('card').className = ok ? 'ok' : 'bad';
+    $('state').textContent = ok ? 'سرور روشن است' : 'سرور در دسترس نیست';
+    for (const id of ['players', 'searching', 'rooms']) $(id).textContent = ok ? Number(health[id]).toLocaleString('fa-IR') : '–';
+  }
+  check();
+  // Only while someone looks at the page: every request keeps the server awake
+  setInterval(() => { if (!document.hidden) check(); }, 15000);
+</script>
+</body>
+</html>

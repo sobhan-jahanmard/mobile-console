@@ -2,8 +2,12 @@
 // The lobby server only carries presence, invites and tiny signaling messages.
 // Everything after the invite (ping probes, menus, inputs, game states) goes peer to peer.
 
-// A development IPA can bundle multiple interfaces of the same lobby.
-const bundledUrls = [];
+// The public server (server/, on Vercel), like 'wss://consolak.vercel.app/ws'. Fill it in once the server answers there: that
+// opens Random and the friends list in the apps. The dev host has its own on port 8787, so tests stay off the public one.
+const PUBLIC_URLS = [];
+let bundledUrls = [];
+/** Is there one? */
+export function usePublicServer() { bundledUrls = PUBLIC_URLS; return PUBLIC_URLS.length > 0; }
 export function onlineUrls() {
   try {
     const fromQuery = new URLSearchParams(location.search).get('online');
@@ -24,12 +28,14 @@ export function hasServer() {
 
 /**
  * Lobby WebSocket with automatic reconnect. Connected means present: friends see this phone and can invite it.
- * Only look(true, game) puts it in the list of players who want a match.
+ * look(game) puts it in Football's list, find(game) has the server match it with anyone who searches (onMatch).
  * key, friends(): who this is and the friend codes it knows (web/host/friends.js)
+ * idle(): nothing is going on, so the connection may be renewed. Vercel ends every connection after 5 minutes.
  * eager(): someone is looking at a page that needs the server, so try again at once. Otherwise less and less often.
  */
-export function createLobby({ name, urls, key, friends = () => [], eager = () => true, onChange, onFriends, onInvite, onInviteReply, onInviteCancel, onSignal }) {
-  let index = 0, deadline, wait = 800, looking = null, busy = false;
+export function createLobby({ name, urls, key, friends = () => [], eager = () => true, idle = () => false, onChange, onMatch, onFriends, onInvite, onInviteReply, onInviteCancel, onSignal }) {
+  let index = 0, deadline, wait = 800, looking = null, finding = '', busy = false;
+  let since = 0;
   let ws = null, closed = false, retry = null, currentName = name;
   const state = { status: 'connecting', id: null, code: '', players: [] };
 
@@ -56,6 +62,8 @@ export function createLobby({ name, urls, key, friends = () => [], eager = () =>
         state.code = typeof m.code === 'string' ? m.code : '';
         state.status = 'ready';
         wait = 800;
+        since = performance.now();
+        if (finding) ws.send(finding);
         if (looking) send({ t: 'look', on: true, game: looking });
         if (busy) send({ t: 'busy', on: true });
         emit();
@@ -68,13 +76,17 @@ export function createLobby({ name, urls, key, friends = () => [], eager = () =>
         emit();
         break;
       case 'invite':
-        if (m.from) onInvite && onInvite(m.from, { game: m.game, auto: !!m.auto });
+        if (m.from) onInvite && onInvite(m.from, { game: m.game });
+        break;
+      case 'match':
+        finding = '';
+        if (m.peer) onMatch && onMatch(m.peer, !!m.first);
         break;
       case 'invite-reply':
         if (m.from) onInviteReply && onInviteReply(m.from, !!m.accept, !!m.busy);
         break;
       case 'invite-cancel':
-        if (m.from) onInviteCancel && onInviteCancel(m.from);
+        if (m.from) onInviteCancel && onInviteCancel(m.from, !!m.failed);
         break;
       case 'signal':
         if (m.from != null) onSignal && onSignal(m.from, m.data);
@@ -92,7 +104,7 @@ export function createLobby({ name, urls, key, friends = () => [], eager = () =>
       if (ws !== sock) return;
       disconnected();
       sock.close();
-    }, 4000);
+    }, 10000);                                                  // a server that slept needs a few seconds
     sock.onopen = () => {
       if (ws !== sock) return;
       sock.send(JSON.stringify({ t: 'hello', name: currentName, key, friends: friends(), lobby: false }));
@@ -116,12 +128,27 @@ export function createLobby({ name, urls, key, friends = () => [], eager = () =>
     sock.onerror = () => { try { sock.close(); } catch (e) { /* ignore */ } };
   }
   connect();
+  const renewal = setInterval(() => {
+    if (state.status !== 'ready' || !ws || performance.now() - since < 240000 || !idle()) return;
+    const old = ws;
+    since = performance.now();
+    connect();                                                  // the server swaps the two, so friends never see this phone leave
+    setTimeout(() => old.close(), 10000);
+  }, 5000);
 
   return {
     get id() { return state.id; },
     get status() { return state.status; },
     get players() { return state.players; },
-    /** In the list of players who want a match of this game, or (null) out of it */
+    /** Search for anyone who searches for this game, except the ids in skip. null: stop */
+    find(game, skip = []) {
+      const next = game ? JSON.stringify({ t: 'find', on: true, game, skip }) : '';
+      if (finding === next) return;
+      finding = next;
+      if (state.status !== 'ready') return;                     // sent with the next welcome
+      if (game) send(JSON.parse(next)); else send({ t: 'find', on: false });
+    },
+    /** In the list of players who have this game's page open, or (null) out of it */
     look(game) {
       if (looking === game) return;
       looking = game;
@@ -132,9 +159,10 @@ export function createLobby({ name, urls, key, friends = () => [], eager = () =>
     friendsChanged() { send({ t: 'friends', friends: friends() }); },
     /** Someone waits for it now */
     hurry() { if (!closed && !ws && wait > 800) { wait = 800; clearTimeout(retry); connect(); } },
-    invite(to, { game, auto } = {}) { send({ t: 'invite', to, game, auto: !!auto }); },
+    invite(to, { game } = {}) { send({ t: 'invite', to, game }); },
     reply(to, accept, busy) { send({ t: 'invite-reply', to, accept: !!accept, busy: !!busy }); },
-    cancel(to) { send({ t: 'invite-cancel', to }); },
+    /** failed: no direct line between the two phones, so the other one says so too */
+    cancel(to, failed) { send({ t: 'invite-cancel', to, failed: !!failed }); },
     signal(to, data) { send({ t: 'signal', to, data }); },
     rename(next) {
       currentName = next;
@@ -142,6 +170,7 @@ export function createLobby({ name, urls, key, friends = () => [], eager = () =>
     },
     close() {
       closed = true;
+      clearInterval(renewal);
       clearTimeout(deadline);
       clearTimeout(retry);
       const sock = ws;

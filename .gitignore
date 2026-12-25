@@ -18,3 +18,6 @@ dist/
 # Source art, backups and logs: kept local, not needed for builds
 art/
 
+
+# The link of server/ to its Vercel project
+.vercel/

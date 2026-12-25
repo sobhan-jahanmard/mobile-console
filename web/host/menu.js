@@ -93,8 +93,8 @@ export function touch(s, p, id) {
     case 'language': return host ? pick(2) : null;
     case 'multi': {
       const on = s.online || {}, tab = /^tab([0-2])$/.exec(id), at = menuKeys(s).indexOf(id);
-      if (!host && (on.incoming || on.outgoing || on.peer)) return null;
-      if (tab && !on.incoming && !on.outgoing && !on.peer && !on.swap && (host || !on.searching)) { openTab(s, +tab[1]); return 'select'; }
+      if (!host && (on.incoming || on.outgoing || on.peer || on.failed)) return null;
+      if (tab && !on.incoming && !on.outgoing && !on.peer && !on.failed && !on.swap && (host || !on.searching)) { openTab(s, +tab[1]); return 'select'; }
       if (at < 0) return null;
       s.cursor = at;
       return 'select';
@@ -242,6 +242,18 @@ export function navigate(s, p, key) {
         if (on.incoming) { if (ok || back) return ok && item === 'accept' ? 'online-accept' : 'online-decline'; }
         else if (ok || back) return on.outgoing ? 'online-cancel' : 'online-leave';
         break;
+      }
+      if (on.failed) {                                       // the two phones could not reach each other
+        if (!host) break;
+        move(keys.length);
+        if (!ok && !back) break;
+        const { id, name, search } = on.failed;
+        on.failed = null;
+        s.cursor = 0;
+        if (back || item === 'back') break;
+        if (search) { on.searching = true; break; }
+        on.outgoing = { to: id, name };
+        return 'online-invite';
       }
       if (on.swap) {                                         // an invitation code is on its way
         if (!host) break;

@@ -1,25 +1,33 @@
-// Consolak online lobby server: presence plus WebRTC signaling for online multiplayer.
-// Gameplay never passes through this process: once two players accept an invite, their phones
-// connect directly over a WebRTC data channel. The server only relays lobby and signaling JSON.
+// Consolak online: the website (site/), and the server that brings two players together: presence, friends, matchmaking,
+// rooms, and the WebRTC setup. Gameplay never passes through this process: the phones play over a direct WebRTC line.
 //
 // Run:  npm run server   (or: cargo run --manifest-path server/Cargo.toml)
-// Env:  ONLINE_ADDR (default 0.0.0.0:8787)
+// Env:  ONLINE_ADDR (default 0.0.0.0:8787), or PORT (set in the container) for that port on every address
+// On Vercel it runs as a container (Dockerfile). Everything is in the memory of one instance, and gone when it stops.
+//
+// HTTP: /  the website · /health and /api/health  {ok, players, searching, rooms, instance, uptime} · /api/players
 //
 // WebSocket /ws protocol (JSON):
 //   client -> server: {t:'hello', name, key?, friends?, lobby?}
 //   server -> client: {t:'welcome', id, code}
-//   client -> server: {t:'look', on, game}        who looks for a match is in the list below, everyone else is only present
+//   client -> server: {t:'find', on, game, skip:[id]}   match me with anyone who searches for the same game, except those
+//   server -> both:   {t:'match', room, peer:{id,name}, first}   first: makes the WebRTC offer and runs the match
+//   client -> server: {t:'look', on, game}        Football's list: who has it open. Everyone else is only present
 //   server -> list:   {t:'players', players:[{id, name, game}]}
 //   client -> server: {t:'name', name}
 //   client -> server: {t:'friends', friends:[code]}
 //   client -> server: {t:'busy', on}              in a match, or somewhere an invitation can't be shown
 //   server -> client: {t:'friends', friends:[{code, id, name, busy}], requests:[{code, name}]}
-//   client -> server: {t:'invite', to, game, auto} -> target: {t:'invite', from:{id,name}, game, auto}
+//   client -> server: {t:'invite', to, game}      -> target: {t:'invite', from:{id,name}, game}
 //   client -> server: {t:'invite-reply', to, accept, busy} -> target: {t:'invite-reply', from:{id,name}, accept, busy}
-//   client -> server: {t:'invite-cancel', to}     -> target: {t:'invite-cancel', from:{id,name}}
+//   client -> server: {t:'invite-cancel', to, failed} -> target: {t:'invite-cancel', from:{id,name}, failed}
+//                     also leaves the room. failed: the two phones could not reach each other directly
 //   client -> server: {t:'signal', to, data}      -> target: {t:'signal', from, data}
 //   client -> server: {t:'ping', ts}              -> sender: {t:'pong', ts}
 //   server -> client: {t:'error', reason}
+//
+// Rooms: a match of the search puts its two players in a room. It lets them send each other the WebRTC setup, and ends when
+// one of them leaves: normally because the direct line is open and both closed their connection to this server.
 //
 // Friends: every app keeps a secret key. Its friend code is a hash of that key, so knowing a code is not enough to
 // pose as its owner. Two players are friends when each has the other's code in the list. The server keeps no lists:
@@ -27,11 +35,12 @@
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::State;
-use axum::http::header;
-use axum::response::IntoResponse;
+use axum::http::{header, StatusCode};
+use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use serde_json::{json, Value};
@@ -42,12 +51,22 @@ use tokio::time::{interval, timeout, Duration};
 #[derive(Clone)]
 struct AppState {
     inner: Arc<Mutex<Lobby>>,
+    /// Two different names in /health: the host runs more than one copy, and their players don't see each other
+    instance: String,
+    since: Instant,
 }
 
 impl Default for AppState {
     fn default() -> Self {
         Self {
             inner: Arc::new(Mutex::new(Lobby::default())),
+            instance: format!(
+                "{:08x}",
+                SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .map_or(0, |d| d.as_nanos() as u32)
+            ),
+            since: Instant::now(),
         }
     }
 }
@@ -56,6 +75,18 @@ impl Default for AppState {
 struct Lobby {
     next_id: u64,
     players: HashMap<u64, Player>,
+    next_room: u64,
+    rooms: HashMap<u64, [u64; 2]>,
+    next_turn: u64,
+}
+
+/// Searching for anyone who wants this game
+#[derive(Clone)]
+struct Search {
+    game: String,
+    skip: HashSet<u64>,
+    /// Who searches longest is matched first
+    turn: u64,
 }
 
 #[derive(Clone)]
@@ -69,10 +100,14 @@ struct Player {
     code: String,
     friends: HashSet<String>,
     busy: bool,
+    search: Option<Search>,
+    room: Option<u64>,
     tx: mpsc::Sender<String>,
 }
 
 const MAX_FRIENDS: usize = 200;
+/// Vercel allows 1024 open files for one instance
+const MAX_PLAYERS: usize = 900;
 
 /// 12 characters (60 bits) without the ones people mix up (I, L, O, U)
 fn friend_code(key: &str) -> String {
@@ -187,6 +222,61 @@ fn tell_friends(lobby: &Lobby, me: &Player, before: &HashSet<String>) {
     }
 }
 
+fn close_room(lobby: &mut Lobby, room: Option<u64>) {
+    for id in room.and_then(|r| lobby.rooms.remove(&r)).into_iter().flatten() {
+        if let Some(p) = lobby.players.get_mut(&id) {
+            p.room = None;
+        }
+    }
+}
+
+fn remove_player(lobby: &mut Lobby, id: u64) -> Option<Player> {
+    let player = lobby.players.remove(&id)?;
+    close_room(lobby, player.room);
+    Some(player)
+}
+
+/// Puts this player in a room with the one who has searched longest for the same game
+fn find_match(lobby: &mut Lobby, id: u64) {
+    let Some(mine) = lobby.players.get(&id).and_then(|p| p.search.clone()) else {
+        return;
+    };
+    let other = lobby
+        .players
+        .iter()
+        .filter(|(other, _)| **other != id && !mine.skip.contains(other))
+        .filter_map(|(other, p)| p.search.as_ref().map(|s| (*other, s)))
+        .filter(|(_, s)| s.game == mine.game && !s.skip.contains(&id))
+        .min_by_key(|(_, s)| s.turn)
+        .map(|(other, _)| other);
+    let Some(other) = other else { return };
+    lobby.next_room += 1;
+    let room = lobby.next_room;
+    lobby.rooms.insert(room, [other, id]);
+    for (me, peer, first) in [(other, id, true), (id, other, false)] {
+        let name = lobby.players[&peer].name.clone();
+        if let Some(p) = lobby.players.get_mut(&me) {
+            p.search = None;
+            p.room = Some(room);
+        }
+        send_player(
+            lobby,
+            me,
+            json!({ "t": "match", "room": room, "peer": { "id": peer, "name": name }, "first": first }),
+        );
+    }
+}
+
+/// Strangers can't send each other anything: only a room, a friendship or Football's list connects two players
+fn may_talk(lobby: &Lobby, a: u64, b: u64) -> bool {
+    match (lobby.players.get(&a), lobby.players.get(&b)) {
+        (Some(a), Some(b)) => {
+            (a.room.is_some() && a.room == b.room) || (a.lobby && b.lobby) || are_friends(a, b)
+        }
+        _ => false,
+    }
+}
+
 fn send_player(lobby: &Lobby, to: u64, value: Value) -> bool {
     if let Some(player) = lobby.players.get(&to).filter(|p| p.joined) {
         player.tx.try_send(value.to_string()).is_ok()
@@ -227,7 +317,15 @@ fn handle_text(state: &AppState, id: u64, text: &str) {
             .unwrap_or_default();
         // The same app again, before its old connection was missed: the new one counts
         if !code.is_empty() {
-            lobby.players.retain(|other, p| *other == id || p.code != code);
+            let old: Vec<u64> = lobby
+                .players
+                .iter()
+                .filter(|(other, p)| **other != id && p.code == code)
+                .map(|(other, _)| *other)
+                .collect();
+            for other in old {
+                remove_player(&mut lobby, other);
+            }
         }
         if let Some(me) = lobby.players.get_mut(&id) {
             me.joined = true;
@@ -266,6 +364,25 @@ fn handle_text(state: &AppState, id: u64, text: &str) {
             }
             broadcast_players(&lobby);
         }
+        "find" => {
+            let game = parse_game(msg.get("game"))
+                .filter(|_| msg.get("on").and_then(|v| v.as_bool()).unwrap_or(false));
+            let skip = msg
+                .get("skip")
+                .and_then(|v| v.as_array())
+                .map(|list| list.iter().take(50).filter_map(|v| v.as_u64()).collect())
+                .unwrap_or_default();
+            let room = lobby.players.get(&id).and_then(|p| p.room);
+            close_room(&mut lobby, room);
+            lobby.next_turn += 1;
+            let turn = lobby.next_turn;
+            if let Some(me) = lobby.players.get_mut(&id) {
+                // A new list of whom to skip does not lose the place in the queue
+                let turn = me.search.as_ref().map_or(turn, |s| s.turn);
+                me.search = game.map(|game| Search { game, skip, turn });
+            }
+            find_match(&mut lobby, id);
+        }
         "friends" => {
             if let Some(me) = lobby.players.get_mut(&id) {
                 let before = std::mem::replace(&mut me.friends, parse_codes(msg.get("friends")));
@@ -291,18 +408,12 @@ fn handle_text(state: &AppState, id: u64, text: &str) {
             let Some(to) = parse_target(msg.get("to")) else {
                 return;
             };
-            // Only friends and players who look for a match can be asked
-            let allowed = match (lobby.players.get(&id), lobby.players.get(&to)) {
-                (Some(a), Some(b)) => (a.lobby && b.lobby) || are_friends(a, b),
-                _ => false,
-            };
             let payload = json!({
                 "t": "invite",
                 "from": { "id": id, "name": my_name },
                 "game": parse_game(msg.get("game")),
-                "auto": msg.get("auto").and_then(|v| v.as_bool()).unwrap_or(false),
             });
-            if !allowed || !send_player(&lobby, to, payload) {
+            if !may_talk(&lobby, id, to) || !send_player(&lobby, to, payload) {
                 send_error(&lobby, id, "offline");
             }
         }
@@ -317,7 +428,7 @@ fn handle_text(state: &AppState, id: u64, text: &str) {
                 "accept": accept,
                 "busy": msg.get("busy").and_then(|v| v.as_bool()).unwrap_or(false),
             });
-            if !send_player(&lobby, to, payload) {
+            if !may_talk(&lobby, id, to) || !send_player(&lobby, to, payload) {
                 send_error(&lobby, id, "offline");
             }
         }
@@ -328,8 +439,15 @@ fn handle_text(state: &AppState, id: u64, text: &str) {
             let payload = json!({
                 "t": "invite-cancel",
                 "from": { "id": id, "name": my_name },
+                "failed": msg.get("failed").and_then(|v| v.as_bool()).unwrap_or(false),
             });
-            let _ = send_player(&lobby, to, payload);
+            if may_talk(&lobby, id, to) {
+                let _ = send_player(&lobby, to, payload);
+            }
+            let room = lobby.players.get(&id).and_then(|p| p.room);
+            if room.is_some_and(|r| lobby.rooms.get(&r).is_some_and(|two| two.contains(&to))) {
+                close_room(&mut lobby, room);
+            }
         }
         "signal" => {
             let Some(to) = parse_target(msg.get("to")) else {
@@ -337,7 +455,7 @@ fn handle_text(state: &AppState, id: u64, text: &str) {
             };
             let Some(data) = msg.get("data") else { return };
             let payload = json!({ "t": "signal", "from": id, "data": data });
-            if !send_player(&lobby, to, payload) {
+            if !may_talk(&lobby, id, to) || !send_player(&lobby, to, payload) {
                 send_error(&lobby, id, "offline");
             }
         }
@@ -345,7 +463,10 @@ fn handle_text(state: &AppState, id: u64, text: &str) {
     }
 }
 
-async fn ws_handler(ws: WebSocketUpgrade, State(state): State<AppState>) -> impl IntoResponse {
+async fn ws_handler(ws: WebSocketUpgrade, State(state): State<AppState>) -> Response {
+    if state.inner.lock().unwrap().players.len() >= MAX_PLAYERS {
+        return (StatusCode::SERVICE_UNAVAILABLE, "full").into_response();
+    }
     ws.max_message_size(32768)
         .max_frame_size(32768)
         .on_upgrade(move |socket| handle_socket(socket, state))
@@ -368,6 +489,8 @@ async fn handle_socket(mut socket: WebSocket, state: AppState) {
                 code: String::new(),
                 friends: HashSet::new(),
                 busy: false,
+                search: None,
+                room: None,
                 tx,
             },
         );
@@ -406,7 +529,7 @@ async fn handle_socket(mut socket: WebSocket, state: AppState) {
         }
     }
     let mut lobby = state.inner.lock().unwrap();
-    if let Some(me) = lobby.players.remove(&id).filter(|p| p.joined) {
+    if let Some(me) = remove_player(&mut lobby, id).filter(|p| p.joined) {
         tell_friends(&lobby, &me, &HashSet::new());
         if me.lobby {
             broadcast_players(&lobby);
@@ -414,18 +537,30 @@ async fn handle_socket(mut socket: WebSocket, state: AppState) {
     }
 }
 
-async fn root() -> &'static str {
-    "Consolak online server"
+async fn root() -> Html<&'static str> {
+    Html(include_str!("../site/index.html"))
 }
 
 async fn health(State(state): State<AppState>) -> impl IntoResponse {
-    let count = {
+    let payload = {
         let lobby = state.inner.lock().unwrap();
-        lobby.players.values().filter(|p| p.joined).count()
+        json!({
+            "ok": true,
+            "service": "consolak-online",
+            "version": env!("CARGO_PKG_VERSION"),
+            "players": lobby.players.values().filter(|p| p.joined).count(),
+            "searching": lobby.players.values().filter(|p| p.search.is_some()).count(),
+            "rooms": lobby.rooms.len(),
+            "instance": state.instance,
+            "uptime": state.since.elapsed().as_secs(),
+        })
     };
     (
-        [(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")],
-        Json(json!({ "ok": true, "service": "consolak-online", "players": count })),
+        [
+            (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"),
+            (header::CACHE_CONTROL, "no-store"),
+        ],
+        Json(payload),
     )
 }
 
@@ -439,11 +574,15 @@ async fn api_players(State(state): State<AppState>) -> impl IntoResponse {
 
 #[tokio::main]
 async fn main() {
-    let addr = std::env::var("ONLINE_ADDR").unwrap_or_else(|_| "0.0.0.0:8787".to_string());
+    let addr = std::env::var("ONLINE_ADDR").unwrap_or_else(|_| {
+        let port = std::env::var("PORT").unwrap_or_else(|_| "8787".to_string());
+        format!("0.0.0.0:{port}")
+    });
     let state = AppState::default();
     let app = Router::new()
         .route("/", get(root))
         .route("/health", get(health))
+        .route("/api/health", get(health))
         .route("/api/players", get(api_players))
         .route("/ws", get(ws_handler))
         .with_state(state);
@@ -452,9 +591,21 @@ async fn main() {
         .await
         .unwrap_or_else(|e| panic!("could not bind {addr}: {e}"));
     println!("Consolak online server listening on ws://{addr}/ws");
-    if let Err(e) = axum::serve(listener, app).await {
-        eprintln!("server error: {e}");
+    tokio::select! {
+        served = axum::serve(listener, app) => if let Err(e) = served { eprintln!("server error: {e}"); },
+        _ = stopped() => {}
     }
+}
+
+/// The container is told to stop. The apps connect again by themselves, so there is nothing to finish
+#[cfg(unix)]
+async fn stopped() {
+    use tokio::signal::unix::{signal, SignalKind};
+    signal(SignalKind::terminate()).expect("SIGTERM").recv().await;
+}
+#[cfg(not(unix))]
+async fn stopped() {
+    std::future::pending::<()>().await
 }
 
 #[cfg(test)]
@@ -491,6 +642,8 @@ mod tests {
                 code: String::new(),
                 friends: HashSet::new(),
                 busy: false,
+                search: None,
+                room: None,
                 tx,
             },
         );
@@ -557,6 +710,57 @@ mod tests {
         assert_eq!(last(&mut b, "players").unwrap()["players"][0], json!({"id":1,"name":"Ali","game":"duel@1"}));
         handle_text(&state, 1, &json!({"t":"look","on":false}).to_string());
         assert_eq!(last(&mut b, "players").unwrap()["players"].as_array().unwrap().len(), 1);
+    }
+
+    fn find(state: &AppState, id: u64, game: &str, skip: Value) {
+        handle_text(state, id, &json!({"t":"find","on":true,"game":game,"skip":skip}).to_string());
+    }
+
+    #[test]
+    fn the_search_puts_two_players_in_a_room() {
+        let state = AppState::default();
+        let mut inbox: Vec<Inbox> = (1..=4)
+            .map(|id| connect(&state, id, json!({"t":"hello","name":format!("P{id}"),"lobby":false})))
+            .collect();
+        let signal = json!({"t":"signal","to":2,"data":{"x":1}}).to_string();
+        handle_text(&state, 1, &signal);
+        assert!(last(&mut inbox[1], "signal").is_none(), "strangers can't reach each other");
+
+        find(&state, 4, "duel@2", json!([]));
+        find(&state, 1, "duel@1", json!([]));
+        assert!(last(&mut inbox[0], "match").is_none(), "another version of the game");
+        find(&state, 2, "duel@1", json!([]));
+        find(&state, 3, "duel@1", json!([]));
+        assert_eq!(last(&mut inbox[0], "match").unwrap(), json!({"t":"match","room":1,"peer":{"id":2,"name":"P2"},"first":true}));
+        assert_eq!(last(&mut inbox[1], "match").unwrap(), json!({"t":"match","room":1,"peer":{"id":1,"name":"P1"},"first":false}));
+        assert!(last(&mut inbox[2], "match").is_none(), "the third goes on searching");
+        handle_text(&state, 1, &signal);
+        assert_eq!(last(&mut inbox[1], "signal").unwrap()["from"], 1);
+
+        // No way between the two phones: they leave the room and don't get each other again
+        handle_text(&state, 1, &json!({"t":"invite-cancel","to":2,"failed":true}).to_string());
+        let told = last(&mut inbox[1], "invite-cancel").unwrap();
+        assert_eq!((&told["from"]["id"], &told["failed"]), (&json!(1), &json!(true)));
+        assert!(state.inner.lock().unwrap().rooms.is_empty());
+        find(&state, 2, "duel@1", json!([1, 3]));
+        find(&state, 1, "duel@1", json!([]));
+        assert_eq!(last(&mut inbox[0], "match").unwrap()["peer"]["id"], 3);
+        assert!(last(&mut inbox[1], "match").is_none());
+
+        remove_player(&mut state.inner.lock().unwrap(), 3);
+        let lobby = state.inner.lock().unwrap();
+        assert!(lobby.rooms.is_empty() && lobby.players[&1].room.is_none(), "a room ends with its first player");
+    }
+
+    #[test]
+    fn a_stopped_search_finds_nobody() {
+        let state = AppState::default();
+        let mut a = connect(&state, 1, json!({"t":"hello","lobby":false}));
+        let _b = connect(&state, 2, json!({"t":"hello","lobby":false}));
+        find(&state, 1, "duel@1", json!([]));
+        handle_text(&state, 1, &json!({"t":"find","on":false}).to_string());
+        find(&state, 2, "duel@1", json!([]));
+        assert!(last(&mut a, "match").is_none());
     }
 
     #[test]

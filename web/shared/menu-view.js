@@ -135,6 +135,7 @@ function multi(s) {
   if (o.incoming) return heading + `<p><b>${esc(o.incoming.from.name)}</b> ${label(s, 'invitedYou')}</p>${buttons(s)}`;
   if (o.outgoing) return heading + `<p>${label(s, 'waitingReply')} <b>${esc(o.outgoing.name)}</b></p>${buttons(s)}`;
   if (o.peer) return heading + `<p>${label(s, o.peer.state === 'connected' ? 'connectedWith' : 'connectingPeer')} <b>${esc(o.peer.name)}</b></p>${buttons(s)}`;
+  if (o.failed) return heading + `<p>${label(s, 'noDirect')} <b>${esc(o.failed.name)}</b></p>${say('noDirectHint')}${buttons(s)}`;
   if (o.page) {
     const who = o.page.kind === 'request' ? o.requests.find(r => r.code === o.page.code) : friendOf(s, o.page.code);
     return heading + `<p><b>${esc(who && who.name || dashed(o.page.code))}</b> ${label(s, o.page.kind === 'request' ? 'wantsFriend' : 'state.' + (who ? who.state : 'offline'))}</p>${buttons(s)}`;
