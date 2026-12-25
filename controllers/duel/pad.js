@@ -5,7 +5,7 @@
 // روی دسکتاپ با کیبورد هم کار می‌کنه (WASD / جهت‌ها + U I J K برای ۱ ۲ ۳ ۴، L دفاع، Q قدرت، E گرفتن).
 import { box, point } from '../kit.js';
 import { drawKeys, hitKeys } from './keys.js';
-import { createStick, RADIUS } from './stick.js';
+import { createStick, KNOB } from './stick.js';
 
 const KEYS = {
   left: ['KeyU'], top: ['KeyI'], bottom: ['KeyJ', 'Space'], right: ['KeyK'],
@@ -50,7 +50,7 @@ export function mountPad(root, { buttons, onInput, onPress }) {
   }
 
   function setStick({ x, y }) {
-    knob.style.transform = `translate(${x * RADIUS}px, ${y * RADIUS}px)`;
+    knob.style.transform = `translate(${x * KNOB}px, ${y * KNOB}px)`;
     state.x = x; state.y = y;
     emit();
   }
@@ -132,8 +132,9 @@ export function mountPad(root, { buttons, onInput, onPress }) {
       return;
     }
     if (!touches.has(e.pointerId)) return;
-    const m = hitMask(at.x, at.y);
-    if (m === touches.get(e.pointerId)) return;
+    const m = hitMask(at.x, at.y), was = touches.get(e.pointerId);
+    // A thumb that rolls onto the line between two buttons keeps the one it pressed: 1 must not turn into 1+3 (a grab)
+    if (m === was || was && (m & was) === was) return;
     touches.set(e.pointerId, m);
     updateButtons();
   });

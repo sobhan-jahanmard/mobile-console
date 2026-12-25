@@ -15,6 +15,7 @@ import { SCENES, placeAt, within } from './scenes.js';
 import { GRABS, onPath, reach, shareAt } from './grabs.js';
 import { BTN, COMMON, METER_MAX } from './roster/common.js';
 import { FIGHTERS, ROSTER, each } from './roster/index.js';
+import { SEEN } from './roster/seen.js';
 
 const FPS = 60;
 export { BTN, METER_MAX, ROSTER };
@@ -32,7 +33,10 @@ const CLEAR = 1.05;
 const ROUND_TIME = 90;
 const WINS_NEEDED = 2;
 const MAX_ROUNDS = 5;
-const BUFFER = 8;
+const BUFFER = 10;
+const CHORD = 4;            // buttons pressed within this many frames belong together (1+3); later ones wait for their turn
+const WAIT = 30;            // a second press that waits behind the first is forgotten after this many frames
+const LATE = 4;             // a motion that is finished this many frames after its button still counts
 const HIST = 72;            // تاریخچه‌ی جهت‌ها برای تشخیص حرکت ویژه (فریم)
 const MOTION_WIN = 20;      // دسته‌ی لمسی دقیق نیست: پنجره‌ی بلندتر از دسته‌ی واقعی
 // On a touch pad the thumb stays on the last direction while the other hand reaches 1-4. Holding the last direction
@@ -153,7 +157,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     Object.assign(f, {
       x: i === 0 ? -START_X : START_X, y: 0, vx: 0, vy: 0, face: i === 0 ? 1 : -1,
       hp: 100, st: 'intro', t: 0, mv: null, hitDone: false, stun: 0,
-      prevB: 0, buf: 0, bufT: 0, bufDir: 5, bufPower: false, bufThrow: false, hist: [], bufHist: [], prevDir: 5,
+      prevB: 0, buf: 0, bufT: 0, bufDir: 5, bufPower: false, bufThrow: false, hist: [], bufHist: [], bufAge: 0, next: null, fresh: 0, past: [], stepIn: 0, prevDir: 5,
       hidden: false, tw: 0, z: 0, jumpX: 0,
       combo: 0, comboShow: 0, comboDmg: 0, flash: 0, juggle: 0, freezeImm: 0, counterHit: false, ex: false,
       prone: false, route: [], contact: -1, guardAt: -1, counterWait: 0,
@@ -195,9 +199,16 @@ export function createSim({ players, lang = 'fa', practice = false }) {
 
   function hurtBand(f) {
     if (invulnerable(f)) return null;
-    if (f.st === 'crouch' || f.st === 'cblock' || f.st === 'cbstun' || (f.st === 'atk' && (moveOf(f, f.mv) || {}).crouch)) return [0, Math.min(1.19, 1.15 * sizeOf(f))];      // a big one ducks deeper: high blows pass over everybody
+    if (f.st === 'crouch' || f.st === 'cblock' || f.st === 'cbstun' || (f.st === 'atk' && (moveOf(f, f.mv) || {}).crouch && f.t < (SEEN[f.ch]?.[f.mv]?.[2] || 999))) return [0, Math.min(1.19, 1.15 * sizeOf(f))];      // a big one ducks deeper: high blows pass over everybody
     if (!grounded(f) || f.st === 'fly') return [f.y, f.y + 1.6 * sizeOf(f)];
     return [0, 1.8 * sizeOf(f)];
+  }
+  // What the eye sees counts: a blow reaches as far as hand, foot or weapon does on the screen, and who strikes is met where
+  // his chest is, not where he stood. Measured from the picture by scripts/duel-reach.mjs (roster/seen.js)
+  const farOf = (f, name, mv) => (mv.grow || mv.returning ? mv.reach[1] : Math.max(mv.reach[1], SEEN[f.ch]?.[name]?.[0] || 0));
+  function frontOf(f, dir) {
+    const R = BODY_R * sizeOf(f), lean = f.st === 'atk' && f.face === dir && SEEN[f.ch]?.[f.mv]?.[1];
+    return lean ? Math.max(R, parseInt(lean[Math.min(lean.length - 1, f.t >> 2)], 36) * 0.05) : R;
   }
   function attackBand(f, mv) {
     if (mv.band) return mv.band;
@@ -225,7 +236,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     f.contact = -1;                        // فریمی که ضربه واقعاً نشست
     f.guardAt = -1;                        // فریمی که ضربه دفاع شد
     if (!mv.air && !mv.vx) f.vx = 0;
-    f.buf = 0; f.bufT = 0;
+    f.buf = 0; f.bufT = 0; f.stepIn = 0;
     if (mv.ult) {
       // مکث کوتاه نمایشی قبل از ضربه‌ی نهایی
       freeze = 28; zoom = 1; addFx('ult', f.x, 1.2, { o: F.indexOf(f), ch: f.ch });
@@ -330,21 +341,41 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     return true;
   }
 
-  function checkMelee(f) {
-    let mv = moveOf(f, f.mv);
-    if (!mv || mv.proj || mv.ult || f.hitDone) return;
-    if (f.t < mv.s || f.t >= mv.s + mv.a) return;
-    if (mv.last && f.t >= mv.hits[mv.hits.length - 1]) mv = { ...mv, ...mv.last };
-    const d = other(f), R = BODY_R * sizeOf(d);
-    const side = mv.around ? Math.sign(d.x - f.x) || f.face : f.face;
-    const rel = (d.x - f.x) * side;
+  // Does the blow of f meet d in frame t of the move? → where, or null
+  function meets(f, d, name, t) {
+    let mv = moveOf(f, name);
+    if (!mv || !mv.reach || mv.proj || mv.ult || t < mv.s || t >= mv.s + mv.a) return null;
+    if (mv.last && t >= mv.hits[mv.hits.length - 1]) mv = { ...mv, ...mv.last };
+    const R = BODY_R * sizeOf(d), side = mv.around ? Math.sign(d.x - f.x) || f.face : f.face, rel = (d.x - f.x) * side;
     // زنجیر: هر فریم کمی دورتر می‌رسه
-    const far = mv.grow ? mv.reach[1] * (0.12 + 0.88 * (f.t - mv.s + 1) / mv.a) : mv.reach[1];
+    const far = farOf(f, name, mv) * (mv.grow ? 0.12 + 0.88 * (t - mv.s + 1) / mv.a : 1);
     if (mv.returning) {
-      const axe = .6 + (mv.reach[1] - .6) * Math.sin(Math.PI * (f.t - mv.s) / (mv.a - 1)) ** 1.2;
-      if (Math.abs(rel - axe) > R + .25) return;
+      const axe = .6 + (mv.reach[1] - .6) * Math.sin(Math.PI * (t - mv.s) / (mv.a - 1)) ** 1.2;
+      if (Math.abs(rel - axe) > R + .25) return null;
     }
-    if (rel + R < mv.reach[0] || rel - R > far) return;
+    if (rel + R < mv.reach[0] || rel - (mv.throw ? R : frontOf(d, -side)) > far) return null;
+    const at = { mv, side, rel, R, far };
+    if (mv.throw) return at;
+    at.ab = attackBand(f, mv); at.hb = hurtBand(d);
+    return overlap(at.ab, at.hb) ? at : null;
+  }
+  function checkMelee(f, both) {
+    if (f.hitDone) return;
+    const d = other(f), at = meets(f, d, f.mv, f.t);
+    if (at) land(f, d, { ...at, both });
+  }
+  // Both strike in the same frame and both would meet: nobody is first because of the side he plays on
+  function clash() {
+    const [a, b] = F, ready = (f) => {
+      const mv = f.st === 'atk' && moveOf(f, f.mv);
+      return mv && !mv.throw && (!f.hitDone || mv.hits?.includes(f.t + 1)) && !!meets(f, other(f), f.mv, f.t + 1);
+    };
+    const at = ready(a) && ready(b) ? meets(b, a, b.mv, b.t + 1) : null;
+    return at && { ...at, both: true };
+  }
+
+  function land(f, d, at) {
+    const { mv, side, rel, R, far } = at;
     if (mv.throw) {
       // گرفتن: فقط روی حریفی که روی زمینه و گیج یا تو هوا نیست
       if (!grounded(d) || invulnerable(d) || ['hit', 'fly', 'frozen', 'bstun', 'cbstun'].indexOf(d.st) >= 0) return;
@@ -358,8 +389,8 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       }
       setState(f, 'throwing'); setState(d, 'thrown');
       for (const g of [f,d]) {
-        g.buf = g.bufT = 0; g.bufThrow = g.bufPower = false;
-        g.hist.length = 0;
+        g.buf = g.bufT = 0; g.bufThrow = g.bufPower = false; g.next = null;
+        g.hist.length = 0; g.fresh = 0;
       }
       f.vx = f.vy = d.vx = d.vy = 0; f.y = d.y = 0;
       d.face = -f.face; d.hidden = false;
@@ -369,11 +400,10 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       events.push({ type: 'hit', ids: [d.id], power: 0.4 });
       return;
     }
-    const ab = attackBand(f, mv), hb = hurtBand(d);
-    if (!overlap(ab, hb)) return;
+    const { ab, hb } = at;
     f.hitDone = true;
     const y = mv.fy || (Math.max(ab[0], hb[0]) + Math.min(ab[1], hb[1])) / 2;
-    const sx = f.x + side * Math.min(mv.reach[1], Math.max(rel - R * 0.5, mv.reach[0]));
+    const sx = f.x + side * Math.min(far, Math.max(rel - R * 0.5, mv.reach[0]));
     if (blocks(d, mv.h, side, mv.both)) {
       if (counter(f, d, mv, sx, y)) return;
       applyBlock(f, d, mv);
@@ -383,12 +413,12 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       freeze = 3;
       if (mv.recoil) { setState(f, 'recoil'); f.stun = mv.recoil; f.vx = -f.face * 3.2; }
     } else {
-      f.contact = f.t;
+      if (f.st === 'atk') f.contact = f.t;
       const power = (mv.dmg || 8) / 12;
       // وسط رشته حریف کم عقب می‌ره تا ضربه‌ی بعدی برسه؛ ضربه‌ی آخر کامل هل می‌ده
       const C = charOf(f), n = f.route.length;
       const more = n && C.routes.some((r) => r.length > n && f.route.every((m, i) => r[i] === m));
-      applyHit(f, d, mv, { power, pushK: more ? 0.35 : 1 });
+      applyHit(f, d, mv, { power, pushK: more ? 0.35 : 1, noCounter: at.both });
       addFx(mv.kd || mv.dmg >= 12 ? 'heavy' : 'hit', sx, y, { ch: f.ch, fire: BURNS.has(f.ch) && !!(mv.rise || mv.fire) });
       events.push({ type: 'hit', ids: [d.id], power, heavy: !!(mv.heavy || mv.kd), dark: f.ch === 'shadow' && !!mv.tele, fire: BURNS.has(f.ch) && !!(mv.rise || mv.tele || mv.fire) });
       events.push({ type: 'hit', ids: [f.id], power: power * 0.25, echo: true });
@@ -397,7 +427,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       if (mv.pull && d.st === 'hit') {
         d.vx = -f.face * Math.max(0, Math.abs(d.x - f.x) - mv.pull) * FPS * (1 - DRAG) / DRAG;
         popText(f, en ? 'Got you!' : 'گرفتمت!', '#ffae54');
-      }
+      } else if (d.st === 'hit' && rel - R > far) d.vx -= side * (rel - R - far) * FPS * (1 - DRAG) / DRAG;      // struck while he leaned in: he stands up where he was met, so the string goes on
       if (d.st === 'ko') onKO(d);
     }
   }
@@ -542,6 +572,35 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     return end - i <= 8;
   }
 
+  // From the first frame of a blow until its string can't go on any more
+  function linking(f) {
+    const mv = f.st === 'atk' && f.buf && !f.bufThrow && !f.bufPower && moveOf(f, f.mv);
+    if (!mv || mv.air || mv.proj || !mv.reach) return false;
+    const at = f.contact >= 0 ? f.contact : f.guardAt;
+    return at >= 0 ? f.t - at <= charOf(f).link[1] : f.t < mv.s + mv.a;
+  }
+  // The press that waited behind the one just played
+  function takeNext(f) {
+    const n = f.next;
+    f.next = null;
+    if (!n) return;
+    f.buf = n.buf; f.bufThrow = n.thr; f.bufPower = n.pow; f.bufDir = n.dir; f.bufHist = n.hist; f.bufAge = n.age; f.bufT = charOf(f).buffer || BUFFER;
+  }
+  // A move began: its motion is spent. What the thumb did after the button already belongs to the next one
+  function spend(f) {
+    f.past = f.bufHist;
+    f.hist = f.fresh ? f.hist.slice(-f.fresh) : [];
+    f.bufHist = [];
+  }
+  // The next blow of a string goes to where the rival was pushed, so what began as a string doesn't end in the air
+  function follow(f, d, name) {
+    const mv = moveOf(f, name);
+    if (mv.air || mv.vx || mv.tele || mv.cast || mv.proj || mv.rise || !mv.reach || mv.s < 3) return;
+    const away = (d.x - f.x) * f.face, slides = d.vx * f.face * DRAG / (1 - DRAG) / FPS;
+    const need = Math.min(0.5, away + slides - farOf(f, name, mv) - BODY_R * sizeOf(d) + 0.08);
+    if (need > 0) f.stepIn = need * FPS / (mv.s - 1);
+  }
+
   // ---------- هر کاراکتر در هر فریم ----------
   // دکمه‌های تازه رو در بافر می‌ذاره. وسط مکث ضربه (hit-stop) هم صدا زده می‌شه تا فشار دکمه گم نشه.
   function readInput(f, inp, paused) {
@@ -553,22 +612,30 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     const note = (at, always) => {
       const d = noteDir(dirOf(f, at), at);
       if (!always && d === f.hist[f.hist.length - 1]) return;
-      f.hist.push(d);
+      f.hist.push(d); f.fresh++;
       if (f.hist.length > HIST) f.hist.shift();
     };
     if (inp.path) for (const at of inp.path) note(at, false);
     note(inp, !paused);
     const act = pressed & (ATTACK | THROW | POWER);
-    if (act) {
-      f.buf = (f.bufT > 0 ? f.buf : 0) | (act & ATTACK);
-      f.bufThrow = (f.bufT > 0 && f.bufThrow) || !!(act & THROW);
-      f.bufPower = (f.bufT > 0 && f.bufPower) || !!(pressed & POWER);
-      f.bufDir = dir; f.bufT = charOf(f).buffer || BUFFER;
-      f.bufHist = f.hist.slice();
-    } else if (f.bufT > 0 && !paused && f.st !== 'dashB') {
-      // Backdash locks attacks for longer than the buffer. Resume its clock on recovery.
-      if (--f.bufT === 0) { f.buf = 0; f.bufThrow = false; f.bufPower = false; }
+    const press = act && { buf: act & ATTACK, thr: !!(act & THROW), pow: !!(pressed & POWER), dir, age: 0 };
+    if (press && f.bufT > 0 && f.bufAge >= CHORD && f.buf && press.buf) {
+      // A string typed ahead: this press comes after the one that still waits
+      if (f.next && f.next.age < CHORD) f.next.buf |= press.buf;
+      else f.next = { ...press, hist: f.fresh ? f.hist.slice(-f.fresh) : [] };
+    } else if (press) {
+      const more = f.bufT > 0;
+      f.buf = (more ? f.buf : 0) | press.buf;
+      f.bufThrow = more && f.bufThrow || press.thr;
+      f.bufPower = more && f.bufPower || press.pow;
+      f.bufDir = dir; f.bufT = charOf(f).buffer || BUFFER; if (!more) f.bufAge = 0;
+      f.bufHist = f.hist.slice(); f.fresh = 0;
+    } else f.bufAge++;
+    if (!press && !paused) {
+      // Backdash locks attacks for longer than the buffer. Resume its clock on recovery. A blow that can still go on into the next one keeps the press too
+      if (f.bufT > 0 && f.st !== 'dashB' && !linking(f) && --f.bufT === 0) { f.buf = 0; f.bufThrow = false; f.bufPower = false; takeNext(f); }
     }
+    if (f.next && !paused && ++f.next.age > WAIT) f.next = null;
     return dir;
   }
 
@@ -579,13 +646,13 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     events.push({ type: 'jump', id: f.id });
   }
 
-  function stepFighter(f, inp) {
+  function stepFighter(f, inp, both) {
     const d = other(f);
     const b = inp.b | 0;
     const dir = readInput(f, inp, false);
     const dirX = dir === 6 || dir === 3 || dir === 9 ? f.face : dir === 4 || dir === 1 || dir === 7 ? -f.face : 0;
     const up = dir >= 7, down = dir <= 3;
-    const clearBuf = () => { f.buf = 0; f.bufT = 0; f.bufThrow = false; f.bufPower = false; };
+    const clearBuf = () => { f.buf = 0; f.bufT = 0; f.bufThrow = false; f.bufPower = false; takeNext(f); };
 
     const fight = phase === 'fight';
     const holdBlock = !!(b & BLOCK);
@@ -609,7 +676,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
           const m = sp.air || !(bb & sp.btn) ? 0 : motionFor(f, sp.motion);
           if (m > at) { best = sp; at = m; }
         }
-        if (best) return busy(f, best.move) ? null : best.move;
+        if (best && !busy(f, best.move)) return best.move;      // his last one is still in the air: the button gives its plain blow
       }
       return specialOnly ? null : ownMove(C, bb, chain);
     }
@@ -629,7 +696,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
           else if (bb & k) half = true;
         }
         // نصف یه ضربه‌ی دو دکمه‌ای زده شده: چند فریم به دکمه‌ی دوم فرصت بده
-        if (half && (!best || bits(C.key[best]) < 2) && f.bufT > (C.buffer || BUFFER) - 3) return null;
+        if (half && (!best || bits(C.key[best]) < 2) && f.bufAge < 3) return null;
         return best;
       }
       if (bb & FP && bb & FK) return 'throw';
@@ -644,7 +711,8 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       f.jumpX = 0;
       if (fight && (f.buf || f.bufThrow || f.bufPower)) {
         const mv = chooseMove(false);
-        if (mv && startMove(f, mv)) { f.route = [mv]; clearBuf(); f.hist.length = 0; return; }
+        f.pressedBtn = f.buf;
+        if (mv && startMove(f, mv)) { f.route = [mv]; spend(f); clearBuf(); return; }
       }
       if (fight && !holdBlock && !down && !up) {
         const fwd = doubleTap(f, 6), bwd = doubleTap(f, 4);
@@ -701,6 +769,12 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       const own = charOf(f);
       if (mv.proj && (mv.volley || [0]).includes(f.t - mv.s)) spawnProj(f, mv.proj, mv.ahead?.[mv.volley.indexOf(f.t - mv.s)]);
       if (mv.hits && mv.hits.includes(f.t)) f.hitDone = false;       // ضربه‌ی بعدی همون حرکت
+      // The thumb was a moment later than the button: the plain blow that just began turns into the special
+      if (f.t <= LATE && f.past.length && f.route.length === 1 && !mv.air && grounded(f) && !own.specials.some((q) => q.move === f.mv)) {
+        const h = [...f.past, ...f.hist], late = own.specials.find((q) => !q.air && q.btn && f.pressedBtn & q.btn && motion(h, q.motion) && !motion(f.past, q.motion) && !busy(f, q.move));
+        if (late && startMove(f, late.move)) { f.route = [late.move]; f.past = []; f.hist = []; f.fresh = 0; return; }
+      }
+      if (f.stepIn) { f.vx = f.t < mv.s ? f.face * f.stepIn : 0; if (f.t >= mv.s) f.stepIn = 0; }
       if (mv.hang && f.t <= mv.hang) { f.vy = 0; f.vx = 0; }       // تو هوا می‌مونه
       if (mv.dive && f.t >= mv.s && f.t < mv.s + mv.a) f.vy = mv.dive;   // شیرجه با زاویه‌ی ثابت
       if (mv.about && f.t === mv.about) f.face = d.x >= f.x ? 1 : -1;      // over the rival: from here on he faces them again
@@ -712,7 +786,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
         if (f.t === mv.hide) { addFx('vanish', f.x, 1.0, { ch: f.ch }); events.push({ type: 'tele', id: f.id, ch: f.ch }); }
         if (f.t === mv.tele) teleport(f, d, mv);
       }
-      checkMelee(f);
+      checkMelee(f, both);
       checkUlt(f);
       if (f.st !== 'atk') return;
       // رشته و کنسل: دکمه‌ی بعدی بعد از فریم‌های فعال (روی خطا هم رشته ادامه پیدا می‌کنه، ویژه فقط روی برخورد)
@@ -720,7 +794,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       const at = f.contact >= 0 ? f.contact : f.guardAt, since = f.t - at;
       if (at >= 0 && f.buf && fight && grounded(f) && !mv.air && since >= own.link[0] && since <= own.link[1]) {
         const next = chooseMove(true, f.contact < 0);
-        if (next && startMove(f, next)) { f.route.push(next); clearBuf(); f.hist.length = 0; return; }
+        if (next && startMove(f, next)) { f.route.push(next); spend(f); clearBuf(); follow(f, d, next); return; }
       }
       // A launcher that landed can be followed into the air: hold up
       if (mv.kd === 'launch' && !mv.air && !mv.rise && !mv.cast && f.contact >= 0 && fight && up && !holdBlock && grounded(f) && d.st === 'fly' && since >= 2 && since <= 16) {
@@ -749,7 +823,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       if (mv.air) {
         if (grounded(f) && !(mv.hang && f.t <= mv.hang)) {
           const J = own.jump, next = J && f.contact >= 0 && d.st === 'hit' && f.buf && fight ? chooseMove(true) : null;
-          if (next && startMove(f, next)) { f.route.push(next); clearBuf(); return; }
+          if (next && startMove(f, next)) { f.route.push(next); spend(f); clearBuf(); follow(f, d, next); return; }
           // بعد از لگد هوایی که خورده، رشته تا پایان فرود بازه
           setState(f, J ? 'land' : 'idle'); if (J) { f.stun = J.land; f.contact = f.contact >= 0 ? 1 : -1; events.push({ type: 'land', id: f.id }); }
         }
@@ -761,7 +835,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     } else if (f.st === 'land') {
       if (f.contact >= 0 && f.route.length && d.st === 'hit' && f.buf && fight && charOf(f).link) {
         const next = chooseMove(true);
-        if (next && startMove(f, next)) { f.route.push(next); clearBuf(); return; }
+        if (next && startMove(f, next)) { f.route.push(next); spend(f); clearBuf(); follow(f, d, next); return; }
       }
       if (--f.stun <= 0) { f.contact = -1; setState(f, 'idle'); }
     } else if ((f.st === 'hit' || (f.st === 'fly' && f.y > 0.15)) && fight && holdBlock && f.bufPower && f.meter >= BREAK_COST && d.combo >= 2) {
@@ -991,7 +1065,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       }
       const hb = hurtBand(d);
       const P0 = PROJ[p.type];
-      if (!hb || Math.abs(d.x - p.x) > BODY_R * sizeOf(d) + 0.2 || !overlap([p.y - 0.22, p.y + 0.22], hb)) continue;
+      if (!hb || Math.abs(d.x - p.x) > frontOf(d, Math.sign(p.x - d.x)) + 0.2 || !overlap([p.y - 0.22, p.y + 0.22], hb)) continue;
       if (P0.after) p.spent = 1; else p.dead = true;
       const fromDir = Math.sign(p.vx);
       if (!P0.unblock && blocks(d, P0.h, fromDir)) {
@@ -1051,9 +1125,11 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       for (const f of F) f.prevB = inputs?.[f.id]?.b | 0;
       stepGrab(grabber, other(grabber));
     } else {
+      const both = phase === 'fight' ? clash() : null;
       for (const f of F) {
-        stepFighter(f, (phase === 'fight' && inputs && inputs[f.id]) || none);
+        stepFighter(f, (phase === 'fight' && inputs && inputs[f.id]) || none, !!both);
         if (f.st === 'throwing' || cin) break;
+        if (both && f === F[0] && F[1].st !== 'atk' && F[1].hp > 0) land(F[1], F[0], both);
       }
     }
     for (const f of F) physics(f, dt);

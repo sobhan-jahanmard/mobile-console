@@ -96,6 +96,7 @@ Art sources go to `art/<id>/` (not in git). Start from a copy of the scripts of 
 ## 8. Finished means
 
 - [ ] The owner has seen and liked the design before the bake.
+- [ ] `node scripts/duel-reach.mjs <id>` ran after the last change of a clip or a number, so blows hit where they are seen to touch (`roster/seen.js`; a test asks for it).
 - [ ] Pictures from the game were looked at: 8 angles, close-ups of face and **hands**, every blow, both outfits, grab on both sides, finisher (`scripts/duel-shots.mjs`). No holes, no floating parts, no cloth through armour, no weapon in the floor.
 - [ ] `npm test`, `test:console`, `test:content` and `test:online` pass; every string and special has a test.
 - [ ] The balance table is in the report, also when it is off the goal.

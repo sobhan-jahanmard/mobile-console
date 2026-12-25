@@ -73,9 +73,9 @@ test('slide: a little over 2 m, low, knocks down; a blocked slide stops in front
   const went = sim.snapshot().p[0].x - x0;
   assert.ok(went > 2 && went <= 2.6, 'went ' + went);
   sim = iceFight(2.4); run(sim, [...SLIDE, [N, 28]]);
-  assert.equal(sim.snapshot().p[1].st, 'down'); assert.equal(lost(sim), 5.5);
+  assert.equal(sim.snapshot().p[1].st, 'down'); assert.equal(lost(sim), 4.5);
   sim = iceFight(2.4); run(sim, [...SLIDE, [N, 28]], GUARD);
-  assert.equal(lost(sim), 5.5, 'a standing guard does not stop it');
+  assert.equal(lost(sim), 4.5, 'a standing guard does not stop it');
   sim = iceFight(2.4); run(sim, [...SLIDE, [N, 24]], LOW);
   const [a, b] = sim.snapshot().p;
   assert.equal(a.st, 'recoil'); assert.equal(lost(sim), 0); assert.ok(b.x - a.x > 0.8);

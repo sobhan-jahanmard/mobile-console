@@ -3,6 +3,7 @@ import test from 'node:test';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { createSim, BTN, CHARS, ROSTER, moveData } from '../games/duel/sim.js';
+import { SEEN } from '../games/duel/roster/seen.js';
 import { queueInput, nextInputs } from '../web/host/inputs.js';
 import { createStick } from '../controllers/duel/stick.js';
 import { N, F, B, D, DF, DB, btn, fight, run, walkIn, P1, P2, K2, L1, UP, GUARD, LOW, near, lost, specialInput, thumb, withPress, buttonCases, grabRun } from './fighters/kit.mjs';
@@ -64,6 +65,53 @@ test('a special pressed at the end of another blow is not lost while it waits', 
   assert.deepEqual(run(sim, [[N, total - 18], [D, 2], [B, 2], [N, 6], [btn(N, BTN.FP), 2], [N, 14]]).at(-1), 'glacier');
 });
 
+test('a string typed quickly comes out whole, for every fighter', () => {
+  const rows = { 5: N, 2: D, 4: B, 6: F };
+  for (const [ch, C] of Object.entries(CHARS)) for (const r of C.routes) for (const every of [9, 14]) {
+    const [row, b] = Object.entries(C.normals).flatMap(([d, m]) => Object.entries(m).filter(([, n]) => n === r[0]).map(([b]) => [rows[d], +b]))[0] || [];
+    if (!row) continue;
+    const steps = [[{ ...row, b: 0 }, 3], ...r.flatMap((n, i) => [[i ? btn(N, C.key[n]) : btn(row, b), 2], [N, every - 2]]), [N, 60]];
+    assert.deepEqual(run(near(fight(ch), 1), steps), r.filter((n, i) => n !== r[i - 1]), `${ch} ${r.join(' ')}, a press every ${every} frames`);
+  }
+});
+
+test('a button that is a moment earlier than the end of its motion still gives the special', () => {
+  for (const [ch, C] of Object.entries(CHARS)) for (const q of C.specials.filter((q) => q.btn && !q.air)) {
+    const from = q.motion === 'BF' ? B : D, to = q.motion === 'DB' ? B : F;
+    assert.equal(run(near(fight(ch), 2), [[from, 3], [btn(from, q.btn), 2], [btn(to, q.btn), 2], [N, 30]]).at(-1), q.move, `${ch} ${q.motion} ${q.btn}`);
+  }
+  assert.deepEqual(run(fight('frost'), [[D, 3], [btn(D, BTN.FP), 2], [N, 8], [B, 20]]), ['cjab'], 'walking away after a low jab');
+});
+
+test('while his shot is in the air the button is not dead: it gives the plain blow', () => {
+  const shot = [[D, 3], [F, 2], [btn(F, BTN.FP), 2]], sim = near(fight('frost'), 7);
+  assert.deepEqual(run(sim, [...shot, [N, CHARS.frost.moves.shot.s + CHARS.frost.moves.shot.a + CHARS.frost.moves.shot.r - 6]]), ['shot']);
+  assert.ok(sim.snapshot().pr.length, 'still flying');
+  assert.equal(run(sim, [...shot, [N, 12]]).at(-1), 'jab');
+});
+
+// What is seen counts (roster/seen.js, made by scripts/duel-reach.mjs)
+test('every blow was measured on the screen, and the rules reach at least as far', () => {
+  for (const [ch, C] of Object.entries(CHARS)) {
+    for (const [mv, m] of Object.entries(C.moves)) if (!m.ult && !m.throw) assert.ok(SEEN[ch]?.[mv], `${ch} ${mv}: run scripts/duel-reach.mjs ${ch}`);
+    const far = SEEN[ch].jab[0], at = Math.max(far, moveData(ch, 'jab').reach[1]) + 0.3;
+    const sim = near(fight(ch, 'frost'), at - 0.08);
+    run(sim, [[btn(N, BTN.FP), 2], [N, 20]]);
+    assert.ok(sim.snapshot().p[1].hp < 100, `${ch}: his jab touches at ${at.toFixed(2)}`);
+  }
+});
+
+test('two who strike at each other meet where their bodies are, and nobody wins by his seat', () => {
+  for (const ch of Object.keys(CHARS)) {
+    const both = (gap, b) => { const sim = near(fight(ch, ch), gap); run(sim, [[btn(N, b), 2], [N, 30]], btn(N, b)); return sim.snapshot().p.map((p) => p.hp); };
+    const [x, y] = both(1.1, BTN.FP);
+    assert.ok(x < 100 && x === y, `${ch}: the same jab at the same moment, ${x} and ${y}`);
+    // further than either of them reaches when the other one stands still
+    const m = moveData(ch, 'cross'), lean = parseInt(SEEN[ch].cross[1][m.s >> 2], 36) * 0.05;
+    if (lean > 0.4 && CHARS[ch].normals[5][BTN.BP] === 'cross') assert.ok(both(Math.max(m.reach[1], SEEN[ch].cross[0]) + 0.36, BTN.BP)[0] < 100, ch + ': both lean in');
+  }
+});
+
 test('every move has a clip and the clip files are complete', async () => {
   const fs = await import('node:fs');
   const dir = new URL('../games/duel/', import.meta.url);
@@ -109,6 +157,7 @@ test('every move has a clip and the clip files are complete', async () => {
     for (const n of ['walkF', 'walkB', 'crouchIn', 'crouch', 'guardIn', 'guard', 'cguard', 'gjolt', 'cgjolt', 'dashF', 'dashB', 'jump', ...(K.flips ? ['flipF', 'flipB'] : [])]) { assert.ok(own[i][K.own + n], `${ch} ${n}`); shown.add(K.own + n); }
     if (Object.values(K.atk).some((a) => a.run)) { assert.ok(own[i][K.own + 'run'], `${ch} run`); shown.add(K.own + 'run'); }
     for (const n of Object.keys(own[i])) assert.ok(shown.has(n), `clip ${n} is never shown`);
+    for (const n of K.double || []) assert.ok(own[i][n], `clip ${n} of his double is missing`);
     for (const [mv, a] of Object.entries(K.atk)) {
       const c = own[i][a.clip], m = CHARS[ch].moves[mv] || moveData(ch, mv);
       if (!c || !m || !m.reach || m.throw || a.map) continue;
@@ -415,7 +464,7 @@ test('practice: the computer stands still, health never runs out and comes back,
   const x = sim.snapshot().p[1].x;
   let low = 100;
   for (let i = 0; i < 60 * 40; i++) {
-    sim.step(1 / 60, { a: i % 50 < 2 ? btn(N, BTN.POWER) : i % 50 < 30 ? btn(N, [BTN.FP, BTN.BP, BTN.BK][i % 3]) : F });
+    sim.step(1 / 60, { a: i % 400 < 2 ? btn(N, BTN.POWER) : i % 50 < 30 ? btn(N, [BTN.FP, BTN.BP, BTN.BK][i % 3]) : F });
     low = Math.min(low, sim.snapshot().p[1].hp);
     assert.notEqual(sim.snapshot().p[1].st, 'atk', 'the computer never attacks');
   }

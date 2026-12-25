@@ -643,7 +643,8 @@ test('the split square gives one button, and two on a shared edge', () => {
   assert.deepEqual(hit(-5, 4), ['hub']);                  // R2 (guard) fills the middle, and never fires a strike with it
   assert.deepEqual(hit(40, 40), ['hub']);
   assert.deepEqual(hit(0, -72), ['top']);
-  assert.deepEqual(hit(-200, 0), []);
+  assert.deepEqual(hit(-230, 20), ['left']);              // beside the square: still the nearest one
+  assert.deepEqual(hit(-260, 0), []);
 });
 
 test('each button has its own vibration, also on motors that are only on or off', () => {

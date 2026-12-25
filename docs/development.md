@@ -38,7 +38,7 @@ Each host defaults to its own hostname on port 8787 with path `/ws`. For separat
 | `controllers/` | One folder per controller: `menu/`, and one for each game with the game's id |
 | `web/` | The console itself: `host/` (host phone), `tv/`, `c/` (guest phone), `shared/`, `vendor/` (Babylon.js, QR) |
 | `android/`, `ios/` | The two native apps |
-| `scripts/` | Dev server, builds, version, `duel-shots.mjs` (review pictures and films of the fighters, usage at its top), `phone-budget.mjs` (how heavy a fighter may be: open the printed address in a phone's browser), `football-phones.mjs` (the same for football: 10 and 22 players while streaming), `football-pictures.mjs` (football's menu pictures), `app-icons.mjs` (every PNG of the app icon, from `web/shared/brand.svg`), and `blender/` (arena and simple fighter models) |
+| `scripts/` | Dev server, builds, version, `duel-shots.mjs` (review pictures and films of the fighters, usage at its top), `duel-reach.mjs` (measures on the screen how far every blow touches and how far its owner leans in, and writes `games/duel/roster/seen.js` for the rules; run it after a clip, a weapon or a move changed), `phone-budget.mjs` (how heavy a fighter may be: open the printed address in a phone's browser), `football-phones.mjs` (the same for football: 10 and 22 players while streaming), `football-pictures.mjs` (football's menu pictures), `app-icons.mjs` (every PNG of the app icon, from `web/shared/brand.svg`), and `blender/` (arena and simple fighter models) |
 | `tests/`, `docs/` | Tests and these guides |
 | `art/`, `dist/` | Art sources and finished builds. Not committed, only on the main PC |
 

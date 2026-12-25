@@ -45,7 +45,7 @@ export const char = {
     // تبر یخی از هوا: رو به پایین پرت می‌شه
     airaxe:   { s: 9, a: 1, r: 0, proj: 'airaxe', air: true },
     // سُر خوردن: کمی بیشتر از ۲ متر، با برخورد یا دفاع همون‌جا می‌ایسته
-    slide:    { s: 12, a: 18, r: 24, dmg: 5.5, reach: [0, 0.8],     h: 'low',  hs: 0,  bs: 18, push: 1.0, stop: 6, kd: 'trip', vx: 6.5, vxFrom: 12, recoil: 30, crouch: true, heavy: true },
+    slide:    { s: 12, a: 18, r: 24, dmg: 4.5, reach: [0, 0.8],     h: 'low',  hs: 0,  bs: 18, push: 1.0, stop: 6, kd: 'trip', vx: 6.5, vxFrom: 12, recoil: 30, crouch: true, heavy: true },
   },
 };
 
