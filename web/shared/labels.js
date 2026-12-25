@@ -15,10 +15,8 @@ export const needsUpdate = s => !!s.update;
 export const blocked = s => s.screen === 'transfer' && !!s.update && !s.update.app;
 const labels = {
   home: ['Consolak home', 'خانه‌ی کنسولک'], catalog: ['Games', 'بازی‌ها'], invite: ['Invite players', 'دعوت بازیکنان'],
-  library: ['Games', 'بازی‌ها'], recent: ['Recently played', 'بازی‌های اخیر'], installed: ['Installed', 'نصب‌شده'], downloads: ['Downloads', 'دانلودها'],
-  empty: ['No games here yet', 'هنوز بازی‌ای اینجا نیست'],
-  setup: ['Switch mode', 'تغییر حالت'], settings: ['Settings', 'تنظیمات'], guide: ['How to play', 'راهنمای بازی'],
-  language: ['Language', 'زبان'], gamepads: ['Bluetooth controllers', 'دسته‌های بلوتوثی'], video: ['Picture', 'تصویر'], gfx: ['Video quality', 'کیفیت تصویر'], res: ['Resolution', 'وضوح تصویر'],
+  settings: ['Settings', 'تنظیمات'], guide: ['How to play', 'راهنمای بازی'],
+  language: ['Language', 'زبان'], profile: ['Edit profile', 'ویرایش پروفایل'], video: ['Picture', 'تصویر'], gfx: ['Video quality', 'کیفیت تصویر'], res: ['Resolution', 'وضوح تصویر'],
   low: ['Low', 'پایین'], medium: ['Medium', 'متوسط'], high: ['High', 'بالا'], recommended: ['Recommended', 'پیشنهادی'],
   'about.low': ['Smoothest and coolest', 'روان‌ترین و خنک‌ترین'], 'about.medium': ['Shadows and glow', 'سایه و درخشش'], 'about.high': ['Cinematic light', 'نور سینمایی'],
   'about.480p': ['Fastest', 'سبک‌ترین'], 'about.720p': ['HD', 'اچ‌دی'], 'about.1080p': ['Full HD · sharpest', 'فول اچ‌دی · واضح‌ترین'],
@@ -27,7 +25,8 @@ const labels = {
   multi: ['Multiplayer', 'چندنفره'], tab0: ['Local', 'محلی'], tab1: ['Friends', 'دوستان'], tab2: ['Random', 'حریف تصادفی'],
   here: ['Play on this console', 'بازی روی همین کنسول'], scanning: ['Looking for players on this Wi-Fi…', 'در جستجوی بازیکنان روی همین وای‌فای…'],
   nearFound: ['On your Wi-Fi. Choose someone to invite.', 'روی وای‌فای شما هستند. یکی را دعوت کنید.'],
-  addFriend: ['Add friend', 'افزودن دوست'], shareCode: ['Invite a friend', 'دعوت از دوست'], yourCode: ['Your code', 'کد شما'],
+  inviteUser: ['Invite by username', 'دعوت با نام کاربری'], shareName: ['Share my username', 'ارسال نام کاربری من'], yourName: ['Your username', 'نام کاربری شما'],
+  noUser: ['Nobody with this username is online.', 'کسی با این نام کاربری آنلاین نیست.'], nameTaken: ['Another player who is online has this username.', 'یک بازیکن آنلاین دیگر این نام کاربری را دارد.'],
   codeHow: ['Play with a friend anywhere. You send a code, they send one back.', 'با دوستتان از هر جا بازی کنید. شما یک کد می‌فرستید، او یکی برمی‌گرداند.'],
   codeOnce: ['Each code works for one match. Only send it to people you know.', 'هر کد فقط برای یک بازی است. آن را فقط برای آشنایان بفرستید.'],
   makeInvite: ['Invite a friend', 'دعوت از دوست'], enterCode: ['I got a code', 'کد گرفته‌ام'], enterReply: ['Paste their reply', 'وارد کردن پاسخ'], shareAgain: ['Send again', 'ارسال دوباره'],
@@ -37,14 +36,17 @@ const labels = {
   codeStay: ['You can switch apps, but don’t close Consolak.', 'می‌توانید به برنامه‌ی دیگری بروید، ولی کنسولک را نبندید.'],
   codeLocal: ['No internet: works on this Wi-Fi only.', 'بدون اینترنت: فقط روی همین وای‌فای.'],
   codeFailed: ['Could not connect. Try a new code.', 'اتصال برقرار نشد. کد جدید بسازید.'],
-  noFriends: ['No friends here yet. Send them your code, or add theirs.', 'هنوز دوستی ندارید. کد خود را بفرستید یا کد دوستتان را وارد کنید.'],
+  noFriends: ['Enter a friend’s username to invite them, or send them yours.', 'نام کاربری دوستتان را وارد و دعوتش کنید، یا نام خودتان را برایش بفرستید.'],
   'state.online': ['Online', 'آنلاین'], 'state.busy': ['Busy', 'مشغول'], 'state.offline': ['Offline', 'آفلاین'], 'state.asked': ['Waiting for them to accept', 'در انتظار پذیرش'],
   wantsFriend: ['wants to be your friend', 'می‌خواهد دوست شما باشد'], askPlay: ['Ask to play', 'درخواست بازی'], unfriend: ['Remove friend', 'حذف از دوستان'],
   befriend: ['Accept', 'پذیرفتن'], ignore: ['Ignore', 'نادیده گرفتن'],
   soon: ['Coming soon', 'به‌زودی'], soonHint: ['Here you will meet opponents from anywhere.', 'اینجا با حریف‌هایی از همه‌جا بازی خواهید کرد.'],
   findOpponent: ['Find an opponent', 'پیدا کردن حریف'], stopSearch: ['Stop searching', 'توقف جستجو'], searching: ['Looking for an opponent…', 'در جستجوی حریف…'],
   randomHint: ['The first player who is also looking becomes your opponent.', 'اولین بازیکنی که او هم دنبال حریف است، حریف شما می‌شود.'], search: ['Search', 'جستجو'],
-  playerBusy: ['They are busy right now. Try again later.', 'الان مشغول است. بعداً دوباره امتحان کنید.'], friendAsked: ['Saved. You are friends as soon as they accept.', 'ذخیره شد. بعد از پذیرش دوستتان، با هم دوست می‌شوید.'],
+  opponentFound: ['Opponent found', 'حریف پیدا شد'], bothAccept: ['The match starts when you both accept.', 'وقتی هر دو بپذیرید، بازی شروع می‌شود.'],
+  waitAccept: ['Waiting for your opponent to accept…', 'در انتظار پذیرش حریف…'], opponentLeft: ['Your opponent did not accept. Looking for someone else…', 'حریف نپذیرفت. در جستجوی حریف دیگر…'],
+  notAnswered: ['You did not answer, so the search stopped.', 'پاسخ ندادید، پس جستجو متوقف شد.'],
+  playerBusy: ['They are busy right now. Try again later.', 'الان مشغول است. بعداً دوباره امتحان کنید.'],
   copied: ['Invitation copied. Send it to your friend.', 'متن دعوت کپی شد. آن را برای دوستتان بفرستید.'],
   inviteMatch: ['Invite', 'دعوت'], accept: ['Accept', 'پذیرفتن'], decline: ['Decline', 'رد کردن'], disconnect: ['Disconnect', 'قطع اتصال'],
   cancelInvite: ['Cancel', 'لغو'], connecting: ['Connecting…', 'در حال اتصال…'], onlineOffline: ['Server unreachable. Tap your name to edit the server address.', 'سرور در دسترس نیست. برای تغییر آدرس روی نام خود بزنید.'],
@@ -73,7 +75,7 @@ const labels = {
   recoveredLow: ['Short of memory again: graphics set to Low.', 'حافظه باز هم کم آمد: گرافیک روی پایین رفت.'],
   storage: ['Storage unavailable. Free up space and retry.', 'فضای ذخیره‌سازی را بررسی کنید.'],
   ready: ['Ready', 'آماده'], back: ['Back', 'بازگشت'], ok: ['OK', 'تأیید'],
-  spectator: ['Spectator', 'تماشاچی'], setupWait: ['Finish setup on the host phone', 'تنظیمات را روی گوشی میزبان کامل کنید'],
+  spectator: ['Spectator', 'تماشاچی'],
   phoneAudio: ['Audio on host phone', 'پخش صدا از گوشی میزبان'],
   hostOnly: ['Confirm on the host phone', 'روی گوشی میزبان تأیید کنید'],
 };
@@ -92,12 +94,13 @@ export const SIZES = ['480p', '720p', '1080p'];          // the keys of RESOLUTI
 export function menuKeys(s) {
   const game = s.game || s.games[s.index], choice = game && game.characters.length > 1;
   switch (s.screen) {
-    case 'settings': return ['language', 'gamepads', 'setup'];
+    case 'settings': return ['language', 'profile'];
     case 'language': return ['en', 'fa'];
     case 'hub': return (game.multiplayer ? ['multi'] : ['online', 'local']).concat('solo', 'practice', game.guidePages ? 'guide' : []);
     // The names of rows carry who they are, so a finger never takes the row that slid into its place
     case 'multi': {
       const o = s.online || {}, page = o.page;
+      if (o.found) return o.found.mine ? ['cancelInvite'] : ['accept', 'decline'];
       if (o.incoming) return ['accept', 'decline'];
       if (o.outgoing) return ['cancelInvite'];
       if (o.peer) return ['disconnect'];
@@ -105,7 +108,7 @@ export function menuKeys(s) {
       if (o.swap) return o.swap.making ? [] : o.swap.role === 'host' ? ['enterReply', 'shareAgain'] : ['shareAgain'];
       if (page) return page.kind === 'request' ? ['befriend', 'ignore'] : [].concat((friendOf(s, page.code) || { id: null }).id !== null ? 'askPlay' : [], 'unfriend');
       if (s.tab === 1 && !s.server) return ['makeInvite', 'enterCode'];
-      if (s.tab === 1) return [...(o.requests || []).map(r => 'rq-' + r.code), ...(o.friends || []).map(f => 'fr-' + f.code), 'addFriend', 'shareCode'];
+      if (s.tab === 1) return [...(o.requests || []).map(r => 'rq-' + r.code), ...(o.friends || []).map(f => 'fr-' + f.code), 'inviteUser', 'shareName'];
       if (s.tab === 2) return !s.server ? [] : [o.searching ? 'stopSearch' : 'findOpponent'];
       return [...(o.near || []).map(p => p.id), 'here'];
     }
@@ -140,11 +143,10 @@ export function okLabel(s) {
   return label(s, { sides: 'ready', video: 'play' }[s.screen] || 'ok');
 }
 export const menuItems = s => menuKeys(s).map(key => itemLabel(s, key));
-// Beside the games on the first page: the list on the left, then the code for joining. The shared cursor counts the games first
-export const HOME = ['home', 'library', 'recent', 'installed', 'downloads', 'settings', 'invite'];
-// Pages of the list that show one game at a time
-export const SHELVES = ['library', 'recent', 'installed', 'downloads'];
-export const onShelf = (s, game) => s.screen !== 'recent' || s.recent === game.id;
+// Beside the games on the first page. The shared cursor counts the games first. The code for joining stands above Home, and is
+// last here because it is only there while the phone is on a Wi-Fi or a hotspot
+export const HOME = ['home', 'settings', 'invite'];
+export const homeKeys = s => s.joinUrl ? HOME : HOME.slice(0, 2);
 
 export function viewOptions(s) {
   const arena = s.arena || 'temple';

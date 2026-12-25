@@ -1,4 +1,4 @@
-import { cover, friendOf, GRAPHICS, HOME, itemLabel, label, menuKeys, named, needsUpdate, okLabel, onShelf, PARTS, partOf, rosterColumns, rosterSlots, SIZES, title, tr } from './labels.js';
+import { cover, friendOf, GRAPHICS, HOME, itemLabel, label, menuKeys, named, okLabel, PARTS, partOf, rosterColumns, rosterSlots, SIZES, title, tr } from './labels.js';
 import { FIGHTER_MOVES, splitMoves } from '../../controllers/duel/moves.js';
 import { PAGES as FOOTBALL } from '../../controllers/football/moves.js';
 
@@ -28,12 +28,14 @@ const tile = (s, g) => `<div class="coverTile">${picture(g, g.arenas[0].id)}${(g
   .map(id => picture(g, id)).join('')}<strong>${named(s, g)}</strong></div>`;
 
 function home(s) {
-  const names = tr(s, ['Home', 'Library', 'Recent', 'Installed', 'Downloads', 'Settings'], ['خانه', 'بازی‌ها', 'اخیر', 'نصب‌شده', 'دانلودها', 'تنظیمات']);
+  const names = tr(s, ['Home', 'Settings'], ['خانه', 'تنظیمات']);
   const clock = new Date().toLocaleTimeString(s.lang, { hour: '2-digit', minute: '2-digit' });
   const on = i => s.cursor === i ? 'selected' : '', count = s.games.length;
-  const connect = !s.joinUrl || s.offline ? `<div class="networkHint">${networkHint(s)}</div>` :
-    `<div class="tvLink"><b>${tr(s, 'Connect to TV at:', 'اتصال تلویزیون:')}</b><code dir="ltr">${esc(s.joinUrl)}tv</code></div>
-     <div class="joinTile ${on(count + HOME.indexOf('invite'))}" data-tap="invite"><div class="qr"></div><span>${tr(s, 'Scan to join <br>as a controller', 'اسکن برای اتصال دسته')}</span></div>`;
+  // A TV: with a cable, or its browser on the same network. s.display: the one that is connected now. The code needs the network
+  const address = s.joinUrl ? `<code dir="ltr">${esc(s.joinUrl)}tv</code>` : '';
+  const connect = `<div class="tvLink ${s.display ? 'on' : ''}"><b>${s.display ? tr(s, 'TV connected ✓', 'تلویزیون وصل است ✓') : tr(s, 'Connect to TV', 'اتصال به تلویزیون')}</b>${
+    s.display === 'hdmi' ? '<span dir="ltr">HDMI</span>' : s.display ? address : `<span dir="auto">${address ? tr(s, 'HDMI, or open:', 'با HDMI یا آدرس:') : tr(s, 'with HDMI', 'با کابل HDMI')}</span>${address}`}</div>` +
+    (!s.joinUrl ? '' : `<div class="joinTile ${on(count + HOME.indexOf('invite'))}" data-tap="invite"><div class="qr"></div><span>${tr(s, 'Scan to join <br>as a controller', 'اسکن برای اتصال دسته')}</span></div>`);
   // Four cards fit. With more games the row moves along with the selection.
   const first = Math.max(0, Math.min(s.index - 2, count - 4));
   const cards = s.games.map((g, i) => `<div class="gameCard g-${g.id} ${on(i)}" data-tap="game${i}">${tile(s, g)}</div>`)
@@ -41,24 +43,11 @@ function home(s) {
   return `<div class="dashboard">
     ${img('wordmark', 'wordmark')}
     <div class="profile">${img('tools')}${img('avatar')}<bdi>${esc(s.players[0].name)}</bdi>⌄<time>${clock}</time>${img('wifi')}</div>
-    <div class="rail">${connect}<div class="choices">${names.map((text, i) => `<div class="${on(count + i)}" data-tap="${HOME[i]}"><i style="--icon:${i}"></i>${text}</div>`).join('')}</div></div>
-    <div class="shelves"><h2>${label(s, 'library')}<small>${tr(s, 'View All', 'همه بازی‌ها')} ›</small></h2><div class="cards">${cards.join('')}</div></div>
-    <div class="hints"><b>A</b>${label(s, 'play')}<b>B</b>${label(s, 'back')}<b>X</b>${tr(s, 'Game Info', 'اطلاعات بازی')}<b>Y</b>${tr(s, 'Options', 'تنظیمات')}</div>
+    <div class="rail">${connect}<div class="choices">${names.map((text, i) => `<div class="${on(count + i)}" data-tap="${HOME[i]}"><i style="--icon:${i * 5}"></i>${text}</div>`).join('')}</div></div>
+    <div class="shelves"><h2>${label(s, 'catalog')}</h2><div class="cards">${cards.join('')}</div></div>
+    <div class="hints"><b>A</b>${label(s, 'play')}<b>B</b>${label(s, 'back')}<b>Y</b>${label(s, 'settings')}</div>
     </div>`;
 }
-// Library, recent, installed: one game with what Enter does. ‹ › goes to the next one
-function shelf(s) {
-  const g = s.game, heading = `<h1>${title(s)}</h1>`, update = needsUpdate(s), part = partOf(g);
-  const pager = s.count > 1 ? `<b class="pages" dir="ltr"><i data-key="left">‹</i>${named(s, g)}<i data-key="right">›</i></b>` : '';
-  const size = update && !s.update.app ? ` · <bdi dir="ltr">${mb(s.update.total - s.update.done)}</bdi>` : '';
-  const button = text => `<div class="choices"><div class="selected" data-tap="0">${text}</div></div>`;
-  if (!onShelf(s, g)) return heading + `<p>${label(s, 'empty')}</p>` + pager;
-  // Which version this is: the same on every phone that is up to date
-  if (s.screen === 'downloads') return heading + pager + button(update ? label(s, 'update') + size : `${tr(s, ...PARTS[part])}　✓`) +
-    `<p dir="ltr"><code>${esc(s.versions && s.versions[part] || '')}</code></p>`;
-  return heading + tile(s, g) + pager + button(update ? label(s, 'update') + size : label(s, 'play'));
-}
-
 // Before a game: how good its picture should be. host/hardware.js knows what this phone can take.
 function video(s) {
   const v = s.video || {}, t = (en, fa) => tr(s, en, fa);
@@ -129,6 +118,7 @@ function rows(s, list) {
 }
 function multi(s) {
   const o = s.online || {}, tab = s.tab || 0, heading = `<h1>${title(s)}</h1>`, say = (key, cls = '') => `<p class="onlineStatus ${cls}">${label(s, key)}</p>`;
+  if (o.found) return heading + `<p>${label(s, 'opponentFound')}</p><h2 class="opponent"><bdi>${esc(o.found.name)}</bdi></h2>${say(o.found.mine ? 'waitAccept' : 'bothAccept')}${buttons(s)}`;
   if (o.incoming) return heading + `<p><b>${esc(o.incoming.from.name)}</b> ${label(s, 'invitedYou')}</p>${buttons(s)}`;
   if (o.outgoing) return heading + `<p>${label(s, 'waitingReply')} <b>${esc(o.outgoing.name)}</b></p>${buttons(s)}`;
   if (o.peer) return heading + `<p>${label(s, o.peer.state === 'connected' ? 'connectedWith' : 'connectingPeer')} <b>${esc(o.peer.name)}</b></p>${buttons(s)}`;
@@ -147,8 +137,8 @@ function multi(s) {
   } else if (tab === 1) {
     const list = (o.requests || []).map(r => ({ key: 'rq-' + r.code, name: r.name, state: 'request', note: label(s, 'wantsFriend') }))
       .concat((o.friends || []).map(f => ({ key: 'fr-' + f.code, name: f.name || dashed(f.code), state: f.state, note: label(s, 'state.' + f.state) })));
-    body = (server || `<p class="onlineStatus">${label(s, 'yourCode')}: <code dir="ltr">${dashed(o.code)}</code></p>`) + (list.length ? rows(s, list) : say('noFriends', 'empty')) +
-      `<div class="pair">${button(s, 'addFriend')}${button(s, 'shareCode')}</div>`;
+    body = (server || `<p class="onlineStatus">${label(s, 'yourName')}: <code dir="auto">${esc((s.players.find(p => p.local) || {}).name || '')}</code></p>`) + (list.length ? rows(s, list) : say('noFriends', 'empty')) +
+      `<div class="pair">${button(s, 'inviteUser')}${button(s, 'shareName')}</div>`;
   } else if (tab === 2 && !s.server) {
     body = `<div class="radar"><i></i><i></i><i></i></div><h2 class="soon">${label(s, 'soon')}</h2>` + say('soonHint');
   } else if (tab === 2) {
@@ -189,12 +179,10 @@ function content(s) {
   const heading = `<h1>${esc(title(s))}</h1>`;
   const g = s.game;
   switch (s.screen) {
-    case 'setup': return '';
     case 'hub': return hub(s);
     case 'catalog': return home(s);
-    case 'library': case 'recent': case 'installed': case 'downloads': return shelf(s);
     case 'video': return video(s);
-    case 'settings': return heading + choices(s, '', key => key === 'language' ? tr(s, 'English', 'فارسی') : key === 'gamepads' ? String(s.players.filter(p => p.pad && p.connected).length || '') : '');
+    case 'settings': return heading + choices(s, '', key => key === 'language' ? tr(s, 'English', 'فارسی') : key === 'profile' ? `<bdi>${esc((s.players.find(p => p.local) || {}).name || '')}</bdi>` : '');
     case 'transfer': {
       const { status } = s.transfer, { parts, total, done, app, versions } = s.update, name = parts.map(part => tr(s, ...PARTS[part]) + (versions ? ` <bdi dir="ltr">${esc(versions[part])}</bdi>` : '')).join(' + ');
       if (status === 'confirm') return `<h1>${label(s, 'required')}</h1><h2>${name}</h2>
@@ -211,10 +199,7 @@ function content(s) {
         <div class="moveCols ways">${[list.slice(0, cut), list.slice(cut)].map(part => `<dl>${part.map(row).join('')}</dl>`).join('')}</div>
         <b class="pages" dir="ltr"><i data-key="left">‹</i>${s.cursor + 1} / ${FOOTBALL.length}<i data-key="right">›</i></b>`;
     }
-    case 'gamepads': return heading + img('pad', 'smallPad') + `<p>${t('Pair in the host’s Bluetooth settings. Press a button to join.', 'دسته را در تنظیمات بلوتوث میزبان وصل کنید و یک دکمه بزنید.')}</p>
-      <p>${t('Bottom: OK · Right: Back · Start: Pause', 'پایین: تأیید · راست: بازگشت · شروع: توقف')}</p>
-      <b>${s.players.filter(p => p.pad && p.connected).map(p => esc(p.name)).join(' · ') || t('No controllers found', 'دسته‌ای پیدا نشد')}</b>`;
-    case 'invite': return heading + (s.offline ? `<p>${t('Switch to Wi-Fi or hotspot to invite phones.', 'برای دعوت، حالت وای‌فای یا هات‌اسپات را انتخاب کنید.')}</p>` : qr(s));
+    case 'invite': return heading + qr(s);
     case 'multi': return multi(s);
     case 'online': {
       const o = s.online || {};
@@ -261,15 +246,15 @@ function pauseMoves(s, p, right) {
 
 // The version, very small in the corner of every menu: the console's own on its pages, the game's on the pages of a game.
 // Football comes with the console and has its version
-const CONSOLE = ['catalog', 'library', 'recent', 'installed', 'downloads', 'settings', 'language', 'gamepads', 'transfer', 'video'];
+const CONSOLE = ['catalog', 'settings', 'language', 'transfer', 'video'];
 function version(s) {
   const own = CONSOLE.includes(s.screen), text = s.versions && s.versions[own || !s.game ? 'consolak' : partOf(s.game)];
   // Without a name it is a hash (updates.js), and nobody reads that here
-  return /^\d+\.\d+\.\d+$/.test(text || '') && !['setup', 'loading', 'results'].includes(s.screen) ? `<small class="version" dir="ltr">v${text}</small>` : '';
+  return /^\d+\.\d+\.\d+$/.test(text || '') && !['boot', 'loading', 'results'].includes(s.screen) ? `<small class="version" dir="ltr">v${text}</small>` : '';
 }
 
 // Messages that only tell something wear light yellow; red is for what went wrong or cannot be done
-const INFO = ['checking', 'updated', 'copied', 'friendAsked', 'codeLocal', 'cancelled', 'recovered', 'recoveredLow'];
+const INFO = ['checking', 'updated', 'copied', 'codeLocal', 'cancelled', 'opponentLeft', 'recovered', 'recoveredLow'];
 
 export function layout(s) {
   return `${backdrop(s)}<section class="scene ${s.screen} ${s.game ? 'g-' + s.game.id : ''}" dir="${s.lang === 'en' ? 'ltr' : 'rtl'}">${content(s)}

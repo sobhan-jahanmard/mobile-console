@@ -98,5 +98,5 @@ export function createController(actions) {
     if (hint) face.hint?.(hint);        // it may have come before the pad was there
   }
   load('menu');
-  return { update, reset, stage, picture: between, finisher(on) { face?.finisher?.(on); }, hint(v) { hint = v; if (ui?.screen === 'game') face?.hint?.(v); }, feel(e) { face?.feel?.(e); }, askFriend() { face?.askFriend?.(); }, stats(text) { face?.stats?.(text); } };
+  return { update, reset, stage, picture: between, finisher(on) { face?.finisher?.(on); }, hint(v) { hint = v; if (ui?.screen === 'game') face?.hint?.(v); }, feel(e) { face?.feel?.(e); }, askFriend() { face?.askFriend?.(); }, editName() { face?.editName?.(); }, stats(text) { face?.stats?.(text); } };
 }

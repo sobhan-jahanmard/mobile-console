@@ -93,11 +93,11 @@ async function wiredScreen(host, tv, guest, tap) {
   }
   await drawn(screen);
 
-  const wifi = await open('/tv', 1280, 720);       // a Wi-Fi TV can join next to it
-  await wifi.waitForFunction(() => document.querySelector('#vid').videoWidth > 0, null, slow);
-  await host.waitForFunction(() => !!window.__mc.view, null, slow);
+  const wifi = await open('/tv', 1280, 720);       // HDMI comes first: a TV on the network only says so
+  await wifi.getByText('The picture is on the HDMI screen').waitFor();
+  assert.deepEqual(await host.evaluate(() => [window.__mc.S.display, window.__mc.senders.size, !!window.__mc.view]), ['hdmi', 0, false]);
   await wifi.close();
-  await host.waitForFunction(() => !window.__mc.view, null, slow);
+  await host.waitForFunction(() => window.__mc.S.tvs.size === 1);
   assert.equal(await host.evaluate(() => window.__mc.S.screen), 'game', 'the wired screen keeps the match going');
   return screen;
 }
@@ -246,24 +246,25 @@ try {
   };
   const selected = index => tv.waitForSelector('.choices div.selected:nth-child(' + index + ')');
   if (host) {
-    await host.tap('[data-option="1"]');            // a language is only selected, Continue takes it
-    await host.waitForSelector('#setup[dir=rtl] [data-option="1"].chosen');
-    await host.tap('[data-option="0"]');
-    await host.tap('[data-option="9"]');
-    // Offline allows a phone-only solo match, no Bluetooth controller required.
-    await host.tap('[data-option="5"]');
-    await host.waitForSelector('[data-option="1"].chosen');
-    await host.waitForSelector('[data-option="6"].chosen');
-    await host.tap('[data-option="2"]');
-    await host.tap('[data-option="9"]');
-    await host.tap('[data-option="9"]');
-    await host.waitForSelector('#console.phones .dashboard');
-    assert.equal(await host.locator('.dashboard .qr').count(), 0);
-    await host.reload();
-    await host.waitForSelector('#setup .optionRow');
-    await host.tap('[data-option="9"]');
-    await host.tap('[data-option="9"]');
-    assert.equal(await host.evaluate(() => localStorage.getItem('mc.lang')), 'en');
+    // No setup: the first page, in the language of the phone. The box above Home names the way to the TV that is connected
+    await host.waitForSelector('.dashboard .tvLink.on code');
+    assert.deepEqual(await host.evaluate(() => { const { lang, display, tv } = window.__mc.S; return [lang, display, tv]; }), ['en', 'network', true]);
+    const name = await host.evaluate(() => window.__mc.S.players[0].name);
+    assert.match(name, /^guest_\d{9}$/);
+    // The settings: a language is taken with OK, and the username has rules
+    await host.tap('#view [data-tap="settings"]'); await tap(host, 'ok');
+    await host.waitForSelector('#view .settings');
+    await tap(host, 'ok'); await tap(host, 'down'); await tap(host, 'ok');
+    await host.waitForFunction(() => window.__mc.S.lang === 'fa' && window.__mc.S.screen === 'settings');
+    await tap(host, 'ok'); await tap(host, 'up'); await tap(host, 'ok');
+    await host.waitForFunction(() => window.__mc.S.lang === 'en' && window.__mc.S.screen === 'settings');
+    await host.tap('#view .choices > div:nth-child(2)'); await tap(host, 'ok');
+    await host.fill('#newName', 'a b'); await host.tap('#save');
+    assert.match(await host.locator('#newName').evaluate(e => e.validationMessage), /3 to 20/);
+    await host.fill('#newName', 'Owner_1'); await host.tap('#save');
+    await host.getByText('Owner_1').first().waitFor();
+    assert.equal(await host.evaluate(() => localStorage.getItem('mc.username')), 'Owner_1');
+    await tap(host, 'back');
   }
   await menu('catalog');
   await tv.waitForSelector('.dashboard .qr svg');

@@ -40,11 +40,11 @@ test('the match runs at the same speed on slower and faster screens', () => {
 
 test('a match is remembered, given back only to a page that was ended, and forgotten after it', () => {
   const me = { local: true, side: 0, character: 2, skin: 0 }, cpu = { cpu: true, side: 1, character: 4, skin: 1 };
-  remember({ mode: [2, 2, 0], game: { id: 'duel' }, arena: 'temple', players: [me], cpu });
+  remember({ game: { id: 'duel' }, arena: 'temple', players: [me], cpu });
   assert.equal(recovered(''), null);
   const m = recovered('?recovered');
   assert.deepEqual([m.game, m.solo, m.me.character, m.cpu.character, m.tries], ['duel', true, 2, 4, 1]);
-  remember({ mode: [2, 2, 0], game: { id: 'duel' }, arena: 'temple', players: [me], cpu });
+  remember({ game: { id: 'duel' }, arena: 'temple', players: [me], cpu });
   assert.equal(recovered('?recovered').tries, 2, 'a page that is ended again and again is counted');
   forget();
   assert.equal(recovered('?recovered'), null);

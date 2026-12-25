@@ -1,4 +1,4 @@
-import { friendOf, GRAPHICS, HOME, menuKeys, needsUpdate, onShelf, rosterColumns, SHELVES, SIZES, TABS } from '../shared/labels.js';
+import { friendOf, GRAPHICS, HOME, homeKeys, menuKeys, needsUpdate, rosterColumns, SIZES, TABS } from '../shared/labels.js';
 
 export const roster = s => [0, 1].map(side => side === 1 && s.cpu ? s.cpu : s.players.find(p => p.side === side));
 export const inMatch = s => ['game', 'paused'].includes(s.screen);
@@ -12,7 +12,7 @@ export function changeScreen(s, screen) {
   s.cursor = screen === 'catalog' ? s.index : 0;              // back on the game you came from
   s.notice = '';
   if (screen !== 'results' && screen !== 'transfer') s.results = null;
-  if (['catalog', 'video', 'sides', 'setup', 'hub', 'multi'].includes(screen)) {
+  if (['catalog', 'video', 'sides', 'hub', 'multi'].includes(screen)) {
     s.cpu = null;
     s.practice = false;
     if (screen !== 'sides' && screen !== 'multi') s.game = null;
@@ -67,13 +67,12 @@ export function touch(s, p, id) {
   const pick = size => { if (n < 0 || n >= size) return null; s.cursor = n; return 'select'; };
   switch (s.screen) {
     case 'catalog': {
-      const at = HOME.indexOf(id), game = /^game(\d+)$/.exec(id);
+      const at = homeKeys(s).indexOf(id), game = /^game(\d+)$/.exec(id);
       if (at >= 0) s.cursor = s.games.length + at;
       else if (game && s.games[game[1]]) s.cursor = s.index = +game[1];
       else return null;
       return 'select';
     }
-    case 'library': case 'recent': case 'installed': case 'downloads': return pick(1);
     case 'video': {
       const [, row, i] = /^(gfx|res)([0-2])$/.exec(id) || [];
       if (!row || !host) return null;
@@ -86,8 +85,8 @@ export function touch(s, p, id) {
     case 'language': return host ? pick(2) : null;
     case 'multi': {
       const on = s.online || {}, tab = /^tab([0-2])$/.exec(id), at = menuKeys(s).indexOf(id);
-      if (!host && (on.incoming || on.outgoing || on.peer || on.failed)) return null;
-      if (tab && !on.incoming && !on.outgoing && !on.peer && !on.failed && !on.swap && (host || !on.searching)) { openTab(s, +tab[1]); return 'select'; }
+      if (!host && (on.found || on.incoming || on.outgoing || on.peer || on.failed)) return null;
+      if (tab && !on.found && !on.incoming && !on.outgoing && !on.peer && !on.failed && !on.swap && (host || !on.searching)) { openTab(s, +tab[1]); return 'select'; }
       if (at < 0) return null;
       s.cursor = at;
       return 'select';
@@ -124,7 +123,7 @@ function openTab(s, tab) {
 }
 
 export function navigate(s, p, key) {
-  if (!p.connected || !s.games.length || s.screen === 'setup') return;
+  if (!p.connected || !s.games.length) return;
   const delta = key === 'left' || key === 'up' ? -1 : key === 'right' || key === 'down' ? 1 : 0;
   const ok = key === 'ok', back = key === 'back';
   const go = screen => changeScreen(s, screen);
@@ -141,18 +140,15 @@ export function navigate(s, p, key) {
   s.notice = '';
   switch (s.screen) {
     case 'catalog': {
-      // Left to right: the list, the games, and the code for joining after (and under) them
-      const count = s.games.length, list = HOME.length - 1, at = s.cursor - count, invite = count + list;
+      // The games in a row, and on their left one column: the code for joining (only on a network), Home and Settings
+      const count = s.games.length, column = homeKeys(s), at = s.cursor - count;
       if (key === 'options') return go('settings');
-      if (key === 'info') return go('library');
       if (back) s.cursor = s.index;
       else if (at < 0) {
         if (key === 'left') s.cursor = s.cursor ? s.cursor - 1 : count;
-        else if (key === 'right') s.cursor = s.cursor < count - 1 ? s.cursor + 1 : invite;
-        else if (key === 'down') s.cursor = invite;
-      } else if (key === 'right') s.cursor = at < list ? s.index : count;
-      else if (key === 'left') s.cursor = at < list ? invite : s.index;
-      else if (delta) s.cursor = at < list ? count + wrap(at + delta, list) : s.index;
+        else if (key === 'right') s.cursor = Math.min(count - 1, s.cursor + 1);
+      } else if (key === 'right') s.cursor = s.index;
+      else if (key !== 'left' && delta) s.cursor = count + wrap(at + delta, column.length);
       if (s.cursor < count) s.index = s.cursor;
       if (!ok) break;
       if (s.cursor === count) { s.cursor = s.index; break; }                   // Home: this page, back to the games
@@ -161,13 +157,6 @@ export function navigate(s, p, key) {
       go('video');
       break;
     }
-    case 'library': case 'recent': case 'installed': case 'downloads':
-      if (back) return go('catalog');
-      if (delta) s.index = wrap(s.index + delta, s.games.length);
-      if (!ok || !onShelf(s, game)) break;
-      if (needsUpdate(s)) return openUpdate(s, p);
-      go('video');
-      break;
     // The picture: one row for the quality, one for the resolution. host.js marks what suits this phone (s.video).
     case 'video': {
       if (back) return go('catalog');
@@ -215,6 +204,12 @@ export function navigate(s, p, key) {
     // Kombat's Multiplayer: three tabs (←/→) and the rows of one of them. host.js looks for players as long as it is open.
     case 'multi': {
       const on = s.online || {}, host = p.local || p.pad, keys = menuKeys(s), item = keys[s.cursor] || '';
+      if (on.found) {                                        // Random found someone: both have to say yes
+        if (!host) break;
+        move(keys.length);
+        if (ok || back) return ok && item === 'accept' ? 'match-accept' : 'match-decline';
+        break;
+      }
       if (on.incoming || on.outgoing || on.peer) {
         if (!host) break;
         move(keys.length);
@@ -270,8 +265,8 @@ export function navigate(s, p, key) {
       if (!host) { s.notice = 'hostOnly'; break; }
       if (item === 'makeInvite') return 'code-make';
       if (item === 'enterCode') return 'code-ask';
-      if (item === 'addFriend') return 'friend-ask';
-      if (item === 'shareCode') return 'friend-share';
+      if (item === 'inviteUser') return 'user-ask';
+      if (item === 'shareName') return 'user-share';
       if (item === 'findOpponent') { on.searching = true; break; }
       if (item.startsWith('lan-')) {
         const near = on.near.find(x => x.id === item);
@@ -316,7 +311,8 @@ export function navigate(s, p, key) {
       if (back) return go('catalog');
       if (ok) {
         const item = menuKeys(s)[s.cursor];
-        if (!p.local && !p.pad && item !== 'gamepads') { s.notice = 'hostOnly'; break; }
+        if (!p.local && !p.pad) { s.notice = 'hostOnly'; break; }
+        if (item === 'profile') return 'profile';             // a form on the host phone
         go(item);
         if (item === 'language') s.cursor = +(s.lang === 'fa');
       }
@@ -331,8 +327,8 @@ export function navigate(s, p, key) {
       if (back || ok && s.cursor === game.guidePages - 1) go('hub');
       else if (ok) s.cursor++;
       break;
-    case 'gamepads': case 'invite':
-      if (ok || back) go(s.screen === 'gamepads' ? 'settings' : 'catalog');
+    case 'invite':
+      if (ok || back) go('catalog');
       break;
     case 'sides': {
       if (back) {

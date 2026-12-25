@@ -33,7 +33,7 @@ export function hasServer() {
  * idle(): nothing is going on, so the connection may be renewed. The server ends every one after 280 s (Vercel would after 300).
  * eager(): someone is looking at a page that needs the server, so try again at once. Otherwise less and less often.
  */
-export function createLobby({ name, urls, key, friends = () => [], eager = () => true, idle = () => false, onChange, onMatch, onFriends, onInvite, onInviteReply, onInviteCancel, onSignal }) {
+export function createLobby({ name, urls, key, friends = () => [], eager = () => true, idle = () => false, onChange, onMatch, onFriends, onInvite, onInviteReply, onInviteCancel, onSignal, onCalled, onTaken, onGone }) {
   let index = 0, deadline, wait = 800, looking = null, finding = '', busy = false;
   let since = 0, before = null;
   let ws = null, closed = false, retry = null, currentName = name;
@@ -78,7 +78,16 @@ export function createLobby({ name, urls, key, friends = () => [], eager = () =>
         emit();
         break;
       case 'invite':
-        if (m.from) onInvite && onInvite(m.from, { game: m.game });
+        if (m.from) onInvite && onInvite(m.from, { game: m.game, call: !!m.call });
+        break;
+      case 'called':
+        onCalled && onCalled(String(m.name || ''), typeof m.id === 'number' ? m.id : null);
+        break;
+      case 'taken':
+        onTaken && onTaken(String(m.name || ''));
+        break;
+      case 'gone':
+        onGone && onGone(m.id);
         break;
       case 'match':
         finding = '';
@@ -166,6 +175,8 @@ export function createLobby({ name, urls, key, friends = () => [], eager = () =>
     /** Someone waits for it now */
     hurry() { if (!closed && !ws && wait > 800) { wait = 800; clearTimeout(retry); connect(); } },
     invite(to, { game } = {}) { send({ t: 'invite', to, game }); },
+    /** Invite whoever has this username. onCalled says who that is, or null */
+    call(name, { game } = {}) { send({ t: 'call', name, game }); },
     reply(to, accept, busy) { send({ t: 'invite-reply', to, accept: !!accept, busy: !!busy }); },
     /** failed: no direct line between the two phones, so the other one says so too */
     cancel(to, failed) { send({ t: 'invite-cancel', to, failed: !!failed }); },

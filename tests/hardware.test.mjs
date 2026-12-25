@@ -1,7 +1,7 @@
 // The page before a game marks one quality and one resolution as recommended for this phone.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chipClass, createFit, phoneName, readChoice, readFit, recommend, saveChoice, speedClass, stepOf, STEPS } from '../web/host/hardware.js';
+import { chipClass, createFit, phoneName, readChoice, readFit, recommend, saveChoice, socClass, speedClass, stepOf, STEPS } from '../web/host/hardware.js';
 import { GRAPHICS, SIZES } from '../web/shared/labels.js';
 
 const store = new Map();
@@ -26,6 +26,25 @@ test('a strong phone gets the best picture, a weak one a picture it can hold', (
   assert.equal(pick({ gpu: { renderer: 'Apple GPU', speed: 900 }, device: { model: 'iPhone16,1', memory: 7600 } }), 'high 1080p');
 });
 
+test('the newest iPhone is never told to use a weak picture, whatever happened before', () => {
+  const pro = { gpu: { renderer: 'Apple GPU', speed: 900 }, device: { model: 'iPhone18,2', memory: 11400 }, cores: 6, short: 1320 };
+  assert.equal(pick(pro), 'high 1080p');
+  const worst = { ...pro, gpu: { renderer: 'Apple GPU', speed: 60 }, device: { ...pro.device, saver: true, hot: true }, stream: true, fit: { 4: 'slow', 3: 'slow', 2: 'slow', 1: 'slow' } };
+  assert.equal(pick(worst), 'high 720p');
+});
+
+test('processor, graphics and memory decide together', () => {
+  const order = [['SM4350', 'SM7325', 'SM8250', 'SM8650'], ['MT6765', 'MT6833', 'MT6877', 'MT6893', 'MT6989'], ['s5e8535', 's5e8835', 's5e9840', 's5e9945'], ['Tensor', 'Tensor G4']];
+  for (const list of order) list.map(n => socClass(n)).forEach((c, i, all) => assert.ok(c !== null && (!i || c > all[i - 1]), list[i]));
+  for (const name of ['', undefined, 'unknown']) assert.equal(socClass(name), null);
+  const gpu = chip('Adreno (TM) 740');
+  assert.ok(recommend({ gpu, device: { chip: 'SM4350', memory: 11500 } }).step < recommend({ gpu, device: { chip: 'SM8550', memory: 11500 } }).step);
+  assert.ok(recommend({ gpu, device: { chip: 'SM8550', memory: 3000 } }).step < recommend({ gpu, device: { chip: 'SM8550', memory: 11500 } }).step);
+  // Nobody knows the names: a poor measurement alone does not make a phone with 12 GB a weak one, nor a good one 2 GB a strong one
+  assert.equal(recommend({ gpu: chip('Nova 9000', 10), device: { memory: 11500 }, cores: 8 }).step, 2);
+  assert.equal(recommend({ gpu: chip('Nova 9000', 900), device: { memory: 1900 }, cores: 4 }).step, 1);
+});
+
 test('memory, the TV stream, heat and a small screen each make the picture lighter', () => {
   const strong = { gpu: chip('Adreno (TM) 740'), device: { memory: 11500 } }, best = recommend(strong).step;
   for (const o of [{ stream: true }, { short: 720 }, { device: { memory: 11500, hot: true } }, { device: { memory: 11500, saver: true } }, { device: { memory: 2900 } }])
@@ -46,7 +65,9 @@ test('a chip nobody listed goes by the measurement, and a known one far below it
 test('what earlier matches showed beats the table', () => {
   const o = { gpu: chip('Adreno (TM) 650'), device: { memory: 7600 } }, { step } = recommend(o);
   assert.equal(recommend({ ...o, fit: { [step]: 'slow' } }).step, step - 1);
-  assert.equal(recommend({ ...o, fit: { [step]: 'slow', [step - 1]: 'slow' } }).step, step - 2);
+  assert.equal(recommend({ ...o, fit: { [step]: 'slow', [step - 1]: 'slow' } }).step, step - 1, 'a known phone goes down one step at most');
+  const unknown = { gpu: chip('Nova 9000', 900) };
+  assert.equal(recommend({ ...unknown, fit: { 4: 'slow', 3: 'slow' } }).step, 2);
   assert.equal(recommend({ ...o, fit: { [step + 1]: 'ok' } }).step, step + 1);
 });
 
@@ -63,7 +84,7 @@ test('a match is remembered per game and per screen, for a month, and not when i
   assert.deepEqual(readFit('duel', true), {}); assert.deepEqual(readFit('football', false), {});
   play(100, 40); assert.deepEqual(readFit('duel', false), { [at]: 'slow' });
   play(12, 0, true, true); assert.deepEqual(readFit('duel', true), { [at]: 'slow' });
-  store.set('mc.fit.duel.phone', JSON.stringify({ [at]: { is: 'slow', at: Date.now() - 40 * 864e5 } }));
+  store.set('mc.fit2.duel.phone', JSON.stringify({ [at]: { is: 'slow', at: Date.now() - 40 * 864e5 } }));
   assert.deepEqual(readFit('duel', false), {});
 });
 

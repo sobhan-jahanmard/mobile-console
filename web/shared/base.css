@@ -5,7 +5,7 @@
   --muted: #a9b1c0;
   --lime: #bef963;
   --line: #ffffff20;
-  /* The menus (menu.css, controllers/menu, host/setup.css): navy, thin blue lines, and a cyan glow around what is selected */
+  /* The menus (menu.css, controllers/menu): navy, thin blue lines, and a cyan glow around what is selected */
   --ink:#f4faff; --soft:#c1d8ea; --cyan:#58ecff; --mint:#54ffb9;
   --glass:#071c34eb; --rim:#5984a5; --chosen:linear-gradient(120deg,#083655,#00588288);
   --glow:0 0 .2em .06em white,0 0 .75em .13em #00cdff,inset 0 0 .6em #00bfff;

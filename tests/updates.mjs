@@ -57,9 +57,8 @@ async function console_(context) {
   await page.goto(base + '/host');
   return page;
 }
-async function setup(page) {
-  await page.waitForFunction(() => window.__mc?.S.games.length);
-  for (const id of [2, 9, 9]) await page.tap(`[data-option="${id}"]`);
+async function started(page) {
+  await page.waitForFunction(() => window.__mc?.S.games.length && __mc.S.screen !== 'boot');
 }
 /** As if the last check was more than a minute ago: the next OK on a game asks again before it does anything */
 const later = page => state(page, async () => (await import('/host/updates.js')).checkAgain());
@@ -84,7 +83,7 @@ try {
   const tv = await context.newPage(), guest = await context.newPage();
   await tv.goto(base + '/tv'); await guest.goto(base + '/');
   await tv.evaluate(() => { window.__old = true; }); await guest.evaluate(() => { window.__old = true; });
-  await setup(page);
+  await started(page);
   await known(page, kombat.batch);
   await screen(page, 'transfer');                                                // the first page asks by itself
   await stuck(page);
@@ -104,7 +103,7 @@ try {
   assert.equal((await json('/api/info')).batch, kombat.batch);
   assert.deepEqual(await state(page, async () => [(await import('/host/updates.js')).versions(), __mc.S.games.map(g => g.rules)]), [{ consolak: '9.9.0', duel: '9.9.101' }, [kombat.games.duel, kombat.games.football]]);
   lists = 0;
-  await page.reload(); await setup(page); await screen(page, 'catalog'); await page.waitForTimeout(500);
+  await page.reload(); await started(page); await screen(page, 'catalog'); await page.waitForTimeout(500);
   assert.deepEqual([lists, await state(page, () => __mc.S.update)], [0, null], 'the same hash: the list is not asked for');
   await later(page); await tap(page, 'ok'); await screen(page, 'video');           // nothing new: the game opens
   assert.deepEqual([lists, await state(page, () => __mc.S.notice)], [0, '']);
@@ -121,7 +120,7 @@ try {
   assert.equal((await json('/api/info')).batch, kombat.batch, 'an update stays');
   assert.equal((await json('/api/content')).failed, undefined);
   page = await console_(context);
-  await setup(page); await screen(page, 'catalog');
+  await started(page); await screen(page, 'catalog');
   await tap(page, 'ok'); await screen(page, 'video');
   await tap(page, 'back'); await screen(page, 'catalog');
   feed = online;
@@ -147,7 +146,7 @@ try {
   for (const times of [1, 2]) {
     const bad = times === 1 ? publish({ 'host/host.js': 'throw Error("does not start")' }) : feed;
     await page.close(); page = await console_(context);
-    await setup(page); await screen(page, 'transfer');
+    await started(page); await screen(page, 'transfer');
     await tap(page, 'ok');
     await page.waitForFunction(() => !window.__mc && document.readyState === 'complete');
     assert.equal((await json('/api/info')).batch, bad.batch);
@@ -156,7 +155,7 @@ try {
     assert.deepEqual((await json('/api/content')).failed, { batch: bad.batch, times });
   }
   await page.close(); page = await console_(context);
-  await setup(page); await screen(page, 'catalog');
+  await started(page); await screen(page, 'catalog');
   await tap(page, 'ok'); await screen(page, 'video');
   assert.equal(await state(page, () => __mc.S.update), null, 'not a third time');
   console.log('An update that does not start: back to the one before, twice at most');
@@ -164,7 +163,7 @@ try {
   // ---- One that needs a newer app, and a newer app
   publish({ 'host/host.js': app.get('host/host.js') + '\n// needs more from the app\n' }, { shell: 99 });
   await page.close(); page = await console_(context);
-  await setup(page); await screen(page, 'transfer');
+  await started(page); await screen(page, 'transfer');
   await page.getByText('new version of the app').waitFor();
   await stop();
   const saved = path.join(dir, 'state.json');

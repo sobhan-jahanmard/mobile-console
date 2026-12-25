@@ -7,7 +7,7 @@
 //        8 select, 9 start · 12-15 d-pad up, down, left, right
 // In a desktop browser (npm run dev) the browser's own gamepads are used in the same form.
 const START = 1 << 9, DPAD = { up: 12, down: 13, left: 14, right: 15 };
-const MENU = { 0: 'ok', 1: 'back', 2: 'info', 3: 'options', 9: 'ok', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
+const MENU = { 0: 'ok', 1: 'back', 3: 'options', 9: 'ok', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
 const DEAD = 0.3;
 
 // buttons: the BUTTONS of the game's pad (controllers/<game>/buttons.js). pad = the gamepad button, or a list

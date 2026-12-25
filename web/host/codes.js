@@ -31,8 +31,10 @@ export function packCode({ type, rules = 1, number, name, sdp, candidates }) {
   }
   // The addresses the internet sees first: they are the reason for this code
   const kept = list.sort((a, b) => b.far - a.far).slice(0, MAX_ADDRESSES);
-  const body = [rules, number >> 8, number & 255, ...text([...name].slice(0, 12).join('')), ...text(find(/a=ice-ufrag:(\S+)/)), ...text(find(/a=ice-pwd:(\S+)/)),
-    ...print, kept.length, ...kept.flatMap(a => a.bytes)];
+  const head = [rules, number >> 8, number & 255, ...text([...name].slice(0, 20).join('')), ...text(find(/a=ice-ufrag:(\S+)/)), ...text(find(/a=ice-pwd:(\S+)/)), ...print];
+  // The length is one byte
+  while (kept.length && head.length + 3 + kept.reduce((n, a) => n + a.bytes.length, 0) > 255) kept.pop();
+  const body = [...head, kept.length, ...kept.flatMap(a => a.bytes)];
   const bytes = [body.length + 2, ...body];
   bytes.push(sum(bytes));
   return { far: kept.some(a => a.far), code: PREFIX[type] + btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') };
@@ -62,6 +64,6 @@ export function readInvite(pasted) {
     const sdp = ['v=0', 'o=- 1 2 IN IP4 127.0.0.1', 's=-', 't=0 0', 'a=group:BUNDLE 0', 'm=application 9 UDP/DTLS/SCTP webrtc-datachannel',
       'c=IN IP4 0.0.0.0', 'a=ice-ufrag:' + ufrag, 'a=ice-pwd:' + pwd, 'a=fingerprint:sha-256 ' + print,
       'a=setup:' + (type === 'offer' ? 'actpass' : 'active'), 'a=mid:0', 'a=sctp-port:5000', 'a=max-message-size:262144', ''].join('\r\n');
-    return { type, rules, number: hi << 8 | lo, name: [...name].slice(0, 12).join('') || '?', sdp, candidates };
+    return { type, rules, number: hi << 8 | lo, name: [...name].slice(0, 20).join('') || '?', sdp, candidates };
   } catch { return null; }
 }

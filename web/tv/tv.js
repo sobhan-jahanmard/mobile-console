@@ -106,13 +106,8 @@ const net = connect({
 });
 if (!WIRED) trySound();     // the app's own WebView always allows sound
 
-let canTake = false;
-$('take').addEventListener('click', () => net.send({ t: 'take' }));
-function show(id, msg, why = '') {
+function show(id, msg) {
   screen = id;
-  if (id !== 'nohost' || !/tv/.test(why)) canTake = false;
-  $('take').hidden = !canTake;
-  if (canTake) { $('take').textContent = text('Play on this TV · OK', 'بازی روی همین تلویزیون · تأیید'); $('take').focus(); }
   document.body.dataset.view = id;
   if (msg) $('nohostMsg').textContent = msg;
   for (const el of document.querySelectorAll('.screen')) el.classList.toggle('on', el.id === id);
@@ -121,18 +116,18 @@ function show(id, msg, why = '') {
 let lastMenu = '';
 function onState(m) {
   state = m;
-  menuAudio.enable(m.tv && !m.phoneAudio && !['setup','loading','game'].includes(m.screen)
-    && (WIRED ? m.cableSound : !m.offline && !soundBlocked), m.screen !== 'paused');
+  menuAudio.enable(m.tv && !m.phoneAudio && !['boot','loading','game'].includes(m.screen)
+    && (WIRED ? m.cableSound : m.display !== 'hdmi' && !soundBlocked), m.screen !== 'paused');
   document.documentElement.lang = m.lang || 'fa';
   document.documentElement.dir = m.lang === 'en' ? 'ltr' : 'rtl';
-  $('soundGate').hidden = !soundBlocked || !m.tv || !m.phoneAudio;
+  $('soundGate').hidden = !soundBlocked || !m.tv || !m.phoneAudio || m.display === 'hdmi';
   $('soundBtn').textContent = tr(m, 'Phone audio · Press OK for TV audio', 'صدا از گوشی پخش می‌شود · تأیید برای صدای تلویزیون');
   $('vidMsg').textContent = tr(m, 'Preparing game…', 'در حال آماده کردن بازی…');
-  if (!m.tv || m.screen === 'setup' || m.offline && !WIRED) {
+  // A screen on a cable comes first: this one waits until the cable is out
+  const second = m.display === 'hdmi' && !WIRED;
+  if (m.screen === 'boot' || second) {
     lastMenu = '';
-    // The host chose to play on the phones or without a network, but this TV is here: one press brings the picture over
-    canTake = m.screen !== 'setup' && !WIRED;
-    show('nohost', m.screen === 'setup' ? label(m, 'setupWait') : m.offline ? tr(m, 'The host plays without a network', 'میزبان بدون شبکه بازی می‌کند') : tr(m, 'Playing on phones', 'بازی روی گوشی‌ها'), 'tv');
+    show('nohost', second ? tr(m, 'The picture is on the HDMI screen', 'تصویر روی نمایشگر HDMI است') : text('Reconnecting…', 'در حال اتصال دوباره…'));
     return;
   }
   if (!WIRED) video.ask();
@@ -155,7 +150,7 @@ function onState(m) {
   $('menu').dataset.screen = m.screen;
   $('content').innerHTML = layout(m);
   $('players').innerHTML = players(m);
-  $('menu').classList.toggle('offline', m.offline || !m.joinUrl);
+  $('menu').classList.toggle('offline', !m.joinUrl);
   $('joinText').textContent = tr(m, 'Scan to join as a controller', 'اسکن برای اتصال دسته');
   $('tips').innerHTML = `<span><b>A</b>${okLabel(m)}</span>` +
     (blocked(m) ? '' : `<span><b class="back">B</b>${label(m, 'back')}</span>`);

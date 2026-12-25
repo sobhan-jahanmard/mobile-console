@@ -2,8 +2,7 @@
 import { connect, getInfo } from '/shared/net.js';
 import { createController } from '/controllers/index.js';
 import { changeScreen, dropPlayer, inMatch, navigate, openUpdate, resetPlayer, roster, screensChanged, returnFromTransfer, touch } from './menu.js';
-import { createSetup } from './setup.js';
-import { cover, GRAPHICS, label, menuKeys, needsUpdate, SHELVES, sameScene, viewKey, viewOptions, tr } from '../shared/labels.js';
+import { cover, GRAPHICS, homeKeys, label, menuKeys, needsUpdate, sameScene, viewKey, viewOptions, tr } from '../shared/labels.js';
 import { createFit, measure, phoneName, readChoice, readFit, recommend, saveChoice } from './hardware.js';
 import { check, checkAgain, current, download, needsCheck, ready, use, versions } from './updates.js';
 import { createMenuAudio } from '../shared/menu-audio.js';
@@ -11,7 +10,8 @@ import { createGamepads, createGestureInputs, gameButtons, rumble, watchGamepads
 import { cleanInput, queueInput, nextInputs } from './inputs.js';
 import { createSender, drawFrameCode, RESOLUTIONS } from '/shared/rtc.js';
 import { createLobby, createDataPeer, hasServer, onlineUrls, usePublicServer } from '/shared/online.js';
-import { createBook, own, readCode, showCode } from './friends.js';
+import { createBook, own } from './friends.js';
+import { dropName, isPicked, myName, newGuest, pickName, readName, sameName } from './username.js';
 import { createLan, isPeer } from './lan.js';
 import { packCode, readInvite } from './codes.js';
 import { createGuestStage } from './online-stage.js';
@@ -23,23 +23,33 @@ const PALETTE = ['#c0f86e', '#7dd9ff', '#58e6b8', '#a9b8ff'];
 const MAX_PLAYERS = 4;
 const HOST_KEY = 'host';
 const ONLINE = 'online';
-const me = resetPlayer({ key: HOST_KEY, number: 1, name: localStorage.getItem('mc.hostName') || 'میزبان',
+const me = resetPlayer({ key: HOST_KEY, number: 1, name: myName(),
   connId: null, local: true, connected: true, rtt: 0 });
 const S = {
-  screen: 'setup', games: [], game: null, cursor: 0, index: 0, phase: 0,
-  lang: localStorage.getItem('mc.lang'), recent: localStorage.getItem('mc.recent'),
+  screen: 'boot', games: [], game: null, cursor: 0, index: 0, phase: 0,
+  // Until it is chosen in the settings: the language of the phone
+  lang: localStorage.getItem('mc.lang') || ((navigator.languages || [navigator.language]).some(l => /^fa\b/i.test(l)) ? 'fa' : 'en'),
   // update: the one that waits, or null · transfer: the page of an update
-  mode: null, update: null, transfer: null, arena: 'temple',
+  update: null, transfer: null, arena: 'temple',
   players: [me], tvs: new Set(), info: null, results: null, online: null, tab: 0,
   // Is there a public lobby server (PUBLIC_URLS in online.js, asked for in load())? Without one Random says "Coming soon" and friends swap
-  // codes (codes.js). ?server opens the search and the friends list on the dev host
+  // codes (codes.js). ?server opens the search and invitations by username on the dev host
   server: new URLSearchParams(location.search).has('server'),
   res: RESOLUTIONS[localStorage.getItem('mc.res')] ? localStorage.getItem('mc.res') : '720p',
   gfx: GRAPHICS.includes(localStorage.getItem('mc.gfx')) ? localStorage.getItem('mc.gfx') : 'medium',
   // The recommended picture of this phone (hardware.js); adapt: it was taken, so it may get simpler when a match runs slowly
   video: null, adapt: true,
   stats: localStorage.getItem('mc.stats') === '1',
-  get tv() { return this.mode?.[0] !== 2 && (this.mode?.[1] === 2 ? wired.size > 0 : this.tvs.size > 0); },
+  // Nobody chooses a setup, the console sees what is there. The picture: a screen on a cable (HDMI) first, then a TV that opened
+  // /tv on the network, and without either the phones themselves (handheld). The network: Wi-Fi first, then the phone's own
+  // hotspot (lanIPv4 in both apps). The controllers: every phone that scanned the code, and every Bluetooth gamepad.
+  get tv() { return this.tvs.size > 0; },
+  get display() { return wired.size ? 'hdmi' : this.tvs.size ? 'network' : ''; },
+  // Where other devices reach this phone. '' without Wi-Fi or hotspot (some Androids then report an address of the mobile line)
+  get joinUrl() {
+    const { ip, httpPort, platform } = this.info || {};
+    return ip && (platform === 'dev' || !/^(127\.|169\.254\.|192\.0\.0\.)/.test(ip)) ? `http://${ip}:${httpPort}/` : '';
+  },
 };
 const inputs = Object.create(null);
 // Online lobby session while on the online screen or in an online match; guestMode is the invited phone.
@@ -48,7 +58,7 @@ let guestLatest = { x: 0, y: 0, b: 0 }, guestLastSent = 0, guestTimer = null;
 // Screens on a cable (/tv?wired, opened by the app on the connected display): connId -> {key, failed}.
 // They are in S.tvs too, but draw the game themselves (web/tv/wired.js), so they get states instead of video.
 const wired = new Map();
-const hasStreamTv = () => S.tv && S.mode?.[1] !== 2 && S.tvs.size > wired.size;
+const hasStreamTv = () => S.display === 'network';
 // No TV at all: the phones show the game themselves. This one draws it, the guests get the same video a TV would.
 const handheld = () => !S.tv;
 const mutedTvs = new Set();       // TVs whose browser does not allow sound yet (connId)
@@ -71,19 +81,15 @@ const to = (target, msg) => {
   net.send({ t: 'to', to: target, msg });
 };
 const menuAudio = createMenuAudio();
-const menuActive = () => !['loading', 'game'].includes(S.screen);       // sounds of the menu
+const menuActive = () => !['boot', 'loading', 'game'].includes(S.screen);       // sounds of the menu
 const menuMusic = () => S.screen !== 'paused';
 function cue(id) {
-  if (phoneOutput() || S.screen === 'setup') menuAudio.play(id);
+  if (phoneOutput()) menuAudio.play(id);
   else to('tv', { t: 'cue', id });
 }
-window.addEventListener('pointerdown', e => {
-  if (S.screen === 'setup') {
-    menuAudio.enable(true);
-    const option = e.target.closest('[data-option]')?.dataset.option;
-    if (option) cue(option === '10' ? 'back' : 'ok');
-  }
-}, true);
+const syncMenuAudio = () => menuAudio.enable(!guestMode && menuActive() && phoneOutput() && !document.hidden, menuMusic());
+// The first touch lets the sound start where the browser waits for one
+window.addEventListener('pointerdown', () => { if (!guestMode) syncMenuAudio(); }, true);
 
 // ---------- استریم ویدیو (WebRTC) ----------
 // هر بازی بوم (canvas) خودش رو داره (2D یا WebGL). تصویر همون بوم با captureStream استریم می‌شه
@@ -206,8 +212,8 @@ function stopSender(tvId) {
   const s0 = senders.get(tvId);
   if (s0) { s0.close(); senders.delete(tvId); to(tvId, { t: 'rtc-stop' }); }
 }
-// Who gets the video: every TV on Wi-Fi, or every guest when there is no TV
-const watching = (id) => id !== ONLINE && S.mode?.[1] !== 2 && (handheld() ? S.players.some(p => p.connId === id) : S.tvs.has(id) && !wired.has(id));
+// Who gets the video: every TV on Wi-Fi when no screen is on a cable, or every guest when there is no TV
+const watching = (id) => id !== ONLINE && (handheld() ? S.players.some(p => p.connId === id) : hasStreamTv() && S.tvs.has(id));
 const wantsVideo = () => [...S.tvs, ...S.players.map(p => p.connId)].some(id => id && watching(id));
 function syncSenders() {
   for (const id of [...senders.keys()]) if (!watching(id)) stopSender(id);
@@ -219,7 +225,7 @@ function syncSenders() {
 // A screen or a guest came or went: give the picture the right shape, place and sound, and connect who should see it.
 // The scene stays loaded, so a TV can come and go in the middle of a match.
 function syncPicture() {
-  if (handheld() && S.game && ['loading', 'game', 'paused', 'results'].includes(S.screen)) ensureStreamView(S.game.id).catch(console.error);
+  if (!wired.size && S.game && ['loading', 'game', 'paused', 'results'].includes(S.screen)) ensureStreamView(S.game.id).catch(console.error);
   viewQueue = viewQueue.catch(console.error).then(async () => {
     if (S.tv && wired.size && !hasStreamTv()) { syncSenders(); return; }
     if (streamView) {
@@ -421,11 +427,11 @@ function renderStreamFrame(snap) {
 
 // ---------- The picture for this phone (the page before a game, screen "video") ----------
 let gpu = null, fit = null;            // the chip, measured once while the app is open · how this match runs
-const encodes = () => S.tv ? hasStreamTv() || !wired.size : S.players.some(p => p.connId && p.connId !== ONLINE);
+const encodes = () => S.tv ? hasStreamTv() : S.players.some(p => p.connId && p.connId !== ONLINE);
 function advise() {
   const short = Math.min(screen.width, screen.height) * (window.devicePixelRatio || 1);
   return { name: phoneName(gpu, window.__device), ...recommend({
-    gpu, device: window.__device, memory: (navigator.deviceMemory || 0) * 1024,
+    gpu, device: window.__device, memory: (navigator.deviceMemory || 0) * 1024, cores: navigator.hardwareConcurrency || 0,
     stream: encodes(), short: handheld() ? short : 0, fit: readFit(S.games[S.index].id, encodes()),
   }) };
 }
@@ -475,7 +481,8 @@ function adjustRenderQuality(fps, avg, target, active) {
     if (++graphics.slow < 3) return;
     graphics.slow = 0;
     if (streamView.lowerQuality()) {
-      fit?.lowered();
+      // Hot or saving power, the phone holds itself back (an iPhone draws 30 pictures a second then): that says nothing about the chip
+      if (!window.__device?.hot && !window.__device?.saver) fit?.lowered();
       if (graphics.raisedAt && graphics.seconds - graphics.raisedAt < 20) graphics.wait = Math.min(graphics.wait * 2, 240);
       graphics.raisedAt = 0;
       console.log(`quality -> ${streamView.quality()} (${Math.round(fps)}/${target} render fps)`);
@@ -576,22 +583,15 @@ function onJoin({ id, role, name, deviceId }) {
     S.tvs.add(id);
     if (String(deviceId).startsWith('wired-')) {
       wired.set(id, { key: '', failed: '' });
-      if (!S.tv) { refresh(); return; }
       if (first) screensChanged(S);
       syncPicture();
       releaseStreamView();
       refresh();
       return;
     }
-    if (first && S.tv) screensChanged(S);
+    if (first) screensChanged(S);
     refresh();
-    if (!hasStreamTv()) return;
-    if (S.game && ['loading','game','paused','results'].includes(S.screen)) ensureStreamView(S.game.id).catch(console.error);
-    syncPicture();
-    return;
-  }
-  if (S.mode?.[1] === 2) {
-    to(id, { t: 'ui', screen: 'offline', lang: S.lang });
+    if (hasStreamTv()) syncPicture();
     return;
   }
   const key = 'guest-' + (deviceId || id);
@@ -622,10 +622,8 @@ function onLeave(id) {
     const wasWired = wired.delete(id);
     stopSender(id);
     releaseStreamView();
-    if (handheld() && S.mode?.[0] !== 2 && (S.mode?.[1] !== 2 || wasWired)) {
-      if (S.screen === 'game') changeScreen(S, 'paused');
-      screensChanged(S);
-    }
+    // Also when a TV on the network takes over from the cable: it needs a moment
+    if (S.screen === 'game' && (handheld() || wasWired && !wired.size)) changeScreen(S, 'paused');
     syncPicture();
   } else {
     const p = S.players.find(x => x.connId === id);
@@ -654,16 +652,6 @@ function gone(p) {
   }
   dropPlayer(S, p);
   prune();
-}
-
-// "Play on this TV" was pressed on a TV while the setup says phones, or no network (web/tv/tv.js)
-function takeScreen() {
-  if (!S.mode || S.tv) return;
-  S.mode = [0, S.mode[1] === 2 ? 0 : S.mode[1], S.mode[2]];
-  if (S.tv) screensChanged(S);
-  if (S.game && ['loading', 'game', 'paused', 'results'].includes(S.screen)) ensureStreamView(S.game.id).catch(console.error);
-  syncPicture();
-  refresh();
 }
 
 // ---------- Bluetooth gamepads ----------
@@ -747,7 +735,6 @@ function onFrom(connId, msg) {
       }
       return;
     }
-    if (msg.t === 'take') return takeScreen();
     if (msg.t === 'view') {
       const w = wired.get(connId);
       if (w) Object.assign(w, { key: String(msg.key || ''), failed: String(msg.failed || '') });
@@ -763,7 +750,7 @@ function onFrom(connId, msg) {
     return;
   }
   const p = S.players.find(x => x.connId === connId);
-  if (!p || p.local || (!p.online && S.mode?.[1] === 2)) return;
+  if (!p || p.local) return;
   if (!p.online && handheld() && onVideo(connId, msg)) return;
   if (msg.t === 'in' && msg.phase === S.phase && S.screen === 'game' && p.side !== null) {
     const value = cleanInput(msg);
@@ -789,23 +776,22 @@ setInterval(() => {
 const colorOf = p => p.cpu ? '#58e6b8' : PALETTE[(p.number - 1) % PALETTE.length];
 // Without the list of files: only this phone needs it
 const publicUpdate = () => S.update && { batch: S.update.batch, parts: S.update.parts, versions: S.update.versions, app: S.update.app, total: S.update.total, done: S.update.done };
-const address = () => S.info ? S.info.ip + ':' + S.info.httpPort : '';
 function state() {
   const { screen, cursor, index, phase, results, notice, res, gfx, adapt, stats, tab } = S;
   return {
     tab, server: S.server, screen, cursor, phase, results, notice, res, gfx, adapt, stats, tv: S.tv, phoneAudio: phoneOutput(), cableSound: cableSound(),
-    lang: S.lang, batch: S.info?.batch, versions: versions(), update: publicUpdate(), transfer: S.transfer, arena: S.arena, index, recent: S.recent, count: S.games.length,
+    lang: S.lang, batch: S.info?.batch, versions: versions(), update: publicUpdate(), transfer: S.transfer, arena: S.arena, index,
     // The first page lists every game: only what its cards show
     games: screen === 'catalog' ? S.games.map(g =>
       ({ id: g.id, name: g.name, nameEn: g.nameEn, arenas: g.arenas.slice(0, 1), characters: cover(g) })) : undefined,
     video: screen === 'video' ? S.video : undefined,
     online: publicOnline(),
-    offline: S.mode?.[1] === 2, dev: S.info?.platform === 'dev',
+    display: S.display, dev: S.info?.platform === 'dev',
     // Paused: the seat on the right stands on the left of the picture right now. The TV puts each move list on its side.
     flip: S.screen === 'paused' && !!lastSnap && lastSnap.p[0].x > lastSnap.p[1].x,
-    joinUrl: address() && (S.info.platform === 'dev' || S.info.ip !== '127.0.0.1') ? 'http://' + address() + '/' : '',
+    joinUrl: S.joinUrl,
     game: S.game || S.games[index],
-    players: S.players.filter(p => S.mode?.[1] !== 2 || p.local || p.pad || p.online).concat(S.cpu || []).map(p => ({
+    players: S.players.concat(S.cpu || []).map(p => ({
       number: p.number, name: p.name, connected: p.connected, rtt: p.rtt, color: colorOf(p),
       pad: !!p.pad, local: !!p.local, side: p.side, aim: p.aim, character: p.character, locked: p.locked, ready: p.ready,
       skin: p.skin, vote: p.vote, cpu: !!p.cpu,
@@ -821,10 +807,9 @@ let lastPhase = -1;
 function refresh() {
   syncOnline();
   if (guestMode) return;
-  setup.update();
   if (S.phase !== lastPhase) {
     lastPhase = S.phase;
-    if (!['setup', 'loading', 'game', 'paused'].includes(S.screen)) forget();
+    if (!['boot', 'loading', 'game', 'paused'].includes(S.screen)) forget();
     for (const p of S.players) p.charged = false;
     for (const k of Object.keys(inputs)) delete inputs[k];
     pressQueue.length = wiredPresses.length = 0;
@@ -835,7 +820,7 @@ function refresh() {
   }
   syncPhoneAudio();
   renewAdvice();
-  menuAudio.enable(menuActive() && (phoneOutput() || S.screen === 'setup') && !document.hidden, menuMusic());
+  syncMenuAudio();
   const ui = state();
   for (const p of S.players) {
     if (p.online) {
@@ -843,14 +828,13 @@ function refresh() {
       to(ONLINE, { t: 'ui', gameId: S.game?.id, rules: rulesOf(S.game), screen, phase, cursor, arena, notice, results, flip,
         players: players.filter(x => x.local || x.number === p.number), number: p.number });
     } else if (p.local) controller.update({ ...ui, number: p.number });
-    else if (p.connId) to(p.connId, ui.offline ? { t: 'ui', screen: 'offline', lang: S.lang } : { t: 'ui', ...ui, number: p.number });
+    else if (p.connId) to(p.connId, { t: 'ui', ...ui, number: p.number });
   }
   broadcastState();
 }
 
 function saveLanguage() {
   localStorage.setItem('mc.lang', S.lang);
-  if (!localStorage.getItem('mc.hostName')) me.name = tr(S, 'Host', 'میزبان');
   for (const p of S.players) if (!p.local && !p.customName && !p.online) {
     p.name = (p.pad ? tr(S, 'Gamepad', 'دسته') : tr(S, 'Player', 'بازیکن')) + ' ' + p.number.toLocaleString(S.lang);
   }
@@ -871,7 +855,7 @@ async function transfer(effect) {
     job.status = 'applying';
     refresh();
     await use(update);
-    sessionStorage.setItem('mc.updated', JSON.stringify({ mode: S.mode, game: S.games[S.index].id }));
+    sessionStorage.setItem('mc.updated', JSON.stringify({ game: S.games[S.index].id }));
     location.reload();
     return;
   } catch (error) {
@@ -896,7 +880,7 @@ function offerUpdate() {
   refresh();
 }
 
-const checksContent = () => S.screen === 'catalog' ? S.cursor < S.games.length : [...SHELVES, 'hub'].includes(S.screen);
+const checksContent = () => S.screen === 'catalog' ? S.cursor < S.games.length : S.screen === 'hub';
 let updateCheck;
 function command(p, key, checked = false) {
   if (guestMode || (S.online?.peer && !p.local && !p.online)) return;
@@ -909,10 +893,6 @@ function command(p, key, checked = false) {
     if (updateCheck?.phase === S.phase) return;
     key = touch(S, p, key.slice(4));
     if (!key) return;
-  }
-  if (S.screen === 'setup') {
-    if ((p.local || p.pad) && S.games.length) { setup.navigate(key); cue(key === 'ok' ? 'ok' : 'move'); }
-    return;
   }
   if (!checked && checksContent()) {
     const phase = S.phase;
@@ -955,6 +935,11 @@ function command(p, key, checked = false) {
   else if (effect === 'online-accept') onlineAccept();
   else if (effect === 'online-decline') onlineDecline();
   else if (effect === 'online-leave') { S.online.searching = false; onlineLeave(); }
+  else if (effect === 'match-accept') acceptMatch();
+  else if (effect === 'match-decline') leaveMatch(onlineCtl, { tell: true });
+  else if (effect === 'profile') controller.editName();
+  else if (effect === 'user-ask') controller.askFriend();
+  else if (effect === 'user-share') shareName();
   else if (effect?.startsWith('friend-')) friendEffect(effect);
   else if (effect === 'code-make') invite();
   else if (effect === 'code-ask') controller.askFriend();
@@ -1010,7 +995,6 @@ async function startGame() {
   S.results = null;
   lastSnap = null;
   changeScreen(S, roster(S).every(p => p?.connected) ? 'game' : 'paused');
-  S.recent = g.id;
   localStorage.setItem('mc.recent', g.id);
   refresh();
   const ticker = createTicker();
@@ -1121,17 +1105,17 @@ function finishGame() {
 function publicOnline() {
   const o = S.online;
   if (!o || !['online', 'multi'].includes(S.screen)) return null;
-  const { status, id, incoming, outgoing, peer, code, near, friends, requests, page, searching, swap, failed } = o;
+  const { status, id, incoming, outgoing, peer, near, friends, requests, page, searching, swap, failed, found } = o;
   return {
     status, id, incoming, outgoing, peer,
-    ...(S.screen === 'multi' ? { code, near, friends, requests, page, searching, failed, swap: swap && { role: swap.role, making: swap.making, name: swap.name } } : {}),
+    ...(S.screen === 'multi' ? { near, friends, requests, page, searching, failed, found: found && { name: found.name, mine: found.mine }, swap: swap && { role: swap.role, making: swap.making, name: swap.name } } : {}),
     players: S.screen === 'online' ? o.players.map(p => ({ id: p.id, name: p.name, ping: p.ping ?? null })) : [],
   };
 }
 function ensureOnlineState() {
   if (!S.online) {
     S.online = { status: 'connecting', id: null, players: [], cursor: 0, incoming: null, outgoing: null, peer: null,
-      code: localStorage.getItem('mc.friendCode') || '', near: [], friends: [], requests: [], page: null, searching: false, back: null, swap: null, failed: null };
+      near: [], friends: [], requests: [], page: null, searching: false, back: null, swap: null, failed: null, found: null };
     fillOnline();
   }
   return S.online;
@@ -1144,9 +1128,11 @@ const book = createBook();
 let lan = null;
 const line = (ctl, id) => typeof id === 'string' ? lan : ctl.lobby;
 const gameKey = game => game ? `${game.id}@${rulesOf(game)}` : null;
-const RESTING = ['catalog', ...SHELVES, 'hub', 'settings', 'language', 'guide', 'gamepads', 'invite', 'multi', 'online'];
+const RESTING = ['catalog', 'hub', 'settings', 'language', 'guide', 'invite', 'multi', 'online'];
+// Random works in two steps since both have to accept: phones with the older way are never matched with this one
+const searchKey = game => gameKey(game) + '~2';
 const canPlay = game => !!game && !needsUpdate(S);
-const reachable = () => !!S.mode && !guestMode && RESTING.includes(S.screen) && !(S.online?.peer || S.online?.incoming || S.online?.outgoing || S.online?.swap);
+const reachable = () => !guestMode && RESTING.includes(S.screen) && !(S.online?.found || S.online?.peer || S.online?.incoming || S.online?.outgoing || S.online?.swap);
 const onlineShown = () => !guestMode && ['online', 'multi'].includes(S.screen);
 // The open page can't do without the lobby server
 const needsLobby = () => onlineShown() && (S.screen === 'online' || S.server && S.tab > 0);
@@ -1169,7 +1155,7 @@ function fillOnline() {
 function syncOnline() {
   if (!S.info || !window.RTCPeerConnection) return;
   lan ??= createLan({
-    id: own('mc.lanId', 8), name: () => me.name, busy: () => !!wasBusy, address: () => S.info,
+    id: own('mc.lanId', 8), name: () => me.name, busy: () => !!wasBusy, address: () => S.joinUrl ? S.info : null,
     targets: new URLSearchParams(location.search).get('lan')?.split(','),
     reply: (connId, msg) => to(connId, msg),
     onChange() { checkInvitation(); fillOnline(); if (S.screen === 'multi') refresh(); },
@@ -1178,7 +1164,7 @@ function syncOnline() {
     onInviteCancel: (from, failed) => onlineCtl && handleInviteCancel(onlineCtl, from, failed),
     onSignal: (from, data) => onlineCtl && handleSignal(onlineCtl, from, data),
   });
-  if (!onlineCtl && !guestMode && S.mode && S.games.length && RESTING.includes(S.screen)) newOnlineCtl();
+  if (!onlineCtl && !guestMode && S.games.length && RESTING.includes(S.screen)) newOnlineCtl();
   const ctl = onlineCtl, o = S.online, open = S.screen === 'multi' && !guestMode;
   const eager = needsLobby();
   if (ctl && !ctl.lobby && !ctl.matched && !ctl.starting && (eager || S.server && hasServer())) startLobby(ctl);
@@ -1197,7 +1183,7 @@ function startLobby(ctl) {
   ctl.lobby = createLobby({
     name: me.name, urls: onlineUrls(), key: own('mc.friendKey', 24), friends: book.codes,
     eager: needsLobby,
-    idle: () => !(S.online?.peer || S.online?.incoming || S.online?.outgoing),
+    idle: () => !(S.online?.found || S.online?.peer || S.online?.incoming || S.online?.outgoing),
     onChange: info => handleLobbyChange(ctl, info),
     onFriends(friends, requests) {
       if (onlineCtl !== ctl) return;
@@ -1209,6 +1195,14 @@ function startLobby(ctl) {
       if (S.screen === 'multi') refresh();
     },
     onMatch: (peer, first) => handleMatch(ctl, peer, first),
+    onCalled: (name, id) => handleCalled(ctl, name, id),
+    onTaken: name => { if (onlineCtl === ctl) nameTaken(name); },
+    onGone(id) {
+      if (onlineCtl !== ctl) return;
+      ctl.strangers.delete(id);
+      if (S.online?.found?.id === id) leaveMatch(ctl, { notice: 'opponentLeft' });
+      checkInvitation();
+    },
     onInvite: (from, about) => handleInvite(ctl, from, about),
     onInviteReply: (from, accept, busy) => handleInviteReply(ctl, from, accept, busy),
     onInviteCancel: (from, failed) => handleInviteCancel(ctl, from, failed),
@@ -1219,7 +1213,8 @@ function startLobby(ctl) {
 // The other player of an invitation went away
 function checkInvitation() {
   const o = S.online;
-  const there = id => typeof id === 'string' ? lan.has(id) : o.players.some(p => p.id === id) || book.friends().some(f => f.id === id);
+  const there = id => id === null || (typeof id === 'string' ? lan.has(id)              // null: the server still looks for the name
+    : onlineCtl?.strangers.has(id) || o.players.some(p => p.id === id) || book.friends().some(f => f.id === id));
   if (o?.outgoing && !there(o.outgoing.to)) { o.outgoing = null; S.cursor = 0; S.notice = 'onlineLost'; refresh(); }
   if (o?.incoming && !there(o.incoming.from.id)) endInvitation('onlineLost');
 }
@@ -1240,32 +1235,115 @@ function endInvitation(notice = '') {
 // Random: the server puts two who search for the same game in a room. Who could not be reached is left out for a while.
 function syncSearch(ctl) {
   const o = S.online, now = performance.now();
-  const searching = S.screen === 'multi' && !guestMode && o?.searching && !o.peer && !o.incoming;
-  ctl.lobby?.find(searching ? gameKey(S.game) : null, [...ctl.skip].filter(([, until]) => until > now).map(([id]) => id));
+  const searching = S.screen === 'multi' && !guestMode && o?.searching && !o.found && !o.peer && !o.incoming;
+  ctl.lobby?.find(searching ? searchKey(S.game) : null, [...ctl.skip].filter(([, until]) => until > now).map(([id]) => id));
 }
 setInterval(() => { if (onlineCtl) syncSearch(onlineCtl); }, 2000);
 function handleMatch(ctl, peer, first) {
   if (onlineCtl !== ctl) return;
   const o = S.online;
-  if (!o?.searching || o.peer || o.incoming || guestMode) { ctl.lobby.cancel(peer.id); return; }   // stopped in the same moment
-  startOnlinePeer(ctl, peer.id, peer.name, first);
+  if (!o?.searching || o.found || o.peer || o.incoming || guestMode) { ctl.lobby.cancel(peer.id); return; }   // stopped in the same moment
+  o.found = { id: peer.id, name: peer.name, first, mine: false, theirs: false };
+  ctl.foundTimer = setTimeout(() => {
+    const { mine } = o.found;                                 // who did not even answer is not there: no more searching for them
+    leaveMatch(ctl, { tell: true, search: mine, notice: mine ? 'opponentLeft' : 'notAnswered' });
+  }, 20000);
+  S.cursor = 0;
+  S.notice = '';
+  cue('join');
+  refresh();
+}
+// Both see each other's username first, and the match starts when both have accepted
+function acceptMatch() {
+  const found = S.online?.found;
+  if (!found || found.mine) return;
+  found.mine = true;
+  S.cursor = 0;
+  onlineCtl.lobby?.reply(found.id, true);
+  startWhenBoth(onlineCtl);
+}
+function startWhenBoth(ctl) {
+  const { id, name, first, mine, theirs } = S.online.found;
+  if (!mine || !theirs) return;
+  clearTimeout(ctl.foundTimer);
+  S.online.found = null;
+  startOnlinePeer(ctl, id, name, first);
+}
+// One of them said no, or nothing. The search goes on without that player for a minute
+function leaveMatch(ctl, { tell = false, search = true, notice = '' } = {}) {
+  const o = S.online, { id } = o.found;
+  clearTimeout(ctl.foundTimer);
+  o.found = null;
+  o.searching = search;
+  ctl.skip.set(id, performance.now() + 60000);
+  if (tell) ctl.lobby?.cancel(id);
+  S.cursor = 0;
+  S.notice = notice;
+  refresh();
 }
 
 function friendsChanged() { onlineCtl?.lobby?.friendsChanged(); fillOnline(); }
-// Typed or pasted on this phone. Returns what is wrong with it, for the form
+const nameRule = () => tr(S, 'A username has 3 to 20 letters and numbers, no spaces', 'نام کاربری ۳ تا ۲۰ حرف و عدد دارد، بدون فاصله');
+// Typed or pasted on this phone: invites whoever has this username. Returns what is wrong with it, for the form
 function addFriend(text) {
   if (!S.server) return useCode(text);
-  const code = readCode(text);
-  if (!code) return tr(S, 'A code has 12 letters and numbers', 'کد دوست ۱۲ حرف و عدد دارد');
-  if (code === S.online?.code) return tr(S, 'This is your own code', 'این کد خود شماست');
-  if (book.add(code)) { friendsChanged(); S.notice = 'friendAsked'; }
+  const o = S.online, name = readName(text);
+  if (!name) return nameRule();
+  if (sameName(name, me.name)) return tr(S, 'This is your own username', 'این نام کاربری خود شماست');
+  if (!o || o.incoming || o.outgoing || o.peer || o.found) return '';                      // something came up meanwhile: show that
+  if (o.status !== 'ready' || !onlineCtl?.lobby) return tr(S, 'No connection to the server', 'اتصال به سرور برقرار نیست');
+  o.page = null;
+  o.outgoing = { to: null, name };                            // the server knows who that is (handleCalled)
+  S.cursor = 0;
+  S.notice = '';
+  onlineCtl.lobby.call(name, { game: gameKey(S.game) });
   refresh();
   return '';
 }
+function handleCalled(ctl, name, id) {
+  if (onlineCtl !== ctl) return;
+  const o = S.online, out = o?.outgoing;
+  if (id !== null) ctl.strangers.add(id);
+  if (out && out.to === null && sameName(out.name, name)) {
+    if (id !== null) { Object.assign(out, { to: id, name }); return; }
+    o.outgoing = null;
+    S.cursor = 0;
+    S.notice = 'noUser';
+    refresh();
+  } else if (id !== null && out?.to !== id && o?.peer?.id !== id) ctl.lobby?.cancel(id);       // taken back before the server answered
+}
+// ---------- The username of this phone (username.js) ----------
+let oldName = null, oldTimer;                                 // the one before a change, until the server had time to object
+function takeName(name) {
+  me.name = name;
+  onlineCtl?.lobby?.rename(name);
+  lan?.tell();
+  refresh();
+}
+function rename(text) {
+  const name = readName(text);
+  if (!name) return nameRule();
+  if (name === me.name) return '';
+  oldName = { name: me.name, picked: isPicked() };
+  clearTimeout(oldTimer);
+  oldTimer = setTimeout(() => { oldName = null; }, 5000);
+  pickName(name);
+  takeName(name);
+  return '';
+}
+function nameTaken(name) {
+  if (!sameName(name, me.name)) return;
+  const old = oldName;
+  oldName = null;
+  if (old && !sameName(old.name, name)) {
+    if (old.picked) pickName(old.name); else dropName();
+    takeName(old.name);
+  } else takeName(newGuest());
+  S.notice = 'nameTaken';
+  refresh();
+}
 function friendEffect(effect) {
   const code = S.online?.act, request = book.requests().find(r => r.code === code);
-  if (effect === 'friend-ask') { controller.askFriend(); return; }
-  if (effect === 'friend-share') { shareCode(); return; }
   if (effect === 'friend-accept') book.add(code, request?.name || '');
   else if (effect === 'friend-ignore') book.ignore(code);
   else if (effect === 'friend-remove') { book.remove(code); book.ignore(code); }
@@ -1357,12 +1435,9 @@ function useCode(text) {
 }
 
 // The phone's own share sheet, or the clipboard in a desktop browser
-function shareCode() {
-  const code = showCode(S.online?.code);
-  if (!code) { S.notice = 'onlineOffline'; return; }
-  const text = tr(S, `Play Kombat with me on Consolak! Open Multiplayer › Friends › Add friend and enter my code: ${code}`,
-    `بیا توی کنسولک با هم کامبت بازی کنیم! چندنفره › دوستان › افزودن دوست را باز کن و کد من را وارد کن: ${code}`);
-  shareText(text);
+function shareName() {
+  shareText(tr(S, `Play Kombat with me on Consolak! Open Multiplayer › Friends › Invite by username and enter: ${me.name}`,
+    `بیا توی کنسولک با هم کامبت بازی کنیم! چندنفره › دوستان › دعوت با نام کاربری را باز کن و این را وارد کن: ${me.name}`));
 }
 function shareText(text) {
   if (window.webkit?.messageHandlers?.share) window.webkit.messageHandlers.share.postMessage(text);
@@ -1445,14 +1520,15 @@ function handleLobbyChange(ctl, info) {
   const o = ensureOnlineState();
   o.status = info.status;
   o.id = info.id;
-  if (info.code && info.code !== o.code) localStorage.setItem('mc.friendCode', o.code = info.code);
   if (info.status !== 'ready') {
     // A direct line that is being made goes on without the server: both phones usually know each other's addresses by now
-    const far = id => typeof id === 'number';
+    const far = id => typeof id !== 'string';
     book.offline();
     o.players = [];
-    if (far(o.outgoing?.to)) { o.outgoing = null; S.cursor = 0; }
-    if (far(o.incoming?.from.id)) endInvitation('onlineLost');
+    ctl.strangers.clear();
+    if (o.found) leaveMatch(ctl, { notice: 'onlineLost' });
+    if (o.outgoing && far(o.outgoing.to)) { o.outgoing = null; S.cursor = 0; }
+    if (o.incoming && far(o.incoming.from.id)) endInvitation('onlineLost');
     for (const [id, probe] of [...ctl.probes]) {
       if (probe.timer) clearInterval(probe.timer);
       ctl.probes.delete(id);
@@ -1473,10 +1549,12 @@ function handleLobbyChange(ctl, info) {
   fillOnline();
   if (onlineShown()) refresh();
 }
-// game: '<id>@<rules>'
-function handleInvite(ctl, from, { game } = {}) {
+// game: '<id>@<rules>' · call: by username, so it may be anyone
+function handleInvite(ctl, from, { game, call } = {}) {
   if (onlineCtl !== ctl) return;
   const o = ensureOnlineState(), via = line(ctl, from.id);
+  if (call) ctl.strangers.add(from.id);
+  if (call && o.outgoing?.to === null && sameName(o.outgoing.name, from.name)) o.outgoing.to = from.id;
   // Both asked at the same moment: that is a yes from both, and the lower id goes on as the inviter
   if (o.outgoing?.to === from.id) {
     if ((typeof from.id === 'string' ? 'lan-' + own('mc.lanId', 8) : o.id) < from.id) return;
@@ -1507,6 +1585,12 @@ function handleInvite(ctl, from, { game } = {}) {
 function handleInviteReply(ctl, from, accept, busy) {
   if (onlineCtl !== ctl) return;
   const o = S.online;
+  if (o?.found?.id === from.id) {
+    if (!accept) return leaveMatch(ctl, { notice: 'opponentLeft' });
+    o.found.theirs = true;
+    startWhenBoth(ctl);
+    return;
+  }
   if (o?.outgoing?.to !== from.id) {
     if (accept && o?.peer?.id !== from.id) line(ctl, from.id)?.cancel(from.id);         // a yes that came too late
     return;
@@ -1518,6 +1602,7 @@ function handleInviteReply(ctl, from, accept, busy) {
 function handleInviteCancel(ctl, from, failed) {
   if (onlineCtl !== ctl) return;
   const o = S.online;
+  if (o?.found?.id === from.id) { leaveMatch(ctl, { notice: 'opponentLeft' }); return; }
   if (o?.peer?.id === from.id && failed) { noDirectLine(ctl, false); return; }
   if (o?.peer?.id === from.id) { ctl.skip.set(from.id, performance.now() + 10000); onlineLeave(); return; }
   if (!o?.incoming || o.incoming.from.id !== from.id) return;
@@ -1613,15 +1698,17 @@ function openOnline() {
   refresh();
 }
 // skip: who the random search leaves out for a while · matched: the direct line is open
+// strangers: who we invited by username, or who invited us like that, as long as they are online
 function newOnlineCtl() {
   ensureOnlineState();
-  onlineCtl = { lobby: null, probes: new Map(), peer: null, skip: new Map(), matched: false };
+  onlineCtl = { lobby: null, probes: new Map(), peer: null, skip: new Map(), strangers: new Set(), matched: false };
 }
 function closeOnline() {
   const ctl = onlineCtl;
   onlineCtl = null;
   if (ctl) {
     clearTimeout(ctl.timeout);
+    clearTimeout(ctl.foundTimer);
     for (const [, probe] of ctl.probes) {
       if (probe.timer) clearInterval(probe.timer);
       probe.close();
@@ -1645,7 +1732,7 @@ function onlineInvite() {
 function onlineCancel() {
   const out = S.online?.outgoing;
   if (!onlineCtl || !out) return;
-  line(onlineCtl, out.to)?.cancel(out.to);
+  if (out.to !== null) line(onlineCtl, out.to)?.cancel(out.to);
   S.online.outgoing = null;
   S.cursor = 0;
   S.notice = '';
@@ -1804,23 +1891,6 @@ function guestInput(value) {
 setInterval(() => { if (guestActive()) guestFlush(); }, 200);
 window.addEventListener('pagehide', () => { if (onlineCtl) closeOnline(); });
 
-const setup = createSetup(document.getElementById('console'), S, () => wired.size > 0, mode => {
-  if (mode) S.mode = [...mode];
-  if (S.mode?.[1] === 2) {
-    for (const p of S.players) {
-      if (p.connId) {
-        to(p.connId, { t: 'ui', screen: 'offline', lang: S.lang });
-        p.connected = false;
-      }
-    }
-  }
-  changeScreen(S, 'catalog');
-  syncPicture();
-  releaseStreamView();
-  refresh();
-  offerUpdate();
-}, saveLanguage);
-if (S.lang) saveLanguage();
 const controller = createController({
   host: true,
   navigate: key => guestMode ? guestNavigate(key) : command(me, key),
@@ -1853,15 +1923,9 @@ const controller = createController({
       return true;
     } catch { return false; }
   },
-  rename(name) {
-    localStorage.setItem('mc.hostName', name);
-    me.name = name;
-    onlineCtl?.lobby?.rename(name);
-    lan?.tell();
-    refresh();
-  },
+  rename,
 });
-document.addEventListener('visibilitychange', () => menuAudio.enable(!guestMode && !document.hidden && menuActive() && (phoneOutput() || S.screen === 'setup'), menuMusic()));
+document.addEventListener('visibilitychange', syncMenuAudio);
 refresh();
 watchGamepads(list => gamepads.update(list));
 window.__hostReady = true;
@@ -1876,32 +1940,30 @@ async function load() {
   S.games = await Promise.all(index.games.map(async id =>
     ({ ...await (await fetch('/games/' + id + '/manifest.json', { cache: 'no-store' })).json(), rules: now.games[id] })));
   S.index = Math.max(0, S.games.findIndex(g => g.id === localStorage.getItem('mc.recent')));
+  if (!comeBack()) changeScreen(S, 'catalog');
   refresh();
   // This page works. From here on the app keeps the update it came with
   ready();
   // The downloads of apps before 0.27: all of it is in the app now
   try { indexedDB.deleteDatabase('consolak-content'); } catch { /* private mode */ }
-  comeBack();
   afterUpdate();
   lookForUpdate();
 }
-// The page was loaded again for an update: past the setup, to the games
+// The page was loaded again for an update: back to the same game
 function afterUpdate() {
   let at;
   try { at = JSON.parse(sessionStorage.getItem('mc.updated')); sessionStorage.removeItem('mc.updated'); } catch { /* nothing to go back to */ }
-  if (!at?.mode || S.screen !== 'setup') return;
-  S.mode = at.mode;
+  if (!at || S.screen !== 'catalog') return;
   S.index = Math.max(0, S.games.findIndex(g => g.id === at.game));
   changeScreen(S, 'catalog');
   S.notice = 'updated';
-  syncPicture();
   refresh();
 }
-// After the phone ended this page in a match (recover.js): the same match again, or its sides when friends played too
+// After the phone ended this page in a match (recover.js): the same match again, or its sides when friends played too.
+// false: there is none
 function comeBack() {
   const m = recovered(), game = m && S.games.find(g => g.id === m.game);
-  if (!game || !m.mode) return;
-  S.mode = m.mode;
+  if (!game) return false;
   S.index = S.games.indexOf(game);
   if (m.tries > 1 && S.gfx !== 'low') {
     S.gfx = 'low';
@@ -1924,12 +1986,17 @@ function comeBack() {
   syncPicture();
   refresh();
   if (start) startGame();
+  return true;
 }
 load().catch(error => window.__report(String(error)));
+// Wi-Fi or hotspot came, went or changed
 setInterval(async () => {
-  if (!['setup', 'catalog', 'invite'].includes(S.screen)) return;
+  if (!menuActive() || guestMode || !S.info) return;
   try {
     const next = await getInfo();
-    if (next.ip !== S.info?.ip) { S.info = next; refresh(); }
+    if (next.ip === S.info.ip) return;
+    S.info = next;
+    if (S.screen === 'catalog' && S.cursor >= S.games.length + homeKeys(S).length) S.cursor = S.index;     // the code is gone
+    refresh();
   } catch { /* Network is changing. */ }
 }, 2000);

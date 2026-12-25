@@ -24,6 +24,7 @@ The app brings all files and a list of them with their hashes, `content.json`. T
 |---|---|
 | `web/host/menu.js` | Host-owned navigation, seat locks, ready checks, pause and rematch transitions |
 | `web/host/updates.js` | Updates of Consolak and Kombat without a new app, see [Updates](#updates) |
+| `web/host/username.js` | The username of this phone: a new `guest_123456789` at every start, until the player picks one |
 | `web/host/hardware.js` | What this phone can draw smoothly: the recommended quality and resolution of the page before a game |
 | `web/host/host.js` | Player connections, authoritative state, input validation, fixed 60 Hz simulation, adaptive capture and WebRTC senders |
 | `controllers/` | One folder per controller, used by both the host and guests. `index.js` swaps them. See [its guide](../controllers/README.md) |
@@ -52,7 +53,12 @@ invite, settings   multi (Kombat) · online, guide (football)               paus
 
 - The host receives relay joins and sends `state` to TVs and a personalized `ui` to each guest. The local controller calls the same navigation function directly. Player names are untrusted text. Use textContent or escape them.
 - Menu commands use `{t:'nav', key, phase}`. The shared cursor controls the catalog, the picture page, the hub, settings, pause menu and results. `menuKeys()` in `labels.js` names the items of each screen in order, and `menu.js` acts on those names.
-- The catalog: the list on the left (Home, Library, Recent, Installed, Downloads, Settings), one row of games, and the TV address with the join code. No categories. The shared cursor counts the games first, then `HOME` in `labels.js`. Library, Recent, Installed and Downloads (`SHELVES`) show one game at a time. Paused: Resume, Select new fighter (Restart in a game with one team), the game's main menu, Consolak home. Results: Rematch, then the same. Side aim and fighter selection belong to individual players. The first confirmation claims a side. A neutral confirmation takes the first free side.
+- **No setup.** The app opens with the catalog. `S` in `host.js` sees by itself what is there, and changes with it:
+  - Network: Wi-Fi, then the phone's own hotspot (`lanIPv4` in both apps). `joinUrl` is empty without one. The host asks again every 2 s in the menus.
+  - Display (`S.display`): a screen on a cable (`hdmi`), then a TV that opened `/tv` (`network`), then the phones. While HDMI is connected, a TV on the network gets no video and says so.
+  - Controllers: every phone that scanned the code and every Bluetooth gamepad.
+  - Language: that of the phone, until one is chosen in the settings.
+- The catalog: on the left the TV box (HDMI, and the address when there is a network), under it the join code (only with a network), Home and Settings; on the right one row of games. The shared cursor counts the games first, then `homeKeys()` in `labels.js`. Settings has the language and the profile, which for now is only the username. Paused: Resume, Select new fighter (Restart in a game with one team), the game's main menu, Consolak home. Results: Rematch, then the same. Side aim and fighter selection belong to individual players. The first confirmation claims a side. A neutral confirmation takes the first free side.
 - The fighters are a grid of small faces (`web/shared/menu-view.js`, `menu.css`) with room for twenty. A match loads the bodies of its own two fighters only.
 - When the phone ends the page to save memory, both apps open it again with `?recovered`, and `recover.js` puts the players back into their match. A short disconnect while choosing or loading does not leave the screen.
 - `/tv` checks the line itself, goes to the right port and says what is wrong on a browser older than 2019. The iPhone app checks its servers when it comes back from the background and opens them again if needed.
@@ -70,8 +76,10 @@ Kombat's menu has one **Multiplayer** (`"multiplayer": true` in the manifest, sc
 | Tab | How it finds a player |
 |---|---|
 | Local | `lan.js` knocks on port 8080 of every address of the network (`/24`), now and then also on 8088. Who answers with `/shared/nearby.svg` is Consolak. The page then joins that phone's relay as a `ctrl` with the id `peer-<id>`, which is not a pad there. No server, no internet, no native code. One side finding the other is enough. **Play on this console** opens the sides for pads of this phone (QR code, TV, Bluetooth) |
-| Friends | With the public server (`S.server` in `host.js`; on in the apps because `PUBLIC_URLS` in `online.js` has an address, `/host?server` opens it on the dev host; without it two codes, below): a friend is a code (`friends.js`, saved on the phone). The code is a hash of a secret key, made by the server. Two players are friends when each has the other's code. Whoever has your code and is not in your list yet shows as a request. Invite a friend opens the phone's share sheet (`share` on both bridges) |
-| Random | Needs the public server too ("Coming soon" without it). The phone sends `find` with the game and its rules; the server puts the two who searched longest in a room and tells both (`match`). One of them (`first`) makes the offer and runs the match |
+| Friends | With the public server (`S.server` in `host.js`; on in the apps because `PUBLIC_URLS` in `online.js` has an address, `/host?server` opens it on the dev host; without it two codes, below): **Invite by username** sends `call` with a name, and the server passes the invitation on to whoever is online with it, or answers that nobody is. Share my username opens the phone's share sheet (`share` on both bridges). Friends saved by earlier versions (`friends.js`) still show |
+| Random | Needs the public server too ("Coming soon" without it). The phone sends `find` with the game and its rules; the server puts the two who searched longest in a room and tells both (`match`). Both see the other's username and have to accept within 20 s (`S.online.found`, `acceptMatch()`); then one of them (`first`) makes the offer and runs the match. After a no the search goes on, without that player for a minute. The game has the suffix `~2` in the search, so a phone with the older way, which starts at once, is never matched with this one |
+
+**Usernames** (`username.js`, `claim_name()` in `server/src/main.rs`): there is no database yet. A username belongs to whoever came online with it first, until they leave; the next one hears `taken` and gets the old name back, or a new guest name. Capitals don't matter. A picked name is saved on the phone only. An invitation by username lets the two reach each other (`calls`) as long as both are online.
 
 Friends without a server (`codes.js`, `invite()` and `useCode()` in `host.js`):
 
@@ -99,10 +107,12 @@ All three then use the same line:
 
 Screen `video`, between the catalog and the game's own menu: quality (`S.gfx`) and resolution (`S.res`), chosen on the host phone or a Bluetooth pad. `openVideo()` in `host.js` fills `S.video` (`{checking, name, gfx, res}`), and Play waits for it. `hardware.js` decides in this order:
 
-1. **What the phone is.** The apps set `window.__device` (`model`, `chip`, `memory` in MB, `hot`, `saver`) on the host page and fire `device` when it changes (`DeviceInfo.java`, `DeviceInfo.swift`). It is not in `/api/info`, because every phone on the network can read that. WebGL gives the name of the graphics chip. `chipClass()` puts known chips in a class from 0 to 4.
+1. **What the phone is.** The apps set `window.__device` (`model`, `chip`, `memory` in MB, `hot`, `saver`) on the host page and fire `device` when it changes (`DeviceInfo.java`, `DeviceInfo.swift`). It is not in `/api/info`, because every phone on the network can read that. WebGL gives the name of the graphics chip. `chipClass()` puts known graphics chips in a class from 0 to 4, `socClass()` the processors of Android phones. The weakest of processor, graphics and memory decides. When neither has a known name, memory and the number of cores keep the measurement within one step.
 2. **What it can do now.** `measure()` keeps the chip busy for half a second. That decides for unknown chips, and takes a known one a step down when it is two classes slower than it should be. The limits come from the published speed of those chips, not from measuring each phone.
 3. **What it has to do.** One step down each for a picture that is also encoded (a Wi-Fi TV, guests' phones) and for heat or battery saver. Little memory and a small screen set a limit.
-4. **What happened before.** `createFit()` counts the slow seconds of every match and remembers for a month if that step ran well (`mc.fit.<game>.<tv|phone>`). This beats the rest, in both directions.
+4. **What happened before.** `createFit()` counts the slow seconds of every match and remembers for a month if that step ran well (`mc.fit2.<game>.<tv|phone>`). A heavier step that ran well wins over the rest. Seconds while the phone is hot or saves power don't count.
+
+A slow measurement, 3 and 4 together take a known phone down one step at most, so a strong phone is never told to use Low.
 
 The recommended pair may still get simpler by itself in a match (`S.adapt`, `auto-` in the view's options). A pair the player chose stays exactly as it is, and is offered again next time (`mc.video.<game>`).
 

@@ -75,7 +75,6 @@
 .scene .onlineRow em { flex:none; font-style:normal; font-size:.82em; color:var(--cyan); font-variant-numeric:tabular-nums; }
 .scene .onlineStatus { color:#c1d8ea; }
 .scene progress { width:22em; accent-color:var(--cyan); }
-.smallPad { width:8em; mix-blend-mode:screen; }
 .scene .qr { background:white; padding:.5em; border-radius:.5em; width:10em; }
 .scene .qr svg { width:100%; }
 .scene code { color:var(--cyan); }
@@ -92,26 +91,24 @@
 .hints { bottom:2.8%; font-size:.72em; }
 .hints b { display:grid; place-items:center; width:1.6em; height:1.6em; border-radius:50%; border:1px solid; color:#54ee88; margin-left:1.65em; }
 .hints b:nth-child(2) { color:#ff465d; }
-.hints b:nth-child(3) { color:#2edcff; }
-.hints b:nth-child(4) { color:#9db8ff; }
-.rail { position:absolute; inset:10% auto 18% 0; width:14.7%; border-right:1px solid #1a374c; }
-.tvLink,.joinTile,.networkHint { position:absolute; left:11%; width:81%; border:1px solid #7792a9; border-radius:.72em; background:#031b2ba8; display:flex; align-items:center; justify-content:center; flex-direction:column; font-size:.61em; line-height:1.25; }
-.tvLink { top:2%; height:9.5%; gap:.25em; }
-.tvLink code { font:normal .86em system-ui; color:white; }
-.joinTile { top:14%; height:23%; gap:.3em; }
+.hints b:nth-child(3) { color:#9db8ff; }
+/* On the left: the TV, under it the code for the controllers (only with a network), then the pages */
+.rail { position:absolute; inset:10% auto 18% 0; width:14.7%; padding:1% .8em 0 1.1em; display:flex; flex-direction:column; gap:.6em; border-right:1px solid #1a374c; }
+.tvLink,.joinTile { flex:none; border:1px solid #7792a9; border-radius:.72em; background:#031b2ba8; display:flex; align-items:center; justify-content:center; flex-direction:column; text-align:center; font-size:.61em; line-height:1.25; }
+.tvLink { min-height:11.5%; padding:.5em .4em; gap:.25em; }
+.tvLink code { font:normal .92em system-ui; color:white; }
+.tvLink.on { border-color:var(--cyan); }
+.tvLink.on b { color:var(--cyan); }
+.joinTile { height:25%; gap:.4em; }
 .dashboard .qr { width:auto; height:68%; padding:0; border-radius:0; aspect-ratio:1; }
 .dashboard .qr svg { height:100%; shape-rendering:crispEdges; }
-.networkHint { top:8%; padding:1em; }
-.rail .choices { position:absolute; inset:39.5% 5.5% 10% 6.5%; font-size:.88em; min-width:0; gap:0; grid-template-rows:repeat(6,1fr); }
-.rail .choices>div { height:auto; justify-content:flex-start; gap:.98em; background:transparent; border-color:transparent; padding:0 1em; font-weight:400; white-space:nowrap; border-radius:.45em; }
-.rail .choices>div:last-child { margin-top:.4em; position:relative; }
-.rail .choices>div:last-child:before { position:absolute; content:''; inset:-.32em 10% auto; border-top:1px solid #ffffff80; }
+.rail .choices { width:auto; font-size:.88em; min-width:0; gap:.2em; margin-inline:-.35em; }
+.rail .choices>div { height:3em; justify-content:flex-start; gap:.98em; background:transparent; border-color:transparent; padding:0 1em; font-weight:400; white-space:nowrap; border-radius:.45em; }
 .rail i { width:1.65em; height:1.65em; background:url(nav-icons.webp) 0 calc(var(--icon)*20%)/100% 600%; flex:none; }
 .rail .selected i { filter:drop-shadow(0 0 .2em #06dfff); }
 /* The games, in one row */
 .shelves { position:absolute; inset:27% 3.9% 0 18%; text-align:left; }
 .shelves h2 { display:flex; align-items:center; justify-content:space-between; margin:0 0 .65em; font-size:1em; border-left:.22em solid var(--cyan); padding-left:.55em; }
-.shelves h2 small { font-size:.72em; font-weight:400; }
 .cards { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:1.5%; }
 .cards>div { position:relative; border-radius:.6em; aspect-ratio:1.33; overflow:hidden; }
 .cards .selected { box-shadow:0 0 .18em .1em white,0 0 .85em #00dfff; }
@@ -260,20 +257,14 @@ body #soundGate button { background:#133650; border:1px solid #49e1ff; color:whi
 .c-menu #view .scene.catalog { inset:0; font-size:calc(var(--u)*12); }
 .phones .dashboard { inset:var(--safe-top) max(0px,var(--side-b)) 0 max(0px,var(--side-a)); }
 .phones .profile,.phones .hints { display:none; }
-.phones .rail { width:18.5%; bottom:23%; }
-.phones .rail .choices { inset:1% 4% 1%; font-size:1.02em; grid-template-rows:repeat(6,minmax(0,1fr)); }
+.phones .rail { width:18.5%; bottom:6%; padding:0 .7em 0 .5em; gap:.45em; }
+.phones .rail .choices { font-size:1.02em; }
 .phones .rail i { width:1.4em; height:1.4em; }
-.phones .rail .choices>div:last-child { margin-top:.1em; }
-.c-menu #view .rail .choices>div { height:auto; padding-inline:.5em; gap:.6em; }
+.c-menu #view .rail .choices>div { height:2.35em; padding-inline:.5em; gap:.6em; }
 .phones .shelves { inset:18% 3.7% 0 20.5%; }
-/* The list needs the whole side for the thumb: the code goes under the games, left of Back and Enter */
-.phones :is(.tvLink,.joinTile,.networkHint) { top:77%; height:26%; font-size:.78em; }
-.phones .tvLink { left:calc(100%*20.5/18.5); width:calc(100%*20/18.5); }
-.phones .joinTile { left:calc(100%*41.5/18.5); width:calc(100%*21.5/18.5); flex-direction:row; padding:0 .6em; gap:.7em; text-align:left; }
-.phones .networkHint { left:calc(100%*20.5/18.5); width:calc(100%*30/18.5); padding:.4em 1em; }
-.phones .dashboard .qr { height:80%; }
-.phones .joinTile br { display:none; }
-.phones .joinTile span { font-size:.9em; }
+.phones :is(.tvLink,.joinTile) { font-size:.78em; }
+.phones .joinTile { height:38%; }
+.phones .dashboard .qr { height:72%; }
 /* Before a game, and after it: everything above Back and Enter */
 .phones .c-menu #view .scene.video { inset:12% 9% 30%; gap:.3em; }
 .phones .scene.video .pick { width:min(41em,84%); }

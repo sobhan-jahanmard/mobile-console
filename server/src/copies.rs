@@ -91,7 +91,7 @@ fn snapshot(lobby: &Lobby) -> Value {
                 skip.sort();
                 json!({ "game": s.game, "turn": s.turn, "skip": skip })
             });
-            json!({ "id": id, "name": p.name, "lobby": p.lobby, "game": p.game, "code": p.code, "friends": friends,
+            json!({ "id": id, "name": p.name, "own": p.own_name, "lobby": p.lobby, "game": p.game, "code": p.code, "friends": friends,
                 "busy": p.busy, "room": p.room, "search": search })
         })
         .collect();
@@ -107,6 +107,7 @@ fn parse_player(v: &Value) -> Option<(u64, Player)> {
     });
     let mut p = Player::new(None);
     p.name = v["name"].as_str()?.to_string();
+    p.own_name = v["own"].as_bool().unwrap_or(true);
     p.joined = true;
     p.lobby = v["lobby"].as_bool().unwrap_or(false);
     p.game = parse_game(v.get("game"));
@@ -174,6 +175,9 @@ fn receive(lobby: &mut Lobby, link: u64, text: &str) {
             }
         }
         "to" if home(id) == lobby.origin => {
+            if let Some(from) = msg["m"]["from"]["id"].as_u64().filter(|_| msg["m"]["call"] == true) {
+                allow_call(lobby, id, from);
+            }
             send_player(lobby, id, msg["m"].clone());
             // The other one left the room
             if msg["m"]["t"] == "invite-cancel" {
@@ -442,6 +446,27 @@ mod tests {
         // The whole copy disappears
         take_players(&mut two.b.inner.lock().unwrap(), 1, Vec::new());
         assert!(two.b.inner.lock().unwrap().players.is_empty());
+    }
+
+    #[test]
+    fn a_username_is_found_on_another_copy() {
+        let mut two = Pair::new();
+        let mut ali = connect(&two.a, A + 1, json!({"t":"hello","name":"Ali","lobby":false}));
+        let mut sam = connect(&two.b, B + 1, json!({"t":"hello","name":"Sam","lobby":false}));
+        two.sync();
+        let mut other = connect(&two.a, A + 2, json!({"t":"hello","name":"sam","lobby":false}));
+        assert!(last(&mut other, "taken").is_some());
+        handle_text(&two.a, A + 1, &json!({"t":"call","name":"sam","game":"duel@1"}).to_string());
+        two.sync();
+        assert_eq!(last(&mut ali, "called").unwrap(), json!({"t":"called","name":"Sam","id":B+1}));
+        assert_eq!(last(&mut sam, "invite").unwrap()["from"]["id"], A + 1);
+        handle_text(&two.b, B + 1, &json!({"t":"invite-reply","to":A+1,"accept":true}).to_string());
+        two.sync();
+        two.sync();
+        assert_eq!(last(&mut ali, "invite-reply").unwrap()["accept"], true);
+        leave(&mut two.b.inner.lock().unwrap(), B + 1);
+        two.sync();
+        assert_eq!(last(&mut ali, "gone").unwrap()["id"], B + 1);
     }
 
     #[test]

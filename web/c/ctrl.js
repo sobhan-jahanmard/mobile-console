@@ -113,7 +113,6 @@ const net = connect({
       case 'welcome': if (!m.hasHost) offline(text('Waiting for the host', 'میزبان وصل نیست')); else clock.start(); break;
       case 'ui':
         if (m.lang) localStorage.setItem('mc.lang', m.lang);
-        if (m.screen === 'offline') { video.close(); return offline(text('Host offline. Scan the QR again when online.', 'میزبان آفلاین است. پس از اتصال دوباره کد را اسکن کنید.')); }
         if (m.screen === 'full') return offline(text('Room full. Refresh when a slot opens.', 'اتاق پر است. بعد از خالی شدن جا، صفحه را تازه کن.'));
         if (m.screen === 'replaced') return offline(text('Controller active in another tab', 'این دسته در صفحه‌ی دیگری فعال است'));
         $('overlay').hidden = true;

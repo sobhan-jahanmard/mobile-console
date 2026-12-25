@@ -16,6 +16,10 @@
 //   client -> server: {t:'look', on, game}        Football's list: who has it open. Everyone else is only present
 //   server -> list:   {t:'players', players:[{id, name, game}]}
 //   client -> server: {t:'name', name}
+//   server -> client: {t:'taken', name}           somebody else who is online already has this username
+//   client -> server: {t:'call', name, game}      invite whoever has this username
+//                     -> target: {t:'invite', from:{id,name}, game, call:true}   -> sender: {t:'called', name, id}   id null: nobody
+//   server -> client: {t:'gone', id}              someone who invited us, whom we invited, or the opponent of a room left
 //   client -> server: {t:'friends', friends:[code]}
 //   client -> server: {t:'busy', on}              in a match, or somewhere an invitation can't be shown
 //   server -> client: {t:'friends', friends:[{code, id, name, busy}], requests:[{code, name}]}
@@ -29,6 +33,9 @@
 //
 // Rooms: a match of the search puts its two players in a room. It lets them send each other the WebRTC setup, and ends when
 // one of them leaves: normally because the direct line is open and both closed their connection to this server.
+//
+// Usernames: there are no accounts yet. Who comes online with a name first has it until they leave (own_name), and only they
+// are found by it. An invitation by username lets the two send each other messages (calls), as long as both stay online.
 //
 // Friends: every app keeps a secret key. Its friend code is a hash of that key, so knowing a code is not enough to
 // pose as its owner. Two players are friends when each has the other's code in the list. The server keeps no lists:
@@ -102,6 +109,8 @@ struct Search {
 #[derive(Clone)]
 struct Player {
     name: String,
+    /// Nobody who was online before has the same one
+    own_name: bool,
     joined: bool,
     /// In the list of players who look for a match
     lobby: bool,
@@ -113,6 +122,8 @@ struct Player {
     search: Option<Search>,
     /// The opponent of the search
     room: Option<u64>,
+    /// Who invited this player by username, or was invited by it. Only known to its own copy
+    calls: HashSet<u64>,
     /// None: connected to another copy
     tx: Option<mpsc::Sender<String>>,
 }
@@ -121,6 +132,7 @@ impl Player {
     fn new(tx: Option<mpsc::Sender<String>>) -> Self {
         Self {
             name: String::new(),
+            own_name: true,
             joined: false,
             lobby: false,
             game: None,
@@ -129,6 +141,7 @@ impl Player {
             busy: false,
             search: None,
             room: None,
+            calls: HashSet::new(),
             tx,
         }
     }
@@ -138,6 +151,7 @@ impl Player {
 }
 
 const MAX_FRIENDS: usize = 200;
+const MAX_CALLS: usize = 50;
 /// Vercel allows 1024 open files for one instance
 const MAX_PLAYERS: usize = 900;
 const MAX_AGE: Duration = Duration::from_secs(280);
@@ -255,6 +269,37 @@ fn tell_friends(lobby: &Lobby, me: &Player, before: &HashSet<String>) {
     }
 }
 
+/// Who is found by this username
+fn who_is(lobby: &Lobby, name: &str) -> Option<u64> {
+    let name = name.trim().to_lowercase();
+    lobby.players.iter().filter(|(_, p)| p.joined && p.own_name && p.name.to_lowercase() == name).map(|(id, _)| *id).min()
+}
+
+/// The player's name is new: is it free? It hears about it when not
+fn claim_name(lobby: &mut Lobby, id: u64) {
+    let Some(me) = lobby.players.get_mut(&id) else { return };
+    me.own_name = false;
+    let name = me.name.clone();
+    let free = who_is(lobby, &name).is_none();
+    if let Some(me) = lobby.players.get_mut(&id) {
+        me.own_name = free;
+        if !free {
+            me.post(json!({ "t": "taken", "name": name }).to_string());
+        }
+    }
+}
+
+/// From now on this player may answer the other one
+fn allow_call(lobby: &mut Lobby, id: u64, other: u64) {
+    if let Some(me) = lobby.players.get_mut(&id) {
+        if me.calls.len() >= MAX_CALLS && !me.calls.contains(&other) {
+            let any = me.calls.iter().next().copied();
+            any.map(|old| me.calls.remove(&old));
+        }
+        me.calls.insert(other);
+    }
+}
+
 fn close_room(lobby: &mut Lobby, id: u64) {
     let peer = lobby.players.get_mut(&id).and_then(|p| p.room.take());
     if let Some(p) = peer.and_then(|peer| lobby.players.get_mut(&peer)).filter(|p| p.room == Some(id)) {
@@ -264,8 +309,14 @@ fn close_room(lobby: &mut Lobby, id: u64) {
 
 fn remove_player(lobby: &mut Lobby, id: u64) -> Option<Player> {
     let player = lobby.players.remove(&id)?;
-    for p in lobby.players.values_mut().filter(|p| p.room == Some(id)) {
-        p.room = None;
+    for p in lobby.players.values_mut() {
+        let room = p.room == Some(id);
+        if room {
+            p.room = None;
+        }
+        if p.calls.remove(&id) || room {
+            p.post(json!({ "t": "gone", "id": id }).to_string());
+        }
     }
     Some(player)
 }
@@ -321,10 +372,10 @@ fn start_match(lobby: &mut Lobby, id: u64, peer: u64, name: &str, first: bool) {
     }
 }
 
-/// Strangers can't send each other anything: only a room, a friendship or Football's list connects two players
+/// Strangers can't send each other anything: only a room, an invitation by username, a friendship or Football's list connects two players
 fn may_talk(lobby: &Lobby, a: u64, b: u64) -> bool {
     // The opponent may be on another copy that this one has not heard of yet
-    if lobby.players.get(&a).is_some_and(|p| p.room == Some(b)) {
+    if lobby.players.get(&a).is_some_and(|p| p.room == Some(b) || p.calls.contains(&b)) {
         return true;
     }
     match (lobby.players.get(&a), lobby.players.get(&b)) {
@@ -392,6 +443,7 @@ fn handle_text(state: &AppState, id: u64, text: &str) {
             me.post(json!({ "t": "welcome", "id": id, "code": me.code }).to_string());
             tell_friends(&lobby, &me, &HashSet::new());
         }
+        claim_name(&mut lobby, id);
         broadcast_players(&lobby);
         return;
     }
@@ -408,7 +460,27 @@ fn handle_text(state: &AppState, id: u64, text: &str) {
                 let me = me.clone();
                 tell_friends(&lobby, &me, &HashSet::new());
             }
+            claim_name(&mut lobby, id);
             broadcast_players(&lobby);
+        }
+        "call" => {
+            let name = msg.get("name").and_then(|v| v.as_str()).unwrap_or("");
+            let to = who_is(&lobby, name).filter(|to| *to != id);
+            let called = to.and_then(|to| {
+                let invite = json!({
+                    "t": "invite",
+                    "from": { "id": id, "name": my_name },
+                    "game": parse_game(msg.get("game")),
+                    "call": true,
+                });
+                allow_call(&mut lobby, id, to);
+                allow_call(&mut lobby, to, id);
+                send_player(&lobby, to, invite).then_some(to)
+            });
+            let name = called.map_or(sanitize_name(Some(name), id), |to| lobby.players[&to].name.clone());
+            if let Some(me) = lobby.players.get(&id) {
+                me.post(json!({ "t": "called", "name": name, "id": called }).to_string());
+            }
         }
         "look" => {
             if let Some(me) = lobby.players.get_mut(&id) {
@@ -833,6 +905,38 @@ pub(crate) mod tests {
         handle_text(&state, 1, &json!({"t":"find","on":false}).to_string());
         find(&state, 2, "duel@1", json!([]));
         assert!(last(&mut a, "match").is_none());
+    }
+
+    #[test]
+    fn a_username_belongs_to_one_player_who_can_be_invited_by_it() {
+        let state = AppState::default();
+        let mut a = connect(&state, 1, json!({"t":"hello","name":"Ali","lobby":false}));
+        let mut b = connect(&state, 2, json!({"t":"hello","name":"Sara_7","lobby":false}));
+        let mut c = connect(&state, 3, json!({"t":"hello","name":"sara_7","lobby":false}));
+        assert!(last(&mut b, "taken").is_none());
+        assert_eq!(last(&mut c, "taken").unwrap()["name"], "sara_7");
+
+        handle_text(&state, 1, &json!({"t":"call","name":"SARA_7","game":"duel@1"}).to_string());
+        assert_eq!(last(&mut a, "called").unwrap(), json!({"t":"called","name":"Sara_7","id":2}));
+        assert_eq!(last(&mut b, "invite").unwrap(), json!({"t":"invite","from":{"id":1,"name":"Ali"},"game":"duel@1","call":true}));
+        assert!(last(&mut c, "invite").is_none());
+        handle_text(&state, 2, &json!({"t":"invite-reply","to":1,"accept":true}).to_string());
+        assert_eq!(last(&mut a, "invite-reply").unwrap()["accept"], true);
+        handle_text(&state, 1, &json!({"t":"signal","to":2,"data":"offer"}).to_string());
+        assert_eq!(last(&mut b, "signal").unwrap()["data"], "offer");
+        handle_text(&state, 3, &json!({"t":"signal","to":2,"data":"offer"}).to_string());
+        assert!(last(&mut b, "signal").is_none(), "nobody else reaches them");
+
+        for name in ["nobody", "ali", ""] {
+            handle_text(&state, 1, &json!({"t":"call","name":name}).to_string());
+            assert_eq!(last(&mut a, "called").unwrap()["id"], Value::Null, "{name}");
+        }
+        leave(&mut state.inner.lock().unwrap(), 2);
+        assert_eq!(last(&mut a, "gone").unwrap()["id"], 2);
+        handle_text(&state, 3, &json!({"t":"name","name":"Sara_7"}).to_string());
+        assert!(last(&mut c, "taken").is_none(), "free again");
+        handle_text(&state, 1, &json!({"t":"call","name":"sara_7"}).to_string());
+        assert_eq!(last(&mut a, "called").unwrap()["id"], 3);
     }
 
     #[test]

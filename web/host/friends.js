@@ -20,7 +20,6 @@ export function readCode(text) {
   }
   return '';
 }
-export const showCode = code => String(code || '').replace(/(.{4})(?=.)/g, '$1-');
 
 export function createBook(storage = localStorage) {
   let list = [], ignored = [];

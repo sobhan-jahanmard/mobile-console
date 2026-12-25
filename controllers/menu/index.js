@@ -8,7 +8,7 @@ import { qrSvg } from '/shared/qr.js';
 const KEYS = {
   ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
   ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
-  KeyX: 'info', KeyY: 'options',
+  KeyY: 'options',
   Enter: 'ok', Space: 'ok', KeyJ: 'ok', KeyK: 'back', Backspace: 'back', Escape: 'back', KeyP: 'pause',
 };
 
@@ -31,7 +31,7 @@ export function mount(root, { host = false, navigate, rename, setLobbyAddress, a
     <div id="homeTip" hidden><div><p id="homeText"></p><button type="button" id="homeOk"></button></div></div>
     <div id="edit" hidden>
       <form><label for="newName">نام بازیکن</label>
-        <input id="newName" dir="auto" maxlength="12" autocomplete="off">
+        <input id="newName" dir="auto" maxlength="${host ? 20 : 12}" autocomplete="off" autocapitalize="none" spellcheck="false">
         <label id="lobbyField" hidden><span></span>
           <input id="lobbyAddress" dir="ltr" inputmode="url" autocapitalize="none" spellcheck="false" autocomplete="off" maxlength="256">
         </label>
@@ -102,11 +102,11 @@ export function mount(root, { host = false, navigate, rename, setLobbyAddress, a
       address.reportValidity();
       return;
     }
-    const name = $('newName').value.trim();
+    const input = $('newName'), name = input.value.trim(), wrong = name && rename(name);      // what is wrong with it, on the host phone
+    if (wrong) { input.setCustomValidity(wrong); input.reportValidity(); return; }
     closeEdit();
-    if (name) rename(name);
   }
-  tap($('identity'), () => {
+  function editName() {
     const field = $('lobbyField');
     field.hidden = !setLobbyAddress || !['online', 'multi'].includes(screenName) || new URLSearchParams(location.search).has('online');
     if (!field.hidden) {
@@ -116,16 +116,19 @@ export function mount(root, { host = false, navigate, rename, setLobbyAddress, a
     }
     $('edit').hidden = false;
     $('newName').value = $('name').textContent;
+    $('newName').setCustomValidity('');
     $('newName').focus();
     $('newName').select();
-  });
+  }
+  tap($('identity'), editName);
+  on($('newName'), 'input', () => $('newName').setCustomValidity(''));
   on($('lobbyAddress'), 'input', () => $('lobbyAddress').setCustomValidity(''));
   tap($('cancel'), closeEdit);
   tap($('save'), save);
   root.querySelector('form').onsubmit = e => { e.preventDefault(); save(); };
 
-  // ---------- A friend's code (Multiplayer, only on the host phone) ----------
-  // The whole invitation can be pasted: addFriend finds the code in it. It returns what is wrong, or ''
+  // ---------- A friend's username, or a code without a server (Multiplayer, only on the host phone) ----------
+  // addFriend returns what is wrong with it, or ''
   function closeFriend() { $('friendCode').blur(); $('friend').hidden = true; }
   function askFriend() {
     $('friend').hidden = false;
@@ -184,7 +187,7 @@ export function mount(root, { host = false, navigate, rename, setLobbyAddress, a
   updateFs();
 
   function showView(s) {
-    const on = !!s.game && s.screen !== 'setup';
+    const on = !!s.game && s.screen !== 'boot';
     $('view').hidden = !on;
     if (!on) return;
     const html = layout(s) + '<div class="players">' + players(s) + '</div>';
@@ -225,10 +228,10 @@ export function mount(root, { host = false, navigate, rename, setLobbyAddress, a
     $('cancel').textContent = t('Cancel', 'انصراف');
     $('homeText').innerHTML = homeSteps(t);
     $('homeOk').textContent = t('OK', 'باشه');
-    root.querySelector('label').textContent = t('Player name', 'نام بازیکن');
-    root.querySelector('#friend label').textContent = s.server ? t('Your friend’s code, or the whole invitation', 'کد دوستتان، یا کل متن دعوت') : t('Paste your friend’s whole message here', 'کل پیام دوستتان را اینجا بچسبانید');
-    $('friendAdd').textContent = s.server ? t('Add', 'افزودن') : t('Continue', 'ادامه');
+    root.querySelector('label').textContent = host ? t('Username', 'نام کاربری') : t('Player name', 'نام بازیکن');
+    root.querySelector('#friend label').textContent = s.server ? t('Your friend’s username', 'نام کاربری دوستتان') : t('Paste your friend’s whole message here', 'کل پیام دوستتان را اینجا بچسبانید');
+    $('friendAdd').textContent = s.server ? t('Invite', 'دعوت') : t('Continue', 'ادامه');
     $('friendCancel').textContent = t('Cancel', 'انصراف');
   }
-  return { update, askFriend, destroy: off };
+  return { update, askFriend, editName, destroy: off };
 }

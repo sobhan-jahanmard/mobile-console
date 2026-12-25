@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { changeScreen, dropPlayer, navigate, openUpdate, resetPlayer, roster, screensChanged, returnFromTransfer, touch } from '../web/host/menu.js';
 import { packCode, readInvite } from '../web/host/codes.js';
-import { createBook, readCode, showCode } from '../web/host/friends.js';
+import { createBook, readCode } from '../web/host/friends.js';
+import { dropName, guestName, isPicked, myName, newGuest, pickName, readName, sameName } from '../web/host/username.js';
 import { addresses, isPeer } from '../web/host/lan.js';
 import { layout } from '../web/shared/menu-view.js';
 import { RESOLUTIONS } from '../web/shared/rtc.js';
@@ -20,7 +21,7 @@ const game = read('duel'), football = read('football');
 const waiting = (...parts) => ({ batch: 'cccc55556666', parts, versions: { consolak: '0.27.102', duel: '0.27.103' }, app: false, total: 1048576, done: 0 });
 function room() {
   const players = [1, 2, 3].map(number => resetPlayer({ number, connected: true, local: number === 1 }));
-  const s = { phase: 0, index: 0, games: [game], players, update: null, gfx: 'medium', res: '720p' };
+  const s = { phase: 0, index: 0, games: [game], players, update: null, gfx: 'medium', res: '720p', joinUrl: 'http://10.0.0.2:8080/' };
   changeScreen(s, 'catalog');
   return [s, ...players.map(p => (key = 'ok') => navigate(s, p, key))];
 }
@@ -58,40 +59,22 @@ test('the first page: the games, the list on their left and the code for joining
   s.games = [game, football];
   host('right'); assert.deepEqual([s.cursor, s.index], [1, 1]);
   const at = () => HOME[s.cursor - s.games.length];
-  host('right'); assert.deepEqual([at(), s.index], ['invite', 1]);    // beside the row: the game stays the same
-  host('left'); assert.equal(s.cursor, 1);
-  host('left'); host('left'); assert.equal(at(), 'home');
-  host('up'); assert.equal(at(), 'settings'); host('down'); host('down'); assert.equal(at(), 'library');
+  host('right'); host('down'); assert.deepEqual([s.cursor, s.index], [1, 1], 'the last game');
+  host('left'); host('left'); assert.deepEqual([at(), s.index], ['home', 0]);
+  host('down'); assert.equal(at(), 'settings'); host('down'); assert.equal(at(), 'invite');
+  host('down'); assert.equal(at(), 'home'); host('up'); assert.equal(at(), 'invite');
+  host('right'); assert.equal(s.cursor, 0);
   host('back'); assert.deepEqual([s.screen, s.cursor], ['catalog', 0]);
   host('left'); host(); assert.deepEqual([s.screen, s.cursor], ['catalog', 0], 'Home goes back to the games');
   host('right');
   host(); assert.equal(s.screen, 'video');
   host('back'); assert.deepEqual([s.screen, s.cursor], ['catalog', 1]);
   s.tv = false;
-  a('down'); a();
+  a('left'); a('left'); a('up'); a();
   assert.equal(s.screen, 'invite');
   s.tv = true;
   screensChanged(s);
-  assert.deepEqual([s.screen, s.cursor], ['catalog', 1]);
-});
-
-test('library, recent, installed and downloads show one game at a time', () => {
-  const [s, host] = room(), open = id => { changeScreen(s, 'catalog'); s.cursor = s.games.length + HOME.indexOf(id); host(); assert.equal(s.screen, id); };
-  Object.assign(s, { lang: 'en', games: [game, football], count: 2, recent: null });
-  s.players.forEach(p => Object.assign(p, { name: 'P', color: '#fff' }));
-  const page = () => layout({ ...s, game: s.games[s.index] });
-  open('library'); assert.match(page(), /data-tap="0">Play</);
-  host('right'); assert.equal(s.index, 1); assert.match(page(), /Football/); host('left');
-  assert.equal(touch(s, s.players[0], '0'), 'select'); assert.equal(s.screen, 'library');
-  host(); assert.equal(s.screen, 'video');
-  open('recent'); assert.match(page(), /No games here yet/); host(); assert.equal(s.screen, 'recent');
-  s.recent = 'duel'; host(); assert.equal(s.screen, 'video');
-  s.versions = { consolak: '0.27.0', duel: '0.27.101' };
-  open('downloads'); assert.match(page(), /Kombat　✓/); assert.match(page(), /<code>0\.27\.101</);
-  s.update = waiting('duel');
-  assert.match(page(), /Update · <bdi dir="ltr">1\.0 MB/);
-  host(); assert.equal(s.screen, 'transfer'); assert.equal(s.transfer.from, 'downloads');
-  assert.match(page(), /Kombat <bdi dir="ltr">0\.27\.103</);
+  assert.deepEqual([s.screen, s.cursor], ['catalog', 0]);
 });
 
 test('every menu shows a small version in its corner: the console\'s, or that of the game', () => {
@@ -99,7 +82,7 @@ test('every menu shows a small version in its corner: the console\'s, or that of
   Object.assign(s, { lang: 'en', games: [game, football], count: 2, versions: { consolak: '0.27.102', duel: '0.27.101' } });
   s.players.forEach(p => Object.assign(p, { name: 'P', color: '#fff' }));
   const shown = (screen, g = game) => /class="version" dir="ltr">v([\d.]+)</.exec(layout({ ...s, screen, game: g }))?.[1];
-  for (const screen of ['catalog', 'downloads', 'settings']) assert.equal(shown(screen), '0.27.102', screen);
+  for (const screen of ['catalog', 'settings']) assert.equal(shown(screen), '0.27.102', screen);
   for (const screen of ['hub', 'sides', 'guide']) assert.equal(shown(screen), '0.27.101', screen);
   assert.equal(shown('hub', football), '0.27.102', 'football comes with the console');
   s.versions = { consolak: 'aaaa11112222', duel: 'bbbb33334444' };
@@ -116,18 +99,50 @@ test('information is light yellow, a problem is red', () => {
   assert.match(box('updated')[2], /newest version/);
 });
 
-test('settings: language, gamepads and the setup; a guest may only look at the gamepads', () => {
+test('settings: the language and the username, for the owner of the phone only', () => {
   const [s, host, a] = room();
   s.lang = 'en';
   a('options');
-  assert.deepEqual([s.screen, menuItems(s)], ['settings', ['Language', 'Bluetooth controllers', 'Switch mode']]);
+  assert.deepEqual([s.screen, menuItems(s)], ['settings', ['Language', 'Edit profile']]);
   a(); assert.equal(s.notice, 'hostOnly');
   host(); assert.equal(s.screen, 'language');
   host('down'); assert.equal(s.lang, 'en', 'moving to a language does not take it yet');
   assert.equal(host(), 'language');
   assert.equal(s.lang, 'fa');
   assert.equal(s.screen, 'settings');
+  s.players[0].name = 'guest_123456789';
+  assert.match(layout(s), /guest_123456789/);
+  host('down'); assert.equal(host(), 'profile'); assert.equal(s.screen, 'settings');
+  assert.equal(a(), undefined); assert.equal(s.notice, 'hostOnly');
   host('back'); assert.equal(s.screen, 'catalog');
+});
+
+test('the box above Home tells how to connect a TV; the code is there only with a network', () => {
+  const [s, host] = room();
+  Object.assign(s, { lang: 'en', display: '' });
+  s.players.forEach(p => Object.assign(p, { name: 'P', color: '#fff' }));
+  const box = () => /<div class="tvLink[^"]*">[\s\S]*?<\/div>/.exec(layout(s))[0];
+  assert.match(box(), /HDMI/); assert.match(box(), /http:\/\/10\.0\.0\.2:8080\/tv/); assert.match(layout(s), /joinTile/);
+  s.display = 'hdmi'; assert.match(box(), /connected[\s\S]*HDMI/); assert.doesNotMatch(box(), /http/);
+  s.display = 'network'; assert.match(box(), /connected[\s\S]*\/tv/); assert.doesNotMatch(box(), /HDMI/);
+  Object.assign(s, { display: '', joinUrl: '' });
+  assert.match(box(), /HDMI/); assert.doesNotMatch(box(), /http/); assert.doesNotMatch(layout(s), /joinTile/);
+  host('left'); host('up'); assert.equal(HOME[s.cursor - 1], 'settings', 'no code to stand on');
+});
+
+test('usernames: a new guest at every start, until one is picked', () => {
+  const store = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) }; };
+  const kept = store(), session = store(), first = myName(kept, session);
+  assert.match(first, /^guest_\d{9}$/); assert.match(guestName(), /^guest_\d{9}$/);
+  assert.equal(myName(kept, session), first, 'the page was only loaded again');
+  assert.notEqual(myName(kept, store()), first, 'the app started again');
+  assert.notEqual(newGuest(session), first);
+  assert.equal(isPicked(kept), false);
+  pickName('Ali_7', kept); assert.equal(isPicked(kept), true); assert.equal(myName(kept, store()), 'Ali_7');
+  dropName(kept); assert.match(myName(kept, store()), /^guest_/);
+  assert.equal(readName(' @Ali_7 '), 'Ali_7'); assert.equal(readName('سارا۷'), 'سارا۷');
+  for (const bad of ['', 'ab', 'Ali 7', '<b>x</b>', 'a'.repeat(21)]) assert.equal(readName(bad), '', bad);
+  assert.ok(sameName('ALI_7', 'ali_7') && !sameName('ali', 'ali_7'));
 });
 
 test('the picture page before a game: two rows, chosen by the host only, and Play waits for the check', () => {
@@ -353,7 +368,7 @@ function multiplayer() {
   assert.deepEqual(menuItems(s), ['Multiplayer', 'Single Player', 'Practice']);
   host();
   assert.equal(s.screen, 'multi');
-  s.online = { status: 'ready', code: 'ABCD2345EFGH', near: [], friends: [], requests: [], players: [] };
+  s.online = { status: 'ready', near: [], friends: [], requests: [], players: [] };
   return [s, host, guest, tapper(s)];
 }
 
@@ -412,8 +427,8 @@ test('Friends: requests first, a page for each friend, and the two buttons', () 
   const [s, host] = multiplayer();
   s.server = true;
   host('right');
-  assert.match(layout(s), /ABCD-2345-EFGH/); assert.match(layout(s), /No friends here yet/);
-  assert.equal(host(), 'friend-ask'); host('down'); assert.equal(host(), 'friend-share');
+  assert.match(layout(s), /Your username: <code dir="auto">P0</); assert.match(layout(s), /Enter a friend’s username/);
+  assert.equal(host(), 'user-ask'); host('down'); assert.equal(host(), 'user-share');
   Object.assign(s.online, { requests: [{ code: 'RRRRRRRRRRRR', name: 'Reza' }], friends: [
     { code: 'AAAAAAAAAAAA', name: 'Ali', id: 7, state: 'online' }, { code: 'BBBBBBBBBBBB', name: 'Sara', id: 8, state: 'busy' }, { code: 'CCCCCCCCCCCC', name: '', id: null, state: 'asked' }] });
   s.cursor = 0;
@@ -491,13 +506,26 @@ test('invitation codes: short, found in any message, and refused when damaged', 
   assert.equal(readInvite(evil.code), null, 'nothing but the known characters gets into the SDP');
 });
 
+test('Random: both see the username of the other one and have to accept', () => {
+  const [s, host, guest, tap] = multiplayer();
+  Object.assign(s, { server: true, tab: 2 });
+  Object.assign(s.online, { searching: true, found: { name: 'Sara <b>', mine: false } });
+  s.cursor = 0;
+  assert.match(layout(s), /class="opponent"><bdi>Sara &lt;b&gt;</);
+  assert.deepEqual(menuKeys(s), ['accept', 'decline']);
+  assert.equal(guest(), undefined); assert.equal(tap(s.players[0], 'tab0'), null);
+  assert.equal(host(), 'match-accept');
+  host('down'); assert.equal(host(), 'match-decline'); assert.equal(host('back'), 'match-decline');
+  s.online.found.mine = true; s.cursor = 0;
+  assert.equal(menuKeys(s).length, 1); assert.equal(host(), 'match-decline', 'taken back while the other one still thinks');
+});
+
 test('friend codes: typed, pasted with the invitation around them, and kept in the book', () => {
   assert.equal(readCode(' abcd-2345-efgh '), 'ABCD2345EFGH');
   assert.equal(readCode('abcd 2345 efgh'), 'ABCD2345EFGH');
   assert.equal(readCode('Play Kombat with me on Consolak! enter my code: 0BCD-2345-EFGH'), '0BCD2345EFGH');
   assert.equal(readCode('OBCD-2345-EFGI'), '0BCD2345EFG1', 'letters that look like numbers');
   assert.equal(readCode('ABCD-2345'), ''); assert.equal(readCode('Play Kombat with me'), ''); assert.equal(readCode(''), '');
-  assert.equal(showCode('ABCD2345EFGH'), 'ABCD-2345-EFGH');
   const kept = new Map(), storage = { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) };
   let book = createBook(storage);
   assert.equal(book.add('ABCD2345EFGH'), true); assert.equal(book.add('ABCD2345EFGH'), false);
@@ -637,7 +665,7 @@ test('rematch preserves slots, repick unlocks fighters, Home clears slots', () =
 });
 
 test('the menus are navy and cyan: no orange, gold or brown in their styles', () => {
-  for (const file of ['web/shared/base.css', 'web/shared/menu.css', 'web/host/setup.css', 'controllers/menu/style.css', 'controllers/menu/phones.css']) {
+  for (const file of ['web/shared/base.css', 'web/shared/menu.css', 'controllers/menu/style.css', 'controllers/menu/phones.css']) {
     // The one yellow thing, as the user asked: the box of messages that are only information
     const css = readFileSync(new URL('../' + file, import.meta.url), 'utf8').replace(/^\.scene \.notice\.info \{.*\}$/m, '');
     for (const [hex, long, short] of css.matchAll(/#(?:([0-9a-f]{6})(?:[0-9a-f]{2})?|([0-9a-f]{3})[0-9a-f]?)\b/gi)) {

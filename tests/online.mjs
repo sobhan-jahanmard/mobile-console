@@ -36,12 +36,11 @@ async function player(port, name, { lobby, near = [], game = 0, ip = '127.0.0.1'
   const page = await browser.newPage({ viewport: { width: 844, height: 390 }, hasTouch: true });
   page.setDefaultTimeout(15000);
   page.on('pageerror', e => errors.push(name + ': ' + e));
-  await page.addInitScript(n => { if (!localStorage.getItem('mc.hostName')) localStorage.setItem('mc.hostName', n); localStorage.setItem('mc.lang', 'en'); }, name);
+  await page.addInitScript(n => { if (!localStorage.getItem('mc.username')) localStorage.setItem('mc.username', n); localStorage.setItem('mc.lang', 'en'); }, name);
   await network?.(page);
   const query = [server && 'server', lobby && 'online=' + (typeof lobby === 'string' ? lobby : 'ws://127.0.0.1:' + lobby + '/ws'), near.length && 'lan=' + near.map(p => '127.0.0.1:' + p)].filter(Boolean).join('&');
   await page.goto('http://127.0.0.1:' + port + '/host' + (query ? '?' + query : ''));
   await page.waitForFunction(() => window.__mc?.S.games.length);
-  for (const id of [2, 9, 9]) await page.tap('[data-option="' + id + '"]');
   await screen(page, 'catalog');
   if (game) { await page.tap('#view [data-tap="game' + game + '"]'); await page.waitForTimeout(150); }
   await tap(page, 'ok');
@@ -123,7 +122,7 @@ const parts = {
     assert.deepEqual(await S(a, () => __mc.S.online.near.map(p => p.name)), ['Sam']);
   },
 
-  // Friends as players have it now: no server, an invitation code goes one way and a reply code back.
+  // Without a server: an invitation code goes one way and a reply code back.
   // The second pair takes longer than the browser itself waits for an answer.
   async codes() {
     const ip = Object.values(networkInterfaces()).flat().find(i => i.family === 'IPv4' && !i.internal)?.address;
@@ -182,44 +181,52 @@ const parts = {
     await Promise.all([quick(), slow()]);
   },
 
+  // Invitations by username: whoever is online with that name gets it, on any page of the menus
   async friends() {
     const lobby = 18788;
     await lobbyAt(lobby);
     const [a, b] = await Promise.all([player(18680, 'Ali', { lobby }), player(18684, 'Sam', { lobby })]);
-    await Promise.all([open(a, 1), open(b, 1)]);
-    await b.waitForFunction(() => __mc.S.online.code.length === 12);
-    const code = await S(b, () => __mc.S.online.code), mine = await S(a, () => __mc.S.online.code);
-    await choose(a, 'addFriend');
-    await a.fill('#friendCode', 'nonsense'); await a.tap('#friendAdd');
-    assert.equal(await a.locator('#friend').isVisible(), true, 'a wrong code keeps the form open');
-    await a.fill('#friendCode', mine); await a.tap('#friendAdd');
-    assert.equal(await a.locator('#friend').isVisible(), true, 'so does the own code');
-    await a.fill('#friendCode', 'Play with me! My code: ' + code.replace(/(.{4})(?=.)/g, '$1-')); await a.tap('#friendAdd');
-    await a.getByText('Waiting for them to accept').waitFor();
-    await pick(b, 'Ali');                                              // the request
-    await choose(b, 'befriend');
-    await row(a, 'Sam').getByText('Online').waitFor();
-    await row(b, 'Ali').getByText('Online').waitFor();
-    assert.equal(await S(a, () => __mc.S.online.players.length), 0, 'friends are not in the list of the random search');
-    await tap(b, 'back'); await tap(b, 'back');                        // an invitation arrives anywhere in the menus
-    await screen(b, 'video'); await tap(b, 'back');
+    await open(a, 1);
+    await a.getByText('Your username: Ali').waitFor();
+    await Promise.all([a, b].map(p => p.waitForFunction(() => __mc.S.online.status === 'ready')));
+    const ask = async name => { await choose(a, 'inviteUser'); await a.fill('#friendCode', name); await a.tap('#friendAdd'); };
+    for (const [name, why] of [['a b', /3 to 20/], ['ali', /your own/]]) {
+      await ask(name);
+      assert.match(await a.locator('#friendCode').evaluate(e => e.validationMessage), why);
+      assert.equal(await a.locator('#friend').isVisible(), true, 'a wrong name keeps the form open');
+      await a.tap('#friendCancel');
+    }
+    await ask('nobody_here');
+    await a.getByText('Nobody with this username is online').waitFor();
+    await tap(b, 'back'); await screen(b, 'video'); await tap(b, 'back');
     await screen(b, 'catalog');
-    await pick(a, 'Sam'); await tap(a, 'ok');                          // his page, then Ask to play
+    await ask('sam');
     await b.getByText('Ali invited you').waitFor();
     await tap(a, 'back');
     await screen(b, 'catalog');                                        // taken back: Sam is where he was
-    await pick(a, 'Sam'); await tap(a, 'ok');
+    await ask('@Sam');
+    await b.getByText('Ali invited you').waitFor();
+    await choose(b, 'decline');
+    await a.getByText('Invitation declined.').waitFor();
+    // A username belongs to one player: Sam can't be Ali, and is found by the new name
+    const rename = async name => { await b.tap('#identity'); await b.fill('#newName', name); await b.tap('#save'); };
+    await rename('ALI');
+    await b.getByText('has this username').waitFor();
+    assert.equal(await S(b, () => __mc.S.players[0].name), 'Sam');
+    await rename('Sam_2');
+    await ask('Sam');
+    await a.getByText('Nobody with this username is online').waitFor();
+    await ask('sam_2');
     await b.getByText('Ali invited you').waitFor();
     await choose(b, 'accept');
     await Promise.all([screen(a, 'sides'), screen(b, 'sides')]);
-    await b.reload();                                                  // gone in the middle, and still friends afterwards
+    await b.reload();                                                  // gone in the middle, and found again afterwards
     await screen(a, 'multi');
-    await a.waitForFunction(() => __mc.S.online.friends[0]?.name === 'Sam' && __mc.S.online.status === 'ready');
-    await b.waitForFunction(() => window.__mc?.S.games.length);
-    for (const id of [2, 9, 9]) await b.tap('[data-option="' + id + '"]');
-    await row(a, 'Sam').getByText('Online').waitFor();
-    await pick(a, 'Sam'); await choose(a, 'unfriend');
-    await a.getByText('No friends here yet').waitFor();
+    await Promise.all([a, b].map(p => p.waitForFunction(() => window.__mc?.S.online?.status === 'ready')));
+    await ask('Sam_2');
+    await b.getByText('Ali invited you').waitFor();
+    await b.close();
+    await a.getByText('Connection lost').waitFor();
   },
 
   // Three search at once: two of them play, the third goes on searching. Then a whole match, without the server.
@@ -232,10 +239,23 @@ const parts = {
     await tap(all[0], 'back');
     await all[0].getByText('Find an opponent').waitFor();
     await Promise.all(all.map(p => tap(p, 'ok')));
-    const inMatch = p => p.waitForSelector('#view .sides').then(() => p);
-    const first = await Promise.race(all.map(inMatch));
-    const second = await Promise.race(all.filter(p => p !== first).map(inMatch));
-    const third = all.find(p => p !== first && p !== second);
+    // Two of them see each other's username. One says no: the third, who goes on searching, gets one of the two
+    const found = p => p.waitForSelector('#view .opponent').then(() => p);
+    const one = await Promise.race(all.map(found));
+    const two = await Promise.race(all.filter(p => p !== one).map(found));
+    const three = all.find(p => p !== one && p !== two), name = p => S(p, () => __mc.S.players[0].name), other = p => S(p, () => __mc.S.online.found?.name);
+    assert.deepEqual([await other(one), await other(two)], [await name(two), await name(one)]);
+    if (process.env.SHOTS) await one.screenshot({ path: process.env.SHOTS + '/found.png' });
+    await choose(one, 'decline');
+    await found(three);
+    const first = await Promise.race([one, two].map(async p => { await p.waitForFunction(n => __mc.S.online.found?.name === n, await name(three)); return p; }));
+    const second = three, third = first === one ? two : one;
+    await choose(first, 'accept');
+    await first.getByText('Waiting for your opponent').waitFor();
+    await second.waitForTimeout(500);
+    assert.deepEqual(await Promise.all([first, second].map(p => S(p, () => __mc.S.screen))), ['multi', 'multi'], 'nothing starts before both accepted');
+    await choose(second, 'accept');
+    await Promise.all([first, second].map(p => screen(p, 'sides')));
     await third.waitForTimeout(1500);
     assert.deepEqual(await S(third, () => [__mc.S.screen, __mc.S.online.searching, !!__mc.S.online.peer]), ['multi', true, false]);
     await third.close();
@@ -340,6 +360,7 @@ const parts = {
     const both = await Promise.all([player(18750, 'Ali', { lobby, network }), player(18754, 'Sam', { lobby, network })]);
     await Promise.all(both.map(p => open(p, 2)));
     await Promise.all(both.map(p => tap(p, 'ok')));
+    await Promise.all(both.map(async p => { await p.waitForSelector('#view .opponent'); await choose(p, 'accept'); }));
     await Promise.all(both.map(p => p.getByText('No direct connection to this player').waitFor({ timeout: 40000 })));
     assert.deepEqual(await Promise.all(both.map(p => S(p, () => __mc.S.online.failed.name))), ['Sam', 'Ali']);
     if (process.env.SHOTS) await both[0].screenshot({ path: process.env.SHOTS + '/blocked.png' });

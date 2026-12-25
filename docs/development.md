@@ -6,7 +6,7 @@ More: [architecture](architecture.md) (who does what, messages, latency) · [art
 
 ## Online multiplayer
 
-Install Rust with Cargo and run `npm run server` from the repository root. This starts the Axum server: the website (`server/site/`, for now only a page with the state of the server) and the lobby. The default bind address is `0.0.0.0:8787`. Set `ONLINE_ADDR` or `PORT` to change it. The lobby is in memory and has no accounts: a friend code belongs to whoever has its secret key. For players outside your network it runs on Vercel ([below](#the-server-on-vercel)); its address is `PUBLIC_URLS` in `web/shared/online.js`.
+Install Rust with Cargo and run `npm run server` from the repository root. This starts the Axum server: the website (`server/site/`, for now only a page with the state of the server) and the lobby. The default bind address is `0.0.0.0:8787`. Set `ONLINE_ADDR` or `PORT` to change it. The lobby is in memory and has no accounts: a username belongs to whoever is online with it first. For players outside your network it runs on Vercel ([below](#the-server-on-vercel)); its address is `PUBLIC_URLS` in `web/shared/online.js`.
 
 For two players on one PC, leave the server running and use two separate PowerShell terminals. Each game needs its own local host process because a local room allows one host.
 
@@ -15,11 +15,11 @@ For two players on one PC, leave the server running and use two separate PowerSh
 | Player 1 | `npm run dev` | http://127.0.0.1:8080/host |
 | Player 2 | `$env:PORT='8090'; npm run dev` | http://127.0.0.1:8090/host |
 
-Choose Phones for the display, enter Kombat and select **Multiplayer**. How the three tabs work: [architecture](architecture.md#multiplayer).
+Without a TV the match shows on these pages. Enter Kombat and select **Multiplayer**. How the three tabs work: [architecture](architecture.md#multiplayer).
 
 - **Local** needs no server. Two hosts on one PC share an address, so name them: `/host?lan=127.0.0.1:8080,127.0.0.1:8090` on both.
 - **Friends** without a server, as on the dev host: **Invite a friend** copies a message, paste it in **I got a code** of the other, and paste its reply back. On one PC, start both hosts with `HOST_IP` set to the PC's LAN address; Chrome hides it otherwise.
-- The friends list and **Random** need a server. The apps use the public one. Add `server` to the address of both hosts (`/host?server`) to try them with the local one.
+- Invitations by username and **Random** need a server. The apps use the public one. Add `server` to the address of both hosts (`/host?server`) to try them with the local one.
 - Football still has **Online Multiplayer** with the list of everyone who has that page open.
 
 Each host defaults to its own hostname on port 8787 with path `/ws`. For separate devices, point both hosts to the same reachable lobby. For example, append `?online=ws://192.168.1.20:8787/ws` to the host URL, replacing the address with the development PC's LAN address. On the phone, open Football's Online Multiplayer, tap your player name and enter the PC address in **Lobby server**. A bare IP uses port 8787 and path `/ws`. Save to reconnect, or clear the field to restore automatic selection. A query setting takes priority. If the server is unreachable, open `http://<PC-IP>:8787/health` from the phone to check LAN access. HTTPS hosts need a secure WebSocket endpoint.
@@ -28,7 +28,7 @@ Each host defaults to its own hostname on port 8787 with path `/ws`. For separat
 - `/ws` handles presence, invitations and WebRTC setup. The protocol is documented in `server/src/main.rs`. The lobby retries dropped connections. Football's list initiates direct ping probes to other participants, which can expose network addresses to peers. A dash means there is no measured round trip yet.
 - Once the match channel opens, both players leave the lobby and close their probes. The inviter runs the simulation. Inputs, menu changes, game snapshots and events use the WebRTC data channel. Each device uses its own game assets and downloads missing selected packs via the normal content system. Both displays must be ready before play starts.
 - Use matching game builds. Public STUN assists discovery. There is no TURN fallback, so some networks cannot connect. After at most 20 seconds of setup both phones say that no direct connection was possible, and offer another try. A disconnected fight cannot be resumed.
-- `npm run test:online` runs its parts at the same time, each with its own game hosts in Chrome: Local without a server, the scan on a simulated network, invitation codes (one pair takes 40 s to reply; needs a network), the friends list, Random with a whole match after the lobby stopped, two phones that can't reach each other, three copies of the server that act as one, and Football's list. `LOBBY=wss://…/ws node tests/online.mjs random` plays the match over a server that runs somewhere else. `node tests/online.mjs codes` runs one part. Set `CHROMIUM_PATH` to use a different Chromium executable. Run `cargo test --manifest-path server/Cargo.toml` for the server tests.
+- `npm run test:online` runs its parts at the same time, each with its own game hosts in Chrome: Local without a server, the scan on a simulated network, invitation codes (one pair takes 40 s to reply; needs a network), invitations by username, Random (both accept) with a whole match after the lobby stopped, two phones that can't reach each other, three copies of the server that act as one, and Football's list. `LOBBY=wss://…/ws node tests/online.mjs random` plays the match over a server that runs somewhere else. `node tests/online.mjs codes` runs one part. Set `CHROMIUM_PATH` to use a different Chromium executable. Run `cargo test --manifest-path server/Cargo.toml` for the server tests.
 
 ### The server on Vercel
 
@@ -113,7 +113,7 @@ Since 0.27 a change reaches installed apps without a new install: pages, menus, 
 2. `npm run update` shows what the phones would get: the parts that changed, their new versions, how many files and how many MB.
 3. `npm run update -- --send` publishes it: it writes the hashes and the list of files to `server/content.json`, commits and pushes that, and waits until the server on Vercel says the new version (`/api/version`, a few minutes). A copy of the list goes to the branch `consolak-updates`, for when the server is down. An ordinary push never reaches the phones.
 
-- **Versions people see:** an app brings its own version (0.27.0). Every update of a part counts on from 101 in that line: Consolak 0.27.102, Kombat 0.27.101. The part that did not change keeps its number, and `scripts/publish-update.mjs` counts by itself. The Downloads page shows them, and every menu has one very small in its corner: the console's own, or Kombat's on the pages of Kombat. Whether something is new is decided by the hashes and the commit time, never by these numbers.
+- **Versions people see:** an app brings its own version (0.27.0). Every update of a part counts on from 101 in that line: Consolak 0.27.102, Kombat 0.27.101. The part that did not change keeps its number, and `scripts/publish-update.mjs` counts by itself. Every menu has one very small in its corner: the console's own, or Kombat's on the pages of Kombat. Whether something is new is decided by the hashes and the commit time, never by these numbers.
 - **Take one back:** revert the commit, push, and publish again. Phones only take a list whose commit is later than theirs.
 - **Only a new app brings** changes in `android/` and `ios/`. When the pages need such a change, count `SHELL` up in `scripts/content.mjs`, `ContentStore.java` and `ContentStore.swift`. Phones with an older app then say that a new version of the app is needed. Publish only after the new apps can be installed.
 - The server's own code is separate: a push to `main` updates it. Never edit `server/content.json` by hand.
