@@ -15,7 +15,6 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), OUT = process.env.BUDGET_OUT || 'C:/Projects/KombatReview/budget', PORT = Number(process.env.PORT) || 18600;
 fs.mkdirSync(OUT, { recursive: true });
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2' };
-const PACKS = 'export const asset = (p) => fetch(p); export const texture = (p) => p; export async function prepareTextures() {}';
 
 http.createServer((req, res) => {
   const name = decodeURIComponent(new URL(req.url, 'http://x').pathname);
@@ -33,7 +32,6 @@ http.createServer((req, res) => {
     return;
   }
   if (name === '/') { res.writeHead(200, { 'content-type': MIME['.html'] }).end(PAGE); return; }
-  if (name === '/games/duel/packs.js') { res.writeHead(200, { 'content-type': MIME['.js'] }).end(PACKS); return; }
   const file = path.join(ROOT, name.startsWith('/games/') ? name : path.join('web', name));
   if (!file.startsWith(path.join(ROOT, 'games')) && !file.startsWith(path.join(ROOT, 'web'))) { res.writeHead(403).end(); return; }
   fs.readFile(file, (err, data) => err ? res.writeHead(404).end() : res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream' }).end(data));
@@ -81,7 +79,7 @@ async function run([label, tris, tex], long) {
   now(label + (long ? ', heat test' : '')); await new Promise((r) => setTimeout(r, 60));
   const [V, S] = await Promise.all([import('/games/duel/view.js'), import('/games/duel/sim.js')]);
   const old = document.getElementById('c'), canvas = old.cloneNode(); old.replaceWith(canvas); canvas.width = W; canvas.height = H;
-  const pack = { arena: 'temple', shadow: true, content: 1 }; await V.preload(pack);
+  const pack = { arena: 'temple' }; await V.preload(pack);
   const view = V.createView(canvas, { width: W, height: H, lang: 'en', gfx, ...pack }); await view.ready;
   const B = window.BABYLON, scene = B.EngineStore.LastCreatedScene, engine = scene.getEngine(), gl = engine._gl;
   let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;

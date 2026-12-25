@@ -5,7 +5,6 @@
 // ورودی: رویدادهای sim (hit, block, swing, ann, …). فایل‌ها: /games/duel/assets/audio/*.mp3
 // (فایل نبود؟ اون صدا فقط پخش نمی‌شه، بازی خراب نمی‌شه.)
 
-import { asset } from './packs.js';
 const DIR = '/games/duel/assets/audio/';
 const VARIANTS = {
   whoosh_light: 3, whoosh_heavy: 2, hit_light: 5, hit_heavy: 5, block: 2, bodyfall: 2,
@@ -50,7 +49,7 @@ export function createAudio({ monitor = false } = {}) {
   const loading = new Map();
   function load(name) {
     if (buffers.has(name) || loading.has(name)) return loading.get(name) || Promise.resolve(buffers.get(name));
-    const p = asset(DIR + name + '.mp3')
+    const p = fetch(DIR + name + '.mp3')
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
       .then((ab) => new Promise((ok, bad) => ctx.decodeAudioData(ab, ok, bad)))
       .then((buf) => { buffers.set(name, buf); return buf; })

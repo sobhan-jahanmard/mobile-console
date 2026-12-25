@@ -3,7 +3,6 @@
 // (scripts/blender/build_fighters.py → models/fighters.json) روی یه اسکلت ساده با انیمیشن کدی. منطق بازی در sim.js ـه.
 
 import { frameCodeRects } from '/shared/rtc.js';
-import { asset, prepareTextures } from './packs.js';
 import { CHARS, PROJ, moveData } from './sim.js';
 import { GRABS } from './grabs.js';
 // صدای بازی هم از همین ماژول در دسترس میزبانه (host.js فقط view.js رو import می‌کنه)
@@ -30,7 +29,7 @@ import { doubles, loadShadow, shadowKind } from './shadow.js';
 import { loadMoves } from './moves.js';
 
 let loading = null;
-let loadedContent = '';
+let loadedArena = '';
 let MODELS = null;
 // Fighter → its files. A match loads the bodies of its own two fighters only: one body with its pictures is about 80 MB on
 // the GPU, and a phone that runs out of memory throws the whole page away. Ember and Frost also hold clips and pictures
@@ -57,26 +56,25 @@ function loadScript(src) {
     document.head.appendChild(s);
   });
 }
+const file = async (path) => { const r = await fetch(path); if (!r.ok) throw new Error(path + ' ' + r.status); return r; };
 /** fighters: the two of this match, as ['ember', 'frost']. Without it every fighter is loaded (the review scripts) */
-export async function preload({ arena, shadow, content, fighters } = {}) {
-  const key = `${content}:${arena}:${+shadow}`;
-  if (loadedContent !== key) {
+export async function preload({ arena, fighters } = {}) {
+  if (loadedArena !== arena) {
     loading = null;
-    loadedContent = key;
+    loadedArena = arena;
   }
   if (!loading) loading = (async () => {
     const [models, ember, frost] = await Promise.all([
-      asset('/games/duel/assets/models/fighters.json').then(r => r.json()),
+      file('/games/duel/assets/models/fighters.json').then(r => r.json()),
       loadAzar('clips'), loadFrost('clips'),
-      prepareTextures(['duel', 'ember', 'frost', ...(shadow ? ['shadow'] : []), ...(arena === 'temple' ? ['temple'] : [])]),
     ]);
     if (!window.BABYLON) await loadScript('/vendor/babylon.js');
     if (!window.BABYLON.GUI) await loadScript('/vendor/babylon.gui.js');
     if (!window.BABYLON.SceneLoader.IsPluginForExtensionAvailable('.glb')) await loadScript('/vendor/babylon.gltf2.js');
     if (!window.BABYLON.SceneLoader.IsPluginForExtensionAvailable('.glb')) throw new Error('GLB loader missing');
     const ground = arena === 'temple' ? {
-      meta: await (await asset(ARENA_DIR + 'arena.json')).json(),
-      glb: await (await asset(ARENA_DIR + 'arena.glb')).arrayBuffer(),
+      meta: await (await file(ARENA_DIR + 'arena.json')).json(),
+      glb: await (await file(ARENA_DIR + 'arena.glb')).arrayBuffer(),
     } : null;
     MODELS = models;
     BODIES = { ember, frost };
@@ -84,7 +82,7 @@ export async function preload({ arena, shadow, content, fighters } = {}) {
   })();
   const pending = loading;
   await pending.catch(error => { if (loading === pending) loading = null; throw error; });
-  await loadBodies(fighters?.length ? [...new Set(fighters)] : Object.keys(LOADERS).filter((id) => id !== 'shadow' || shadow));
+  await loadBodies(fighters?.length ? [...new Set(fighters)] : Object.keys(LOADERS));
 }
 
 const PI = Math.PI;

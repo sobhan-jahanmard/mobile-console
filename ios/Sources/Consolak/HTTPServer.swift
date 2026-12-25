@@ -1,10 +1,10 @@
 import Foundation
 import Network
 
-/// A very small HTTP server: serves files from the web/ folder in the bundle, plus /api/info.
+/// A very small HTTP server: serves the files of the pages (ContentStore), plus /api/info and /api/content.
 final class HTTPServer {
     private let port: UInt16
-    private let root: URL
+    private let content: ContentStore
     private let queue: DispatchQueue
     private let infoProvider: () -> Data
     private var listener: NWListener?
@@ -33,9 +33,9 @@ final class HTTPServer {
         "woff2": "font/woff2",
     ]
 
-    init(port: UInt16, root: URL, queue: DispatchQueue, infoProvider: @escaping () -> Data) {
+    init(port: UInt16, content: ContentStore, queue: DispatchQueue, infoProvider: @escaping () -> Data) {
         self.port = port
-        self.root = root
+        self.content = content
         self.queue = queue
         self.infoProvider = infoProvider
     }
@@ -94,6 +94,10 @@ final class HTTPServer {
             send(conn, status: "200 OK", type: "application/json; charset=utf-8", body: infoProvider())
             return
         }
+        if path == "/api/content" {
+            send(conn, status: "200 OK", type: "application/json; charset=utf-8", body: content.status())
+            return
+        }
         if let mapped = Self.routes[path] {
             path = mapped
         } else if path.hasSuffix("/") {
@@ -104,12 +108,11 @@ final class HTTPServer {
             return
         }
 
-        let file = root.appendingPathComponent(String(path.dropFirst()))
-        guard let data = try? Data(contentsOf: file) else {
+        guard let data = content.open(String(path.dropFirst())) else {
             send(conn, status: "404 Not Found", type: "text/plain", body: Data("404".utf8))
             return
         }
-        let type = Self.mime[file.pathExtension.lowercased()] ?? "application/octet-stream"
+        let type = Self.mime[(path as NSString).pathExtension.lowercased()] ?? "application/octet-stream"
         send(conn, status: "200 OK", type: type, body: parts[0] == "HEAD" ? Data() : data)
     }
 

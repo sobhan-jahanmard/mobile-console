@@ -57,7 +57,7 @@ That approval covers these two only. For everything else:
 - Ember's grab is `GRAB` in `sim.js` (180 frames, 16 damage). Frost and Shadow **share** `SLAM` (66 frames, one hit, 10 damage).
 - Their clips are `fr31_throw_pair` for Frost and `sh31_throw_pair` for Shadow, with **the same** victim clip `fr32_thrown`. Sources: `art/frost/moves_frost.py` and `art/shadow/moves_shadow.py`.
 - `stepGrab` in `sim.js` can only do one hit for a fighter's own grab. `rig.js` has the grab lengths 90 and 66 written in by hand. The close grab camera in `view.js` exists only for Ember.
-- Models and clips reach the phones as content packs, listed with checksums in `games/duel/packs.json` and made by `scripts/game-packs.mjs`.
+- Models and clips are part of the app and of Kombat's updates (`docs/development.md`).
 
 ## 5. The work
 
@@ -133,7 +133,7 @@ Make three original directions and show them as pictures: front, side, back, fac
 
 ## 6. Checks for every change
 
-- `npm test`, `npm run test:console`, `npm run test:content` and `npm run test:online` pass.
+- `npm test`, `npm run test:console`, `npm run test:updates` and `npm run test:online` pass.
 - Run random fights with every pair of fighters: no stuck state, no invalid number, nobody outside the arena.
 - After a change in grabs or damage, run `scripts/duel-balance.mjs` and compare with before.
 - Online play: find out what happens when two phones have different versions of the rules or clips, and handle it.

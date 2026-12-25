@@ -38,6 +38,16 @@ export function connect({ role, name = '', id = deviceId(), onMessage, onStatus 
     close() { closed = true; if (ws) ws.close(); },
   };
 
+  // The console took an update after this page was opened: load it again, to run the same version
+  function renewed(m) {
+    if (role === 'host' || !m.batch || !info || !info.batch || m.batch === info.batch) return false;
+    if (Date.now() - (sessionStorage.getItem('mc.renewed') || 0) < 5000) return false;
+    sessionStorage.setItem('mc.renewed', Date.now());
+    closed = true;
+    location.reload();
+    return true;
+  }
+
   async function open() {
     if (closed) return;
     try {
@@ -63,6 +73,7 @@ export function connect({ role, name = '', id = deviceId(), onMessage, onStatus 
     ws.onmessage = (e) => {
       let m;
       try { m = JSON.parse(e.data); } catch (e) { return; }
+      if (renewed(m)) return;
       lastWord = m.t === 'hostgone' || m.t === 'welcome' ? 0 : performance.now();
       onMessage && onMessage(m);
     };

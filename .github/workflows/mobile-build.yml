@@ -41,7 +41,7 @@ jobs:
         run: node scripts/version.mjs --github
       # Menus, and that the Java and Swift hosts still speak the same protocol
       - name: Tests
-        run: node --test tests/menu.test.mjs tests/native-parity.test.mjs
+        run: node --test tests/menu.test.mjs tests/native-parity.test.mjs tests/updates.test.mjs
 
   android:
     needs: test
@@ -54,6 +54,10 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      # Gradle runs scripts/sync-web.mjs
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
       - uses: gradle/actions/setup-gradle@v4
       - name: Build (debug-signed)
         working-directory: android
@@ -78,7 +82,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Copy web/, games/ and controllers/ into ios/web
-        run: node scripts/sync-ios.mjs
+        run: node scripts/sync-web.mjs ios
 
       - name: Generate Xcode project
         working-directory: ios

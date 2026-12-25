@@ -15,6 +15,8 @@ final class ConsoleServer: ObservableObject {
 
     private let queue = DispatchQueue(label: "consolak.net", qos: .userInteractive)
     private var http: HTTPServer?
+    /// The files of the pages, made once: going back from an update that does not work happens at the start of the app
+    private(set) var content: ContentStore?
     private var relay: RelayServer?
     private var httpReady = false
     private var wsReady = false
@@ -26,11 +28,13 @@ final class ConsoleServer: ObservableObject {
             error = "web folder is missing from the app bundle (did you run npm run sync:ios?)"
             return
         }
+        let content = self.content ?? ContentStore(root: root, dir: ContentStore.folder())
+        self.content = content
         failed = false
         httpReady = false
         wsReady = false
 
-        let h = HTTPServer(port: Self.httpPort, root: root, queue: queue) { Self.infoJSON() }
+        let h = HTTPServer(port: Self.httpPort, content: content, queue: queue) { Self.infoJSON(batch: content.batch()) }
         let r = RelayServer(port: Self.wsPort, queue: queue)
         h.onState = { [weak self] state in self?.listenerChanged(isHTTP: true, state: state) }
         r.onState = { [weak self] state in self?.listenerChanged(isHTTP: false, state: state) }
@@ -133,12 +137,14 @@ final class ConsoleServer: ObservableObject {
         }
     }
 
-    static func infoJSON() -> Data {
+    static func infoJSON(batch: String) -> Data {
         let info: [String: Any] = [
             "ip": NetUtil.lanIPv4() ?? "127.0.0.1",
             "httpPort": Int(httpPort),
             "wsPort": Int(wsPort),
             "platform": "ios",
+            // A TV or a pad with pages from before an update sees here that it has to load them again (web/shared/net.js)
+            "batch": batch,
         ]
         return (try? JSONSerialization.data(withJSONObject: info)) ?? Data("{}".utf8)
     }

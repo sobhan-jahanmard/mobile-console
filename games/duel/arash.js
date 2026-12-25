@@ -12,7 +12,6 @@ import { clamp, defineKind, lerp, smooth, withParents } from './rig.js';
 const DIR = '/games/duel/assets/arash/', PI = Math.PI;
 const HALF = 0.66, LONG = 0.80, REST = -0.176;       // grip to the tip of a limb · nock to the point of an arrow · the string at rest (art/arash/arms.py)
 
-// Shipped with the app, like Kaveh: not part of the downloadable packs.
 export async function loadArash() {
   const [glb, cloth] = await Promise.all(['arash.glb', 'arash2.jpg'].map(async (f) => {
     const r = await fetch(DIR + f);

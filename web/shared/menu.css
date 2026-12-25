@@ -135,7 +135,7 @@
 .device bdi { max-width:100%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .queue .device:before,.queue .device:after { position:absolute; top:.7em; font-size:1.4em; color:var(--cyan); content:'◀'; left:7%; }
 .queue .device:after { left:auto; right:7%; content:'▶'; }
-.tag,.portrait em { display:inline-block; border-radius:.3em; padding:.18em .4em; font-size:.78em; background:var(--accent,#0a1933); color:#031224; }
+.tag { display:inline-block; border-radius:.3em; padding:.18em .4em; font-size:.78em; background:var(--accent,#0a1933); color:#031224; }
 /* Paused: each fighter's move list on the side where that fighter stands, the menu in the middle */
 .scene.paused { inset:12% 1.5% 1%; }
 .pauseGuide { display:flex; align-items:flex-start; justify-content:space-between; width:100%; height:100%; gap:1%; direction:ltr; }
@@ -193,9 +193,6 @@
 .scene .portrait.blue.gold { border-color:#4beaff var(--mint) var(--mint) #4beaff; }
 .portrait .tag { position:absolute; top:.25em; left:.25em; }
 .portrait .tag.p1 { left:auto; right:.25em; }
-.portrait em { position:absolute; inset:auto 0 0; padding:.2em; color:white; font-style:normal; font-size:.62em; background:#00152cf5; }
-.portrait.away img { opacity:.5; }
-.portrait.away strong { bottom:1.7em; background:none; }
 .arenaList { display:flex; direction:ltr; justify-content:center; gap:1em; width:100%; }
 .arenaList>div { position:relative; flex:1; overflow:hidden; border-radius:.5em; border:2px solid #9fb2cc59; background:#0a0e16; }
 .arenaList .selected { border-color:white; box-shadow:0 0 .18em .1em white,0 0 .85em #00dfff; }
@@ -223,9 +220,8 @@
 .roster .portrait strong { display:none; }
 .roster .portrait .tag { top:.1em; left:.1em; font-size:.52em; }
 .roster .portrait .tag.p1 { left:auto; right:.1em; }
-.roster .portrait em { font-size:.42em; padding:.15em 0; white-space:nowrap; overflow:hidden; }
 .portrait.empty { border-color:#9fb2cc26; background:#0a0e1699; }
-.phones .portrait em,.phones .arenaList em { font-size:.6em; }
+.phones .arenaList em { font-size:.6em; }
 .phones .tag { font-size:.65em; }
 .phones .scene.hub .choices>div { height:2.45em; }
 .phones .scene:is(.hub,.characters,.arenas,.loading,.results) .notice { bottom:9%; }

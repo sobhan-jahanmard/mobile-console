@@ -9,7 +9,6 @@ import { clamp, defineKind, lerp, smooth, withParents } from './rig.js';
 
 const DIR = '/games/duel/assets/hashashin/', PI = Math.PI;
 
-// Shipped with the app, like Kaveh: not part of the downloadable packs.
 export async function loadHashashin() {
   const [glb, cloth] = await Promise.all(['hashashin.glb', 'hashashin2.jpg'].map(async (f) => {
     const r = await fetch(DIR + f);

@@ -6,23 +6,11 @@ export const rosterSlots = game => { const n = game.characters.length, c = roste
 
 export const tr = (s, en, fa) => s.lang === 'en' ? en : fa;
 export const named = (s, item) => tr(s, item.nameEn, item.name);
-export const installed = (s, item) => !item.pack || !!(s.packs[item.pack] && s.packs[item.pack].installed);
-const present = pack => !!pack && (pack.present === undefined ? pack.installed : pack.present);
-// A game without download packs is part of the app itself ("builtIn" in its manifest)
-export const packOf = (s, game) => game.builtIn ? { installed: true, present: true } : s.packs[game.id];
-export function gameDownloads(s, game) {
-  if (game.builtIn) return [];
-  return [
-    ...(!(s.packs[game.id] && s.packs[game.id].installed) ? [game.id] : []),
-    ...(game.basePacks || []).filter(id => !present(s.packs[id])),
-  ];
-}
-export function transferSize(s, ids) {
-  return ids.reduce((size, id) => {
-    const pack = s.packs[id];
-    return { total: size.total + pack.total, done: size.done + pack.done };
-  }, { total: 0, done: 0 });
-}
+// Updates come for the console as a whole and for Kombat as a whole (web/host/updates.js). s.update: the one that waits.
+// A new console is taken with any game, a new Kombat only before Kombat
+export const PARTS = { consolak: ['Consolak', 'کنسولک'], duel: ['Kombat', 'کامبت'] };
+export const partOf = game => game.id === 'duel' ? 'duel' : 'consolak';
+export const needsUpdate = (s, game) => !!s.update && (s.update.parts.includes('consolak') || s.update.parts.includes(partOf(game)));
 const labels = {
   home: ['Consolak home', 'خانه‌ی کنسولک'], catalog: ['Games', 'بازی‌ها'], invite: ['Invite players', 'دعوت بازیکنان'],
   library: ['Games', 'بازی‌ها'], recent: ['Recently played', 'بازی‌های اخیر'], installed: ['Installed', 'نصب‌شده'], downloads: ['Downloads', 'دانلودها'],
@@ -70,9 +58,11 @@ const labels = {
   sides: ['Choose sides', 'انتخاب سمت'], characters: ['Choose fighters', 'انتخاب مبارز'], arenas: ['Vote for an arena', 'انتخاب میدان'],
   loading: ['Loading…', 'در حال بارگذاری…'], paused: ['Paused', 'توقف بازی'], results: ['Match over', 'پایان بازی'],
   resume: ['Resume', 'ادامه'], rematch: ['Rematch', 'بازی دوباره'], restart: ['Restart match', 'شروع دوباره‌ی بازی'], repick: ['Select new fighter', 'انتخاب مبارز جدید'],
-  pause: ['Pause', 'توقف'], cancel: ['Cancel download', 'لغو دانلود'], retry: ['Retry', 'تلاش دوباره'],
-  download: ['Download', 'دانلود'], progress: ['Downloading', 'در حال دانلود'], failed: ['Download failed', 'دانلود ناموفق بود'],
+  pause: ['Pause', 'توقف'], cancel: ['Cancel download', 'لغو دانلود'], later: ['Not now', 'الان نه'], retry: ['Retry', 'تلاش دوباره'],
+  progress: ['Downloading', 'در حال دانلود'], failed: ['Download failed', 'دانلود ناموفق بود'],
   update: ['Update', 'به‌روزرسانی'], required: ['Update required', 'به‌روزرسانی لازم است'],
+  applying: ['Installing…', 'در حال نصب…'], updated: ['Updated. You have the newest version.', 'به‌روز شد. جدیدترین نسخه را دارید.'],
+  newApp: ['This update needs a new version of the app. Install it again, then play.', 'این به‌روزرسانی نسخه‌ی جدید برنامه را لازم دارد. برنامه را دوباره نصب کنید.'],
   checking: ['Checking for updates…', 'در حال بررسی به‌روزرسانی…'],
   transfer: ['Downloads', 'دانلودها'], full: ['Two players only. Both sides are taken.', 'فقط دو بازیکن؛ هر دو سمت پر است.'],
   taken: ['That side is taken. Choose the other side.', 'این سمت پر است. سمت دیگر را انتخاب کنید.'],
@@ -120,7 +110,8 @@ export function menuKeys(s) {
     case 'paused': return ['resume', choice ? 'repick' : 'restart', 'mainMenu', 'home'];
     case 'results': return ['rematch'].concat(choice ? 'repick' : [], 'mainMenu', 'home');
     case 'transfer':
-      if (s.transfer.status === 'confirm') return s.transfer.update ? ['update', 'back'] : ['yes', 'no'];
+      if (s.transfer.status === 'confirm') return s.update.app ? ['back'] : ['update', 'later'];
+      if (s.transfer.status === 'applying') return [];
       return [{ progress: 'pause', failed: 'retry', paused: 'resume' }[s.transfer.status], 'cancel'];
     case 'online':
       if (!s.online) return [];
@@ -151,29 +142,24 @@ export const menuItems = s => menuKeys(s).map(key => itemLabel(s, key));
 export const HOME = ['home', 'library', 'recent', 'installed', 'downloads', 'settings', 'invite'];
 // Pages of the list that show one game at a time
 export const SHELVES = ['library', 'recent', 'installed', 'downloads'];
-export function onShelf(s, game) {
-  const pack = packOf(s, game);
-  return s.screen === 'recent' ? s.recent === game.id : s.screen !== 'installed' || !!(pack.installed || pack.present);
-}
+export const onShelf = (s, game) => s.screen !== 'recent' || s.recent === game.id;
 
 export function viewOptions(s) {
   const arena = s.arena || 'temple';
-  const shadow = present(s.packs.shadow);
-  const content = s.game.builtIn ? s.game.version.replace(/\./g, '-') : [s.game.id, 'ember', 'frost', 'shadow', arena].map(id => s.packs[id] && s.packs[id].version || 0).join('-');
   // A game that loads its fighters one by one (manifest: castView) gets the two of this match, left one first
   const fighters = s.game.castView ? [...s.players, s.cpu].filter(p => p && p.side !== null && p.side !== undefined)
     .sort((a, b) => a.side - b.side).map(p => s.game.characters[p.character]).filter(Boolean).map(c => c.id) : [];
   // adapt: the host's recommendation was taken, so the picture may get simpler by itself when the phone can't keep up
   const gfx = (s.adapt ? 'auto-' : '') + (s.gfx || 'high');
-  return { arena, shadow: !!shadow, lang: s.lang, gfx, content, fighters };
+  return { arena, lang: s.lang, gfx, fighters };
 }
 export function viewKey(s) {
-  const { arena, shadow, lang, gfx, content, fighters } = viewOptions(s);
-  return `${s.game.id}.${s.res}.${arena}.${+shadow}.${lang}.${gfx}.${content}.${fighters.join('-')}`;
+  const { arena, lang, gfx, fighters } = viewOptions(s);
+  return `${s.game.id}.${s.res}.${arena}.${lang}.${gfx}.${fighters.join('-')}`;
 }
 export function readViewKey(key) {
-  const [id, res, arena, shadow, lang, gfx, content, fighters] = key.split('.');
-  return { id, res, options: { arena, shadow: shadow === '1', lang, gfx, content, fighters: fighters ? fighters.split('-') : [] } };
+  const [id, res, arena, lang, gfx, fighters] = key.split('.');
+  return { id, res, options: { arena, lang, gfx, fighters: fighters ? fighters.split('-') : [] } };
 }
 /** Only the fighters differ: the view can stay and change its bodies (view.changeFighters) */
 export const sameScene = (a, b) => !!a && !!b && a.slice(0, a.lastIndexOf('.')) === b.slice(0, b.lastIndexOf('.'));

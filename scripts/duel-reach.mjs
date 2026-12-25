@@ -42,9 +42,6 @@ async function one(ch) {
   page.on('pageerror', (e) => { console.error(ch, String(e)); process.exitCode = 1; });
   page.on('console', (m) => { if (m.text().startsWith('#')) console.log(m.text().slice(2)); });
   await page.route('**/shots', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><canvas id="c"></canvas>' }));
-  // The working folder, not the installed content packs (as in duel-shots.mjs)
-  await page.route('**/games/duel/packs.js', (r) => r.fulfill({ contentType: 'text/javascript', body:
-    'export const asset = (p) => fetch(p, { cache: "no-store" }); export const texture = (p) => p; export async function prepareTextures() {}' }));
   await page.route('**/games/duel/assets/**', (r) => r.fulfill({ path: path.join(ROOT, decodeURIComponent(new URL(r.request().url()).pathname)) }));
   await page.addInitScript(() => {
     let clock = -1;
@@ -59,7 +56,7 @@ async function one(ch) {
 // ---------------------------------------------------------------- runs in the page
 async function measure(ch) {
   const [view$, sim$] = await Promise.all([import('/games/duel/view.js'), import('/games/duel/sim.js')]);
-  const pack = { arena: 'temple', shadow: true, content: 1, fighters: [...new Set([ch, 'hashashin', 'ember', 'frost'])] };
+  const pack = { arena: 'temple', fighters: [...new Set([ch, 'hashashin', 'ember', 'frost'])] };
   await view$.preload(pack);
   const view = view$.createView(document.getElementById('c'), { width: 640, height: 360, lang: 'en', gfx: 'low', ...pack });
   await view.ready;

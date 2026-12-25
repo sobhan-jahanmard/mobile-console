@@ -1,5 +1,5 @@
 // Review pictures of the fighters: the same shots every time, so two versions can be compared side by side.
-// The game's own renderer draws them in Chrome, from the files in this folder (not from the installed content packs).
+// The game's own renderer draws them in Chrome, from the files in this folder.
 //
 //   node scripts/duel-shots.mjs fighter ember [outfit 0|1]      8 angles, face, hands, weapon, feet, a finisher close-up
 //   node scripts/duel-shots.mjs clip ember n01_straight [every]  slow-motion strip of one clip, side view
@@ -44,9 +44,6 @@ try {
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error' || process.env.VERBOSE) console.log('page:', m.text()); });
   await page.route('**/shots', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><meta charset="utf-8"><body style="margin:0;background:#222"><canvas id="c"></canvas>' }));
-  // Straight from the working folder, so a change shows before it is packed
-  await page.route('**/games/duel/packs.js', (r) => r.fulfill({ contentType: 'text/javascript', body:
-    'export const asset = (p) => fetch(p, { cache: "no-store" }); export const texture = (p) => p; export async function prepareTextures() {}' }));
   // Read assets from disk: a download manager on the PC can grab .bin files off the network and leave the page an empty one
   await page.route('**/games/duel/assets/**', (r) => {
     const name = decodeURIComponent(new URL(r.request().url()).pathname), old = opts.pack && path.join(opts.pack, path.basename(name));
@@ -106,7 +103,7 @@ async function boot({ gfx }) {
   const W = 1280, H = 720, PI = Math.PI;
   const [view$, sim$, scenes$] = await Promise.all([import('/games/duel/view.js'), import('/games/duel/sim.js'), import('/games/duel/scenes.js')]);
   const canvas = document.getElementById('c');
-  const pack = { arena: 'temple', shadow: true, content: 1 };
+  const pack = { arena: 'temple' };
   await view$.preload(pack);
   const view = view$.createView(canvas, { width: W, height: H, lang: 'en', gfx, ...pack });
   await view.ready;

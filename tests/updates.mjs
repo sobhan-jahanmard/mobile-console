@@ -1,0 +1,166 @@
+// Updates the whole way, with real pages: a console (scripts/dev-host.mjs, which keeps updates like the two apps do), a TV and
+// a guest, and a small server in the place of GitHub. What the apps themselves do is in ContentStore.java and .swift.
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { chromium } from 'playwright-core';
+import { commitTime, contentOf, workingFiles } from '../scripts/content.mjs';
+
+const PORT = 18580, FEED = 18590, base = 'http://127.0.0.1:' + PORT;
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'consolak-updates-'));
+const app = new Map(workingFiles());
+let feed = null, published = app, broken = 0, asked = [], time = commitTime();
+
+/** changes: { path as it is served: new content }. They add up, like commits do */
+function publish(changes, more = {}) {
+  published = new Map([...published, ...Object.entries(changes).map(([file, text]) => [file, Buffer.from(text)])]);
+  feed = { ...contentOf(published, { time: ++time, from: `http://127.0.0.1:${FEED}/files/` }), ...more };
+  return feed;
+}
+const github = http.createServer((req, res) => {
+  const url = decodeURIComponent(req.url), headers = { 'access-control-allow-origin': '*' };
+  if (url === '/content.json') { res.writeHead(feed ? 200 : 404, headers); res.end(feed ? JSON.stringify(feed) : ''); return; }
+  const file = url.replace(/^\/files\/(web\/)?/, '');
+  asked.push(file);
+  if (broken > 0 && /big/.test(file)) { broken--; res.writeHead(503); res.end(); return; }
+  if (!published.has(file)) { res.writeHead(404); res.end(); return; }
+  res.end(published.get(file));
+}).listen(FEED);
+
+let host, browser;
+async function start() {
+  host = spawn(process.execPath, ['scripts/dev-host.mjs'], { env: { ...process.env, PORT, HOST_IP: '127.0.0.1', FEED: `http://127.0.0.1:${FEED}/content.json`, CONTENT_DIR: dir }, stdio: ['ignore', 'pipe', 'inherit'] });
+  await once(host.stdout, 'data');
+  for (let i = 0; i < 100; i++) { try { await fetch(base + '/api/info'); return; } catch { await new Promise(r => setTimeout(r, 50)); } }
+  throw Error('the console did not start');
+}
+async function stop() { const gone = once(host, 'exit'); host.kill(); await gone; }
+const json = async url => (await fetch(base + url)).json();
+const text = async url => (await fetch(base + url)).text();
+const tap = (page, key) => page.tap(`#nav [data-key="${key}"]`);
+const screen = (page, name) => page.waitForSelector('#view .' + name);
+const state = (page, fn) => page.evaluate(fn);
+async function console_(context) {
+  const page = await context.newPage();
+  page.setDefaultTimeout(20000);
+  await page.addInitScript(() => localStorage.setItem('mc.lang', 'en'));
+  await page.goto(base + '/host');
+  return page;
+}
+async function setup(page) {
+  await page.waitForFunction(() => window.__mc?.S.games.length);
+  for (const id of [2, 9, 9]) await page.tap(`[data-option="${id}"]`);
+}
+const known = (page, batch) => page.waitForFunction(b => window.__mc.S.update?.batch === b, batch);
+
+try {
+  const { batch: first } = contentOf(app, { time });
+  await start();
+  browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, channel: process.env.CHROMIUM_PATH ? undefined : 'chrome' });
+  const context = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true });
+
+  // ---- Kombat changed: rules, and a new big file as a new arena would be
+  const sim = app.get('games/duel/sim.js').toString();
+  const kombat = publish({ 'games/duel/sim.js': sim + '\n// new rules\n', 'games/duel/assets/big.glb': 'x'.repeat(4e6) });
+  let page = await console_(context);
+  const tv = await context.newPage(), guest = await context.newPage();
+  await tv.goto(base + '/tv'); await guest.goto(base + '/');
+  await tv.evaluate(() => { window.__old = true; }); await guest.evaluate(() => { window.__old = true; });
+  await setup(page);
+  await screen(page, 'catalog');
+  await known(page, kombat.batch);
+  assert.equal(await state(page, () => __mc.S.screen), 'catalog', 'a new Kombat waits until somebody opens Kombat');
+  await tap(page, 'ok');
+  await screen(page, 'transfer');
+  await page.getByText('Update required').waitFor();
+  assert.match(await page.locator('#view .transfer').innerText(), new RegExp('Kombat[\\s\\S]*MB · ' + kombat.batch));
+  broken = 3;                                                                    // the connection breaks for good after three tries
+  await tap(page, 'ok');
+  await page.waitForFunction(() => __mc.S.transfer?.status === 'failed');
+  assert.equal(await text('/games/duel/sim.js').then(t => t.endsWith('// new rules\n')), false, 'nothing changes before everything is here');
+  asked = [];
+  await tap(page, 'ok');
+  await page.waitForFunction(() => window.__mc?.S.notice === 'updated');
+  assert.deepEqual(asked, ['games/duel/assets/big.glb'], 'only what was missing');
+  assert.equal(await state(page, () => __mc.S.screen), 'catalog');
+  assert.ok((await text('/games/duel/sim.js')).endsWith('// new rules\n'));
+  assert.equal((await json('/api/info')).batch, kombat.batch);
+  assert.deepEqual(await state(page, () => [__mc.S.parts, __mc.S.games.map(g => g.rules)]), [kombat.parts, [kombat.games.duel, kombat.games.football]]);
+  for (const other of [tv, guest]) await other.waitForFunction(() => !window.__old);
+  await page.waitForFunction(() => __mc.S.tvs.size === 1 && __mc.S.players.filter(p => p.connected).length === 2);
+  await tap(page, 'ok');
+  await screen(page, 'video');
+  console.log('Kombat: broken download, retry, new rules, TV and guest loaded again');
+
+  // ---- The app was closed and opened again, without a connection
+  const online = feed; feed = null;
+  await page.close(); await stop(); await start();
+  assert.equal((await json('/api/info')).batch, kombat.batch, 'an update stays');
+  assert.equal((await json('/api/content')).failed, undefined);
+  page = await console_(context);
+  await setup(page); await screen(page, 'catalog');
+  await tap(page, 'ok'); await screen(page, 'video');
+  await tap(page, 'back'); await screen(page, 'catalog');
+  feed = online;
+  console.log('After a restart, offline: plays what is here');
+
+  // ---- Consolak changed: offered on the first page
+  const consolak = publish({ 'shared/labels.js': app.get('shared/labels.js') + '\n// new console\n' });
+  await page.close(); page = await console_(context);
+  await setup(page);
+  await screen(page, 'transfer');
+  assert.match(await page.locator('#view .transfer').innerText(), /Consolak/);
+  await tap(page, 'back'); await screen(page, 'catalog');
+  await page.tap('#view [data-tap="game1"]'); await page.waitForTimeout(150);
+  await tap(page, 'ok'); await screen(page, 'transfer');                        // football too comes with the new console
+  await tap(page, 'ok');
+  await page.waitForFunction(() => window.__mc?.S.notice === 'updated');
+  assert.ok((await text('/shared/labels.js')).endsWith('// new console\n') && (await text('/games/duel/sim.js')).endsWith('// new rules\n'));
+  assert.equal(await state(page, () => __mc.S.games[__mc.S.index].id), 'football');
+  assert.equal((await json('/api/content')).have.length, 3, 'only files in use are kept');
+  console.log('Consolak: offered on the first page, asked for before a game');
+
+  // ---- An update whose page does not start
+  for (const times of [1, 2]) {
+    const bad = times === 1 ? publish({ 'host/host.js': 'throw Error("does not start")' }) : feed;
+    await page.close(); page = await console_(context);
+    await setup(page); await screen(page, 'transfer');
+    await tap(page, 'ok');
+    await page.waitForFunction(() => !window.__mc && document.readyState === 'complete');
+    assert.equal((await json('/api/info')).batch, bad.batch);
+    await stop(); await start();
+    assert.equal((await json('/api/info')).batch, consolak.batch, 'the next start has the version from before');
+    assert.deepEqual((await json('/api/content')).failed, { batch: bad.batch, times });
+  }
+  await page.close(); page = await console_(context);
+  await setup(page); await screen(page, 'catalog');
+  await tap(page, 'ok'); await screen(page, 'video');
+  assert.equal(await state(page, () => __mc.S.update), null, 'not a third time');
+  console.log('An update that does not start: back to the one before, twice at most');
+
+  // ---- One that needs a newer app, and a newer app
+  publish({ 'host/host.js': app.get('host/host.js') + '\n// needs more from the app\n' }, { shell: 99 });
+  await page.close(); page = await console_(context);
+  await setup(page); await screen(page, 'transfer');
+  await page.getByText('new version of the app').waitFor();
+  await stop();
+  const saved = path.join(dir, 'state.json');
+  fs.writeFileSync(saved, JSON.stringify({ ...JSON.parse(fs.readFileSync(saved)), base: 'another app' }));
+  await start();
+  assert.equal((await json('/api/info')).batch, first, 'a new app starts with its own files');
+  assert.deepEqual((await json('/api/content')).have, []);
+  console.log('A newer app: its own files, the old downloads are gone');
+} catch (error) {
+  for (const p of browser?.contexts()[0]?.pages() || []) console.error(p.url(), await p.evaluate(() => { const S = window.__mc?.S; return S && JSON.stringify([S.screen, S.notice, S.transfer, S.update && { ...S.update, need: 0, using: 0 }]); }).catch(String));
+  console.error(error);
+  process.exitCode = 1;
+} finally {
+  await browser?.close();
+  host?.kill();
+  github.close();
+  fs.rmSync(dir, { recursive: true, force: true });
+}

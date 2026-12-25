@@ -13,7 +13,6 @@ import { clamp, defineKind, lerp, smooth, withParents } from './rig.js';
 const DIR = '/games/duel/assets/sohrab/', PI = Math.PI;
 const TIP = 1.12, BUTT = 0.90;                       // from the grip to the point and to the other end (art/sohrab/arms.py)
 
-// Shipped with the app, like Kaveh: not part of the downloadable packs.
 export async function loadSohrab() {
   const [glb, cloth] = await Promise.all(['sohrab.glb', 'sohrab2.jpg'].map(async (f) => {
     const r = await fetch(DIR + f);

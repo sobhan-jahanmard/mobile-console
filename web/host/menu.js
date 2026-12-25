@@ -1,4 +1,4 @@
-import { friendOf, gameDownloads, GRAPHICS, HOME, installed, menuKeys, onShelf, rosterColumns, SHELVES, SIZES, TABS } from '../shared/labels.js';
+import { friendOf, GRAPHICS, HOME, menuKeys, needsUpdate, onShelf, rosterColumns, SHELVES, SIZES, TABS } from '../shared/labels.js';
 
 export const roster = s => [0, 1].map(side => side === 1 && s.cpu ? s.cpu : s.players.find(p => p.side === side));
 export const inMatch = s => ['game', 'paused'].includes(s.screen);
@@ -22,8 +22,7 @@ export function changeScreen(s, screen) {
   if (screen === 'characters') {
     for (const p of s.players) { p.locked = false; p.skin = 0; }
     if (s.cpu) {
-      const available = s.game.characters.map((_, i) => i).filter(i => installed(s, s.game.characters[i]));
-      s.cpu.character = available[Math.floor(Math.random() * available.length)] ?? 0;
+      s.cpu.character = Math.floor(Math.random() * s.game.characters.length);
       s.cpu.locked = true;
       s.cpu.skin = +(s.game.characters.length === 1);              // only one to pick: the computer takes the second colours
     }
@@ -39,27 +38,20 @@ export function dropPlayer(s, p) {
   if (p.side === null) return;
   const fallback = s.cpu ? 'hub' : 'sides';
   if (inMatch(s)) changeScreen(s, 'paused');
-  else if (s.screen === 'transfer') {
-    // Finish the download but don't return to a picker with a missing player.
-    if (s.transfer.status === 'confirm') {
-      s.transfer = null;
-      return changeScreen(s, fallback);
-    }
-    s.players.forEach(resetPlayer);
-    s.transfer.from = fallback;
-    s.transfer.cursor = 0;
-    s.transfer.continue = false;
-  } else if (['characters', 'arenas', 'loading'].includes(s.screen)) changeScreen(s, fallback);
+  else if (['characters', 'arenas', 'loading'].includes(s.screen)) changeScreen(s, fallback);
   else if (s.screen === 'sides') resetPlayer(p);
 }
 
-// Resume a picker after an add-on download without clearing either player's selection.
+// The page of an update, over the page that asked for it. The one who asked and the host's own controls work it
+export function openUpdate(s, p) {
+  s.transfer = { from: s.screen, cursor: s.cursor, requester: p.number, status: 'confirm' };
+  changeScreen(s, 'transfer');
+}
 export function returnFromTransfer(s) {
   const { from, cursor } = s.transfer;
   s.transfer = null;
   s.notice = '';
   if (s.screen !== 'transfer') return;
-  if (from === 'hub' || from === 'sides') return changeScreen(s, from);
   s.screen = from;
   s.cursor = cursor;
   s.phase++;
@@ -88,7 +80,7 @@ export function touch(s, p, id) {
       s[row] = (row === 'gfx' ? GRAPHICS : SIZES)[i];
       return 'select';
     }
-    case 'transfer': return host || s.transfer.requester === p.number ? pick(2) : null;
+    case 'transfer': return host || s.transfer.requester === p.number ? pick(menuKeys(s).length) : null;
     case 'hub': case 'settings': return pick(menuKeys(s).length);
     case 'language': return host ? pick(2) : null;
     case 'multi': {
@@ -138,18 +130,6 @@ export function navigate(s, p, key) {
   const seated = p.side !== null;
   const game = s.games[s.index];
   const move = size => { if (delta) s.cursor = wrap(s.cursor + delta, size); };
-  function get(id, ids = [id], continueAfter = false) {
-    if (!p.local && !p.pad && !seated) { s.notice = 'hostOnly'; return; }
-    const update = ids.some(pack => s.packs[pack].update);
-    const confirm = update || !['hub', ...SHELVES].includes(s.screen);       // the button there says Download already
-    s.transfer = { id, ids, update, continue: update || continueAfter, from: s.screen,
-      cursor: s.cursor, requester: p.number, status: confirm ? 'confirm' : 'progress' };
-    go('transfer');
-    if (!confirm) return 'download';
-  }
-  const gamePacks = () => gameDownloads(s, game);
-  const fighterUpdate = () => roster(s).filter(Boolean).map(player => game.characters[player.character])
-    .find(item => !installed(s, item));
   // The ways out of a match, the same while paused and after it. 'stop' ends the match that may still be there.
   function leave(item) {
     if (item === 'home') go('catalog');
@@ -176,7 +156,7 @@ export function navigate(s, p, key) {
       if (!ok) break;
       if (s.cursor === count) { s.cursor = s.index; break; }                   // Home: this page, back to the games
       if (s.cursor > count) return go(HOME[at]);
-      if (gamePacks().length) return get(game.id, gamePacks(), true);
+      if (needsUpdate(s, game)) return openUpdate(s, p);
       go('video');
       break;
     }
@@ -184,7 +164,7 @@ export function navigate(s, p, key) {
       if (back) return go('catalog');
       if (delta) s.index = wrap(s.index + delta, s.games.length);
       if (!ok || !onShelf(s, game)) break;
-      if (gamePacks().length) return get(game.id, gamePacks(), true);
+      if (needsUpdate(s, game)) return openUpdate(s, p);
       go('video');
       break;
     // The picture: one row for the quality, one for the resolution. host.js marks what suits this phone (s.video).
@@ -200,10 +180,10 @@ export function navigate(s, p, key) {
       break;
     }
     case 'transfer':
-      if (!p.local && !p.pad && s.transfer.requester !== p.number) return;
-      move(2);
+      if (!p.local && !p.pad && s.transfer.requester !== p.number || s.transfer.status === 'applying') return;
+      move(menuKeys(s).length);
       if (back) return 'close';
-      if (ok && s.transfer.status === 'confirm') return s.cursor ? 'close' : 'download';
+      if (ok && s.transfer.status === 'confirm') return s.cursor || s.update.app ? 'close' : 'download';
       if (ok) return s.cursor ? 'cancel' : s.transfer.status === 'progress' ? 'pause' : 'download';
       break;
     case 'hub': {
@@ -213,7 +193,7 @@ export function navigate(s, p, key) {
       if (back) return go('video');
       if (ok && item === 'guide') return go('guide');
       if (ok && item === 'online' && !p.local) { s.notice = 'hostOnly'; break; }
-      if (ok && gamePacks().length) return get(game.id, gamePacks(), true);
+      if (ok && needsUpdate(s, game)) return openUpdate(s, p);
       if (ok && item === 'multi') { s.game = game; go('multi'); break; }
       if (ok && item === 'online') {
         s.game = game;
@@ -397,14 +377,7 @@ export function navigate(s, p, key) {
           }
         } else if (delta) p[field] = wrap(p[field] + delta, list.length);
         if (!ok) break;
-        const item = list[p[field]];
-        if (!installed(s, item)) return get(item.pack);
         const other = roster(s)[1 - p.side];
-        if (!fighter && (s.cpu || other.ready)) {
-          if (gamePacks().length) return get(game.id, gamePacks(), true);
-          const outdated = fighterUpdate() || (!s.cpu && !installed(s, list[other.vote]) ? list[other.vote] : null);
-          if (outdated) return get(outdated.pack, [outdated.pack], true);
-        }
         if (fighter) p.skin = game.characters.length === 1 && !s.cpu ? p.side : +(other.locked && other.character === p.character && !other.skin);
         p[lock] = true;
         if (!s.cpu && !other[lock]) break;
@@ -439,10 +412,6 @@ export function navigate(s, p, key) {
       const item = ok ? keys[s.cursor] : back ? 'mainMenu' : '';
       if (!item) break;
       if (item !== 'rematch' || !roster(s).every(x => x?.connected)) return leave(item);
-      if (gamePacks().length) return get(game.id, gamePacks(), true);
-      const arena = game.arenas.find(item => item.id === s.arena);
-      const outdated = fighterUpdate() || (!installed(s, arena) ? arena : null);
-      if (outdated) return get(outdated.pack, [outdated.pack], true);
       go('loading');
       return 'start';
     }

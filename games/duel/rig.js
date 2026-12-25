@@ -6,7 +6,6 @@
 
 import { moveData, GETUP } from './sim.js';
 import { GRABS, gripAt } from './grabs.js';
-import { asset } from './packs.js';
 import { SCENES, clipAt, within } from './scenes.js';
 import { EDGE, edgeLight } from './cinema.js';
 import { createDrape } from './drape.js';
@@ -21,7 +20,7 @@ export const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
 /** فایل‌های یک پوشه با هم: { نام: 'فایل' } → arrayBuffer یا json */
 export async function loadFiles(dir, files) {
   const list = await Promise.all(Object.entries(files).map(async ([k, f]) => {
-    const r = await asset(dir + f);
+    const r = await fetch(dir + f);
     if (!r.ok) throw new Error(f + ' ' + r.status);
     return [k, await (f.endsWith('.json') ? r.json() : r.arrayBuffer())];
   }));

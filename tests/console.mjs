@@ -28,7 +28,7 @@ async function open(path, width, height, init, context) {
 // The app opens /tv?wired on a display connected with a cable: that page draws the game itself.
 async function wiredScreen(host, tv, guest, tap) {
   const slow = { timeout: 90000 };       // the software GPU builds the scene slowly
-  // Both native WebViews share the host origin and its installed game data.
+  // Both native WebViews share the host origin.
   const plug = () => open('/tv?wired', 1920, 1080, null, host.context());
   const menu = (page, screen) => page.waitForSelector('#menu.on[data-screen="' + screen + '"]');
   const drawn = page => page.waitForFunction(() => {
@@ -286,17 +286,6 @@ try {
   await tv.waitForSelector('.gameCard.g-duel.selected');
   await menu('catalog');
   await tap(a, 'ok');
-  await menu('transfer');                                      // Kombat is not on this phone yet
-  if (host) {
-    // Interrupt one file and retry with the files already stored.
-    await host.route('**/assets/models/azar/azar.glb', route => route.abort(), { times: 1 });
-  }
-  await tap(a, 'ok');
-  if (host) {
-    await host.waitForFunction(() => __mc.S.transfer?.status === 'failed');
-    assert.ok(await host.evaluate(() => __mc.S.packs.duel.done > 0));
-    await tap(a, 'ok');
-  }
   await menu('video');
   await tv.waitForFunction(() => document.querySelectorAll('.pick em').length === 2);      // one quality and one resolution are recommended
   if (host) {
@@ -324,27 +313,14 @@ try {
   await tap(b, 'ok');
   await menu('characters');
   if (host) {
-    await tap(b, 'right');
-    await tap(b, 'right');
-    await tap(b, 'ok');
-    await menu('transfer');
-    await tv.getByText('Download Undead Hashashin?').waitFor();
-    await tap(b, 'back');
-    await menu('characters');
-    const others = await host.evaluate(() => window.__mc.S.games[0].characters.length - 2);
-    for (let i = 0; i < others; i++) await tap(b, 'right');      // round to the first one again
+    const all = await host.evaluate(() => window.__mc.S.games[0].characters.length);
+    for (let i = 0; i < all; i++) await tap(b, 'right');      // round to the first one again
   }
   await tap(a, 'left');
   await tap(b, 'right');
   await tap(a, 'ok');
   await tap(b, 'ok');
   await menu('arenas');
-  // The Fire Temple is a download pack: the first pick asks for it, then the vote goes on.
-  await tap(b, 'ok');
-  await menu('transfer');
-  await tv.getByText('Download Fire Temple?').waitFor();
-  await tap(b, 'ok');
-  await tv.waitForSelector('#menu.on[data-screen="arenas"]', { timeout: 120000 });
   await tap(b, 'ok');
   await tv.waitForSelector('.arenas .p0:text("✓")');
   await tap(a, 'ok');

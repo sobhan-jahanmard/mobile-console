@@ -4,7 +4,6 @@
   "rules": 2,
   "name": "فوتبال",
   "nameEn": "Football",
-  "builtIn": true,
   "guidePages": 4,
   "columns": true,
   "arenas": [

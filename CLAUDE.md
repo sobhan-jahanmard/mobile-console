@@ -11,6 +11,14 @@ The branch `main` (until 2026-12-25 `mobile-host`) continues **version 1**, wher
 - Before testing on a device, ask the user which one to use first (iPhone or Android), and continue with that one.
 - Details: [docs/development.md](docs/development.md) (folders, build, install), [docs/architecture.md](docs/architecture.md), [docs/art.md](docs/art.md).
 
+## Updates without a new app
+
+Installed apps (0.27 and later) take changes as an update, in two whole parts named by a hash: **Consolak** and **Kombat**. Never add a separate download for one fighter or arena. Details: [docs/development.md](docs/development.md#send-an-update-to-the-phones).
+
+- When the user asks to send an update to the phones: gather the changes of all sessions as for a build, test, commit, push once, then `npm run update -- --send`. No version change and no new `.apk` or `.ipa`.
+- Without that request, don't publish: it reaches every phone.
+- A change in `android/` or `ios/` needs a new app. If the pages depend on it, count `SHELL` up (`scripts/content.mjs` and both `ContentStore` files).
+
 ## Folders
 
 - `games/<game>/`: the game's code, with its sounds, pictures and models in `assets/`. `controllers/<game>/`: its pad. `web/`: only the console's own pages (host, TV, guest).

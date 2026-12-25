@@ -1,0 +1,75 @@
+// What an update is (scripts/content.mjs) and which one a phone takes (web/host/updates.js). The whole way in a browser:
+// tests/updates.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { clean, contentOf, contentText, partOf, served, source, workingFiles } from '../scripts/content.mjs';
+import { plan } from '../web/host/updates.js';
+
+const app = { 'host/host.js': 'host 1', 'controllers/index.js': 'pads', 'games/football/manifest.json': '{}', 'games/football/sim.js': 'ball',
+  'games/duel/manifest.json': '{}', 'games/duel/sim.js': 'rules 1', 'games/duel/assets/kaveh/kaveh.glb': 'model 1', 'controllers/duel/moves.js': 'moves' };
+const list = (changes = {}, time = 1) => contentOf(Object.entries({ ...app, ...changes }).filter(([, text]) => text !== null)
+  .map(([file, text]) => [file, Buffer.from(text)]), { time, from: 'https://files/' });
+const base = list(), idle = { shell: 1, have: [], base: base.batch };
+
+test('Consolak and Kombat are each one whole with one hash', () => {
+  assert.deepEqual(['web/host/host.js', 'games/duel/sim.js', 'controllers/duel/moves.js', 'games/football/sim.js', 'controllers/index.js'].map(partOf),
+    ['consolak', 'duel', 'duel', 'consolak', 'consolak']);
+  for (const file of ['web/host/host.js', 'games/duel/sim.js']) assert.equal(source(served(file)), file);
+  const fighter = list({ 'games/duel/new.js': 'a new fighter' }), page = list({ 'host/host.js': 'host 2' });
+  assert.equal(fighter.parts.consolak, base.parts.consolak); assert.notEqual(fighter.parts.duel, base.parts.duel);
+  assert.equal(page.parts.duel, base.parts.duel); assert.notEqual(page.parts.consolak, base.parts.consolak);
+  assert.equal(new Set([base, fighter, page].map(c => c.batch)).size, 3);
+  assert.deepEqual(list(), base, 'the same files give the same hash');
+  assert.deepEqual(JSON.parse(contentText(base)), base);
+});
+
+test('two phones play together with the same code, whatever the pictures look like', () => {
+  assert.notEqual(list({ 'games/duel/sim.js': 'rules 2' }).games.duel, base.games.duel);
+  assert.equal(list({ 'games/duel/sim.js': 'rules 2' }).games.football, base.games.football);
+  assert.equal(list({ 'games/duel/assets/kaveh/kaveh.glb': 'model 2' }).games.duel, base.games.duel);
+  assert.ok(`football@${base.games.football}`.length <= 24, 'the server takes no longer names');
+});
+
+test('a checkout with Windows line ends is the same version', () => {
+  assert.equal(clean('a.js', Buffer.from('a\r\nb\r\n')).toString(), 'a\nb\n');
+  const glb = Buffer.from('a\r\nb'); assert.equal(clean('a.glb', glb), glb);
+});
+
+test('a phone takes what is newer and downloads only what changed', () => {
+  assert.equal(plan(base, base, idle), null);
+  const next = list({ 'games/duel/sim.js': 'rules 2', 'games/duel/new.glb': 'new', 'host/host.js': 'host 2' }, 2), update = plan(next, base, idle);
+  assert.deepEqual([update.batch, update.parts, update.app], [next.batch, ['consolak', 'duel'], false]);
+  assert.deepEqual(update.need.map(f => f[0]).sort(), ['https://files/games/duel/new.glb', 'https://files/games/duel/sim.js', 'https://files/web/host/host.js']);
+  assert.equal(update.total, 'rules 2'.length + 'new'.length + 'host 2'.length);
+  assert.deepEqual(Object.keys(update.using.files).sort(), ['games/duel/new.glb', 'games/duel/sim.js', 'host/host.js']);
+  // An app that is newer than what was published last
+  assert.equal(plan(list({ 'games/duel/sim.js': 'rules 0' }, 0), base, idle), null);
+  // Half of it arrived earlier
+  assert.equal(plan(next, base, { ...idle, have: [next.files['games/duel/new.glb'][1]] }).done, 3);
+});
+
+test('from one update to the next, and back to a file the app came with', () => {
+  const first = list({ 'games/duel/sim.js': 'rules 2', 'host/host.js': 'host 2' }, 2), using = plan(first, base, idle).using;
+  const state = { ...idle, using, have: Object.values(using.files) };
+  assert.equal(plan(first, base, state), null);
+  const second = list({ 'games/duel/sim.js': 'rules 2', 'host/host.js': 'host 1' }, 3), update = plan(second, base, state);
+  assert.deepEqual([update.parts, update.need, Object.keys(update.using.files)], [['consolak'], [], ['games/duel/sim.js']]);
+});
+
+test('no update that this app cannot run, that failed twice or that is damaged', () => {
+  const next = list({ 'games/duel/sim.js': 'rules 2' }, 2);
+  assert.deepEqual([plan({ ...next, shell: 2 }, base, idle).app, plan({ ...next, shell: 2 }, base, idle).need], [true, []]);
+  assert.ok(plan(next, base, { ...idle, failed: { batch: next.batch, times: 1 } }));
+  assert.equal(plan(next, base, { ...idle, failed: { batch: next.batch, times: 2 } }), null);
+  assert.ok(plan(list({ 'games/duel/sim.js': 'rules 3' }, 3), base, { ...idle, failed: { batch: next.batch, times: 2 } }), 'the one after it is a new chance');
+  for (const broken of [null, {}, { ...next, format: 2 }, { ...next, parts: {} }, { ...next, files: { '../x': [1, 'a'.repeat(64)] } }, { ...next, files: { x: [1, 'zz'] } }])
+    assert.equal(plan(broken, base, idle), null);
+});
+
+test('every file of the project can be part of an update', () => {
+  const content = contentOf(workingFiles(), { time: 2, from: 'https://files/' });
+  assert.ok(content.files['games/duel/assets/models/arena/arena.glb'] && content.files['games/duel/assets/audio/ann_fight.mp3'], 'the whole of Kombat is in the app');
+  assert.ok(content.files['host/host.js'] && content.games.duel && content.games.football);
+  const empty = { ...base, files: {} }, update = plan(content, empty, idle);
+  assert.equal(Object.keys(update.using.files).length, Object.keys(content.files).length);
+});

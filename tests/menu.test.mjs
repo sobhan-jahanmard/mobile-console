@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { changeScreen, dropPlayer, navigate, resetPlayer, roster, screensChanged, returnFromTransfer, touch } from '../web/host/menu.js';
+import { changeScreen, dropPlayer, navigate, openUpdate, resetPlayer, roster, screensChanged, returnFromTransfer, touch } from '../web/host/menu.js';
 import { packCode, readInvite } from '../web/host/codes.js';
 import { createBook, readCode, showCode } from '../web/host/friends.js';
 import { addresses, isPeer } from '../web/host/lan.js';
@@ -13,14 +13,14 @@ import { hitKeys } from '../controllers/duel/keys.js';
 import { hitPattern, PRESS, pressPattern } from '../controllers/duel/haptics.js';
 import { forMotor, onOff } from '../controllers/kit.js';
 import { FIGHTER_MOVES } from '../controllers/duel/moves.js';
-import { GRAPHICS, HOME, installed, menuItems, menuKeys, okLabel, SIZES, viewKey, viewOptions } from '../web/shared/labels.js';
+import { GRAPHICS, HOME, menuItems, menuKeys, okLabel, SIZES, viewKey, viewOptions } from '../web/shared/labels.js';
 
 const read = id => JSON.parse(readFileSync(new URL(`../games/${id}/manifest.json`, import.meta.url)));
 const game = read('duel'), football = read('football');
+const waiting = (...parts) => ({ batch: 'cccc55556666', parts, app: false, total: 1048576, done: 0 });
 function room() {
   const players = [1, 2, 3].map(number => resetPlayer({ number, connected: true, local: number === 1 }));
-  const packs = Object.fromEntries(['duel', 'ember', 'frost', 'shadow', 'temple'].map(id => [id, { installed: true }]));
-  const s = { phase: 0, index: 0, games: [game], players, packs, gfx: 'medium', res: '720p' };
+  const s = { phase: 0, index: 0, games: [game], players, update: null, gfx: 'medium', res: '720p' };
   changeScreen(s, 'catalog');
   return [s, ...players.map(p => (key = 'ok') => navigate(s, p, key))];
 }
@@ -86,10 +86,11 @@ test('library, recent, installed and downloads show one game at a time', () => {
   host(); assert.equal(s.screen, 'video');
   open('recent'); assert.match(page(), /No games here yet/); host(); assert.equal(s.screen, 'recent');
   s.recent = 'duel'; host(); assert.equal(s.screen, 'video');
-  Object.assign(s.packs.duel, { installed: false, total: 1048576, done: 0 });
-  open('installed'); assert.match(page(), /No games here yet/); host('back'); assert.equal(s.screen, 'catalog');
-  open('downloads'); assert.match(page(), /⇩ <bdi dir="ltr">1\.0 MB/);
-  assert.equal(host(), 'download', 'the button says it already: no second question'); assert.equal(s.transfer.from, 'downloads');
+  s.parts = { consolak: 'aaaa11112222', duel: 'bbbb33334444' };
+  open('downloads'); assert.match(page(), /Kombat　✓/); assert.match(page(), /bbbb33334444/);
+  s.update = waiting('duel');
+  assert.match(page(), /Update · <bdi dir="ltr">1\.0 MB/);
+  host(); assert.equal(s.screen, 'transfer'); assert.equal(s.transfer.from, 'downloads');
 });
 
 test('settings: language, gamepads and the setup; a guest may only look at the gamepads', () => {
@@ -238,68 +239,57 @@ function seats(a, b) {
   a('left'); a(); b('right'); b();
 }
 
-test('guest add-on prompt preserves the other lock and allows pause and retry by the requester', () => {
-  const [s, a, b, watcher] = room();
-  s.packs.shadow.installed = false;
-  seats(a, b); a(); b('right');
-  assert.equal(b(), undefined);
-  assert.equal(s.transfer.status, 'confirm');
-  assert.equal(watcher(), undefined);
-  b('down'); assert.equal(b(), 'close');
-  returnFromTransfer(s);
-  assert.equal(s.screen, 'characters');
-  assert.equal(roster(s)[0].locked, true);
-  b(); assert.equal(b(), 'download');
-  s.transfer.status = 'progress';
-  assert.equal(b(), 'pause');
-  s.transfer.status = 'paused';
-  assert.equal(b(), 'download');
-  s.packs.shadow.installed = true;
-  returnFromTransfer(s);
-  b();
-  assert.equal(s.screen, 'arenas');
-});
-
-test('a mandatory fighter update blocks selection and leaves the other fighter locked', () => {
-  const [s, a, b] = room();
-  seats(a, b); a();
-  Object.assign(s.packs.ember, { installed: false, present: true, update: true });
-  b();
-  assert.equal(s.screen, 'transfer');
-  assert.deepEqual(s.transfer.ids, ['ember']);
-  assert.equal(s.transfer.update, true);
-  assert.equal(s.transfer.continue, true);
-  returnFromTransfer(s);                   // Back from the update prompt
-  assert.equal(roster(s)[0].locked, true);
-  b();
-  assert.equal(s.screen, 'transfer');      // The old copy cannot be selected
-  s.packs.ember.installed = true;
-  returnFromTransfer(s);
-  b();
-  assert.equal(s.screen, 'arenas');
-});
-
-test('a rematch still gates an arena update and keeps its results if the prompt closes', () => {
-  const [s, a, b] = room();
-  seats(a, b); a(); b(); a(); b();
-  changeScreen(s, 'results');
-  const results = s.results = { scores: [2, 0] };
-  Object.assign(s.packs.temple, { installed: false, present: true, update: true });
+test('an update of Kombat must be taken before Kombat, and belongs to whoever asked for it', () => {
+  const [s, host, a, b] = room();
+  Object.assign(s, { lang: 'en', games: [game, football], count: 2, update: waiting('duel') });
+  s.players.forEach(p => Object.assign(p, { name: 'P', color: '#fff' }));
+  const page = () => layout({ ...s, game: s.games[s.index] });
   a();
-  assert.equal(s.screen, 'transfer');
-  assert.equal(s.transfer.id, 'temple');
+  assert.deepEqual([s.screen, s.transfer.status, menuItems(s)], ['transfer', 'confirm', ['Update', 'Not now']]);
+  assert.match(page(), /Update required/); assert.match(page(), /<h2>Kombat</); assert.match(page(), /1\.0 MB · cccc55556666/);
+  assert.equal(b(), undefined, 'another guest has no say in it');
+  a('down'); assert.equal(a(), 'close');
   returnFromTransfer(s);
-  assert.equal(s.results, results);
-  assert.equal(s.screen, 'results');
+  assert.equal(s.screen, 'catalog');
+  a(); assert.equal(s.screen, 'transfer', 'there is no way into Kombat without it');
+  assert.equal(a(), 'download');
+  s.transfer.status = 'progress'; assert.equal(a(), 'pause'); assert.match(page(), /<progress/);
+  s.transfer.status = 'paused'; assert.equal(host(), 'download', 'the host phone may always work it');
+  s.transfer.status = 'failed'; a('down'); assert.equal(a(), 'cancel');
+  s.transfer.status = 'applying'; assert.equal(a(), undefined); assert.equal(a('back'), undefined); assert.match(page(), /Installing/);
+  returnFromTransfer(s);
+  host('right'); host(); assert.equal(s.screen, 'video', 'football is part of the console and needs no new Kombat');
 });
 
-test('single player uses one controller and an installed opponent, with direct arena choice', () => {
+test('an update of Consolak comes before every game; one for a newer app says so', () => {
+  const [s, host] = room();
+  Object.assign(s, { lang: 'en', games: [game, football], count: 2, update: waiting('consolak', 'duel') });
+  s.players.forEach(p => Object.assign(p, { name: 'P', color: '#fff' }));
+  const page = () => layout({ ...s, game: s.games[s.index] });
+  openUpdate(s, s.players[0]);
+  assert.match(page(), /Consolak \+ Kombat/);
+  assert.equal(host('back'), 'close'); returnFromTransfer(s);
+  host('right'); host(); assert.equal(s.screen, 'transfer'); returnFromTransfer(s);
+  assert.deepEqual([s.screen, s.cursor], ['catalog', 1], 'back on the same game');
+  s.update.app = true;
+  host(); assert.deepEqual(menuItems(s), ['Back']); assert.match(page(), /new version of the app/);
+  assert.equal(host(), 'close');
+});
+
+test('a hub that was open when the update appeared asks too, and gives the hub back', () => {
+  const [s, host] = room();
+  host(); host(); assert.equal(s.screen, 'hub');
+  s.update = waiting('duel');
+  host('down'); host(); assert.equal(s.screen, 'transfer');
+  returnFromTransfer(s);
+  assert.deepEqual([s.screen, s.cursor], ['hub', 1]);
+});
+
+test('single player uses one controller and any opponent, with direct arena choice', () => {
   const [s, host, guest] = room();
-  s.packs.shadow.installed = false;
   host(); host(); host('down'); host();
   assert.equal(s.screen, 'characters');
-  assert.ok(installed(s, game.characters[s.cpu.character]));
-  assert.notEqual(game.characters[s.cpu.character].id, 'shadow');
+  assert.ok(game.characters[s.cpu.character]);
   guest('right'); guest();
   assert.equal(s.screen, 'characters');
   host();

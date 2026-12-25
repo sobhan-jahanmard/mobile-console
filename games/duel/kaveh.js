@@ -10,7 +10,6 @@ import { clamp, defineKind, lerp, smooth, withParents } from './rig.js';
 const DIR = '/games/duel/assets/kaveh/', PI = Math.PI;
 const SHAFT = 0.585, LOW = 0.17, POMMEL = 0.46, TOP = 0.74;      // the hammer, from his grip: middle of the head, half its thickness, the lower end, the end of the head
 
-// Shipped with the app: not part of the downloadable packs
 export async function loadKaveh() {
   const [glb, cloth] = await Promise.all(['kaveh.glb', 'kaveh2.jpg'].map(async (f) => {
     const r = await fetch(DIR + f);

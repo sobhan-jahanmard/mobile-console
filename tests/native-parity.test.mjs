@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SHELL } from '../scripts/content.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const javaDir = path.join(root, 'android/app/src/main/java/com/mobileconsole/host');
@@ -40,11 +41,34 @@ test('both hosts accept the same messages and roles', () => {
 test('both hosts report the same /api/info fields', () => {
   const j = matches(java, /o\.put\("([a-zA-Z]+)",/g);
   const s = matches(swift.slice(swift.indexOf('infoJSON')), /"([a-zA-Z]+)":\s*[^,\n]+,/g);
-  for (const key of ['ip', 'httpPort', 'wsPort', 'platform']) {
+  for (const key of ['ip', 'httpPort', 'wsPort', 'platform', 'batch']) {
     assert.ok(j.has(key), `Android /api/info lacks ${key}`);
     assert.ok(s.has(key), `iOS /api/info lacks ${key}`);
   }
   assert.ok(/"platform", "android"/.test(java) && /"platform": "ios"/.test(swift));
+});
+
+test('both hosts keep updates of the pages in the same way', () => {
+  const j = fs.readFileSync(path.join(javaDir, 'ContentStore.java'), 'utf8'), s = fs.readFileSync(path.join(swiftDir, 'ContentStore.swift'), 'utf8');
+  const dev = fs.readFileSync(path.join(root, 'scripts/dev-content.mjs'), 'utf8');
+  for (const src of [java, swift]) assert.match(src, /"\/api\/content"/);
+  for (const [src, re] of [[j, /SHELL = (\d+)/], [s, /shell = (\d+)/]]) assert.equal(+re.exec(src)[1], SHELL, 'SHELL in scripts/content.mjs');
+  // What the page says to the app, what it reads back, and what is remembered between two starts
+  assert.deepEqual(sorted(matches(j, /case "([a-z]+)":/g)), ['fetch', 'ready', 'use']);
+  assert.deepEqual(sorted(matches(s, /case "([a-z]+)":/g)), ['fetch', 'ready', 'use']);
+  assert.deepEqual(sorted(matches(dev, /m\.do === '([a-z]+)'/g)), ['fetch', 'ready', 'use']);
+  for (const key of ['shell', 'base', 'using', 'failed', 'have', 'job', 'busy', 'errors', 'old', 'sure', 'batch', 'times', 'files', 'storage']) {
+    assert.ok(j.includes(`"${key}"`), 'Android: ' + key);
+    assert.ok(s.includes(`"${key}"`), 'iOS: ' + key);
+  }
+  assert.match(j, /startsWith\("https:\/\/"\)/); assert.match(s, /scheme == "https"/);
+  assert.match(j, /SHA-256/); assert.match(s, /SHA256\.hash/);
+  assert.match(java, /@JavascriptInterface\s+public void content\(String/); assert.match(swift, /name: "content"/);
+  const page = fs.readFileSync(path.join(root, 'web/host/updates.js'), 'utf8');
+  assert.match(page, /AndroidBridge\.content\(/); assert.match(page, /messageHandlers\.content\.postMessage\(/);
+  // Both apps are put together by the same script
+  assert.match(fs.readFileSync(path.join(root, 'android/app/build.gradle.kts'), 'utf8'), /"scripts\/sync-web\.mjs", "android"/);
+  assert.match(fs.readFileSync(path.join(root, '.github/workflows/mobile-build.yml'), 'utf8'), /sync-web\.mjs ios/);
 });
 
 test('both hosts serve /api/info', () => {

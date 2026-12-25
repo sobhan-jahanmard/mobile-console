@@ -52,7 +52,7 @@ test('a match is remembered, given back only to a page that was ended, and forgo
 
 test('only the fighters differ: the same scene stays', () => {
   const p = (side, character) => ({ side, character, number: side + 1, connected: true });
-  const state = (a, b) => ({ game: duel, players: [p(0, a), p(1, b)], packs: {}, arena: 'temple', gfx: 'high', res: 720 });
+  const state = (a, b) => ({ game: duel, players: [p(0, a), p(1, b)], arena: 'temple', gfx: 'high', res: 720 });
   const duel = JSON.parse(fs.readFileSync(path.join(root, 'games/duel/manifest.json'), 'utf8'));
   const [a, b] = [viewKey(state(0, 1)), viewKey(state(2, 1))];
   assert.notEqual(a, b);

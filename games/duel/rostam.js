@@ -11,7 +11,6 @@ import { clamp, defineKind, lerp, smooth, withParents } from './rig.js';
 const DIR = '/games/duel/assets/rostam/', PI = Math.PI;
 const SIZE = 1.2, SHAFT = 0.66, BALL = 0.172, POMMEL = 0.43;       // the size is also in sim.js; the rest is the mace, in the size of the model
 
-// Shipped with the app, like Kaveh: not part of the downloadable packs.
 export async function loadRostam() {
   const [glb, cloth] = await Promise.all(['rostam.glb', 'rostam2.jpg'].map(async (f) => {
     const r = await fetch(DIR + f);

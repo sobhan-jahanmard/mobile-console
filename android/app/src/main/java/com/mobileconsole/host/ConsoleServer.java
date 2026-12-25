@@ -1,7 +1,5 @@
 package com.mobileconsole.host;
 
-import android.content.res.AssetManager;
-
 import org.json.JSONObject;
 
 import java.net.Inet4Address;
@@ -12,7 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Both local servers: HTTP (files from assets/web) and the WebSocket relay.
+ * Both local servers: HTTP (the files of the pages) and the WebSocket relay.
  * If a port is already taken by another app (e.g. 8080 by an SMS-gateway app), the next candidate is used.
  * The pages learn the real ports from /api/info.
  */
@@ -20,21 +18,21 @@ public class ConsoleServer {
     private static final int[] HTTP_PORTS = {8080, 8088, 8090, 8888, 9080, 18080, 28080};
     private static final int[] WS_PORTS = {8081, 8089, 8091, 8889, 9081, 18081, 28081};
 
-    private final AssetManager assets;
+    private final ContentStore content;
     private HttpServer http;
     private RelayServer relay;
     private String lastHttpError = null;
     private String lastWsError = null;
 
-    public ConsoleServer(AssetManager assets) {
-        this.assets = assets;
+    public ConsoleServer(ContentStore content) {
+        this.content = content;
     }
 
     public synchronized void start() {
         if (http == null || !http.isRunning()) {
             http = null;
             for (int p : HTTP_PORTS) {
-                HttpServer h = new HttpServer(p, assets, "web", this::infoJson);
+                HttpServer h = new HttpServer(p, content, this::infoJson);
                 h.upgrader = (sock, head) -> {
                     RelayServer r = relay;
                     if (r != null) r.adopt(sock, head);
@@ -91,6 +89,8 @@ public class ConsoleServer {
             o.put("httpPort", httpPort());
             o.put("wsPort", wsPort());
             o.put("platform", "android");
+            // A TV or a pad with pages from before an update sees here that it has to load them again (web/shared/net.js)
+            o.put("batch", content.batch());
             return o.toString();
         } catch (Exception e) {
             return "{}";

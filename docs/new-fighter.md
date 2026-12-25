@@ -83,7 +83,7 @@ Everybody has 100 health and gets up in 30 frames. Pay for every strength with a
 ## 7. Files to touch
 
 1. `games/duel/roster/<id>.js` (blows, what he throws, grab, finisher, both names, `remade = true`) and a line in `roster/index.js`. `BURNS` in `sim.js` if the blows are fire.
-2. `games/duel/<id>.js`: loader, move table, look. Models and clips in `games/duel/assets/<id>/` (part of the app) or as a pack.
+2. `games/duel/<id>.js`: loader, move table, look. Models and clips in `games/duel/assets/<id>/` (part of the app).
 3. `games/duel/view.js`: import, `LOADERS`, `MAKE_KIND`, `LOOK`, `WARM`.
 4. `games/duel/cinema.js` (tints), `elements.js`.
 5. `games/duel/manifest.json`, `games/duel/assets/images/`.
@@ -98,8 +98,7 @@ Art sources go to `art/<id>/` (not in git). Start from a copy of the scripts of 
 - [ ] The owner has seen and liked the design before the bake.
 - [ ] `node scripts/duel-reach.mjs <id>` ran after the last change of a clip or a number, so blows hit where they are seen to touch (`roster/seen.js`; a test asks for it).
 - [ ] Pictures from the game were looked at: 8 angles, close-ups of face and **hands**, every blow, both outfits, grab on both sides, finisher (`scripts/duel-shots.mjs`). No holes, no floating parts, no cloth through armour, no weapon in the floor.
-- [ ] `npm test`, `test:console`, `test:content` and `test:online` pass; every string and special has a test.
+- [ ] `npm test`, `test:console`, `test:updates` and `test:online` pass; every string and special has a test.
 - [ ] The balance table is in the report, also when it is off the goal.
 - [ ] Time per frame was measured against Frost and Ember on the same PC.
-- [ ] After the model commit: `node scripts/game-packs.mjs`, then commit `games/duel/packs.json`.
 - [ ] Committed by file name; no push, build or version change. The report says plainly what was not tested, phones above all.

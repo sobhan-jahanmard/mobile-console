@@ -1,7 +1,5 @@
 package com.mobileconsole.host;
 
-import android.content.res.AssetManager;
-
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -18,7 +16,7 @@ import java.util.concurrent.Executors;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
-/** A very small HTTP server: serves files from assets/web, plus /api/info. */
+/** A very small HTTP server: serves the files of the pages (ContentStore), plus /api/info and /api/content. */
 public class HttpServer {
     private static final Map<String, String> ROUTES = new HashMap<>();
     private static final Map<String, String> MIME = new HashMap<>();
@@ -45,8 +43,7 @@ public class HttpServer {
     }
 
     private final int port;
-    private final AssetManager assets;
-    private final String root;
+    private final ContentStore content;
     private final Supplier<String> info;
     /** WebSocket upgrades on /ws are handed over to the relay (same port as the page). */
     volatile BiConsumer<Socket, String> upgrader;
@@ -54,10 +51,9 @@ public class HttpServer {
     volatile String lastError = null;
     private ExecutorService pool;
 
-    public HttpServer(int port, AssetManager assets, String root, Supplier<String> info) {
+    public HttpServer(int port, ContentStore content, Supplier<String> info) {
         this.port = port;
-        this.assets = assets;
-        this.root = root;
+        this.content = content;
         this.info = info;
     }
 
@@ -146,6 +142,10 @@ public class HttpServer {
                 send(out, "200 OK", "application/json; charset=utf-8", info.get().getBytes(StandardCharsets.UTF_8), withBody);
                 return;
             }
+            if (path.equals("/api/content")) {
+                send(out, "200 OK", "application/json; charset=utf-8", content.status().getBytes(StandardCharsets.UTF_8), withBody);
+                return;
+            }
             String mapped = ROUTES.get(path);
             if (mapped != null) path = mapped;
             else if (path.endsWith("/")) path += "index.html";
@@ -155,7 +155,7 @@ public class HttpServer {
             }
 
             byte[] data;
-            try (InputStream f = assets.open(root + path)) {
+            try (InputStream f = content.open(path.substring(1))) {
                 data = readAll(f);
             } catch (IOException e) {
                 send(out, "404 Not Found", "text/plain", "404".getBytes(StandardCharsets.UTF_8), true);

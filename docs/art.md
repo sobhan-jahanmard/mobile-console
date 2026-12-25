@@ -6,7 +6,7 @@ Everything is built headless in Blender 5.2 (no GUI). The outputs are committed 
 
 - **Arena** (Fire Temple at night, built after the approved concept `art/Fire-Temple-Cinematic/concept-01.png`, since 0.15.0): download the CC0 Poly Haven textures and models listed in `games/duel/assets/models/arena/CREDITS.md` into `<assets>/tex/<name>/{Diffuse,nor_gl,Rough}.jpg` and `<assets>/mod/<name>/*.gltf` (on the main PC: `art/arena2/`), then run:
   - `blender -b --factory-startup -P scripts/blender/build_arena.py -- <assets> <out> preview 96` renders `preview_game/wide/side/high.png` (about 2 min). The flames in these renders use the game's own fire flipbooks and colour formula from `fire.js`.
-  - `... -- <assets> <out> bake 128` bakes lightmaps and writes `arena.glb`, `arena.json`, `lm_*.jpg`, `vista.jpg` and `tex/` (the tiled textures at 1024, floor 2048, already desaturated per material). Copy them to `games/duel/assets/models/arena/`, commit, then run `node scripts/game-packs.mjs` and commit `packs.json`.
+  - `... -- <assets> <out> bake 128` bakes lightmaps and writes `arena.glb`, `arena.json`, `lm_*.jpg`, `vista.jpg` and `tex/` (the tiled textures at 1024, floor 2048, already desaturated per material). Copy them to `games/duel/assets/models/arena/`, commit.
   - Layout: wet flagstone floor with a bronze sun under the fighters, a cobbled terrace, nine steps up to the stone gate, rearing bronze horses on carved pedestals, carved pillars with red banners, iron-barred doors and low tiled roofs on both sides, two gold braziers in front and torches on every pillar.
   - The view through the gate is the concept's own picture (`vista.jpg`): cut inside the arch, its edges filled, and placed on a card (`meta.vista`) so it fills the opening from the fight camera.
   - At runtime `games/duel/arena.js` shows floor and walls as tiled texture × baked lightmap (UV2), props fully baked and unlit, the coins as live shiny metal, the vista card, mist and moon shafts placed from `meta.gate` (Medium and High only), and the wet-floor mirror. Fires go through `fire.js`: the `bowl` flipbook for the braziers and `torch` for the small ones, the same quality as Ember's fire. Two point lights from the braziers light the fighters.
@@ -31,7 +31,7 @@ Everything is built headless in Blender 5.2 (no GUI). The outputs are committed 
 - **Moves:** every blow, step, guard, entrance and victory of Ember, Frost, Shadow, Zahhak, Rostam, Sohrab, Arash, Hashashin and the Ember Dancer is his own clip in `games/duel/assets/moves/<fighter>.bin` + `.json`, written by `sh art/moves11/bake.sh` from the key poses in `art/moves11/<fighter>.py`. `games/duel/moves.js` loads them, `kind.own` is the prefix of the names. A clip is as long as the move in `sim.js` and hits on the same frame, so rules and balance do not depend on it. Hit reactions, falls, grabs and finishers still use the shared clips.
 - Frost's ice axe is drawn by `games/duel/props.js`; it appears for the blow and breaks up afterwards. The sickles of Undead Hashashin are part of his model.
 - **The wet floor** shows a light copy of each fighter with a fifth of the triangles (`games/duel/coarse.js`, made while the model loads). The camera never sees it. What changes on a body (material, visibility, overlay) must also change on its copy: use `both` in `rig.js`.
-- After new models: commit them, run `node scripts/game-packs.mjs`, commit `games/duel/packs.json`.
+- After new models: commit them. They reach the phones with the next app or the next [update](development.md#send-an-update-to-the-phones).
 
 The sections below describe the older pipeline. The shared clips, the effects and the grabs still come from it.
 
@@ -115,7 +115,7 @@ The sections below describe the older pipeline. The shared clips, the effects an
   - `sh pv.sh lock <picture.jpg> game 0 160 5` draws a sheet and prints the checks. `torsos.py` shows where the trunks come closest.
   - `sh bake.sh` writes the clips into `frost_anim` and `shadow_anim` and the walked lines into `games/duel/roster/path-<fighter>.js`. Always bake both together, and again after `pack_frost.py` or `pack_shadow.py`, because those write the files without the grabs.
 - The clips turn the bodies themselves. The last frame of each is the mirrored first frame of the next clip, so `rig.js` doesn't blend there.
-- `fr31_throw_pair`, `fr32_thrown` and `sh31_throw_pair` are the short grabs from before. Keep them in the files: installed apps up to 0.20.0 download the same content pack and play them. The new app also uses them when its content pack is old or when an online host runs other rules (`gl` in the snapshot is the length of the host's grab).
+- `fr31_throw_pair`, `fr32_thrown` and `sh31_throw_pair` are the short grabs from before. Keep them in the files: apps up to 0.20.0 download the old content pack and play them, and `rig.js` uses them when a grab has another length than its clip.
 - Pictures and films: `node scripts/duel-shots.mjs grab frost ember left --video 1`.
 
 ## Simple parts

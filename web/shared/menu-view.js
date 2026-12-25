@@ -1,4 +1,4 @@
-import { cover, friendOf, gameDownloads, GRAPHICS, HOME, installed, itemLabel, label, menuKeys, named, okLabel, onShelf, rosterColumns, rosterSlots, SIZES, title, transferSize, tr } from './labels.js';
+import { cover, friendOf, GRAPHICS, HOME, itemLabel, label, menuKeys, named, needsUpdate, okLabel, onShelf, PARTS, partOf, rosterColumns, rosterSlots, SIZES, title, tr } from './labels.js';
 import { FIGHTER_MOVES, splitMoves } from '../../controllers/duel/moves.js';
 import { PAGES as FOOTBALL } from '../../controllers/football/moves.js';
 
@@ -22,10 +22,6 @@ const seats = s => [0, 1].map(side => s.players.find(p => p.side === side));
 const tags = (which, ready) => which.map((p, i) => p ? `<b class="tag p${i}">${p.cpu ? 'CPU' : 'P' + (i + 1)}${ready(p) ? ' ✓' : ''}</b>` : '').join('');
 const networkHint = s => tr(s, 'Connect to Wi-Fi or start a hotspot', 'وای‌فای یا هات‌اسپات را روشن کنید');
 const qr = s => s.joinUrl ? `<div class="qr"></div><code dir="ltr">${esc(s.joinUrl)}</code>` : `<p>${networkHint(s)}</p>`;
-const badge = (s, id) => {
-  const { update, total, done } = s.packs[id];
-  return `<em>${update ? label(s, 'update') : '⇩'} <bdi dir="ltr">${mb(total - done)}</bdi></em>`;
-};
 
 // A game's place with its first two fighters or teams in front of it
 const tile = (s, g) => `<div class="coverTile">${picture(g, g.arenas[0].id)}${(g.characters.length > 1 ? cover(g).map(c => c.id) : [g.characters[0].id, g.characters[0].id + '2'])
@@ -52,13 +48,15 @@ function home(s) {
 }
 // Library, recent, installed: one game with what Enter does. ‹ › goes to the next one
 function shelf(s) {
-  const g = s.game, heading = `<h1>${title(s)}</h1>`, ids = gameDownloads(s, g), { total, done } = transferSize(s, ids);
+  const g = s.game, heading = `<h1>${title(s)}</h1>`, update = needsUpdate(s, g), part = partOf(g);
   const pager = s.count > 1 ? `<b class="pages" dir="ltr"><i data-key="left">‹</i>${named(s, g)}<i data-key="right">›</i></b>` : '';
-  const size = `<bdi dir="ltr">${mb(total - done)}</bdi>`;
+  const size = update && !s.update.app ? ` · <bdi dir="ltr">${mb(s.update.total - s.update.done)}</bdi>` : '';
   const button = text => `<div class="choices"><div class="selected" data-tap="0">${text}</div></div>`;
   if (!onShelf(s, g)) return heading + `<p>${label(s, 'empty')}</p>` + pager;
-  if (s.screen === 'downloads') return heading + pager + button(`${named(s, g)}　${ids.length ? '⇩ ' + size : '✓'}`);
-  return heading + tile(s, g) + pager + button(ids.length ? `${label(s, ids.some(id => s.packs[id] && s.packs[id].update) ? 'update' : done ? 'resume' : 'download')} · ${size}` : label(s, 'play'));
+  // The hash says which version this is: the same on every phone that is up to date
+  if (s.screen === 'downloads') return heading + pager + button(update ? label(s, 'update') + size : `${tr(s, ...PARTS[part])}　✓`) +
+    `<p dir="ltr"><code>${esc(s.parts && s.parts[part] || '')}</code></p>`;
+  return heading + tile(s, g) + pager + button(update ? label(s, 'update') + size : label(s, 'play'));
 }
 
 // Before a game: how good its picture should be. host/hardware.js knows what this phone can take.
@@ -99,8 +97,8 @@ function fighters(s) {
   const pair = seats(s), list = s.game.characters;
   const cards = list.map((c, i) => {
     const picks = pair.map(p => p.character === i ? p : null);
-    return `<div class="portrait ${picks[0] ? 'blue' : ''} ${picks[1] ? 'gold' : ''} ${installed(s, c) ? '' : 'away'}" style="--c:${c.color}" data-tap="${i}">
-      ${art(s, c.id + '-face')}<strong>${named(s, c)}</strong>${tags(picks, p => p.locked)}${installed(s, c) ? '' : badge(s, c.pack)}</div>`;
+    return `<div class="portrait ${picks[0] ? 'blue' : ''} ${picks[1] ? 'gold' : ''}" style="--c:${c.color}" data-tap="${i}">
+      ${art(s, c.id + '-face')}<strong>${named(s, c)}</strong>${tags(picks, p => p.locked)}</div>`;
   }).join('') + '<div class="portrait empty"></div>'.repeat(rosterSlots(s.game) - list.length);
   const cols = rosterColumns(s.game);
   // The second colours show while still choosing: whoever locks a fighter first keeps the first outfit
@@ -115,7 +113,6 @@ function arenas(s) {
   return pair.map((p, i) => hero(list[p.character], i, p.skin, 'far')).join('') + `<div class="middle"><h1>${solo && s.game.id === 'duel' ? tr(s, 'Choose an arena', 'انتخاب میدان') : title(s)}</h1>
     ${solo || s.game.arenas.length < 2 ? '' : `<p>${tr(s, 'One vote each. One pick wins at random.', 'هر نفر یک رأی؛ یکی از دو رأی به قید قرعه انتخاب می‌شود.')}</p>`}
     <div class="arenaList">${s.game.arenas.map((a, i) => `<div data-tap="${i}" class="${pair.some(p => !p.cpu && p.vote === i) ? 'selected' : ''}">${art(s, a.id)}<strong>${named(s, a)}</strong>
-      ${installed(s, a) ? '' : badge(s, a.pack)}
       ${tags(pair.map(p => !p.cpu && p.vote === i ? p : null), p => p.ready)}</div>`).join('')}</div></div>`;
 }
 
@@ -191,7 +188,6 @@ function content(s) {
   const t = (en, fa) => tr(s, en, fa);
   const heading = `<h1>${esc(title(s))}</h1>`;
   const g = s.game;
-  const packName = id => named(s, [g, ...g.characters, ...g.arenas].find(x => x.id === id));
   switch (s.screen) {
     case 'setup': return '';
     case 'hub': return hub(s);
@@ -200,19 +196,12 @@ function content(s) {
     case 'video': return video(s);
     case 'settings': return heading + choices(s, '', key => key === 'language' ? tr(s, 'English', 'فارسی') : key === 'gamepads' ? String(s.players.filter(p => p.pad && p.connected).length || '') : '');
     case 'transfer': {
-      const { id, ids, status, update } = s.transfer, { done, total } = transferSize(s, ids);
-      if (status === 'confirm') {
-        if (update) {
-          const { version, target } = s.packs[id];
-          return `<h1>${label(s, 'required')}</h1><h2>${packName(id)}</h2>
-            <p dir="ltr">${version} → ${target} · ${mb(total - done)}</p>${choices(s)}`;
-        }
-        const action = label(s, done ? 'resume' : 'download');
-        return `<h1>${t(`${action} ${packName(id)}?`, `${action} ${packName(id)}؟`)}</h1>
-          <p dir="ltr">${done ? `${mb(done)} / ` : ''}${mb(total)}</p>${choices(s)}`;
-      }
-      return `${heading}<h2>${packName(id)} · ${label(s, status)}</h2><progress dir="ltr" value="${done}" max="${total}"></progress>
-        <p dir="ltr">${Math.floor(done * 100 / total)}%　${mb(done)} / ${mb(total)}</p>${choices(s)}`;
+      const { status } = s.transfer, { parts, total, done, app, batch } = s.update, name = parts.map(part => tr(s, ...PARTS[part])).join(' + ');
+      if (status === 'confirm') return `<h1>${label(s, 'required')}</h1><h2>${name}</h2>
+        <p>${app ? label(s, 'newApp') : `<bdi dir="ltr">${mb(total - done)} · ${esc(batch)}</bdi>`}</p>${choices(s)}`;
+      if (status === 'applying') return `<h1>${name}</h1><p>${label(s, 'applying')}</p>`;
+      return `${heading}<h2>${name} · ${label(s, status)}</h2><progress dir="ltr" value="${done}" max="${total}"></progress>
+        <p dir="ltr">${Math.floor(done * 100 / (total || 1))}%　${mb(done)} / ${mb(total)}</p>${choices(s)}`;
     }
     case 'guide': {
       // Football's controls: two columns of the same length, every row with its small drawing

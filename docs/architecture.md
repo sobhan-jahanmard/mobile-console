@@ -7,11 +7,23 @@ The host phone runs the server and the simulation in one app. Its WebView opens 
 ![Host game pad](images/game-pad.png)
 ![The game on the phones, without a TV](images/phones-game.png)
 
+## Updates
+
+The app brings all files and a list of them with their hashes, `content.json`. A published list with the same form says what phones should have now ([how to publish](development.md#send-an-update-to-the-phones)). It has two parts, **Consolak** and **Kombat**, each with a hash of all its files, and a batch hash for both together.
+
+- **The page decides** (`web/host/updates.js`): it reads the published list at the start and when a game is opened (at most once a minute), and compares it with what the phone has. Both parts are always taken together, so old and new code never mix. A new Consolak is offered on the first page and asked for before any game. A new Kombat is asked for before Kombat. Without a connection everything plays as it is.
+- **The app keeps the files** (`ContentStore.java`, `ContentStore.swift`; `scripts/dev-content.mjs` on the PC): it downloads over HTTPS only the files whose hash is missing, checks each against its hash, stores them by hash and serves them in place of its own. The page talks to it over the bridge (`fetch`, `use`, `ready`) and reads `GET /api/content` while it waits. A stopped download goes on where it was.
+- **Going back:** new files are on trial until the page has loaded and says `ready`. If it never does, the next start of the app uses the files from before. After two failures that update isn't offered again. Only a page that doesn't start is caught like this, not a mistake inside a game.
+- **Other screens:** `/api/info` and every state carry the batch hash. A TV or guest page that was opened with another one loads itself again (`web/shared/net.js`).
+- **Two phones online** play together only with the same code of that game: `rules` is a number made from its files (`games` in `content.json`).
+- A newly installed app starts with its own files and deletes the downloaded ones.
+
 ## Files
 
 | File | Responsibility |
 |---|---|
 | `web/host/menu.js` | Host-owned navigation, seat locks, ready checks, pause and rematch transitions |
+| `web/host/updates.js` | Updates of Consolak and Kombat without a new app, see [Updates](#updates) |
 | `web/host/hardware.js` | What this phone can draw smoothly: the recommended quality and resolution of the page before a game |
 | `web/host/host.js` | Player connections, authoritative state, input validation, fixed 60 Hz simulation, adaptive capture and WebRTC senders |
 | `controllers/` | One folder per controller, used by both the host and guests. `index.js` swaps them. See [its guide](../controllers/README.md) |

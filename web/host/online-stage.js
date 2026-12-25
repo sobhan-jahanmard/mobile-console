@@ -2,7 +2,6 @@
 // The host page runs the simulation and sends {t:'snap', s, e}; nothing is streamed as video.
 
 import { RESOLUTIONS } from '/shared/rtc.js';
-import { inventory, download } from '/games/duel/packs.js';
 import { canvasFor } from '/controllers/columns.js';
 import { readViewKey, sameScene, viewKey } from '/shared/labels.js';
 
@@ -20,7 +19,6 @@ function pictureSize(res, box) {
 export function createGuestStage(canvasBox, picture = () => null) {
   let view = null, game = null, audio = null, canvas = null;
   let have = '', loading = Promise.resolve();
-  const abort = new AbortController();
   let snap = null, last = null, playing = false, audioNew = false, closed = false, manifest = null, wanted = '720p';
 
   function drop() {
@@ -60,18 +58,10 @@ export function createGuestStage(canvasBox, picture = () => null) {
     syncAudio();
   }
   async function prepare(s) {
-    // Use this installation's pack inventory, including optional fighters and arenas.
-    const packs = await inventory();
-    const selected = s.players.filter(p => p.side !== null).map(p => s.game.characters[p.character]?.pack);
-    const arena = s.game.arenas.find(a => a.id === s.arena)?.pack;
-    for (const id of new Set([...selected, arena])) {
-      if (closed) return;
-      if (id && !packs[id]?.installed) await download(id, s.dev, abort.signal, () => {});
-    }
     if (closed) return;
     manifest = s.game;
-    const key = viewKey({ ...s, packs: await inventory() });
-    if (have !== key && !closed) {
+    const key = viewKey(s);
+    if (have !== key) {
       await build(key);
       have = key;
     }
@@ -123,7 +113,6 @@ export function createGuestStage(canvasBox, picture = () => null) {
 
   function destroy() {
     closed = true;
-    abort.abort();
     snap = null; playing = false;
     drop();
   }

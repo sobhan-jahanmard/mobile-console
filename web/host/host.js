@@ -1,11 +1,11 @@
 // Authoritative console, simulation and WebRTC sender in the host WebView.
 import { connect, getInfo } from '/shared/net.js';
 import { createController } from '/controllers/index.js';
-import { changeScreen, dropPlayer, inMatch, navigate, resetPlayer, roster, screensChanged, returnFromTransfer, touch } from './menu.js';
+import { changeScreen, dropPlayer, inMatch, navigate, openUpdate, resetPlayer, roster, screensChanged, returnFromTransfer, touch } from './menu.js';
 import { createSetup } from './setup.js';
-import { cover, gameDownloads, GRAPHICS, label, menuKeys, SHELVES, packOf, sameScene, viewKey, viewOptions, tr } from '../shared/labels.js';
+import { cover, GRAPHICS, label, menuKeys, needsUpdate, SHELVES, sameScene, viewKey, viewOptions, tr } from '../shared/labels.js';
 import { createFit, measure, phoneName, readChoice, readFit, recommend, saveChoice } from './hardware.js';
-import { checkForUpdates, needsUpdateCheck, inventory, download, discard } from '/games/duel/packs.js';
+import { check, checkAgain, current, download, needsCheck, ready, use } from './updates.js';
 import { createMenuAudio } from '../shared/menu-audio.js';
 import { createGamepads, createGestureInputs, gameButtons, rumble, watchGamepads } from './gamepads.js';
 import { cleanInput, queueInput, nextInputs } from './inputs.js';
@@ -28,7 +28,8 @@ const me = resetPlayer({ key: HOST_KEY, number: 1, name: localStorage.getItem('m
 const S = {
   screen: 'setup', games: [], game: null, cursor: 0, index: 0, phase: 0,
   lang: localStorage.getItem('mc.lang'), recent: localStorage.getItem('mc.recent'),
-  mode: null, packs: {}, transfer: null, arena: 'temple',
+  // update: the one that waits, or null · parts: hashes of what runs now (updates.js) · transfer: the page of an update
+  mode: null, update: null, parts: null, transfer: null, arena: 'temple',
   players: [me], tvs: new Set(), info: null, results: null, online: null, tab: 0,
   // Is there a public lobby server (PUBLIC_URLS in online.js, asked for in load())? Without one Random says "Coming soon" and friends swap
   // codes (codes.js). ?server opens the search and the friends list on the dev host
@@ -289,7 +290,7 @@ const cableSound = () => window.__cableSound !== false;
 const matchAudio = () => [streamAudio, phoneAudio].filter(Boolean);
 function syncPhoneAudio() {
   const id = S.game?.id;
-  const want = id && phoneOutput() ? id + '.' + (packOf(S, S.game).version ?? S.game.version) : '';
+  const want = id && phoneOutput() ? id : '';
   if (want === phoneAudioFor) return;
   phoneAudioFor = want;
   if (phoneAudio) { phoneAudio.destroy(); phoneAudio = null; }
@@ -786,15 +787,17 @@ setInterval(() => {
 }, 2000);
 
 const colorOf = p => p.cpu ? '#58e6b8' : PALETTE[(p.number - 1) % PALETTE.length];
+// Without the list of files: only this phone needs it
+const publicUpdate = () => S.update && { batch: S.update.batch, parts: S.update.parts, app: S.update.app, total: S.update.total, done: S.update.done };
 const address = () => S.info ? S.info.ip + ':' + S.info.httpPort : '';
 function state() {
   const { screen, cursor, index, phase, results, notice, res, gfx, adapt, stats, tab } = S;
   return {
     tab, server: S.server, screen, cursor, phase, results, notice, res, gfx, adapt, stats, tv: S.tv, phoneAudio: phoneOutput(), cableSound: cableSound(),
-    lang: S.lang, packs: S.packs, transfer: S.transfer, arena: S.arena, index, recent: S.recent, count: S.games.length,
+    lang: S.lang, batch: S.info?.batch, parts: S.parts, update: publicUpdate(), transfer: S.transfer, arena: S.arena, index, recent: S.recent, count: S.games.length,
     // The first page lists every game: only what its cards show
     games: screen === 'catalog' ? S.games.map(g =>
-      ({ id: g.id, name: g.name, nameEn: g.nameEn, builtIn: g.builtIn, basePacks: g.basePacks, arenas: g.arenas.slice(0, 1), characters: cover(g) })) : undefined,
+      ({ id: g.id, name: g.name, nameEn: g.nameEn, arenas: g.arenas.slice(0, 1), characters: cover(g) })) : undefined,
     video: screen === 'video' ? S.video : undefined,
     online: publicOnline(),
     offline: S.mode?.[1] === 2, dev: S.info?.platform === 'dev',
@@ -836,8 +839,8 @@ function refresh() {
   const ui = state();
   for (const p of S.players) {
     if (p.online) {
-      const { screen, phase, cursor, players, arena, notice, packs, transfer, results, flip } = ui;
-      to(ONLINE, { t: 'ui', gameId: S.game?.id, rules: rulesOf(S.game), screen, phase, cursor, arena, notice, packs, transfer, results, flip,
+      const { screen, phase, cursor, players, arena, notice, results, flip } = ui;
+      to(ONLINE, { t: 'ui', gameId: S.game?.id, rules: rulesOf(S.game), screen, phase, cursor, arena, notice, results, flip,
         players: players.filter(x => x.local || x.number === p.number), number: p.number });
     } else if (p.local) controller.update({ ...ui, number: p.number });
     else if (p.connId) to(p.connId, ui.offline ? { t: 'ui', screen: 'offline', lang: S.lang } : { t: 'ui', ...ui, number: p.number });
@@ -856,38 +859,43 @@ function saveLanguage() {
 let task;
 async function transfer(effect) {
   task?.abort();
-  const current = task = new AbortController();
-  const job = S.transfer;
+  const mine = task = new AbortController(), job = S.transfer, update = S.update;
   if (!job) return;
   if (effect === 'pause') { job.status = 'paused'; return; }
-  if (effect === 'close') { returnFromTransfer(S); return; }
+  // What has arrived stays in the app, for the next time
+  if (effect !== 'download') { returnFromTransfer(S); return; }
   job.status = 'progress';
   try {
-    for (const id of job.ids) {
-      if (task !== current) return;
-      if (effect === 'cancel') await discard(id);
-      else await download(id, S.info.platform === 'dev', current.signal, done => {
-        if (task === current) { S.packs[id].done = done; refresh(); }
-      });
-    }
-    if (task !== current) return;
-    const fresh = await inventory();
-    if (task !== current) return;
-    S.packs = fresh;
-    if (effect !== 'cancel' && !job.ids.every(id => fresh[id].installed)) throw new Error('Content version changed');
-    returnFromTransfer(S);
-    const requester = S.players.find(p => p.connected && p.number === job.requester);
-    if (effect !== 'cancel' && job.continue && requester) command(requester, 'ok', true);
+    const all = await download(update, mine.signal, done => { if (task === mine) { update.done = done; refresh(); } });
+    if (!all || task !== mine) return;
+    job.status = 'applying';
+    refresh();
+    await use(update);
+    sessionStorage.setItem('mc.updated', JSON.stringify({ mode: S.mode, game: S.games[S.index].id }));
+    location.reload();
+    return;
   } catch (error) {
-    if (task !== current) return;
+    if (task !== mine) return;
     console.error(error);
     job.status = 'failed';
-    if (error.name === 'QuotaExceededError') S.notice = 'storage';
+    if (error.storage) S.notice = 'storage';
   }
   refresh();
 }
+// A new console is offered once on the first page, without asking for it. A new Kombat waits until somebody opens Kombat
+let offered = '';
+async function lookForUpdate() {
+  S.update = await check().catch(() => S.update);
+  offerUpdate();
+}
+function offerUpdate() {
+  if (S.screen !== 'catalog' || guestMode || !S.update?.parts.includes('consolak') || offered === S.update.batch) return;
+  offered = S.update.batch;
+  openUpdate(S, me);
+  refresh();
+}
 
-const checksContent = () => S.screen === 'catalog' ? S.cursor < S.games.length : [...SHELVES, 'hub', 'characters', 'arenas', 'results'].includes(S.screen);
+const checksContent = () => S.screen === 'catalog' ? S.cursor < S.games.length : [...SHELVES, 'hub'].includes(S.screen);
 let updateCheck;
 function command(p, key, checked = false) {
   if (guestMode || (S.online?.peer && !p.local && !p.online)) return;
@@ -911,13 +919,13 @@ function command(p, key, checked = false) {
       if (key === 'ok') updateCheck.players.add(p);
       return;
     }
-    if (key === 'ok' && p.connected && needsUpdateCheck()) {
+    if (key === 'ok' && p.connected && needsCheck()) {
       const check = updateCheck = { phase, players: new Set([p]) };
       S.notice = 'checking';
       refresh();
-      checkForUpdates(S.info.platform === 'dev').then(inventory).then(packs => {
+      check().then(update => {
         if (phase !== S.phase) return;
-        S.packs = packs;
+        S.update = update;
         S.notice = '';
         for (const player of check.players) {
           if (S.phase !== phase) break;
@@ -1136,7 +1144,7 @@ let lan = null;
 const line = (ctl, id) => typeof id === 'string' ? lan : ctl.lobby;
 const gameKey = game => game ? `${game.id}@${rulesOf(game)}` : null;
 const RESTING = ['catalog', ...SHELVES, 'hub', 'settings', 'language', 'guide', 'gamepads', 'invite', 'multi', 'online'];
-const canPlay = game => !!game && !gameDownloads(S, game).length;
+const canPlay = game => !!game && !needsUpdate(S, game);
 const reachable = () => !!S.mode && !guestMode && RESTING.includes(S.screen) && !(S.online?.peer || S.online?.incoming || S.online?.outgoing || S.online?.swap);
 const onlineShown = () => !guestMode && ['online', 'multi'].includes(S.screen);
 // The open page can't do without the lobby server
@@ -1282,7 +1290,7 @@ function swapPeer(ctl, role, id, who) {
 async function shareSwap(ctl, peer, swap, type) {
   await gathered(peer);
   if (onlineCtl !== ctl || ctl.peer !== peer || S.online?.swap !== swap) return;             // cancelled meanwhile
-  const { code, far } = packCode({ type, rules: rulesOf(S.game), number: swap.number, name: me.name,
+  const { code, far } = packCode({ type, rules: rulesOf(S.game) & 255, number: swap.number, name: me.name,
     sdp: peer.sent.find(m => m.t === type).sdp, candidates: peer.sent.filter(m => m.t === 'ice').map(m => m.c.candidate) });
   swap.text = type === 'offer'
     ? tr(S, `Play Kombat with me on Consolak! Copy this whole message, then open Kombat › Multiplayer › Friends › I got a code: ${code}`,
@@ -1321,7 +1329,7 @@ function tryAddresses(ctl, peer, candidates) {
 function useCode(text) {
   const code = readInvite(text), ctl = onlineCtl, mine = S.online?.swap;
   if (!code) return tr(S, 'No complete code in this message', 'کد کاملی در این پیام نیست');
-  if (code.rules !== rulesOf(S.game)) return label(S, 'otherVersion');
+  if (code.rules !== (rulesOf(S.game) & 255)) { checkAgain(); return label(S, 'otherVersion'); }
   if (!ctl || S.online.peer) return label(S, 'error');
   if (code.type === 'offer') {
     if (mine?.role === 'host' && mine.number === code.number) return tr(S, 'This is your own code. Send it to your friend', 'این کد خود شماست. آن را برای دوستتان بفرستید');
@@ -1581,7 +1589,7 @@ function matchPeer(ctl, { id, who, initiator, signal, patient }) {
       if (ctl.peer !== peer || !msg) return;
       if (initiator && msg.t === 'ready' && msg.phase === S.phase) {
         if (rulesOf(S.game) === (msg.rules || 1)) ctl.ready = msg.phase;
-        else { onlineHostLost(ctl); S.notice = 'otherVersion'; refresh(); }
+        else { onlineHostLost(ctl); S.notice = 'otherVersion'; checkAgain(); refresh(); }
       }
       else if (initiator && ['in','nav'].includes(msg.t)) onFrom(ONLINE, msg);
       else if (!initiator) onGuestMessage(msg);
@@ -1684,7 +1692,6 @@ function beginOnlineMatch(ctl, id, name) {
 }
 function onlineHostLost(ctl) {
   if (onlineCtl !== ctl) return;
-  if (S.transfer) { task?.abort(); task = null; S.transfer = null; }
   stopLoop();
   sim = null;
   for (const a of matchAudio()) a.stopMusic(0.2);
@@ -1715,7 +1722,7 @@ function onlineGuestLost(ctl) {
   S.notice = 'onlineLost';
   refresh();
 }
-// Two apps of different age: a game whose rules or input changed counts "rules" up in its manifest, and only equal ones play
+// A number made from the code of the game (scripts/content.mjs): only two phones with the same version play together
 const rulesOf = game => game?.rules || 1;
 // ---------- Invited phone: guest over the data channel ----------
 function enterGuestMode() {
@@ -1732,14 +1739,14 @@ function enterGuestMode() {
 function onGuestMessage(msg) {
   if (!msg || typeof msg.t !== 'string') return;
   if (msg.t === 'ui') {
-    if (!['sides','characters','arenas','transfer','loading','game','paused','results'].includes(msg.screen)
+    if (!['sides','characters','arenas','loading','game','paused','results'].includes(msg.screen)
         || !Array.isArray(msg.players) || !msg.players.some(p => p.number === msg.number)
         || msg.players.some(p => !Number.isInteger(p.number) || !PALETTE.includes(p.color))) return;
     const mine = S.games.find(g => g.id === msg.gameId);
     if (!mine || rulesOf(mine) !== (msg.rules || 1)) {
       const ctl = onlineCtl;
       ctl?.peer?.send({ t: 'ready', phase: msg.phase, rules: rulesOf(mine) });      // so the host can say why
-      setTimeout(() => { if (onlineCtl !== ctl) return; onlineGuestLost(ctl); S.notice = 'otherVersion'; refresh(); }, 250);
+      setTimeout(() => { if (onlineCtl !== ctl) return; onlineGuestLost(ctl); S.notice = 'otherVersion'; checkAgain(); refresh(); }, 250);
       return;
     }
     if (!guestMode) enterGuestMode();
@@ -1810,6 +1817,7 @@ const setup = createSetup(document.getElementById('console'), S, () => wired.siz
   syncPicture();
   releaseStreamView();
   refresh();
+  offerUpdate();
 }, saveLanguage);
 if (S.lang) saveLanguage();
 const controller = createController({
@@ -1862,13 +1870,32 @@ window.AndroidBridge?.ready?.();
 async function load() {
   S.info = await getInfo();
   if (S.info.platform !== 'dev' && usePublicServer()) S.server = true;
-  S.packs = await inventory();
+  const now = await current();
+  S.parts = now.parts;
   const index = await (await fetch('/games/index.json', { cache: 'no-store' })).json();
   S.games = await Promise.all(index.games.map(async id =>
-    (await fetch('/games/' + id + '/manifest.json', { cache: 'no-store' })).json()));
+    ({ ...await (await fetch('/games/' + id + '/manifest.json', { cache: 'no-store' })).json(), rules: now.games[id] })));
   S.index = Math.max(0, S.games.findIndex(g => g.id === localStorage.getItem('mc.recent')));
   refresh();
+  // This page works. From here on the app keeps the update it came with
+  ready();
+  // The downloads of apps before 0.27: all of it is in the app now
+  try { indexedDB.deleteDatabase('consolak-content'); } catch { /* private mode */ }
   comeBack();
+  afterUpdate();
+  lookForUpdate();
+}
+// The page was loaded again for an update: past the setup, to the games
+function afterUpdate() {
+  let at;
+  try { at = JSON.parse(sessionStorage.getItem('mc.updated')); sessionStorage.removeItem('mc.updated'); } catch { /* nothing to go back to */ }
+  if (!at?.mode || S.screen !== 'setup') return;
+  S.mode = at.mode;
+  S.index = Math.max(0, S.games.findIndex(g => g.id === at.game));
+  changeScreen(S, 'catalog');
+  S.notice = 'updated';
+  syncPicture();
+  refresh();
 }
 // After the phone ended this page in a match (recover.js): the same match again, or its sides when friends played too
 function comeBack() {

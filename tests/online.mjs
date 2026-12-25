@@ -5,14 +5,10 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import net from 'node:net';
 import { networkInterfaces } from 'node:os';
 import { chromium } from 'playwright-core';
 import WebSocket from 'ws';
-import { packFor } from '../games/duel/pack-catalog.js';
 
 const children = [], errors = [];
 let browser;
@@ -21,16 +17,6 @@ async function run(bin, args, env) {
   children.push(child);
   await Promise.race([once(child.stdout, 'data'), once(child, 'exit').then(() => { throw Error(bin + ' exited'); })]);
   return child;
-}
-// The download list as the next build will make it (scripts/game-packs.mjs). The committed one is older than the files after
-// every change of a fighter, and the download refuses files that don't match.
-const catalog = JSON.parse(readFileSync('games/duel/packs.json', 'utf8'));
-for (const pack of Object.values(catalog.packs)) pack.files = [];
-for (const file of execFileSync('git', ['ls-files', 'games/duel/assets/audio', 'games/duel/assets/models'], { encoding: 'utf8' }).trim().split('\n')) {
-  const path = file.slice('games/duel/assets/'.length), id = packFor(path);
-  if (!id) continue;
-  const data = readFileSync(file);
-  catalog.packs[id].files.push([path, data.length, createHash('sha256').update(data).digest('hex')]);
 }
 const ARROW = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown' };
 const tap = async (page, key) => {
@@ -51,7 +37,6 @@ async function player(port, name, { lobby, near = [], game = 0, ip = '127.0.0.1'
   page.setDefaultTimeout(15000);
   page.on('pageerror', e => errors.push(name + ': ' + e));
   await page.addInitScript(n => { if (!localStorage.getItem('mc.hostName')) localStorage.setItem('mc.hostName', n); localStorage.setItem('mc.lang', 'en'); }, name);
-  await page.route('**/games/duel/packs.json', route => route.fulfill({ json: catalog }));
   await network?.(page);
   const query = [server && 'server', lobby && 'online=' + (typeof lobby === 'string' ? lobby : 'ws://127.0.0.1:' + lobby + '/ws'), near.length && 'lan=' + near.map(p => '127.0.0.1:' + p)].filter(Boolean).join('&');
   await page.goto('http://127.0.0.1:' + port + '/host' + (query ? '?' + query : ''));
@@ -60,10 +45,6 @@ async function player(port, name, { lobby, near = [], game = 0, ip = '127.0.0.1'
   await screen(page, 'catalog');
   if (game) { await page.tap('#view [data-tap="game' + game + '"]'); await page.waitForTimeout(150); }
   await tap(page, 'ok');
-  if (!game) {
-    await screen(page, 'transfer');                         // the game itself is a download: asked first
-    await tap(page, 'ok');
-  }
   await screen(page, 'video');
   await page.waitForFunction(() => __mc.S.video && !__mc.S.video.checking);
   await tap(page, 'ok');
@@ -274,10 +255,6 @@ const parts = {
     await tap(b,'right'); await tap(b,'ok');
     await both(p => screen(p,'characters'));
     await both(p => tap(p,'ok'));
-    await both(p => screen(p,'arenas'));
-    await tap(a,'ok');
-    await screen(a,'transfer');
-    await tap(a,'ok');
     await both(p => screen(p,'arenas'));
     await both(p => tap(p,'ok'));
     await both(p => p.waitForSelector('#stage:not(.off) canvas', { timeout: 90000 }));

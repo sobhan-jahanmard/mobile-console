@@ -54,7 +54,7 @@ The Vercel project `consolak` (personal account `sjahanmards-projects`, https://
 | `tests/`, `docs/` | Tests and these guides |
 | `art/`, `dist/` | Art sources and finished builds. Not committed, only on the main PC |
 
-The browser sees one site: `/games/…` and `/controllers/…` come from the two root folders, everything else from `web/`. Three places put them together, so change all three if a root folder is added: `syncWeb` in `android/app/build.gradle.kts`, `scripts/sync-ios.mjs` and `scripts/dev-host.mjs`. Never edit the generated copies (`android/app/src/main/assets/web/`, `ios/web/`).
+The browser sees one site: `/games/…` and `/controllers/…` come from the two root folders, everything else from `web/`. Two places put them together, so change both if a root folder is added: `scripts/content.mjs` (both apps and the updates) and `scripts/dev-host.mjs`. Never edit the generated copies (`android/app/src/main/assets/web/`, `ios/web/`).
 
 ## Run and test on the PC
 
@@ -63,7 +63,7 @@ Use Node 20 or later and a Chromium browser with WebGL.
 ```powershell
 npm ci
 npm test
-npm run test:content
+npm run test:updates
 npm run test:console
 npm run dev
 ```
@@ -105,14 +105,19 @@ A gamepad connected to the PC also works on `/host`.
 - If the macOS job fails with "job was not acquired", GitHub had no free Mac: rerun it.
 - Without a Mac, debug iOS from the host's on-screen errors, the TV stats overlay and `/api/info` (`"platform":"ios"`).
 
-## Release Kombat content
+## Send an update to the phones
 
-The app bundles a baseline catalog in `games/duel/packs.json`. Installed apps check the same path on the GitHub branch `consolak-content-v1`. The catalog versions Kombat's shared files, each fighter, and the Fire Temple independently. It points to immutable asset files at a Git commit. Models, textures, animation data and audio can ship this way. Changes to JavaScript, including move rules in `sim.js`, require an app build.
+Since 0.27 a change reaches installed apps without a new install: pages, menus, games, rules, moves, fighters, arenas, pictures and sounds. There are two parts, each updated as a whole and named by a hash: **Consolak** (`web/`, `controllers/`, football) and **Kombat** (`games/duel/`, `controllers/duel/`). How it works: [architecture.md](architecture.md#updates).
 
-1. Commit the asset changes. Run `node scripts/game-packs.mjs` from the repo root. It advances the catalog and only the pack versions whose files changed.
-2. Verify the catalog and test the affected picks. Commit the generated `packs.json`. To publish, advance `consolak-content-v1` to a commit containing the new catalog. Keep that branch fast-forward and keep asset commits reachable. Existing apps use the published catalog without a new app build.
+1. Commit, run the tests and push to `main`. The phones download the files from that commit on GitHub, so it has to be there.
+2. `npm run update` shows what the phones would get: the parts that changed, how many files and how many MB.
+3. `npm run update -- --send` publishes it: a commit with the list of files (`content.json`) on the branch `consolak-updates`. Installed apps see it within about 5 minutes. A push alone never reaches the phones.
 
-Only publish asset changes the installed engine can already load. Keep the existing paths and formats for this feed. A client that has seen a required update keeps that requirement offline. A client that has never seen the update can use its installed content offline. On first install Kombat downloads its shared files and both starter fighters, which share clips and effects. Later fighter updates are checked when that fighter is picked, and replace the whole fighter pack. Arena and core updates reuse verified unchanged files.
+- **Take one back:** revert the commit, push, and publish again. Phones only take a list whose commit is later than theirs.
+- **Only a new app brings** changes in `android/` and `ios/`. When the pages need such a change, count `SHELL` up in `scripts/content.mjs`, `ContentStore.java` and `ContentStore.swift`. Phones with an older app then say that a new version of the app is needed. Publish only after the new apps can be installed.
+- The server on Vercel is separate: a push to `main` updates it.
+- Apps before 0.27 can't take these updates. They still use the old Kombat packs on the branch `consolak-content-v1`: leave that branch as it is.
+- `npm run test:updates` goes the whole way in Chrome with a small server in the place of GitHub: a broken download, TV and guest pages, a restart, an update that doesn't start, and a newer app.
 
 ## Install on Android
 

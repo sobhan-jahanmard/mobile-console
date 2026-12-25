@@ -49,6 +49,7 @@ public class MainActivity extends Activity {
     private final StringBuilder diagLog = new StringBuilder();
     private volatile boolean pageReady = false;
     private ConsoleServer server;
+    private ContentStore content;
     private ExternalDisplay externalDisplay;
     private SoundOutput soundOutput;
     private DeviceInfo deviceInfo;
@@ -97,7 +98,8 @@ public class MainActivity extends Activity {
         addDiag("WebView: " + webViewVersion());
 
         // --- servers
-        server = new ConsoleServer(getAssets());
+        content = new ContentStore(path -> getAssets().open("web/" + path), new java.io.File(getFilesDir(), "content"));
+        server = new ConsoleServer(content);
         server.start();
         acquireWifiLock();
         addDiag(server.status());
@@ -313,6 +315,12 @@ public class MainActivity extends Activity {
             android.content.Intent send = new android.content.Intent(android.content.Intent.ACTION_SEND)
                     .setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text);
             main.post(() -> startActivity(android.content.Intent.createChooser(send, null)));
+        }
+
+        /** Updates of the pages: what the page wants done, as JSON (ContentStore.command) */
+        @JavascriptInterface
+        public void content(String json) {
+            content.command(json);
         }
 
         @JavascriptInterface

@@ -20,7 +20,7 @@ games/
       images/           full-body menu pictures
       models/           arena/, azar/, frost/, shadow/, fighters.json
   football/             eleven against eleven
-    manifest.json       name, teams and pitch (no download packs: "builtIn")
+    manifest.json       name, teams and pitch
     sim.js  ball.js     rules, players and computer; the ball's flight, curl and the goal frame
     view.js             scene, camera, score, quality levels
     body.js  moves.js   the players' shape and kits; their poses
@@ -35,7 +35,7 @@ games/
 1. Create `games/<id>/` with `manifest.json`, `sim.js`, `view.js` and `assets/`.
 2. Create `controllers/<id>/` ([guide](../controllers/README.md)).
 3. Add the id to `games/index.json`.
-4. Optional in the manifest: `"builtIn": true` (part of the app, no download packs), `"guidePages"` (adds "How to play" to its menu), `"multiplayer"` (one Multiplayer with local, friends and random instead of Online and Local), `"cover"` (fighters who stand for the game on the first page and in its menu; the first two that exist). Menu pictures are `assets/images/<character id>.webp`, `<id>2.webp` (second outfit), `<id>-face.webp` and `<arena id>.webp`.
+4. Optional in the manifest: `"guidePages"` (adds "How to play" to its menu), `"multiplayer"` (one Multiplayer with local, friends and random instead of Online and Local), `"cover"` (fighters who stand for the game on the first page and in its menu; the first two that exist). Menu pictures are `assets/images/<character id>.webp`, `<id>2.webp` (second outfit), `<id>-face.webp` and `<arena id>.webp`.
 5. Load files by their full address, such as `/games/<id>/assets/audio/hit.mp3`.
 
 The host (`web/host/host.js`) loads `sim.js` and `view.js` by the game's id. On a screen connected with a cable, `web/tv/wired.js` loads `view.js` instead and gets each `snapshot()` and the events as JSON, so keep them plain data. `createView(canvas, {width, height, phones})` gets `phones: true` when the game is shown on the phones under the pad instead of on a TV. An optional `setLayout({width, height, phones})` on the view switches between the two; without it the host loads the view again. The menu, the TV guide and the two seats are still made for a two-player game ([architecture](../docs/architecture.md)).

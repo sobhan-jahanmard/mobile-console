@@ -13,12 +13,15 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
+import { createContent } from './dev-content.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const HTTP_PORT = Number(process.env.PORT) || 8080;
 const WS_PORT = HTTP_PORT + 1;
 // AS=ios answers like the iPhone app: no /ws on the page's own port
 const PLATFORM = process.env.AS || 'dev';
+// Updates as in the apps (dev-content.mjs). FEED: address of a published content.json; without it there are none here
+const content = createContent({ feed: process.env.FEED || '', dir: process.env.CONTENT_DIR });
 
 const ROUTES = {
   '/': '/c/index.html',
@@ -64,7 +67,25 @@ const server = http.createServer((req, res) => {
 
   if (p === '/api/info') {
     res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' });
-    res.end(JSON.stringify({ ip: lanIp(), httpPort: HTTP_PORT, wsPort: WS_PORT, platform: PLATFORM }));
+    res.end(JSON.stringify({ ip: lanIp(), httpPort: HTTP_PORT, wsPort: WS_PORT, platform: PLATFORM, batch: content.batch() }));
+    return;
+  }
+  // The page tells the apps what to do over their bridge; here it posts the same message
+  if (p === '/api/content') {
+    if (req.method === 'POST') {
+      if (!isLoopback(req.socket.remoteAddress)) { res.writeHead(403); res.end(); return; }
+      let body = '';
+      req.on('data', (d) => { body += d; });
+      req.on('end', () => { content.command(body); res.writeHead(204); res.end(); });
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(content.status()));
+    return;
+  }
+  if (p === '/content.json') {
+    res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' });
+    res.end(content.bundled());
     return;
   }
   if (ROUTES[p]) p = ROUTES[p];
@@ -73,12 +94,12 @@ const server = http.createServer((req, res) => {
   // /games/… و /controllers/… از ریشه‌ی پروژه؛ بقیه از web/
   p = path.posix.normalize(p.replace(/\\/g, '/'));
   const base = /^\/(games|controllers)\//.test(p) ? ROOT : path.join(ROOT, 'web');
-  const file = path.join(base, p);
-  if (!file.startsWith(base + path.sep)) { res.writeHead(403); res.end('403'); return; }
+  const file = content.open(p.slice(1)) || path.join(base, p);
+  if (!content.owns(file) && !file.startsWith(base + path.sep)) { res.writeHead(403); res.end('403'); return; }
   fs.readFile(file, (err, data) => {
     if (err) { res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end('404'); return; }
     res.writeHead(200, {
-      'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream',
+      'Content-Type': MIME[path.extname(p).toLowerCase()] || 'application/octet-stream',
       'Cache-Control': 'no-store',
     });
     res.end(data);

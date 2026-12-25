@@ -23,6 +23,8 @@ struct HostWebView: UIViewRepresentable {
             config.userContentController.add(context.coordinator, name: "rumble")
             // The phone's share sheet with a text: window.webkit.messageHandlers.share.postMessage(text)
             config.userContentController.add(context.coordinator, name: "share")
+            // Updates of the pages: window.webkit.messageHandlers.content.postMessage(json) (ContentStore.command)
+            config.userContentController.add(context.coordinator, name: "content")
         }
 
         let webView = WKWebView(frame: .zero, configuration: config)
@@ -74,6 +76,10 @@ struct HostWebView: UIViewRepresentable {
             }
             if message.name == "share", let text = message.body as? String {
                 share(text, from: message.webView)
+                return
+            }
+            if message.name == "content", let json = message.body as? String {
+                ConsoleServer.shared.content?.command(json)
                 return
             }
             guard message.name == "haptic", let pattern = message.body as? [[Double]] else { return }

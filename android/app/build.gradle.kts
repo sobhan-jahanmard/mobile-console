@@ -34,14 +34,9 @@ android {
 }
 
 // Puts web/ (host, TV, guest page), games/ and controllers/ together in the app's assets.
-// iOS does the same in scripts/sync-ios.mjs.
-val syncWeb = tasks.register<Sync>("syncWeb") {
-    from(rootProject.file("../web"))
-    from(rootProject.file("../games")) {
-        into("games")
-        exclude("duel/assets/models/**", "duel/assets/audio/**")
-    }
-    from(rootProject.file("../controllers")) { into("controllers") }
-    into(layout.projectDirectory.dir("src/main/assets/web"))
+// iOS uses the same script.
+val syncWeb = tasks.register<Exec>("syncWeb") {
+    workingDir = rootProject.file("..")
+    commandLine("node", "scripts/sync-web.mjs", "android")
 }
 tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(syncWeb) }
