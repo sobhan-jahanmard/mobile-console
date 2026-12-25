@@ -111,11 +111,11 @@ Since 0.27 a change reaches installed apps without a new install: pages, menus, 
 
 1. Commit, run the tests and push to `main`. The phones download the files from that commit on GitHub, so it has to be there.
 2. `npm run update` shows what the phones would get: the parts that changed, how many files and how many MB.
-3. `npm run update -- --send` publishes it: a commit with the list of files (`content.json`) on the branch `consolak-updates`. Installed apps see it within about 5 minutes. A push alone never reaches the phones.
+3. `npm run update -- --send` publishes it: it writes the hashes and the list of files to `server/content.json`, commits and pushes that, and waits until the server on Vercel says the new version (`/api/version`, a few minutes). A copy of the list goes to the branch `consolak-updates`, for when the server is down. An ordinary push never reaches the phones.
 
 - **Take one back:** revert the commit, push, and publish again. Phones only take a list whose commit is later than theirs.
 - **Only a new app brings** changes in `android/` and `ios/`. When the pages need such a change, count `SHELL` up in `scripts/content.mjs`, `ContentStore.java` and `ContentStore.swift`. Phones with an older app then say that a new version of the app is needed. Publish only after the new apps can be installed.
-- The server on Vercel is separate: a push to `main` updates it.
+- The server's own code is separate: a push to `main` updates it. Never edit `server/content.json` by hand.
 - Apps before 0.27 can't take these updates. They still use the old Kombat packs on the branch `consolak-content-v1`: leave that branch as it is.
 - `npm run test:updates` goes the whole way in Chrome with a small server in the place of GitHub: a broken download, TV and guest pages, a restart, an update that doesn't start, and a newer app.
 

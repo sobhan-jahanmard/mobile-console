@@ -20,8 +20,8 @@ const HTTP_PORT = Number(process.env.PORT) || 8080;
 const WS_PORT = HTTP_PORT + 1;
 // AS=ios answers like the iPhone app: no /ws on the page's own port
 const PLATFORM = process.env.AS || 'dev';
-// Updates as in the apps (dev-content.mjs). FEED: address of a published content.json; without it there are none here
-const content = createContent({ feed: process.env.FEED || '', dir: process.env.CONTENT_DIR });
+// Updates as in the apps (dev-content.mjs). FEED: addresses to ask for the newest version, with commas between; without it there are none here
+const content = createContent({ feed: process.env.FEED ? process.env.FEED.split(',') : [], dir: process.env.CONTENT_DIR });
 
 const ROUTES = {
   '/': '/c/index.html',

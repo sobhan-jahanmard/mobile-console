@@ -13,7 +13,7 @@ import { commitTime, contentOf, workingFiles } from '../scripts/content.mjs';
 const PORT = 18580, FEED = 18590, base = 'http://127.0.0.1:' + PORT;
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'consolak-updates-'));
 const app = new Map(workingFiles());
-let feed = null, published = app, broken = 0, asked = [], time = commitTime();
+let feed = null, published = app, broken = 0, serverUp = true, lists = 0, asked = [], time = commitTime();
 
 /** changes: { path as it is served: new content }. They add up, like commits do */
 function publish(changes, more = {}) {
@@ -23,7 +23,11 @@ function publish(changes, more = {}) {
 }
 const github = http.createServer((req, res) => {
   const url = decodeURIComponent(req.url), headers = { 'access-control-allow-origin': '*' };
-  if (url === '/content.json') { res.writeHead(feed ? 200 : 404, headers); res.end(feed ? JSON.stringify(feed) : ''); return; }
+  // The server (server/src/main.rs) and the copy of the list on GitHub
+  if (url.startsWith('/api/') && !serverUp) { res.writeHead(503, headers); res.end(); return; }
+  if (url === '/api/version' && feed) { const { files, from, games, ...head } = feed; res.writeHead(200, headers); res.end(JSON.stringify({ ...head, list: '/api/content' })); return; }
+  if (url === '/api/content') lists++;
+  if (url === '/content.json' || url.startsWith('/api/')) { res.writeHead(feed ? 200 : 404, headers); res.end(feed ? JSON.stringify(feed) : ''); return; }
   const file = url.replace(/^\/files\/(web\/)?/, '');
   asked.push(file);
   if (broken > 0 && /big/.test(file)) { broken--; res.writeHead(503); res.end(); return; }
@@ -33,7 +37,7 @@ const github = http.createServer((req, res) => {
 
 let host, browser;
 async function start() {
-  host = spawn(process.execPath, ['scripts/dev-host.mjs'], { env: { ...process.env, PORT, HOST_IP: '127.0.0.1', FEED: `http://127.0.0.1:${FEED}/content.json`, CONTENT_DIR: dir }, stdio: ['ignore', 'pipe', 'inherit'] });
+  host = spawn(process.execPath, ['scripts/dev-host.mjs'], { env: { ...process.env, PORT, HOST_IP: '127.0.0.1', FEED: `http://127.0.0.1:${FEED}/api/version,http://127.0.0.1:${FEED}/content.json`, CONTENT_DIR: dir }, stdio: ['ignore', 'pipe', 'inherit'] });
   await once(host.stdout, 'data');
   for (let i = 0; i < 100; i++) { try { await fetch(base + '/api/info'); return; } catch { await new Promise(r => setTimeout(r, 50)); } }
   throw Error('the console did not start');
@@ -90,6 +94,9 @@ try {
   assert.ok((await text('/games/duel/sim.js')).endsWith('// new rules\n'));
   assert.equal((await json('/api/info')).batch, kombat.batch);
   assert.deepEqual(await state(page, () => [__mc.S.parts, __mc.S.games.map(g => g.rules)]), [kombat.parts, [kombat.games.duel, kombat.games.football]]);
+  lists = 0;
+  await page.reload(); await setup(page); await screen(page, 'catalog'); await page.waitForTimeout(500);
+  assert.deepEqual([lists, await state(page, () => __mc.S.update)], [0, null], 'the same hash: the list is not asked for');
   for (const other of [tv, guest]) await other.waitForFunction(() => !window.__old);
   await page.waitForFunction(() => __mc.S.tvs.size === 1 && __mc.S.players.filter(p => p.connected).length === 2);
   await tap(page, 'ok');
@@ -108,7 +115,8 @@ try {
   feed = online;
   console.log('After a restart, offline: plays what is here');
 
-  // ---- Consolak changed: offered on the first page
+  // ---- Consolak changed: offered on the first page. The server is down, the list on GitHub does
+  serverUp = false;
   const consolak = publish({ 'shared/labels.js': app.get('shared/labels.js') + '\n// new console\n' });
   await page.close(); page = await console_(context);
   await setup(page);
@@ -122,6 +130,7 @@ try {
   assert.ok((await text('/shared/labels.js')).endsWith('// new console\n') && (await text('/games/duel/sim.js')).endsWith('// new rules\n'));
   assert.equal(await state(page, () => __mc.S.games[__mc.S.index].id), 'football');
   assert.equal((await json('/api/content')).have.length, 3, 'only files in use are kept');
+  serverUp = true;
   console.log('Consolak: offered on the first page, asked for before a game');
 
   // ---- An update whose page does not start

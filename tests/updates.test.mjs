@@ -2,7 +2,8 @@
 // tests/updates.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clean, contentOf, contentText, partOf, served, source, workingFiles } from '../scripts/content.mjs';
+import fs from 'node:fs';
+import { clean, contentOf, contentText, FEED, ORIGIN, partOf, PUBLISHED, served, SERVER, source, workingFiles } from '../scripts/content.mjs';
 import { plan } from '../web/host/updates.js';
 
 const app = { 'host/host.js': 'host 1', 'controllers/index.js': 'pads', 'games/football/manifest.json': '{}', 'games/football/sim.js': 'ball',
@@ -64,6 +65,15 @@ test('no update that this app cannot run, that failed twice or that is damaged',
   assert.ok(plan(list({ 'games/duel/sim.js': 'rules 3' }, 3), base, { ...idle, failed: { batch: next.batch, times: 2 } }), 'the one after it is a new chance');
   for (const broken of [null, {}, { ...next, format: 2 }, { ...next, parts: {} }, { ...next, files: { '../x': [1, 'a'.repeat(64)] } }, { ...next, files: { x: [1, 'zz'] } }])
     assert.equal(plan(broken, base, idle), null);
+});
+
+test('the server and the scripts agree on where the newest version is', () => {
+  const server = fs.readFileSync(new URL('../server/src/main.rs', import.meta.url), 'utf8');
+  assert.equal(FEED[0], SERVER + '/api/version');
+  assert.match(server, /route\("\/api\/version"/); assert.match(server, /route\("\/api\/content"/); assert.match(server, /include_str!\("\.\.\/content\.json"\)/);
+  const now = JSON.parse(fs.readFileSync(new URL('../' + PUBLISHED, import.meta.url), 'utf8'));
+  assert.ok(now.from.startsWith(ORIGIN) && now.batch && now.app);
+  assert.doesNotMatch(Object.keys(contentOf(workingFiles(), { time: 1 }).files).join('\n'), /server\//, 'publishing does not change what it publishes');
 });
 
 test('every file of the project can be part of an update', () => {

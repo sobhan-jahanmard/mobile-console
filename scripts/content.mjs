@@ -16,7 +16,11 @@ export const FOLDERS = ['web', 'games', 'controllers'];
 export const SHELL = 1;
 export const BRANCH = 'consolak-updates';
 export const ORIGIN = 'https://raw.githubusercontent.com/sobhan-jahanmard/mobile-console/';
-export const FEED = ORIGIN + BRANCH + '/content.json';
+// Where phones ask for the newest version, in this order: the server says the hashes and where the list is; if it does not
+// answer, the same list on GitHub
+export const SERVER = 'https://consolak.vercel.app';
+export const PUBLISHED = 'server/content.json';
+export const FEED = [SERVER + '/api/version', ORIGIN + BRANCH + '/content.json'];
 
 export const partOf = file => /^(games|controllers)\/duel\//.test(file) ? 'duel' : 'consolak';
 /** 'web/host/host.js' in the project is served as 'host/host.js'; games/ and controllers/ keep their names */
@@ -45,8 +49,9 @@ export function* workingFiles(root = ROOT) {
 /** Time of the last commit: of two lists the later one is newer */
 export const commitTime = (cwd = ROOT) => Number(execFileSync('git', ['show', '-s', '--format=%ct', 'HEAD'], { cwd, encoding: 'utf8' }));
 
-/** files: [path, content] of all of them. from: where a phone can download them, for a published list */
-export function contentOf(files, { time, feed = FEED, from } = {}) {
+/** files: [path, content] of all of them. from: where a phone can download them, app: the version of the apps then; both for a
+ *  published list */
+export function contentOf(files, { time, feed = FEED, from, app } = {}) {
   const list = {};
   for (const [file, data] of files) list[file] = [data.length, sha(data)];
   const names = Object.keys(list).sort();
@@ -58,7 +63,7 @@ export function contentOf(files, { time, feed = FEED, from } = {}) {
     const code = new RegExp(`^(games|controllers)/${id}/(.*\\.js|manifest\\.json)$`);
     games[id] = parseInt(hash(file => code.test(file)).slice(0, 7), 16) || 1;
   }
-  return { format: 1, shell: SHELL, time, batch: sha(parts.consolak + parts.duel).slice(0, 12), parts, games, feed, ...from && { from },
+  return { format: 1, shell: SHELL, time, batch: sha(parts.consolak + parts.duel).slice(0, 12), parts, games, feed, ...from && { from }, ...app && { app },
     files: Object.fromEntries(names.map(file => [file, list[file]])) };
 }
 export const contentText = content => JSON.stringify(content).replace(/(\],)(?=")/g, '$1\n') + '\n';

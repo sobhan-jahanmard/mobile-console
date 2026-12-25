@@ -1,11 +1,15 @@
 // Sends the last commit to the phones, without a new app: Consolak, Kombat, or both, whichever changed.
 //   npm run update            says what phones would get
 //   npm run update -- --send  publishes it
-// The files themselves come from this commit on GitHub, so it must be pushed first. What is published is only the list
-// (content.json) on the branch consolak-updates; the apps look there. Nothing else reaches the phones: not an ordinary push.
+// The files themselves come from this commit on GitHub, so it must be pushed first. What is published is only the list with
+// the hashes: server/content.json, committed and pushed here, so the online server starts again with it and tells the phones
+// (/api/version). A copy goes to the branch consolak-updates, for when the server is down. An ordinary push reaches no phone.
 // To take an update back: revert the commit and publish again.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { BRANCH, commitTime, contentOf, contentText, FOLDERS, ORIGIN, ROOT, served, source } from './content.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+import { BRANCH, commitTime, contentOf, contentText, FOLDERS, ORIGIN, PUBLISHED, ROOT, served, SERVER, source } from './content.mjs';
+import { readVersion } from './version.mjs';
 
 const git = (args, options = {}) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 30, ...options });
 const stop = text => { console.error(text); process.exit(1); };
@@ -28,28 +32,48 @@ const files = entries.map(({ file }) => {
   at = end + 1 + size + 1;
   return [served(file), data];
 });
-const content = contentOf(files, { time: commitTime(), from: ORIGIN + commit + '/' });
+const content = contentOf(files, { time: commitTime(), from: ORIGIN + commit + '/', app: readVersion().version });
 
-const tip = spawnSync('git', ['fetch', '-q', 'origin', `+refs/heads/${BRANCH}:refs/remotes/origin/${BRANCH}`], { cwd: ROOT }).status === 0
-  ? git(['rev-parse', `origin/${BRANCH}`]).trim() : null;
-const old = tip && JSON.parse(git(['show', tip + ':content.json']));
+const onServer = spawnSync('git', ['show', 'origin/main:' + PUBLISHED], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28 });
+const old = onServer.status === 0 ? JSON.parse(onServer.stdout) : null;
 const names = { consolak: 'Consolak', duel: 'Kombat' };
 console.log(`Commit ${commit.slice(0, 7)} · batch ${content.batch}`);
 for (const part in content.parts) console.log(`  ${names[part]}  ${content.parts[part]}${!old ? '' : old.parts[part] === content.parts[part] ? '  (the same as now)' : `  (now ${old.parts[part]})`}`);
-if (old) {
+const same = old?.batch === content.batch;
+if (old && !same) {
   const changed = Object.entries(content.files).filter(([file, [, sha]]) => old.files[file]?.[1] !== sha);
   console.log(`  ${changed.length} files, ${(changed.reduce((n, [, [size]]) => n + size, 0) / 1048576).toFixed(1)} MB since the last update`);
   for (const [file] of changed.slice(0, 12)) console.log('    ' + source(file));
   if (changed.length > 12) console.log('    …');
-  if (old.batch === content.batch) { console.log('Phones have this already.'); process.exit(0); }
   if (old.time >= content.time) stop('The published update is not older than this commit: phones would ignore it.');
 }
 if (!pushed) stop('This commit is not on origin/main yet. Push it first: phones download the files from there.');
-if (!send) { console.log('Nothing sent. To publish: npm run update -- --send'); process.exit(0); }
+if (!send) { console.log(same ? 'Phones have this already.' : 'Nothing sent. To publish: npm run update -- --send'); process.exit(0); }
 
-// A commit with this one file, made without touching the folder or the current branch
-const blob = git(['hash-object', '-w', '--stdin'], { input: contentText(content) }).trim();
+// 1. For the server
+const text = same ? onServer.stdout : contentText(content);
+if (!same) {
+  if (commit !== git(['rev-parse', 'origin/main']).trim()) stop('origin/main has newer commits. Pull them first.');
+  if (git(['rev-parse', '--abbrev-ref', 'HEAD']).trim() !== 'main') stop('Publish from the branch main.');
+  fs.writeFileSync(path.join(ROOT, PUBLISHED), text);
+  git(['add', '--', PUBLISHED], { stdio: 'pipe' });
+  git(['commit', '-q', '-m', `Publish update ${content.batch}: Consolak ${content.parts.consolak}, Kombat ${content.parts.duel}`, '--', PUBLISHED], { stdio: 'pipe' });
+  git(['push', '-q', 'origin', 'HEAD:refs/heads/main']);
+}
+// 2. The copy on GitHub: a commit with this one file, made without touching the folder or the current branch
+const tip = spawnSync('git', ['fetch', '-q', 'origin', `+refs/heads/${BRANCH}:refs/remotes/origin/${BRANCH}`], { cwd: ROOT }).status === 0
+  ? git(['rev-parse', `origin/${BRANCH}`]).trim() : null;
+const blob = git(['hash-object', '-w', '--stdin'], { input: text }).trim();
 const tree = git(['mktree'], { input: `100644 blob ${blob}\tcontent.json\n` }).trim();
-const next = git(['commit-tree', tree, ...tip ? ['-p', tip] : [], '-m', `Update ${content.batch} from ${commit.slice(0, 7)}`]).trim();
-git(['push', '-q', 'origin', `${next}:refs/heads/${BRANCH}`]);
-console.log('Published. Phones see it within about 5 minutes.');
+if (!tip || git(['rev-parse', tip + '^{tree}']).trim() !== tree) {
+  const next = git(['commit-tree', tree, ...tip ? ['-p', tip] : [], '-m', `Update ${content.batch} from ${commit.slice(0, 7)}`]).trim();
+  git(['push', '-q', 'origin', `${next}:refs/heads/${BRANCH}`]);
+}
+// 3. Vercel builds the server again after the push, which takes a few minutes
+if (process.argv.includes('--no-wait')) { console.log('Published.'); process.exit(0); }
+console.log('Published. Waiting for the server…');
+for (const end = Date.now() + 9 * 60000; Date.now() < end; await new Promise(resolve => setTimeout(resolve, 5000))) {
+  const live = await fetch(SERVER + '/api/version', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
+  if (live?.batch === content.batch) { console.log(`Live: ${SERVER}/api/version says ${live.batch}`); process.exit(0); }
+}
+stop('The server does not say the new version yet. Look at the deployment in the Vercel panel.');

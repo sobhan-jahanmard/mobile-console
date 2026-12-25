@@ -1,6 +1,6 @@
 // Updates without a new app. Everything the app shows comes in two parts, each updated as a whole: Consolak (the console and
-// football) and Kombat (its code, moves, fighters, arenas and sounds). scripts/publish-update.mjs publishes a list of all
-// files with their hashes; this module compares it with what the phone has and lets the app download the rest. The app
+// football) and Kombat (its code, moves, fighters, arenas and sounds). The server knows the newest version, a list of all
+// files with their hashes (scripts/publish-update.mjs); this module compares it with what the phone has and lets the app download the rest. The app
 // (ContentStore.java, ContentStore.swift) checks every file against its hash, serves the new ones after use(), and goes back
 // to the old ones if this page then never says ready().
 const POLL = 250, FRESH = 60000, TRIES = 3, PARTS = ['consolak', 'duel'];
@@ -58,17 +58,26 @@ export const needsCheck = () => !!checking || performance.now() - checked >= FRE
 /** The next check asks again, however short ago the last one was */
 export const checkAgain = () => { checked = -Infinity; };
 let found = null;
+/** The newest published list. A place answers with the list, or only with its hash and where the list is (server/src/main.rs).
+ *  Nothing is asked twice: with the hash this phone has, the short answer is enough. null: nobody answered */
+async function newest(state) {
+  for (const place of base.feed) {
+    const abort = new AbortController(), timer = setTimeout(() => abort.abort(), 4000), options = { signal: abort.signal };
+    try {
+      const head = await read(place, options);
+      if (head.files || head.batch === (state.using || base).batch) return head;
+      const list = await read(new URL(head.list, place).href, options);
+      if (list.batch === head.batch) return list;
+    } catch (e) { console.debug('update check:', place, e.message); } finally { clearTimeout(timer); }
+  }
+  return null;
+}
 /** The waiting update or null. Without a connection: what is known from before */
 export function check() {
   return checking ??= (async () => {
     if (!base) await current();
-    if (base.feed) {
-      const abort = new AbortController(), timer = setTimeout(() => abort.abort(), 5000);
-      try {
-        const feed = await read(base.feed, { signal: abort.signal });
-        found = plan(feed, base, await status());
-      } catch (e) { console.debug('update check:', e.message); } finally { clearTimeout(timer); }
-    }
+    const state = await status(), feed = await newest(state);
+    if (feed) found = plan(feed, base, state);
     checked = performance.now();
     return found;
   })().finally(() => { checking = null; });

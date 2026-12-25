@@ -608,6 +608,30 @@ async fn health(State(state): State<AppState>) -> impl IntoResponse {
     )
 }
 
+/// The version every phone should have: written by scripts/publish-update.mjs, which also commits it, so a push publishes it
+const CONTENT: &str = include_str!("../content.json");
+
+/// The short answer to "is there anything new?": the hashes, without the list of files
+fn version_of(content: &str) -> Value {
+    let all: Value = serde_json::from_str(content).unwrap_or_default();
+    let mut version = json!({ "list": "/api/content" });
+    for key in ["format", "batch", "time", "shell", "app", "parts"] {
+        version[key] = all[key].clone();
+    }
+    version
+}
+
+const OPEN: [(header::HeaderName, &str); 2] = [(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"), (header::CACHE_CONTROL, "no-store")];
+
+async fn api_version() -> impl IntoResponse {
+    (OPEN, Json(version_of(CONTENT)))
+}
+
+/// Every file of that version with its size and hash. The files themselves come from GitHub ("from")
+async fn api_content() -> impl IntoResponse {
+    (OPEN, [(header::CONTENT_TYPE, "application/json")], CONTENT)
+}
+
 async fn api_players(State(state): State<AppState>) -> impl IntoResponse {
     let payload = {
         let lobby = state.inner.lock().unwrap();
@@ -632,6 +656,8 @@ async fn main() {
         .route("/health", get(health))
         .route("/api/health", get(health))
         .route("/api/players", get(api_players))
+        .route("/api/version", get(api_version))
+        .route("/api/content", get(api_content))
         .route("/ws", get(ws_handler))
         .route("/copies", get(copies::accept))
         .with_state(state);
@@ -660,6 +686,16 @@ async fn stopped() {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+
+    #[test]
+    fn phones_can_ask_for_the_version() {
+        let (version, all) = (version_of(CONTENT), serde_json::from_str::<Value>(CONTENT).unwrap());
+        assert_eq!(version["batch"], all["batch"]);
+        assert!(version["parts"]["consolak"].is_string() && version["parts"]["duel"].is_string());
+        assert!(version["time"].is_u64() && version["shell"].is_u64());
+        assert!(version["files"].is_null(), "the list is asked for only when the hash is another one");
+        assert!(all["from"].as_str().unwrap().starts_with("https://") && all["files"].as_object().unwrap().len() > 100);
+    }
 
     #[test]
     fn names_are_trimmed_and_limited() {

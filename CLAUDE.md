@@ -15,7 +15,7 @@ The branch `main` (until 2026-12-25 `mobile-host`) continues **version 1**, wher
 
 Installed apps (0.27 and later) take changes as an update, in two whole parts named by a hash: **Consolak** and **Kombat**. Never add a separate download for one fighter or arena. Details: [docs/development.md](docs/development.md#send-an-update-to-the-phones).
 
-- When the user asks to send an update to the phones: gather the changes of all sessions as for a build, test, commit, push once, then `npm run update -- --send`. No version change and no new `.apk` or `.ipa`.
+- When the user asks to send an update to the phones: gather the changes of all sessions as for a build, test, commit, push once, then `npm run update -- --send` (it records the hashes in the server app, `server/content.json`, and pushes that). No version change and no new `.apk` or `.ipa`.
 - Without that request, don't publish: it reaches every phone.
 - A change in `android/` or `ios/` needs a new app. If the pages depend on it, count `SHELL` up (`scripts/content.mjs` and both `ContentStore` files).
 
