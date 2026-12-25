@@ -261,7 +261,7 @@ function pauseMoves(s, p, right) {
 
 export function layout(s) {
   return `${backdrop(s)}<section class="scene ${s.screen} ${s.game ? 'g-' + s.game.id : ''}" dir="${s.lang === 'en' ? 'ltr' : 'rtl'}">${content(s)}
-    ${s.notice ? `<div class="notice">${label(s, s.notice)}</div>` : ''}</section>`;
+    ${s.notice ? `<div class="notice${s.notice === 'checking' ? ' waiting' : ''}">${label(s, s.notice)}</div>` : ''}</section>`;
 }
 export const players = s => s.screen === 'sides' ? '' : s.players.filter(p => !p.cpu).map(p =>
   `<div class="player ${p.connected ? '' : 'off'}" style="--c:${p.color}"><b>P${p.number}</b><span dir="auto">${esc(p.name)}</span></div>`).join('');

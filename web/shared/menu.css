@@ -64,6 +64,8 @@
   border-color:white; background:var(--chosen); box-shadow:var(--glow); color:white;
 }
 .scene .notice { position:absolute; bottom:1%; background:#340e26; border:1px solid #ff95ac; color:#ffd7df; padding:.4em 1em; border-radius:1em; z-index:2; }
+/* Only a wait, nothing went wrong: yellow */
+.scene .notice.waiting { background:#33290a; border-color:#ffd84d; color:#ffe98a; }
 .scene .onlineList { display:grid; gap:.45em; width:min(30em,82%); max-height:58%; overflow:hidden; }
 .scene .onlineRow { display:flex; align-items:center; justify-content:space-between; gap:1em; background:#071c34eb; border:1px solid #5984a5; border-radius:.66em; padding:.6em 1.1em; color:white; font-weight:600; }
 .scene .onlineRow b { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }

@@ -613,7 +613,8 @@ test('rematch preserves slots, repick unlocks fighters, Home clears slots', () =
 
 test('the menus are navy and cyan: no orange, gold or brown in their styles', () => {
   for (const file of ['web/shared/base.css', 'web/shared/menu.css', 'web/host/setup.css', 'controllers/menu/style.css', 'controllers/menu/phones.css']) {
-    const css = readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+    // The one yellow thing, as the user asked: the box "Checking for updates…"
+    const css = readFileSync(new URL('../' + file, import.meta.url), 'utf8').replace(/^\.scene \.notice\.waiting \{.*\}$/m, '');
     for (const [hex, long, short] of css.matchAll(/#(?:([0-9a-f]{6})(?:[0-9a-f]{2})?|([0-9a-f]{3})[0-9a-f]?)\b/gi)) {
       const [r, g, b] = (long || [...short].map(c => c + c).join('')).match(/../g).map(x => parseInt(x, 16));
       assert.ok(!(r > g && g > b && r - b > 40), `${file}: ${hex}`);
