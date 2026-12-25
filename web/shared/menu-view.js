@@ -53,9 +53,9 @@ function shelf(s) {
   const size = update && !s.update.app ? ` · <bdi dir="ltr">${mb(s.update.total - s.update.done)}</bdi>` : '';
   const button = text => `<div class="choices"><div class="selected" data-tap="0">${text}</div></div>`;
   if (!onShelf(s, g)) return heading + `<p>${label(s, 'empty')}</p>` + pager;
-  // The hash says which version this is: the same on every phone that is up to date
+  // Which version this is: the same on every phone that is up to date
   if (s.screen === 'downloads') return heading + pager + button(update ? label(s, 'update') + size : `${tr(s, ...PARTS[part])}　✓`) +
-    `<p dir="ltr"><code>${esc(s.parts && s.parts[part] || '')}</code></p>`;
+    `<p dir="ltr"><code>${esc(s.versions && s.versions[part] || '')}</code></p>`;
   return heading + tile(s, g) + pager + button(update ? label(s, 'update') + size : label(s, 'play'));
 }
 
@@ -196,9 +196,9 @@ function content(s) {
     case 'video': return video(s);
     case 'settings': return heading + choices(s, '', key => key === 'language' ? tr(s, 'English', 'فارسی') : key === 'gamepads' ? String(s.players.filter(p => p.pad && p.connected).length || '') : '');
     case 'transfer': {
-      const { status } = s.transfer, { parts, total, done, app, batch } = s.update, name = parts.map(part => tr(s, ...PARTS[part])).join(' + ');
+      const { status } = s.transfer, { parts, total, done, app, versions } = s.update, name = parts.map(part => tr(s, ...PARTS[part]) + (versions ? ` <bdi dir="ltr">${esc(versions[part])}</bdi>` : '')).join(' + ');
       if (status === 'confirm') return `<h1>${label(s, 'required')}</h1><h2>${name}</h2>
-        <p>${app ? label(s, 'newApp') : `<bdi dir="ltr">${mb(total - done)} · ${esc(batch)}</bdi>`}</p>${choices(s)}`;
+        <p>${app ? label(s, 'newApp') : `<bdi dir="ltr">${mb(total - done)}</bdi>`}</p>${choices(s)}`;
       if (status === 'applying') return `<h1>${name}</h1><p>${label(s, 'applying')}</p>`;
       return `${heading}<h2>${name} · ${label(s, status)}</h2><progress dir="ltr" value="${done}" max="${total}"></progress>
         <p dir="ltr">${Math.floor(done * 100 / (total || 1))}%　${mb(done)} / ${mb(total)}</p>${choices(s)}`;
@@ -259,9 +259,18 @@ function pauseMoves(s, p, right) {
     <div class="cols">${(s.game.id === 'football' ? [FOOTBALL[right ? 2 : 0].list] : splitMoves(FIGHTER_MOVES[c.id] || [])).map(col).join('')}</div></div>`;
 }
 
+// The version, very small in the corner of every menu: the console's own on its pages, the game's on the pages of a game.
+// Football comes with the console and has its version
+const CONSOLE = ['catalog', 'library', 'recent', 'installed', 'downloads', 'settings', 'language', 'gamepads', 'transfer', 'video'];
+function version(s) {
+  const own = CONSOLE.includes(s.screen), text = s.versions && s.versions[own || !s.game ? 'consolak' : partOf(s.game)];
+  // Without a name it is a hash (updates.js), and nobody reads that here
+  return /^\d+\.\d+\.\d+$/.test(text || '') && !['setup', 'loading', 'results'].includes(s.screen) ? `<small class="version" dir="ltr">v${text}</small>` : '';
+}
+
 export function layout(s) {
   return `${backdrop(s)}<section class="scene ${s.screen} ${s.game ? 'g-' + s.game.id : ''}" dir="${s.lang === 'en' ? 'ltr' : 'rtl'}">${content(s)}
-    ${s.notice ? `<div class="notice${s.notice === 'checking' ? ' waiting' : ''}">${label(s, s.notice)}</div>` : ''}</section>`;
+    ${s.notice ? `<div class="notice${s.notice === 'checking' ? ' waiting' : ''}">${label(s, s.notice)}</div>` : ''}</section>${version(s)}`;
 }
 export const players = s => s.screen === 'sides' ? '' : s.players.filter(p => !p.cpu).map(p =>
   `<div class="player ${p.connected ? '' : 'off'}" style="--c:${p.color}"><b>P${p.number}</b><span dir="auto">${esc(p.name)}</span></div>`).join('');

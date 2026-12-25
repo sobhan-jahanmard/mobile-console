@@ -21,11 +21,18 @@ function tell(message) {
   else return fetch('/api/content', { method: 'POST', body: json });
 }
 
+// The names of the parts people see, like 0.27.101, by hash. The server's come last: what an app came with may have been published since
+const names = new Map();
+function learn(content) { for (const part of PARTS) if (content?.versions?.[part]) names.set(content.parts[part], content.versions[part]); }
+/** What runs here, by the names people see: { consolak: '0.27.101', duel: '0.27.0' }. Without a name: the hash */
+export const versions = () => now && Object.fromEntries(PARTS.map(part => [part, names.get(now.parts[part]) || now.parts[part]]));
+
 let base, now, checking, checked = -Infinity;
 /** What this phone runs: { batch, time, parts, games } */
 export async function current() {
   const [own, state] = await Promise.all([base || read('/content.json'), status()]);
   base = own;
+  learn(own); learn(state.using);
   return now = state.using || own;
 }
 export const ready = () => tell({ do: 'ready' });
@@ -38,7 +45,7 @@ export function plan(feed, base, state) {
   if (!parts.length) return null;
   // It was tried twice and the page did not start with it
   if (state.failed?.batch === feed.batch && state.failed.times > 1) return null;
-  if (feed.shell > state.shell) return { batch: feed.batch, parts, app: true, total: 0, done: 0, need: [] };
+  if (feed.shell > state.shell) return { batch: feed.batch, parts, versions: feed.versions, app: true, total: 0, done: 0, need: [] };
   const files = {}, need = new Map(), have = new Set(state.have);
   let done = 0;
   for (const [file, [size, sha]] of Object.entries(feed.files)) {
@@ -50,8 +57,8 @@ export function plan(feed, base, state) {
     need.set(sha, [feed.from + (/^(games|controllers)\//.test(file) ? '' : 'web/') + file, sha, size]);
   }
   const list = [...need.values()];
-  return { batch: feed.batch, parts, app: false, total: list.reduce((n, f) => n + f[2], 0), done, need: list,
-    using: { batch: feed.batch, time: feed.time, parts: feed.parts, games: feed.games, files } };
+  return { batch: feed.batch, parts, versions: feed.versions, app: false, total: list.reduce((n, f) => n + f[2], 0), done, need: list,
+    using: { batch: feed.batch, time: feed.time, parts: feed.parts, versions: feed.versions, games: feed.games, files } };
 }
 
 export const needsCheck = () => !!checking || performance.now() - checked >= FRESH;
@@ -77,7 +84,7 @@ export function check() {
   return checking ??= (async () => {
     if (!base) await current();
     const state = await status(), feed = await newest(state);
-    if (feed) found = plan(feed, base, state);
+    if (feed) { learn(feed); found = plan(feed, base, state); }
     checked = performance.now();
     return found;
   })().finally(() => { checking = null; });

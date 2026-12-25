@@ -8,7 +8,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { BRANCH, commitTime, contentOf, contentText, FOLDERS, ORIGIN, PUBLISHED, ROOT, served, SERVER, source } from './content.mjs';
+import { BRANCH, commitTime, contentOf, contentText, FOLDERS, ORIGIN, PUBLISHED, ROOT, served, SERVER, source, versionsOf } from './content.mjs';
 import { readVersion } from './version.mjs';
 
 const git = (args, options = {}) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 30, ...options });
@@ -36,9 +36,13 @@ const content = contentOf(files, { time: commitTime(), from: ORIGIN + commit + '
 
 const onServer = spawnSync('git', ['show', 'origin/main:' + PUBLISHED], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28 });
 const old = onServer.status === 0 ? JSON.parse(onServer.stdout) : null;
+content.versions = versionsOf(content.parts, old, content.app, true);
 const names = { consolak: 'Consolak', duel: 'Kombat' };
 console.log(`Commit ${commit.slice(0, 7)} · batch ${content.batch}`);
-for (const part in content.parts) console.log(`  ${names[part]}  ${content.parts[part]}${!old ? '' : old.parts[part] === content.parts[part] ? '  (the same as now)' : `  (now ${old.parts[part]})`}`);
+for (const part in content.parts) {
+  const now = !old ? '' : old.parts[part] === content.parts[part] ? '  the same as now' : `  now ${old.versions?.[part] || old.app}`;
+  console.log(`  ${names[part].padEnd(8)}  ${content.versions[part]}  (${content.parts[part]})${now}`);
+}
 const same = old?.batch === content.batch;
 if (old && !same) {
   const changed = Object.entries(content.files).filter(([file, [, sha]]) => old.files[file]?.[1] !== sha);
@@ -57,7 +61,7 @@ if (!same) {
   if (git(['rev-parse', '--abbrev-ref', 'HEAD']).trim() !== 'main') stop('Publish from the branch main.');
   fs.writeFileSync(path.join(ROOT, PUBLISHED), text);
   git(['add', '--', PUBLISHED], { stdio: 'pipe' });
-  git(['commit', '-q', '-m', `Publish update ${content.batch}: Consolak ${content.parts.consolak}, Kombat ${content.parts.duel}`, '--', PUBLISHED], { stdio: 'pipe' });
+  git(['commit', '-q', '-m', `Publish update: Consolak ${content.versions.consolak}, Kombat ${content.versions.duel}`, '--', PUBLISHED], { stdio: 'pipe' });
   git(['push', '-q', 'origin', 'HEAD:refs/heads/main']);
 }
 // 2. The copy on GitHub: a commit with this one file, made without touching the folder or the current branch
@@ -74,6 +78,6 @@ if (process.argv.includes('--no-wait')) { console.log('Published.'); process.exi
 console.log('Published. Waiting for the server…');
 for (const end = Date.now() + 9 * 60000; Date.now() < end; await new Promise(resolve => setTimeout(resolve, 5000))) {
   const live = await fetch(SERVER + '/api/version', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
-  if (live?.batch === content.batch) { console.log(`Live: ${SERVER}/api/version says ${live.batch}`); process.exit(0); }
+  if (live?.batch === content.batch) { console.log(`Live: Consolak ${content.versions.consolak}, Kombat ${content.versions.duel}`); process.exit(0); }
 }
 stop('The server does not say the new version yet. Look at the deployment in the Vercel panel.');

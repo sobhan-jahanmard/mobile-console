@@ -5,7 +5,7 @@ import { changeScreen, dropPlayer, inMatch, navigate, openUpdate, resetPlayer, r
 import { createSetup } from './setup.js';
 import { cover, GRAPHICS, label, menuKeys, needsUpdate, SHELVES, sameScene, viewKey, viewOptions, tr } from '../shared/labels.js';
 import { createFit, measure, phoneName, readChoice, readFit, recommend, saveChoice } from './hardware.js';
-import { check, checkAgain, current, download, needsCheck, ready, use } from './updates.js';
+import { check, checkAgain, current, download, needsCheck, ready, use, versions } from './updates.js';
 import { createMenuAudio } from '../shared/menu-audio.js';
 import { createGamepads, createGestureInputs, gameButtons, rumble, watchGamepads } from './gamepads.js';
 import { cleanInput, queueInput, nextInputs } from './inputs.js';
@@ -28,8 +28,8 @@ const me = resetPlayer({ key: HOST_KEY, number: 1, name: localStorage.getItem('m
 const S = {
   screen: 'setup', games: [], game: null, cursor: 0, index: 0, phase: 0,
   lang: localStorage.getItem('mc.lang'), recent: localStorage.getItem('mc.recent'),
-  // update: the one that waits, or null · parts: hashes of what runs now (updates.js) · transfer: the page of an update
-  mode: null, update: null, parts: null, transfer: null, arena: 'temple',
+  // update: the one that waits, or null · transfer: the page of an update
+  mode: null, update: null, transfer: null, arena: 'temple',
   players: [me], tvs: new Set(), info: null, results: null, online: null, tab: 0,
   // Is there a public lobby server (PUBLIC_URLS in online.js, asked for in load())? Without one Random says "Coming soon" and friends swap
   // codes (codes.js). ?server opens the search and the friends list on the dev host
@@ -788,13 +788,13 @@ setInterval(() => {
 
 const colorOf = p => p.cpu ? '#58e6b8' : PALETTE[(p.number - 1) % PALETTE.length];
 // Without the list of files: only this phone needs it
-const publicUpdate = () => S.update && { batch: S.update.batch, parts: S.update.parts, app: S.update.app, total: S.update.total, done: S.update.done };
+const publicUpdate = () => S.update && { batch: S.update.batch, parts: S.update.parts, versions: S.update.versions, app: S.update.app, total: S.update.total, done: S.update.done };
 const address = () => S.info ? S.info.ip + ':' + S.info.httpPort : '';
 function state() {
   const { screen, cursor, index, phase, results, notice, res, gfx, adapt, stats, tab } = S;
   return {
     tab, server: S.server, screen, cursor, phase, results, notice, res, gfx, adapt, stats, tv: S.tv, phoneAudio: phoneOutput(), cableSound: cableSound(),
-    lang: S.lang, batch: S.info?.batch, parts: S.parts, update: publicUpdate(), transfer: S.transfer, arena: S.arena, index, recent: S.recent, count: S.games.length,
+    lang: S.lang, batch: S.info?.batch, versions: versions(), update: publicUpdate(), transfer: S.transfer, arena: S.arena, index, recent: S.recent, count: S.games.length,
     // The first page lists every game: only what its cards show
     games: screen === 'catalog' ? S.games.map(g =>
       ({ id: g.id, name: g.name, nameEn: g.nameEn, arenas: g.arenas.slice(0, 1), characters: cover(g) })) : undefined,
@@ -887,6 +887,7 @@ let offered = '';
 async function lookForUpdate() {
   S.update = await check().catch(() => S.update);
   offerUpdate();
+  refresh();
 }
 function offerUpdate() {
   if (S.screen !== 'catalog' || guestMode || !S.update?.parts.includes('consolak') || offered === S.update.batch) return;
@@ -920,14 +921,14 @@ function command(p, key, checked = false) {
       return;
     }
     if (key === 'ok' && p.connected && needsCheck()) {
-      const check = updateCheck = { phase, players: new Set([p]) };
+      const asking = updateCheck = { phase, players: new Set([p]) };
       S.notice = 'checking';
       refresh();
       check().then(update => {
         if (phase !== S.phase) return;
         S.update = update;
         S.notice = '';
-        for (const player of check.players) {
+        for (const player of asking.players) {
           if (S.phase !== phase) break;
           if (player.connected) command(player, key, true);
         }
@@ -937,7 +938,7 @@ function command(p, key, checked = false) {
         console.error(error);
         S.notice = 'error';
         refresh();
-      }).finally(() => { if (updateCheck === check) updateCheck = null; });
+      }).finally(() => { if (updateCheck === asking) updateCheck = null; });
       return;
     }
   }
@@ -1871,7 +1872,6 @@ async function load() {
   S.info = await getInfo();
   if (S.info.platform !== 'dev' && usePublicServer()) S.server = true;
   const now = await current();
-  S.parts = now.parts;
   const index = await (await fetch('/games/index.json', { cache: 'no-store' })).json();
   S.games = await Promise.all(index.games.map(async id =>
     ({ ...await (await fetch('/games/' + id + '/manifest.json', { cache: 'no-store' })).json(), rules: now.games[id] })));

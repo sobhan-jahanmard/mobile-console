@@ -4,12 +4,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { commitTime, contentOf, contentText, SHELL, workingFiles } from './content.mjs';
+import { contentText, ownContent, SHELL, workingFiles } from './content.mjs';
 
 export function createContent({ feed, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'consolak-content-')) }) {
   const store = path.join(dir, 'files'), stateFile = path.join(dir, 'state.json');
   let own, text, state, job = null;
-  const base = () => own ??= contentOf(workingFiles(), { time: commitTime(), feed });
+  const base = () => own ??= ownContent(workingFiles(), { feed });
   const save = () => { fs.writeFileSync(stateFile + '.new', JSON.stringify(state)); fs.renameSync(stateFile + '.new', stateFile); };
   const has = sha => /^[0-9a-f]{64}$/.test(sha) && fs.existsSync(path.join(store, sha));
   const whole = using => !!using && Object.values(using.files).every(has);

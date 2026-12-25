@@ -66,6 +66,9 @@
 .scene .notice { position:absolute; bottom:1%; background:#340e26; border:1px solid #ff95ac; color:#ffd7df; padding:.4em 1em; border-radius:1em; z-index:2; }
 /* Only a wait, nothing went wrong: yellow */
 .scene .notice.waiting { background:#33290a; border-color:#ffd84d; color:#ffe98a; }
+/* The version, in the corner of every menu (menu-view.js) */
+.version { position:absolute; left:1.2vw; bottom:1.2vh; z-index:2; padding:.1em .5em; border:1px solid #5984a570; border-radius:.5em; background:#04142699; color:#9dbdd4; font:500 1.5vh/1.4 system-ui; pointer-events:none; }
+.c-menu .version { left:max(8px,var(--side-a,0px)); bottom:6px; font-size:max(8px,calc(var(--u)*8)); }
 .scene .onlineList { display:grid; gap:.45em; width:min(30em,82%); max-height:58%; overflow:hidden; }
 .scene .onlineRow { display:flex; align-items:center; justify-content:space-between; gap:1em; background:#071c34eb; border:1px solid #5984a5; border-radius:.66em; padding:.6em 1.1em; color:white; font-weight:600; }
 .scene .onlineRow b { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }

@@ -17,7 +17,7 @@ import { GRAPHICS, HOME, menuItems, menuKeys, okLabel, SIZES, viewKey, viewOptio
 
 const read = id => JSON.parse(readFileSync(new URL(`../games/${id}/manifest.json`, import.meta.url)));
 const game = read('duel'), football = read('football');
-const waiting = (...parts) => ({ batch: 'cccc55556666', parts, app: false, total: 1048576, done: 0 });
+const waiting = (...parts) => ({ batch: 'cccc55556666', parts, versions: { consolak: '0.27.102', duel: '0.27.103' }, app: false, total: 1048576, done: 0 });
 function room() {
   const players = [1, 2, 3].map(number => resetPlayer({ number, connected: true, local: number === 1 }));
   const s = { phase: 0, index: 0, games: [game], players, update: null, gfx: 'medium', res: '720p' };
@@ -86,11 +86,25 @@ test('library, recent, installed and downloads show one game at a time', () => {
   host(); assert.equal(s.screen, 'video');
   open('recent'); assert.match(page(), /No games here yet/); host(); assert.equal(s.screen, 'recent');
   s.recent = 'duel'; host(); assert.equal(s.screen, 'video');
-  s.parts = { consolak: 'aaaa11112222', duel: 'bbbb33334444' };
-  open('downloads'); assert.match(page(), /Kombat　✓/); assert.match(page(), /bbbb33334444/);
+  s.versions = { consolak: '0.27.0', duel: '0.27.101' };
+  open('downloads'); assert.match(page(), /Kombat　✓/); assert.match(page(), /<code>0\.27\.101</);
   s.update = waiting('duel');
   assert.match(page(), /Update · <bdi dir="ltr">1\.0 MB/);
   host(); assert.equal(s.screen, 'transfer'); assert.equal(s.transfer.from, 'downloads');
+  assert.match(page(), /Kombat <bdi dir="ltr">0\.27\.103</);
+});
+
+test('every menu shows a small version in its corner: the console\'s, or that of the game', () => {
+  const [s] = room();
+  Object.assign(s, { lang: 'en', games: [game, football], count: 2, versions: { consolak: '0.27.102', duel: '0.27.101' } });
+  s.players.forEach(p => Object.assign(p, { name: 'P', color: '#fff' }));
+  const shown = (screen, g = game) => /class="version" dir="ltr">v([\d.]+)</.exec(layout({ ...s, screen, game: g }))?.[1];
+  for (const screen of ['catalog', 'downloads', 'settings']) assert.equal(shown(screen), '0.27.102', screen);
+  for (const screen of ['hub', 'sides', 'guide']) assert.equal(shown(screen), '0.27.101', screen);
+  assert.equal(shown('hub', football), '0.27.102', 'football comes with the console');
+  s.versions = { consolak: 'aaaa11112222', duel: 'bbbb33334444' };
+  assert.equal(shown('catalog'), undefined, 'a hash is not for people');
+  s.versions = null; assert.equal(shown('hub'), undefined);
 });
 
 test('settings: language, gamepads and the setup; a guest may only look at the gamepads', () => {
@@ -246,7 +260,7 @@ test('an update of Kombat must be taken before Kombat, and belongs to whoever as
   const page = () => layout({ ...s, game: s.games[s.index] });
   a();
   assert.deepEqual([s.screen, s.transfer.status, menuItems(s)], ['transfer', 'confirm', ['Update', 'Not now']]);
-  assert.match(page(), /Update required/); assert.match(page(), /<h2>Kombat</); assert.match(page(), /1\.0 MB · cccc55556666/);
+  assert.match(page(), /Update required/); assert.match(page(), /<h2>Kombat <bdi dir="ltr">0\.27\.103</); assert.match(page(), />1\.0 MB</);
   assert.equal(b(), undefined, 'another guest has no say in it');
   a('down'); assert.equal(a(), 'close');
   returnFromTransfer(s);
@@ -267,7 +281,7 @@ test('an update of Consolak comes before every game; one for a newer app says so
   s.players.forEach(p => Object.assign(p, { name: 'P', color: '#fff' }));
   const page = () => layout({ ...s, game: s.games[s.index] });
   openUpdate(s, s.players[0]);
-  assert.match(page(), /Consolak \+ Kombat/);
+  assert.match(page(), /Consolak <bdi dir="ltr">0\.27\.102<\/bdi> \+ Kombat <bdi dir="ltr">0\.27\.103</);
   assert.equal(host('back'), 'close'); returnFromTransfer(s);
   host('right'); host(); assert.equal(s.screen, 'transfer'); returnFromTransfer(s);
   assert.deepEqual([s.screen, s.cursor], ['catalog', 1], 'back on the same game');

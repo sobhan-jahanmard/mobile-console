@@ -8,17 +8,19 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
-import { commitTime, contentOf, workingFiles } from '../scripts/content.mjs';
+import { commitTime, contentOf, versionsOf, workingFiles } from '../scripts/content.mjs';
 
 const PORT = 18580, FEED = 18590, base = 'http://127.0.0.1:' + PORT;
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'consolak-updates-'));
 const app = new Map(workingFiles());
+const first = contentOf(app, { time: 0 });
 let feed = null, published = app, broken = 0, serverUp = true, lists = 0, asked = [], time = commitTime();
 
 /** changes: { path as it is served: new content }. They add up, like commits do */
 function publish(changes, more = {}) {
   published = new Map([...published, ...Object.entries(changes).map(([file, text]) => [file, Buffer.from(text)])]);
-  feed = { ...contentOf(published, { time: ++time, from: `http://127.0.0.1:${FEED}/files/` }), ...more };
+  const next = contentOf(published, { time: ++time, from: `http://127.0.0.1:${FEED}/files/`, app: '9.9.0' });
+  feed = { ...next, versions: versionsOf(next.parts, feed || { ...first, app: '9.9.0' }, '9.9.0', true), ...more };
   return feed;
 }
 const github = http.createServer((req, res) => {
@@ -59,10 +61,11 @@ async function setup(page) {
   await page.waitForFunction(() => window.__mc?.S.games.length);
   for (const id of [2, 9, 9]) await page.tap(`[data-option="${id}"]`);
 }
+/** As if the last check was more than a minute ago: the next OK on a game asks again before it does anything */
+const later = page => state(page, async () => (await import('/host/updates.js')).checkAgain());
 const known = (page, batch) => page.waitForFunction(b => window.__mc.S.update?.batch === b, batch);
 
 try {
-  const { batch: first } = contentOf(app, { time });
   await start();
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, channel: process.env.CHROMIUM_PATH ? undefined : 'chrome' });
   const context = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true });
@@ -78,10 +81,11 @@ try {
   await screen(page, 'catalog');
   await known(page, kombat.batch);
   assert.equal(await state(page, () => __mc.S.screen), 'catalog', 'a new Kombat waits until somebody opens Kombat');
+  await later(page);
   await tap(page, 'ok');
   await screen(page, 'transfer');
   await page.getByText('Update required').waitFor();
-  assert.match(await page.locator('#view .transfer').innerText(), new RegExp('Kombat[\\s\\S]*MB · ' + kombat.batch));
+  assert.match(await page.locator('#view .transfer').innerText(), /Kombat 9\.9\.101[\s\S]*MB/);
   broken = 3;                                                                    // the connection breaks for good after three tries
   await tap(page, 'ok');
   await page.waitForFunction(() => __mc.S.transfer?.status === 'failed');
@@ -93,10 +97,13 @@ try {
   assert.equal(await state(page, () => __mc.S.screen), 'catalog');
   assert.ok((await text('/games/duel/sim.js')).endsWith('// new rules\n'));
   assert.equal((await json('/api/info')).batch, kombat.batch);
-  assert.deepEqual(await state(page, () => [__mc.S.parts, __mc.S.games.map(g => g.rules)]), [kombat.parts, [kombat.games.duel, kombat.games.football]]);
+  assert.deepEqual(await state(page, async () => [(await import('/host/updates.js')).versions(), __mc.S.games.map(g => g.rules)]), [{ consolak: '9.9.0', duel: '9.9.101' }, [kombat.games.duel, kombat.games.football]]);
   lists = 0;
   await page.reload(); await setup(page); await screen(page, 'catalog'); await page.waitForTimeout(500);
   assert.deepEqual([lists, await state(page, () => __mc.S.update)], [0, null], 'the same hash: the list is not asked for');
+  await later(page); await tap(page, 'ok'); await screen(page, 'video');           // nothing new: the game opens
+  assert.deepEqual([lists, await state(page, () => __mc.S.notice)], [0, '']);
+  await tap(page, 'back'); await screen(page, 'catalog');
   for (const other of [tv, guest]) await other.waitForFunction(() => !window.__old);
   await page.waitForFunction(() => __mc.S.tvs.size === 1 && __mc.S.players.filter(p => p.connected).length === 2);
   await tap(page, 'ok');
@@ -160,7 +167,7 @@ try {
   const saved = path.join(dir, 'state.json');
   fs.writeFileSync(saved, JSON.stringify({ ...JSON.parse(fs.readFileSync(saved)), base: 'another app' }));
   await start();
-  assert.equal((await json('/api/info')).batch, first, 'a new app starts with its own files');
+  assert.equal((await json('/api/info')).batch, first.batch, 'a new app starts with its own files');
   assert.deepEqual((await json('/api/content')).have, []);
   console.log('A newer app: its own files, the old downloads are gone');
 } catch (error) {

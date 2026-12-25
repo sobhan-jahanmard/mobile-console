@@ -8,6 +8,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { readVersion } from './version.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const FOLDERS = ['web', 'games', 'controllers'];
@@ -48,6 +49,25 @@ export function* workingFiles(root = ROOT) {
 
 /** Time of the last commit: of two lists the later one is newer */
 export const commitTime = (cwd = ROOT) => Number(execFileSync('git', ['show', '-s', '--format=%ct', 'HEAD'], { cwd, encoding: 'utf8' }));
+
+/** The names people see: { consolak: '0.27.102', duel: '0.27.101' }. A new app brings its own version, 0.27.0; every update of a
+ *  part counts on from 101 in the line of that app. A part that did not change keeps its name. The hashes decide, not these.
+ *  old: the list published last */
+export function versionsOf(parts, old, app, update) {
+  const line = app.replace(/\.\d+$/, '.');
+  return Object.fromEntries(Object.entries(parts).map(([part, hash]) => {
+    const last = old && (old.versions?.[part] || old.app);
+    if (last && old.parts[part] === hash) return [part, last];
+    const count = last?.startsWith(line) ? Number(last.slice(line.length)) : 0;
+    return [part, update ? line + Math.max(101, count + 1) : app];
+  }));
+}
+/** What an app built from the working folder brings */
+export function ownContent(files, options) {
+  const content = contentOf(files, { time: commitTime(), ...options });
+  const old = JSON.parse(fs.readFileSync(path.join(ROOT, PUBLISHED), 'utf8'));
+  return { ...content, versions: versionsOf(content.parts, old, readVersion().version, false) };
+}
 
 /** files: [path, content] of all of them. from: where a phone can download them, app: the version of the apps then; both for a
  *  published list */

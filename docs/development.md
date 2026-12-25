@@ -110,9 +110,10 @@ A gamepad connected to the PC also works on `/host`.
 Since 0.27 a change reaches installed apps without a new install: pages, menus, games, rules, moves, fighters, arenas, pictures and sounds. There are two parts, each updated as a whole and named by a hash: **Consolak** (`web/`, `controllers/`, football) and **Kombat** (`games/duel/`, `controllers/duel/`). How it works: [architecture.md](architecture.md#updates).
 
 1. Commit, run the tests and push to `main`. The phones download the files from that commit on GitHub, so it has to be there.
-2. `npm run update` shows what the phones would get: the parts that changed, how many files and how many MB.
+2. `npm run update` shows what the phones would get: the parts that changed, their new versions, how many files and how many MB.
 3. `npm run update -- --send` publishes it: it writes the hashes and the list of files to `server/content.json`, commits and pushes that, and waits until the server on Vercel says the new version (`/api/version`, a few minutes). A copy of the list goes to the branch `consolak-updates`, for when the server is down. An ordinary push never reaches the phones.
 
+- **Versions people see:** an app brings its own version (0.27.0). Every update of a part counts on from 101 in that line: Consolak 0.27.102, Kombat 0.27.101. The part that did not change keeps its number, and `scripts/publish-update.mjs` counts by itself. The Downloads page shows them, and every menu has one very small in its corner: the console's own, or Kombat's on the pages of Kombat. Whether something is new is decided by the hashes and the commit time, never by these numbers.
 - **Take one back:** revert the commit, push, and publish again. Phones only take a list whose commit is later than theirs.
 - **Only a new app brings** changes in `android/` and `ios/`. When the pages need such a change, count `SHELL` up in `scripts/content.mjs`, `ContentStore.java` and `ContentStore.swift`. Phones with an older app then say that a new version of the app is needed. Publish only after the new apps can be installed.
 - The server's own code is separate: a push to `main` updates it. Never edit `server/content.json` by hand.

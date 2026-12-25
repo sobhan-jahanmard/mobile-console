@@ -615,7 +615,7 @@ const CONTENT: &str = include_str!("../content.json");
 fn version_of(content: &str) -> Value {
     let all: Value = serde_json::from_str(content).unwrap_or_default();
     let mut version = json!({ "list": "/api/content" });
-    for key in ["format", "batch", "time", "shell", "app", "parts"] {
+    for key in ["format", "batch", "time", "shell", "app", "versions", "parts"] {
         version[key] = all[key].clone();
     }
     version

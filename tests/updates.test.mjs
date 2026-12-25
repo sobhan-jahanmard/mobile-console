@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { clean, contentOf, contentText, FEED, ORIGIN, partOf, PUBLISHED, served, SERVER, source, workingFiles } from '../scripts/content.mjs';
+import { clean, contentOf, contentText, FEED, ORIGIN, partOf, PUBLISHED, served, SERVER, source, versionsOf, workingFiles } from '../scripts/content.mjs';
 import { plan } from '../web/host/updates.js';
 
 const app = { 'host/host.js': 'host 1', 'controllers/index.js': 'pads', 'games/football/manifest.json': '{}', 'games/football/sim.js': 'ball',
@@ -22,6 +22,17 @@ test('Consolak and Kombat are each one whole with one hash', () => {
   assert.equal(new Set([base, fighter, page].map(c => c.batch)).size, 3);
   assert.deepEqual(list(), base, 'the same files give the same hash');
   assert.deepEqual(JSON.parse(contentText(base)), base);
+});
+
+test('the versions people see: the app 0.27.0, its updates 0.27.101, 0.27.102, each part by itself', () => {
+  const first = { app: '0.27.0', parts: { consolak: 'a', duel: 'b' } };                 // published before there were names
+  assert.deepEqual(versionsOf({ consolak: 'a2', duel: 'b' }, first, '0.27.0', true), { consolak: '0.27.101', duel: '0.27.0' });
+  const second = { app: '0.27.0', parts: { consolak: 'a2', duel: 'b' }, versions: { consolak: '0.27.101', duel: '0.27.0' } };
+  assert.deepEqual(versionsOf({ consolak: 'a3', duel: 'b2' }, second, '0.27.0', true), { consolak: '0.27.102', duel: '0.27.101' });
+  assert.deepEqual(versionsOf(second.parts, second, '0.27.1', true), second.versions, 'what did not change keeps its name');
+  assert.deepEqual(versionsOf({ consolak: 'a3', duel: 'b2' }, { ...second, versions: { consolak: '0.27.199', duel: '0.26.150' } }, '0.27.1', true), { consolak: '0.27.200', duel: '0.27.101' });
+  assert.deepEqual(versionsOf({ consolak: 'a2', duel: 'b2' }, second, '0.28.0', false), { consolak: '0.27.101', duel: '0.28.0' }, 'a new app');
+  assert.deepEqual(versionsOf({ consolak: 'a4', duel: 'b' }, null, '0.27.0', true), { consolak: '0.27.101', duel: '0.27.101' });
 });
 
 test('two phones play together with the same code, whatever the pictures look like', () => {
