@@ -1,10 +1,11 @@
 // ember: his whole table. char: buttons, strings, blows · proj: what he throws · grab: R1 · scene: L1. What each field means: ../sim.js, ../grabs.js, ../scenes.js
 import { BTN, FINISHER, COMMON, wakeHigh, wakeLow, sp, routes, STAGGER, TUMBLE, LYING } from './common.js';
+import { PATH } from './path-ember.js';
 
 const { FP, BP, FK, BK } = BTN;
 
 export const char = {
-  name: 'حشاشین آتش', nameEn: 'Fire Hashashin', walkF: 2.45, walkB: 1.8, link: [2, 12],
+  name: 'حشاشین دوزخی', nameEn: 'Hellbound Hashashin', walkF: 2.45, walkB: 1.8, link: [2, 12],
   normals: {
     5: { [FP]: 'jab', [BP]: 'cross', [FK]: 'kick', [BK]: 'round' },
     2: { [FP]: 'cjab', [BP]: 'upper', [FK]: 'lowkick', [BK]: 'qlow' },
@@ -17,7 +18,7 @@ export const char = {
   routes: routes(['jab jab2 bladewheel', 'kick kick2 skycut', 'round bladewheel2', 'qlow skycut', 'jab jab2 hook', 'gutcut cutkick cutjab', 'gutcut cutkick cutkick2', 'cross crossJab emberFist',
     'cross crossJab wrath', 'stepkick cinder', 'stepkick slash', 'shin shinFist shinKick']),
   specials: [sp('BF', FP, 'lash'), sp('DB', FK, 'tele'), sp('DB', FK, 'airtele', true), sp('DF', FP, 'pillar'),
-    sp('DF', FK, 'palm'), sp('BF', BP, 'comet'), sp('DF', BK, 'whirl')],
+    sp('DF', FK, 'coal'), sp('BF', BP, 'comet'), sp('DF', BK, 'whirl')],
   moves: {
     ult: FINISHER,
     jab2:     { s: 7,  a: 3, r: 12, dmg: 3,  reach: [0.2, 1.0],  h: 'high', hs: 15, bs: 8,  push: 0.6, k: FP },
@@ -42,20 +43,20 @@ export const char = {
     shinKick: { s: 10, a: 4, r: 22, dmg: 8,  reach: [0.25, 1.38], h: 'mid', hs: 0,  bs: 14, push: 1.5, kd: 'knock', heavy: true, k: FK },
     astab:    { s: 6,  a: 7, r: 0,  dmg: 8,  reach: [0.15, 1.25], h: 'air', hs: 17, bs: 10, push: 0.9, air: true, heavy: true },
     wakeBlade:{ ...wakeHigh, dmg: 9, fire: true }, wakeLow: { ...wakeLow, dmg: 7 },
-    // گام خاکستر: محو می‌شه، پشت سر حریف ظاهر می‌شه و از بالا می‌کوبه
-    tele:     { s: 20, a: 5, r: 18, dmg: 10, reach: [0, 1.05], h: 'mid', hs: 0, bs: 16, push: 1.2, kd: 'knock', inv: [0, 17], tele: 13, heavy: true },
+    // گام خاکستر: محو می‌شه، پشت سر حریف ظاهر می‌شه و از بالا می‌کوبه. wedge: no room behind (a rival at the wall) → he pushes himself in
+    tele:     { s: 20, a: 5, r: 18, dmg: 10, reach: [0, 1.05], h: 'mid', hs: 0, bs: 16, push: 1.2, kd: 'knock', inv: [0, 17], tele: 13, wedge: true, heavy: true },
     // همون، از وسط پرش: پشت سر حریف بالای سرش درمیاد
-    airtele:  { s: 16, a: 6, r: 0, dmg: 9, reach: [0, 1.1], h: 'air', hs: 0, bs: 14, push: 1.0, kd: 'knock', inv: [0, 15], hide: 5, tele: 13, hang: 14, ty: 1.25, tvy: 0, air: true, fire: true, heavy: true },
+    airtele:  { s: 16, a: 6, r: 0, dmg: 9, reach: [0, 1.1], h: 'air', hs: 0, bs: 14, push: 1.0, kd: 'knock', inv: [0, 15], hide: 5, tele: 13, wedge: true, hang: 14, ty: 1.25, tvy: 0, air: true, fire: true, heavy: true },
     // زنجیر گداخته: تقریباً تا ته میدان می‌رسه؛ کم‌کم جلو می‌ره و حریف رو می‌کشه تا دم مشت. اگه دفاع بشه یا خطا بره، برگشتش خیلی کنده
     lash:     { s: 14, a: 14, r: 32, dmg: 5,  reach: [0.2, 9.0], h: 'high', hs: 40, bs: 14, push: 0, cast: true, grow: true, pull: 0.85, fy: 1.25 },
-    // نفس آتش: شعله‌ی پیوسته از کف دست
-    palm:     { s: 16, a: 14, r: 28, dmg: 8, reach: [0.2, 2.3], h: 'mid', hs: 22, bs: 15, push: 1.5, cast: true, fire: true, chip: 2, heavy: true, fy: 1.3 },
+    // A lump of his own fire, torn off the burning fist and hurled overarm like a stone. It bursts where it lands
+    coal:     { s: 20, a: 1, r: 30, proj: 'coal', heavy: true },
     // ستون آتش که زیر پای حریف از زمین درمیاد
     pillar:   { s: 22, a: 10, r: 26, dmg: 8, reach: [0.2, 6.2], h: 'mid', hs: 0,  bs: 16, push: 0.3, kd: 'launch', cast: true, fire: true, chip: 2, heavy: true },
     // هجوم: از فریم vxFrom می‌دوه و با شمشیر می‌بره
     comet:    { s: 17, a: 6,  r: 26, dmg: 12, reach: [0.2, 1.5], h: 'mid', hs: 0,  bs: 14, push: 1.4, kd: 'knock', vx: 7, vxFrom: 7, fire: true, heavy: true },
-    // چرخش زنجیر: دور بدن می‌چرخه، دو ضربه و از هر دو طرف
-    whirl:    { s: 18, a: 22, r: 30, dmg: 6, reach: [0, 1.6], h: 'mid', hs: 24, bs: 12, push: 0.7, around: true, hits: [34], chip: 1, fire: true, heavy: true },
+    // چرخش زنجیر: خودش ثابت می‌ایسته و زنجیر عمودی مثل چرخ کنارش می‌چرخه؛ هر دور (۱۱ فریم) یک ضربه، از هر دو طرف
+    whirl:    { s: 18, a: 56, r: 22, dmg: 3, reach: [0, 1.6], h: 'mid', hs: 24, bs: 12, push: 0.35, around: true, hits: [29, 40, 51, 62], chip: 0.4, fire: true, heavy: true },
     dashatk:  { ...COMMON.dashatk, reach: [0.2, 1.4], fire: true },
     // Blade enders, and strikes out of a dash
     bladewheel:{ s: 12, a: 5, r: 24, dmg: 9, reach: [0.2, 1.6],  h: 'mid',  hs: 0,  bs: 14, push: 1.5, kd: 'knock', fire: true, heavy: true, k: BK },
@@ -68,18 +69,32 @@ export const char = {
 };
 
 // body: height counted from the thrower · grav: arc · unblock: no guard stops it · own: drawn by the fighter's own module
-export const proj = {};
+export const proj = {
+  coal: { speed: 9.5, y: 1.3, dmg: 7, hs: 20, bs: 12, push: 0.9, h: 'mid', life: 64, stop: 6, own: true },
+};
 
-// Holds the opponent by the collar, turns them, runs the blade through the back; they fall on the face
+// The chain: he drives its hooks into the belly, vaults over the head with the chain running out behind him, and heaves over his shoulder. The victim is
+// torn off the feet, turns over backwards and comes down on the face. They have changed sides (lines and clips: art/moves11/em_grab.py)
 export const grab = {
-  len: 180, down: 14, prone: true, turn: [36, 56], swap: [60, 94], stab: 108, burst: 126,
-  gap: [[12, 0.78], [40, 0.79], [66, 0.70], [86, 0.70], [98, 0.77], [108, 0.84], [140, 0.9], [156, 1.05], [180, 1.24]],
+  len: PATH.len, down: 14, prone: true, path: PATH, light: { edge: 1, hall: 0.8 },
+  // the chain, for azar.js: hooks in the belly · he is over the head · over his own shoulder · out again · home
+  chain: { bite: 18, over: 46, haul: 72, slam: 102, home: 120 },
   beats: [
-    { t: 92, swing: 2 },
-    { t: 108, dmg: 12, power: 1, heavy: true, el: 'fire', echo: true, gain: true, fx: ['heavy', 0.12, 1.2], shake: 0.8, zoom: 0.6, stop: 10 },
-    { t: 126, dmg: 4, power: 0.7, heavy: true, el: 'fire', fx: ['heavy', -0.18, 1.2], shake: 0.4 },
-    { t: 144, swing: 1 },
-    { t: 172, fx: ['dust', -0.4, 0.05], say: [['fall', 'def']], shake: 0.25 },
+    { t: 8, power: 0.3, say: [['grab', 'att']], shake: 0.1 },
+    { t: 13, swing: 2 },
+    { t: 18, dmg: 5, power: 0.9, heavy: true, el: 'fire', echo: true, fx: ['heavy', -0.2, 1.05], shake: 0.45, zoom: 0.3, stop: 8 },
+    { t: 36, swing: 1 },
+    { t: 68, power: 0.3, echo: true, fx: ['dust', 1.4, 0.05], shake: 0.15 },
+    { t: 78, swing: 2 },
+    { t: 82, dmg: 3, power: 0.6, heavy: true, el: 'fire', fx: ['hit', 0, 1.1], shake: 0.25, stop: 3 },
+    { t: 102, dmg: 8, power: 1, heavy: true, el: 'fire', echo: true, gain: true, fx: ['slam', 0, 0.1], say: [['fall', 'def']], shake: 0.8, zoom: 0.5, stop: 10 },
+  ],
+  shots: [
+    { t: 0, from: { at: [0, 1.15], ang: 0.2, r: 3.6, h: 1.2 }, to: { at: [0.05, 1.1], ang: -0.35, r: 2.7, h: 0.9 } },
+    { t: 28, from: { at: [0.05, 1.15], ang: -0.3, r: 3.2, h: 0.7 }, to: { at: [0.7, 1.6], ang: 0.05, r: 4.6, h: 0.7 } },
+    { t: 66, from: { at: [0.9, 1.2], ang: 0.1, r: 4.2, h: 0.7 }, to: { at: [1.1, 1.15], ang: 0.35, r: 3.9, h: 0.6 } },
+    { t: 102, from: { at: [1.05, 0.8], ang: 0.35, r: 3.5, h: 0.6 }, to: { at: [1.1, 0.9], ang: 0.15, r: 3.9, h: 1.0 } },
+    { t: 126, from: { at: [1.1, 0.9], ang: 0.15, r: 3.9, h: 1.0 }, to: { at: [1.15, 1.05], ang: 0, r: 4.6, h: 1.5 } },
   ],
 };
 

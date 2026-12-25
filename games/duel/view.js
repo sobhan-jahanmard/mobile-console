@@ -270,7 +270,7 @@ function targetPose(p, now) {
     case 'fly': return R.fly;
     case 'thrown': {
       // یقه‌اش رو گرفتن → چرخید → از پشت گیر افتاد → تیغ → زانو → با صورت زمین
-      const w = keyed(p.t, [[0, R.hitMid], [8, R.held], [36, R.held], [46, R.stumble], [58, R.held], [86, R.held], [97, R.stumble], [GRABS.ember.stab - 1, R.slump], [GRABS.ember.stab + 3, R.arch], [122, R.slump], [GRABS.ember.burst + 2, R.arch], [140, R.slump], [156, R.kneel], [163, R.kneel], [174, R.prone]]);
+      const w = keyed(p.t, [[0, R.hitMid], [8, R.held], [36, R.held], [46, R.stumble], [58, R.held], [86, R.held], [97, R.stumble], [107, R.slump], [111, R.arch], [122, R.slump], [128, R.arch], [140, R.slump], [156, R.kneel], [163, R.kneel], [174, R.prone]]);
       if (p.t < 90) { const k = Math.sin(p.t * 0.55); w.lhX += k * 0.12; w.rhX -= k * 0.12; w.hdRy += k * 0.12; w.spRx += k * 0.04; }
       return w;
     }
@@ -278,7 +278,7 @@ function targetPose(p, now) {
     case 'getup': return p.pn ? keyed(p.t, [[0, R.prone], [9, R.kneel], [22, R.stance]]) : mix(R.down, R.stance, ease(p.t / 22));
     case 'dashF': return R.dashF;
     case 'dashB': return R.dashB;
-    case 'throwing': return keyed(p.t, [[0, R.grab], [34, R.grab], [46, R.toss2], [60, R.choke], [86, R.choke], [100, R.stabWind], [104, R.stabWind], [GRABS.ember.stab, R.stab], [GRABS.ember.burst - 3, R.stab], [GRABS.ember.burst, R.palm], [138, R.stab], [150, R.stabWind], [178, R.stance]]);
+    case 'throwing': return keyed(p.t, [[0, R.grab], [34, R.grab], [46, R.toss2], [60, R.choke], [86, R.choke], [100, R.stabWind], [104, R.stabWind], [108, R.stab], [123, R.stab], [126, R.palm], [138, R.stab], [150, R.stabWind], [178, R.stance]]);
     case 'win': {
       const w = mix(R.stance, R.win, ease(p.t / 20));
       w.hy += Math.abs(Math.sin(now * 5)) * 0.06 * ease(p.t / 20);
@@ -522,7 +522,7 @@ function makeFighter(scene, B, ch, shadow, spark, skinNo = 0) {
         if (mv && s.t < mv.s) spinY = PI * 2 * ease(s.t / mv.s);
       }
       // گرفته شده: مهاجم می‌چرخوندش (sim جهت رو وسط چرخش عوض می‌کنه و مدل آینه می‌شه، پس زاویه از π برمی‌گرده)
-      const [g0, g1] = GRABS.ember.turn || [36, 56];
+      const [g0, g1] = [36, 56];
       if (s.st === 'thrown' && s.t > g0 && s.t < g1) spinY = PI * Math.abs(ease((s.t - g0) / (g1 - g0)) - (s.t < (g0 + g1) / 2 ? 0 : 1));
       // با صورت افتاده: پشتش به حریفه، موقع بلند شدن برمی‌گرده
       if (s.pn) spinY = s.st === 'getup' ? PI * (1 - ease((s.t - 8) / 13)) : PI;
@@ -1377,13 +1377,6 @@ export function createView(canvas, opts = {}) {
       kf = 1 - Math.pow(0.72, dtFrames);
     } else if ([a, b].some((g) => g.st === 'throwing' && GRABS[g.ch].shots && g.gl === GRABS[g.ch].len)) {
       shot = grabCamera(a.st === 'throwing' ? a : b, camPos, camTgt, a.st === 'throwing' ? b : a);
-    } else if ([a, b].some((g) => g.st === 'throwing' && g.ch === 'ember')) {
-      // گرفتن: نزدیک می‌شه و آروم دورشون می‌چرخه
-      const g = a.st === 'throwing' ? a : b, v = g === a ? b : a, k = ease(g.t / 40), out = ease((g.t - 150) / 30);
-      const ang = g.f * (0.12 + 0.34 * ease((g.t - 50) / 70)) * (1 - out), cx = (g.x + v.x) / 2, r = lerp(4.9, 3.5, k * (1 - out));
-      camTgt.set(cx, 1.1 - 0.12 * ease((g.t - 140) / 30), 0);
-      camPos.set(cx + Math.sin(ang) * r, 1.55, -Math.cos(ang) * r);
-      kf = 1 - Math.pow(0.9, dtFrames);
     } else if (s.ph === 'intro') {
       const t = ease(s.pt / 100);
       camTgt.set(0, 1.2, 0);

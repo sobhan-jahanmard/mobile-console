@@ -8,13 +8,13 @@
   "arenas": [
     { "id": "temple", "name": "معبد آتش", "nameEn": "Fire Temple" }
   ],
-  "description": "مبارزه‌ی سه‌بعدی دونفره با نه مبارز: حشاشین یخ، حشاشین آتش، حشاشین نامیرا، کاوه، ضحاک، رستم، سهراب، آرش و حشاشین. چهار ضربه، دفاع جدا، رشته‌ی کمبو، و حرکت‌های ویژه‌ی هر مبارز. حشاشین یخ حریف را یخ می‌زند، حشاشین آتش می‌سوزاند، حشاشین نامیرا در دود غیب می‌شود. دو راند ببر!",
+  "description": "مبارزه‌ی سه‌بعدی دونفره با نه مبارز: حشاشین یخ، حشاشین دوزخی، حشاشین نامیرا، کاوه، ضحاک، رستم، سهراب، آرش و حشاشین. چهار ضربه، دفاع جدا، رشته‌ی کمبو، و حرکت‌های ویژه‌ی هر مبارز. حشاشین یخ حریف را یخ می‌زند، حشاشین دوزخی می‌سوزاند، حشاشین نامیرا در دود غیب می‌شود. دو راند ببر!",
   "minPlayers": 2,
   "maxPlayers": 2,
   "colors": ["#5fd8ff", "#ff7a3a"],
   "characters": [
     { "id": "frost", "nameEn": "Ice Hashashin", "name": "حشاشین یخ", "skill": "تیر یخ، سُر خوردن و یخ زدن حریف", "image": "/games/duel/assets/images/frost.webp", "image2": "/games/duel/assets/images/frost2.webp", "color": "#77dbff" },
-    { "id": "ember", "nameEn": "Fire Hashashin", "name": "حشاشین آتش", "skill": "شمشیر آتشین، زنجیر گداخته و تله‌پورت", "image": "/games/duel/assets/images/ember.webp", "image2": "/games/duel/assets/images/ember2.webp", "color": "#ffae54" },
+    { "id": "ember", "nameEn": "Hellbound Hashashin", "name": "حشاشین دوزخی", "skill": "شمشیر آتشین، زنجیر گداخته و تله‌پورت", "image": "/games/duel/assets/images/ember.webp", "image2": "/games/duel/assets/images/ember2.webp", "color": "#ffae54" },
     { "id": "shadow", "nameEn": "Undead Hashashin", "name": "حشاشین نامیرا", "skill": "گوی روح، سایه‌هایی که می‌دوند، ضربه از پشت", "image": "/games/duel/assets/images/shadow.webp", "image2": "/games/duel/assets/images/shadow2.webp", "color": "#a78bff" },
     { "id": "kaveh", "nameEn": "Kaveh", "name": "کاوه", "skill": "پتک سنگی گداخته، پوست گرگ بر دوش و ضربه‌های سنگین", "image": "/games/duel/assets/images/kaveh.webp", "image2": "/games/duel/assets/images/kaveh2.webp", "color": "#d9825a" },
     { "id": "zahhak", "nameEn": "Zahhak", "name": "ضحاک", "skill": "دو مار زرین بر دوش، نیش از راه دور و نور سرخ در مشت", "image": "/games/duel/assets/images/zahhak.webp", "image2": "/games/duel/assets/images/zahhak2.webp", "color": "#ff3b4a" },

@@ -1,11 +1,12 @@
-// آتشبان: جدول حرکت‌ها و جلوه‌های خودش (آتش دست و شمشیر، زنجیر گداخته، ستون آتش). مدل و انیمیشن: rig.js
+// آتشبان: جدول حرکت‌ها و جلوه‌های خودش (آتش دست و شمشیر، زنجیر گداخته، پرتاب آتش، ستون آتش). مدل و انیمیشن: rig.js
 // فایل‌ها از art/azar/pack_game.py → models/azar
 
+import { GRABS } from './grabs.js';
 import { moveData } from './sim.js';
 import { AZAR_DIR } from './fire.js';
 import { clamp, defineKind, lerp, loadFiles, smooth, withParents } from './rig.js';
 import { ownTable } from './moves.js';
-import { CHAIN_AIM, createChain } from './chain.js';
+import { CHAIN_AIM, WHEEL_LAG, createChain } from './chain.js';
 
 const PI = Math.PI;
 
@@ -18,9 +19,10 @@ export const loadAzar = (part) => loadFiles(AZAR_DIR, part === 'body' ? { glb: '
 // Every blow is a clip of his own (moves.js) that lasts as long as the move, so most need no details here
 const same = (n) => () => [[0, 0], [n, n]];
 const ATK = ownTable('em_', `jab jab2 hook cross crossJab emberFist wrath kick kick2 round cjab lowkick qlow sweep gutcut cutkick cutjab cutkick2 risesword skycut flipkick
-  stepkick cinder slash shin shinFist shinKick dashatk bladewheel bladewheel2 dashkick dashsweep apunch astab akick wakeBlade wakeLow whirl comet pillar palm`, {
+  stepkick cinder slash shin shinFist shinKick dashatk bladewheel bladewheel2 dashkick dashsweep apunch astab akick wakeBlade wakeLow whirl comet pillar`, {
+  coal: { clip: 'em_coal', mute: true, reach: 0.4 },
   upper: { clip: 'em_upper', reach: 0.75 },
-  throw: { clip: 'th04_blade_grab', map: (m) => [[0, 0], [m.s, 6], [m.s + m.a, 9], [m.s + m.a + m.r, 0]] },
+  throw: { clip: 'em_grab', map: (m) => [[0, 0], [m.s, 6], [m.s + m.a, 8], [m.s + m.a + m.r, 0]] },
   tele: { clip: 'em_tele', reach: 0.9 },
   airtele: { clip: 'em_airtele', reach: 0.9, map: same(46) },
   // The haul starts when the chain has caught, near or far: from then on the clip follows the time since the catch
@@ -36,14 +38,32 @@ function caughtAt(s, opp, m) {
 const EDGE = [0.71, -0.704];                       // لبه‌ی تیغ در فضای weapon_r (x ، z)
 
 export const azarKind = (fire) => defineKind('ember', {
-  body: 'AzarBody', edge: 0.7, drape: { f: 0.14, b: 0.10, thigh: 0.115, lift: 1.3 }, atk: ATK, own: 'em_', idle: 'em_idle', intro: 'em_intro', win: 'em_win', throwing: 'th04_blade_grab', holdFrom: 8, thrown: 'rx20_grabbed', flips: true, airTime: 50,
+  body: 'AzarBody', edge: 0.7, drape: { f: 0.14, b: 0.10, thigh: 0.115, lift: 1.3 }, atk: ATK, own: 'em_', idle: 'em_idle', intro: 'em_intro', win: 'em_win', throwing: 'em_grab', holdFrom: 8, thrown: 'em_held', before: { throwing: ['th04_blade_grab', 180], thrown: ['rx20_grabbed', 180] }, flips: true, airTime: 50,
   look: (body) => fireLook(body, fire),
 });
+
+const WHEEL = { turn: 11, len: 1.2 };              // frames for one round (the hits in roster/ember.js are as far apart), metres
+const COAL = { from: 6, go: 20, r: 0.105 };        // em_coal: the frame in which he has torn it off, and in which it leaves the hand
+
+/** A lump of coal with glowing cracks */
+function makeCoal(B, scene, name) {
+  const m = B.MeshBuilder.CreateIcoSphere(name, { radius: COAL.r, subdivisions: 3, flat: true }, scene), V = m.getVerticesData('position'), C = [], n = [];
+  for (let i = 0; i < V.length; i += 3) {
+    const x = V[i] / COAL.r, y = V[i + 1] / COAL.r, z = V[i + 2] / COAL.r, k = 1 + 0.17 * Math.sin(x * 4.1 + y * 2.3) * Math.sin(z * 3.7 - x * 1.9) + 0.08 * Math.sin(y * 9 + z * 5);
+    V[i] *= k * 1.12; V[i + 1] *= k * 0.9; V[i + 2] *= k;
+    const crack = Math.abs(Math.sin(x * 3.3 + Math.sin(y * 4.6) * 1.1 + z * 2.4)) < 0.34; C.push(crack ? 1 : 0.13, crack ? 0.40 : 0.035, crack ? 0.06 : 0.02, 1);
+  }
+  B.VertexData.ComputeNormals(V, m.getIndices(), n); m.setVerticesData('position', V); m.setVerticesData('normal', n); m.setVerticesData('color', C);
+  const mat = new B.StandardMaterial(name + 'M', scene); mat.emissiveColor = new B.Color3(1.25, 1.1, 1.0); mat.disableLighting = true;
+  Object.assign(m, { material: mat, isPickable: false, alwaysSelectAsActiveMesh: true, rotationQuaternion: B.Quaternion.Identity() }); m.setEnabled(false);
+  return m;
+}
 
 function fireLook({ B, scene, N, outer, lib }, fire) {
   const chain = createChain(B, scene, N);
   const nodes = withParents(N, ['plume_01', 'weapon_r', 'fx_breath_01', 'fx_ground_01', 'lowerarm_l', 'lowerarm_r', 'hand_r', 'pelvis']);      // جاهایی که آتش بهشون وصله
-  let heat = 1, jetT = -1, reel = 0, backAt = -1, heldAt = -1, chainOn = false, groundX = 0, groundT = -1;
+  const coals = [0, 1, 2].map((i) => makeCoal(B, scene, 'hellboundCoal' + i)), flying = new Map();      // 0 is the one in his hand
+  let heat = 1, jetT = -1, reel = 0, backAt = -1, heldAt = -1, chainOn = false, hooked = false, gripping = false, groundX = 0, groundT = -1, lastT = -1;
 
   // ---------- آتش ----------
   const lag = {}, eye = {}, v = new B.Vector3(), p1 = new B.Vector3(), p2 = new B.Vector3(), ax = new B.Vector3(), d1 = {}, d2 = {};
@@ -77,7 +97,7 @@ function fireLook({ B, scene, N, outer, lib }, fire) {
       f('torch', q.x, q.y + 0.01, q.z, 0, 1, 0, 0.19 + 0.04 * i, d.x * 0.6, d.y * 0.6, d.z * 0.6, T + 11 + i * 17, 0.75 * power, i & 1);
     }
     fire.spark(p.x, p.y, p.z, 0.1);
-    fire.lamp(0, p.x + vx * 0.1, p.y + 0.16, p.z + vz * 0.1, 0.8 * fl * power);
+    fire.lamp(0, p.x + vx * 0.1, p.y + 0.16, p.z + vz * 0.1, (gripping ? 0.25 : 0.8) * fl * power);
 
     // شمشیر پهن: تیغ افقی → یه دیوار پیوسته‌ی آتش؛ تیغ عمودی → شعله‌های جدا که ازش بالا می‌رن
     const w = N.weapon_r, s = axisLen(w);
@@ -106,7 +126,7 @@ function fireLook({ B, scene, N, outer, lib }, fire) {
         const c = chain.at(all - 4 - (i + 0.5) / n * (all - 24));
         f('torch', c[0], c[1] - 0.02, c[2], 0, 1, 0, 0.16 + 0.06 * (i & 1), -outer.scaling.x * 0.04, 0, 0, T + i * 13, 0.55 * power, i & 1);
       }
-      fire.lamp(1, q.x, q.y, q.z - 0.3, 3 * fl * power);
+      if (hooked) fire.lamp(1, q.x, q.y, q.z - 0.9, 1.3 * fl * power); else fire.lamp(1, q.x, q.y, q.z - 0.3, 3 * fl * power);      // against a body it would burn out the cloth
     }
     // آتش کف دست
     const bs = axisLen(N.fx_breath_01);
@@ -162,16 +182,44 @@ function fireLook({ B, scene, N, outer, lib }, fire) {
     return { k: 'fly', x: s.x + s.f * reel, y: s.y + CHAIN_AIM, wave: 1 - 0.75 * u, loose: 1 };
   }
 
+  // The chain in the grab: out of the fist into the belly, over the shoulder of the other while he is behind him, and over his own while he heaves
+  const BELLY = [0, 0.0602, 0.1308];              // in the space of the bone spine_01 (art/moves11/em_grab.py prints it)
+  function hookChain(s, V) {
+    const G = GRABS.ember, c = G.chain, t = s.t; if (!V || s.gl !== G.len || t < 9 || t > c.home) return null;
+    const p = (v3) => [v3.x, v3.y, v3.z], mix = (a, b, k) => a.map((q, i) => lerp(q, b[i], k)), top = (q) => { q[1] += 0.10; return q; };
+    for (const n of [V.spine_01, V.upperarm_l, N.hand_r, N.upperarm_r]) n.computeWorldMatrix(true);
+    const hand = p(N.hand_r.getAbsolutePosition()), belly = p(at(V.spine_01, ...BELLY, p1)), fist = [hand[0] + s.f * 0.12, hand[1] - 0.02, hand[2]];
+    const k = t < c.bite ? smooth((t - c.bite + 3) / 3) : 1 - smooth((t - c.slam - 6) / (c.home - c.slam - 8)), end = mix(t < c.bite ? fist : [hand[0], 0.35, hand[2]], belly, k);
+    const mine = smooth((t - c.haul) / 6) * (1 - smooth((t - c.slam) / 8)), his = smooth((t - c.over) / 8) * (1 - smooth((t - 82) / 6));
+    const shake = t > c.bite && t < c.bite + 14 ? Math.sin(t * 2.3) * Math.exp((c.bite - t) * 0.22) : t > 80 && t < 98 ? 0.8 * Math.sin(t * 2.6) * Math.exp((80 - t) * 0.2) : 0;
+    const pts = [mix(mix(hand, end, 0.33), top(p(N.upperarm_r.getAbsolutePosition())), mine), mix(mix(hand, end, 0.67), top(p(V.upperarm_l.getAbsolutePosition())), his), end];
+    return { k: 'hook', pts, shake, loose: t < c.bite ? 0.35 * smooth((t - 8) / 6) + 0.65 * k : t > c.slam + 6 ? Math.max(0.1, k) : 1, far: Math.hypot(end[0] - hand[0], end[1] - hand[1]) };
+  }
+
   return {
-    meshes: chain.meshes,
-    update({ s, opp, dist, hidden, frozen, dtFrames }) {
+    meshes: [...chain.meshes, ...coals],
+    update({ s, opp, rival, dist, hidden, frozen, dtFrames, clip, index, pr }) {
+      // ---- the thrown fire: in the air it goes on, whatever becomes of him
+      for (const c of coals) c.setEnabled(false);
+      const there = new Set(), F0 = fire.frame();
+      (pr || []).filter((p) => p.o === index && p.k === 'coal').forEach((p, i) => {
+        const y = p.y + 0.06 * Math.sin(Math.min(1, p.a / 14) * PI), c = coals[1 + i]; there.add(i); flying.set(i, [p.x, y]); if (!c) return;
+        c.setEnabled(true); c.position.set(p.x, y, 0); c.scaling.setAll(1.35); B.Quaternion.RotationYawPitchRollToRef(p.a * 0.21, p.a * 0.13, -p.f * p.a * 0.46, c.rotationQuaternion);
+        fire.flame('torch', p.x + p.f * 0.06, y - 0.02, -0.09, -p.f, 0.12, 0, 0.72, 0, 0.05, 0, F0 * 1.4 + 7, 0.95, false); fire.flame('torch', p.x + p.f * 0.04, y, 0.08, -p.f, 0.05, 0, 1.05, 0, 0.1, 0, F0 * 1.4 + 31, 0.75, true);
+        fire.flame('torch', p.x + p.f * 0.03, y + 0.02, -0.05, -p.f * 0.5, 1, 0, 0.36, -p.f * 0.2, 0, 0, F0 + 50, 0.9, true);
+        fire.spark(p.x - p.f * 0.15, y, 0, 0.1); fire.spark(p.x - p.f * 0.45, y, 0, 0.16); fire.lamp(1, p.x, y + 0.1, -0.45, 4.2 * fire.flicker());
+      });
+      for (const [i, q] of flying) if (!there.has(i)) { fire.puff(q[0], q[1], 0.65); flying.delete(i); }
+
       // یخ‌زده: آتش خاموش می‌شه؛ ناک‌اوت: کم‌کم می‌میره
       heat = lerp(heat, frozen || s.st === 'thrown' && opp?.ch === 'frost' && s.t > 8 ? 0 : s.st === 'ko' ? 0.25 : 1, 1 - Math.pow(0.9, dtFrames));
       const live = !hidden && !frozen && s.st === 'atk', wm = live && s.mv === 'whirl' ? moveData(s.ch, s.mv) : null;
       let what = live && s.mv === 'lash' ? throwChain(s, opp, dist) : null;
-      if (wm) { const k = smooth(s.t / wm.s) * smooth((wm.s + wm.a + 14 - s.t) / 12); if (k > 0.05) what = { k: 'whirl', spin: s.f, loose: 0.85 * k }; }
+      const turn = wm ? (wm.s - s.t) / WHEEL.turn * 2 * PI : 0;      // straight ahead on every hit
+      if (wm) { const k = smooth((s.t - 3) / 10) * smooth((wm.s + wm.a + 12 - s.t) / 10); if (k > 0.05) what = { k: 'wheel', turn, len: WHEEL.len, loose: k }; }
+      const hook = !hidden && !frozen && s.st === 'throwing' ? hookChain(s, rival) : null; if (hook) what = hook;
       if (!live || s.mv !== 'lash') { reel = 0; backAt = heldAt = -1; }
-      chainOn = !!what && s.mv === 'lash';
+      chainOn = !!what && (!!hook || s.st === 'atk' && s.mv === 'lash'); hooked = !!hook; gripping = s.st === 'throwing'; if (hook) reel = Math.max(0.3, hook.far);
       if (s.st === 'intro') chain.release();
       chain.update({ what, f: s.f, shown: !hidden, heat, dt: dtFrames });
       // آتش زمین: جای حریف در لحظه‌ی کوبیدن دست
@@ -180,17 +228,34 @@ function fireLook({ B, scene, N, outer, lib }, fire) {
         if (s.t <= pm.s) groundX = s.x + s.f * clamp(dist > 0 ? dist : 1.2, 0.7, pm.reach[1]);
         groundT = (s.t - pm.s * 0.45) / (pm.s * 0.55);
       } else groundT = -1;
-      // چرخش زنجیر: حلقه‌ی آتش که دور بدن می‌چرخه (دو ضربه، دو طرف)
-      if (wm && s.t >= wm.s - 6 && s.t < wm.s + wm.a + 6) {
-        const k = clamp((s.t - wm.s + 6) / 6, 0, 1) * clamp((wm.s + wm.a + 6 - s.t) / 6, 0, 1), T = fire.frame();
-        for (let i = 0; i < 12; i++) {
-          const a = i / 12 * 6.283 + s.t * 0.42, x = s.x + Math.cos(a) * 1.25, z = Math.sin(a) * 0.55;
-          fire.flame('torch', x, 1.0 + Math.sin(a * 2) * 0.06, z, 0, 1, 0, 0.5 * k, -Math.sin(a) * 0.3, 0.1, 0, T + i * 7, 0.95 * k, i & 1);
+      // The wheel: fire hangs behind the end of the chain, most of the way round
+      if (wm && what) {
+        N.hand_r.computeWorldMatrix(true);
+        const h = N.hand_r.getAbsolutePosition(), k = what.loose, T = fire.frame(), n = 22;
+        for (let i = 0; i < n; i++) {
+          const a = turn + WHEEL_LAG * 0.6 + i * 0.205, g = 1 - i / n, r = WHEEL.len * k * (0.98 - 0.05 * (i & 1)), x = h.x + s.f * Math.cos(a) * r, y = h.y + Math.sin(a) * r;
+          if (y > 0.05) fire.flame('torch', x, y, h.z - 0.03 + 0.05 * (i & 1), -s.f * Math.sin(a), Math.cos(a), 0, (0.24 + 0.46 * g) * k, 0, 0.06, 0, T * 1.3 + i * 7, (0.25 + 0.75 * g) * k * heat, i & 1);
         }
-        fire.lamp(1, s.x, 1.1, -0.5, 7 * k);
+        for (const q of [0.35, 0.65]) fire.flame('torch', h.x + s.f * Math.cos(turn + 0.2) * WHEEL.len * q * k, h.y + Math.sin(turn + 0.2) * WHEEL.len * q * k, h.z - 0.03, -s.f * Math.sin(turn), Math.cos(turn), 0, 0.26 * k, 0, 0, 0, T + q * 60, 0.7 * k * heat, false);
+        const tx = h.x + s.f * Math.cos(turn) * WHEEL.len * k, ty = h.y + Math.sin(turn) * WHEEL.len * k;
+        fire.spark(tx, Math.max(0.05, ty), h.z, 0.15); fire.lamp(1, tx, Math.max(0.3, ty), h.z - 0.5, 5 * k * heat);
       }
+      // The lump in his hand
+      if (live && s.mv === 'coal' && s.t >= COAL.from && s.t < COAL.go) {
+        N.hand_r.computeWorldMatrix(true); const q = at(N.hand_r, 0, 0.10, 0, p1), k = smooth((s.t - COAL.from + 1) / 5), c = coals[0], d = drag('coal', q, Math.max(0.004, dtFrames / 60), 0.09, d1), T = fire.frame();
+        c.setEnabled(true); c.position.copyFrom(q); c.scaling.setAll(k);
+        fire.flame('torch', q.x, q.y - 0.02, q.z - 0.06, 0, 1, 0, 0.44 * k, d.x, d.y, d.z, T + 9, 0.95 * heat, false); fire.flame('torch', q.x, q.y, q.z + 0.05, 0, 1, 0, 0.34 * k, d.x, d.y, d.z, T + 33, 0.8 * heat, true); fire.spark(q.x, q.y, q.z, 0.12);
+      }
+      // The grab: the hooks burn in the belly, and whom he tears off the feet burns while he flies
+      if (hook && opp) {
+        const c = GRABS.ember.chain, e = hook.pts[2], T = fire.frame(), fly = smooth((s.t - 80) / 4) * (1 - smooth((s.t - c.slam - 2) / 12)), now = s.t !== lastT;
+        if (fly > 0.03) for (let i = 0; i < 3; i++) fire.flame('torch', e[0], e[1] + 0.12 * (i - 1), -0.16 + 0.1 * i, 0, 1, 0, (0.75 - 0.12 * i) * fly, -s.f * 0.12, 0.05, 0, T * 1.3 + i * 21, fly * heat, i & 1);
+        if (now && s.t === c.bite) fire.puff(e[0], e[1], 0.55);
+        if (now && s.t === c.slam) { fire.puff(opp.x, 0.35, 0.95); fire.puff(opp.x - s.f * 0.4, 0.25, 0.6); }
+      }
+      lastT = s.t;
       if (!hidden) burn(Math.max(0.004, dtFrames / 60), heat);
     },
-    release() { heat = 1; jetT = -1; chain.release(); },
+    release() { heat = 1; jetT = -1; chain.release(); flying.clear(); for (const c of coals) c.setEnabled(false); },
   };
 }

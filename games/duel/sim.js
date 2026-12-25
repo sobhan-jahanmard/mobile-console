@@ -781,6 +781,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
         f.hidden = f.t >= (mv.hide || 4) && f.t < mv.tele;
         if (f.t === mv.hide) { addFx('vanish', f.x, 1.0, { ch: f.ch }); events.push({ type: 'tele', id: f.id, ch: f.ch }); }
         if (f.t === mv.tele) teleport(f, d, mv);
+        if (mv.wedge && f.t >= mv.tele && f.t <= mv.s && Math.abs(f.x) > WALL - 0.1) f.wedge = d.x;
       }
       checkMelee(f, both);
       checkUlt(f);
@@ -956,14 +957,15 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     if (b.stop) freeze = b.stop;
   }
 
-  // تله‌پورت: پشت سر حریف (اگه دیوار جا نداد، جلوش) و یه کم بالاتر، رو به حریف
+  // تله‌پورت: پشت سر حریف (اگه دیوار جا نداد، جلوش؛ با wedge همیشه پشتش) و یه کم بالاتر، رو به حریف
   function teleport(f, d, mv) {
     if (!mv.near || Math.abs(d.x - f.x) <= mv.near) {
       const behind = -d.face, gap = mv.near ? 0.9 : 0.86;
       let nx = d.x + behind * gap;
-      if (Math.abs(nx) > WALL - 0.1) nx = d.x - behind * gap;
+      const tight = Math.abs(nx) > WALL - 0.1;
+      if (tight && !mv.wedge) nx = d.x - behind * gap;
       f.x = Math.max(-WALL, Math.min(WALL, nx));
-      f.face = d.x >= f.x ? 1 : -1;
+      f.face = tight && mv.wedge ? -behind : d.x >= f.x ? 1 : -1;
     }
     if (!mv.near) { f.y = mv.ty ?? 0.35; f.vy = mv.tvy ?? 1.5; }
     f.vx = 0; f.hidden = false;
@@ -1029,6 +1031,16 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       if (f.x < -WALL) { other(f).x += -WALL - f.x; f.x = -WALL; }
       if (f.x > WALL) { other(f).x -= f.x - WALL; f.x = WALL; }
       if ((other(f).x - f.x)*f.vx > 0) f.vx = 0;
+    }
+  }
+
+  // An ash step with `wedge` came out between the wall and the rival: the rival is pushed off until there is room, never further than SOFT in a frame
+  function makeRoom() {
+    for (const f of F) {
+      if (f.wedge === undefined) continue;
+      const d = other(f), out = -Math.sign(f.x), room = Math.min(0.86 - (d.x - f.x) * out, SOFT - (d.x - f.wedge) * out);
+      if (room > 0) d.x += out * room;
+      f.wedge = undefined;
     }
   }
 
@@ -1130,7 +1142,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       }
     }
     for (const f of F) physics(f, dt);
-    separate();
+    separate(); makeRoom();
     stepProjectiles(dt);
     for (const f of F) if (f.comboShow && f.combo === 0 && f.t > 40) f.comboShow = 0;
     // تمرین: کمی بعد از پایان کمبو جان دوباره پر می‌شه

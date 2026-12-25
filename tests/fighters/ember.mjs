@@ -37,7 +37,7 @@ test('ember: every string of the move list', () => {
 });
 
 test('ember specials have their new inputs, and they are his own', () => {
-  const cases = [[[B, N, F], BTN.FP, 'lash'], [[D, DF, F], BTN.FP, 'pillar'], [[D, DF, F], BTN.FK, 'palm'], [[B, N, F], BTN.BP, 'comet'], [[D, DF, F], BTN.BK, 'whirl']];
+  const cases = [[[B, N, F], BTN.FP, 'lash'], [[D, DF, F], BTN.FP, 'pillar'], [[D, DF, F], BTN.FK, 'coal'], [[B, N, F], BTN.BP, 'comet'], [[D, DF, F], BTN.BK, 'whirl']];
   for (const [[p, q, r], b, want] of cases) {
     assert.deepEqual(run(fight(), [[p, 4], [q, 2], [r, 2], [btn(r, b), 2], [N, 80]]), [want]);
     assert.notDeepEqual(run(fight('frost', 'ember'), [[p, 4], [q, 2], [r, 2], [btn(r, b), 2], [N, 80]]), [want]);
@@ -69,10 +69,57 @@ test('the blade rush stops after the hit and stays on its own side', () => {
   assert.ok(b.hp < 100 && a.x < b.x, `a=${a.x} b=${b.x} hp=${b.hp}`);
 });
 
-test('chain whirl hits twice', () => {
-  const sim = near(fight(), 0.9);
-  assert.deepEqual(run(sim, [[D, 4], [DF, 2], [F, 2], [btn(F, BTN.BK), 2], [N, 80]]), ['whirl']);
-  assert.ok(lost(sim) > 6, 'two hits, lost ' + lost(sim));
+test('the chain wheel hits five times and he never turns round', () => {
+  const sim = near(fight(), 0.9), face = sim.snapshot().p[0].f;
+  let hits = 0, hp = 100;
+  for (const [inp, n] of [[D, 4], [DF, 2], [F, 2], [btn(F, BTN.BK), 2], [N, 130]]) for (let i = 0; i < n; i++) {
+    sim.step(1 / 60, { a: inp, b: N });
+    const [a, b] = sim.snapshot().p;
+    if (b.hp < hp) { hits++; hp = b.hp; }
+    assert.equal(a.f, face);
+  }
+  assert.equal(hits, 5);
+  assert.ok(lost(sim) > 8 && lost(sim) <= 15, 'lost ' + lost(sim));
+});
+
+test('the thrown fire flies far, and a guard stops most of it', () => {
+  const coal = [[D, 4], [DF, 2], [F, 2], [btn(F, BTN.FK), 2], [N, 90]];
+  let sim = fight(); apart(sim, 5);
+  assert.deepEqual(run(sim, coal), ['coal']);
+  const open = lost(sim);
+  assert.ok(open > 5, 'lost ' + open);
+  sim = fight(); apart(sim, 5); run(sim, coal, btn(N, BTN.BLOCK));
+  assert.ok(lost(sim) < open / 2, 'guarded, lost ' + lost(sim));
+});
+
+test('ash step: behind the opponent even when he stands against the end of the arena', () => {
+  for (const wall of [1, -1]) for (const [air, gap] of [[0, 0.8], [0, 2.5], [1, 2]]) {
+    const sim = fight();
+    // The rival walks back to the wall, on either side of the arena
+    if (wall < 0) { near(sim, 1); run(sim, [[D, 4], [DB, 2], [B, 2], [btn(B, BTN.FK), 2], [N, 70]]); }
+    const to = { x: wall, y: 0, b: 0 }, away = { x: -wall, y: 0, b: 0 };
+    for (let i = 0; i < 400 && Math.abs(sim.snapshot().p[1].x) < 4.55; i++) sim.step(1 / 60, { a: N, b: to });
+    for (let i = 0; i < 400; i++) {
+      const [a, b] = sim.snapshot().p, d = Math.abs(a.x - b.x) - gap;
+      if (Math.abs(d) < 0.05) break;
+      sim.step(1 / 60, { a: d > 0 ? to : away });
+    }
+    const s0 = sim.snapshot().p;
+    assert.ok(s0[1].x * wall > 4.5 && s0[0].x * wall < s0[1].x * wall, 'the rival is in the corner');
+    const back = { x: -wall, y: 0, b: 0 }, low = { x: -0.8 * wall, y: 0.8, b: 0 };
+    const jump = air ? [[{ x: 0, y: -1, b: 0 }, 2], [N, 6]] : [];
+    let was = s0[1].x, most = 0;
+    for (const [inp, n] of [...jump, [D, 3], [low, 2], [back, 2], [btn(back, BTN.FK), 2], [N, 16]]) for (let i = 0; i < n; i++) {
+      sim.step(1 / 60, { a: inp });
+      const x = sim.snapshot().p[1].x; most = Math.max(most, Math.abs(x - was)); was = x;
+    }
+    const [a, b] = sim.snapshot().p, where = `wall ${wall}, air ${air}, gap ${gap}: a=${a.x} b=${b.x}`;
+    assert.equal(a.mv, air ? 'airtele' : 'tele', where);
+    assert.ok(a.x * wall > b.x * wall, where);
+    assert.ok(Math.abs(a.x) <= 4.6 + 1e-9 && Math.abs(a.x - b.x) > 0.5, where);
+    assert.equal(a.f, -wall, where);
+    assert.ok(most < 0.16, `the rival is moved ${most.toFixed(2)} m in one frame`);
+  }
 });
 
 test('ember: back + 2 = rising sword that lifts, down + 2 alone = uppercut', () => {
@@ -125,17 +172,18 @@ test('the fire from the ground reaches 5.5 m, but not the whole arena', () => {
   }
 });
 
-test('the grab of the fire fighter takes about three seconds, ends face down, and nobody can be hurt twice by it', () => {
+test('the grab of the fire fighter takes about three seconds, throws the rival face down, and their places are swapped', () => {
   for (const [a, b] of [['ember', 'frost'], ['ember', 'ember']]) {
     const sim = fight(a, b); walkIn(sim);
     run(sim, [[btn(N, BTN.THROW), 2], [N, 8]]);
     assert.equal(sim.snapshot().p[0].st, 'throwing');
-    let n = 0;
+    const p0 = sim.snapshot().p, side = Math.sign(p0[1].x - p0[0].x); let n = 0;
     while (sim.snapshot().p[0].st === 'throwing' && n < 400) { sim.step(1 / 60, {}); n++; }
-    assert.ok(n > 150 && n < 220, n + ' frames');
-    const v = sim.snapshot().p[1];
+    assert.ok(n > 130 && n < 200, n + ' frames');
+    const [me, v] = sim.snapshot().p;
+    assert.equal(Math.sign(v.x - me.x), -side, 'the places are swapped');
     assert.equal(v.st, 'down');
     assert.ok(v.pn, 'face down');
-    assert.ok(v.hp < 90 && v.hp > 75, 'hp ' + v.hp);
+    assert.equal(v.hp, 84);
   }
 });

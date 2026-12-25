@@ -386,7 +386,7 @@ test('grabs of the shadow: several blows that add up to 10, through every guard'
 });
 
 test('grabs on a path are a mirror image from the other side, never jump, and stay in the arena next to a wall', () => {
-  for (const ch of ['frost', 'shadow']) {
+  for (const ch of ['frost', 'shadow', 'ember']) {
     const right = grabRun(ch, ch).shots, left = grabRun(ch, ch, { index: 1 }).shots;
     assert.equal(right.length, left.length);
     const mid = (r) => (r[0].p[0].x + r[0].p[1].x) / 2, m0 = mid(right), m1 = mid(left);
@@ -413,9 +413,9 @@ test('grabs on a path are a mirror image from the other side, never jump, and st
 test('the paths of the grabs fit the clips: same length, bodies never inside each other', async () => {
   const { readFile } = await import('node:fs/promises');
   const PATHS = {};
-  for (const id of ['frost', 'shadow']) PATHS[id] = (await import(`../games/duel/roster/path-${id}.js`)).PATH;
-  const clips = async (ch) => JSON.parse(await readFile(new URL(`../games/duel/assets/models/${ch}/${ch}_anim.json`, import.meta.url), 'utf8')).clips;
-  const names = { frost: ['fr31_winter_lock', 'fr32_locked'], shadow: ['sd_two', 'sd_twinned'] };
+  for (const id of ['frost', 'shadow', 'ember']) PATHS[id] = (await import(`../games/duel/roster/path-${id}.js`)).PATH;
+  const clips = async (ch) => JSON.parse(await readFile(new URL(`../games/duel/assets/models/${ch === 'ember' ? 'azar' : ch}/${ch === 'ember' ? 'azar' : ch}_anim.json`, import.meta.url), 'utf8')).clips;
+  const names = { frost: ['fr31_winter_lock', 'fr32_locked'], shadow: ['sd_two', 'sd_twinned'], ember: ['em_grab', 'em_held'] };
   for (const ch in names) {
     const moves = new URL(`../games/duel/assets/moves/${ch}.json`, import.meta.url), G = CHARS[ch].grab;
     const own = { ...await clips(ch), ...(fs.existsSync(moves) ? JSON.parse(fs.readFileSync(moves)).clips : {}) };
@@ -592,7 +592,7 @@ test('dash strikes: each kick has its own', () => {
 test('finisher scenes: every clip exists, the bodies keep their sides and stay in the arena', async () => {
   const { SCENES } = await import('../games/duel/scenes.js');
   const clips = {};
-  for (const ch of ['azar', 'frost', 'shadow']) Object.assign(clips, JSON.parse(fs.readFileSync(new URL(`../games/duel/assets/models/${ch}/${ch}_anim.json`, import.meta.url))).clips);
+  for (const ch of ['azar', 'frost', 'shadow']) Object.assign(clips, JSON.parse(fs.readFileSync(new URL(`../games/duel/assets/models/${ch === 'ember' ? 'azar' : ch}/${ch === 'ember' ? 'azar' : ch}_anim.json`, import.meta.url))).clips);
   for (const id of ROSTER) { const own = new URL(`../games/duel/assets/moves/${id}.json`, import.meta.url); if (fs.existsSync(own)) Object.assign(clips, JSON.parse(fs.readFileSync(own)).clips); }
   for (const ch of Object.keys(CHARS)) {
     const S = SCENES[ch];

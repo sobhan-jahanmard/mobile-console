@@ -80,7 +80,8 @@ export function createChain(B, scene, N) {
     meshes: [link, end], tip, count: () => count, at: (i) => { const k = clamp(i | 0, 0, count - 1) * 16; return [M[k + 12], M[k + 13], M[k + 14]]; },
     get loose() { return loose; },
     /**
-     * what: null, or { k: 'sling', turn 0-1 } | { k: 'fly', x, y, wave } | { k: 'hold', x, y, wrap 0-1, shake } | { k: 'whirl' }, with `loose` 0-1
+     * what: null, or { k: 'sling', turn 0-1 } | { k: 'fly', x, y, wave } | { k: 'hold', x, y, wrap 0-1, shake } | { k: 'wheel', turn: angle of the hand end, len }
+     * | { k: 'hook', pts: [[x, y, z], …] from behind the fist to the hooks, shake }, with `loose` 0-1
      * (how much has left the arm) · f: the way he faces · heat: 0 cold … 1 burning
      */
     update({ what, f, shown, heat, dt }) {
@@ -124,11 +125,19 @@ export function createChain(B, scene, N) {
           const T = what.turn, len = 0.2 + 0.95 * loose, th = -PI / 2 - T * PI * 1.5, lag = 1.5 * Math.sin(PI * clamp(T * 1.05, 0, 1)) + 0.15; let x = hx, y = hy, z = hz;
           add(x, y, z);
           for (let i = 1; i < SEG; i++) { const a = th + lag * i / SEG; x += f * Math.cos(a) * len / SEG; y = Math.max(0.05, y + Math.sin(a) * len / SEG); z -= 0.18 * Math.sin(PI * T) * len / SEG; add(x, y, z); }
-        } else if (mode === 'whirl') {
-          // out from the body through the hand, the tail drags behind the turn
-          const cx = N.pelvis.getAbsolutePosition(), a0 = Math.atan2(hz - cx.z, hx - cx.x), len = 0.95 * loose; let x = hx, y = hy, z = hz;
-          add(x, y, z);
-          for (let i = 1; i < SEG; i++) { const a = a0 - what.spin * 1.15 * i / SEG; x += Math.cos(a) * len / SEG; z += Math.sin(a) * len / SEG; add(x, y + 0.03 * Math.sin(i * 0.3), z); }
+        } else if (mode === 'wheel') {
+          // upright beside him, over the top and down in front; the end drags a little behind the fist
+          const len = what.len * loose; let x = hx, y = hy;
+          add(x, y, hz);
+          for (let i = 1; i < SEG; i++) { const a = what.turn + WHEEL_LAG * i / SEG; x += f * Math.cos(a) * len / SEG; y += Math.sin(a) * len / SEG; add(x, Math.max(0.04, y), hz); }
+        } else if (mode === 'hook') {
+          // a round line from the fist over the given points
+          const Q = [[hx, hy, hz], ...what.pts], n = Q.length - 1, sh = what.shake || 0;
+          for (let i = 0; i < SEG; i++) {
+            const u = i / (SEG - 1) * n, j = Math.min(n - 1, u | 0), t = u - j, p = Q[Math.max(0, j - 1)], q = Q[j], r = Q[j + 1], s = Q[Math.min(n, j + 2)];
+            const at = (k) => q[k] + 0.5 * t * (r[k] - p[k] + t * (2 * p[k] - 5 * q[k] + 4 * r[k] - s[k] + t * (3 * (q[k] - r[k]) + s[k] - p[k]))), b = Math.sin(i / (SEG - 1) * PI);
+            add(at(0), Math.max(0.05, at(1) + 0.05 * sh * b * Math.sin(i * 0.45)), at(2));
+          }
         } else {
           let tx = what ? what.x : lerp(tip.x, A[0], 1 - Math.pow(0.8, dt)), ty = what ? what.y : lerp(tip.y, A[1] - HANG, 1 - Math.pow(0.8, dt)), tz = what ? 0 : lerp(tip.z, A[2], 1 - Math.pow(0.8, dt));
           const far = Math.hypot(tx - hx, ty - hy, tz - hz), wave = what?.wave || 0, shake = what?.shake || 0, sag = mode === 'hold' ? 0.012 * far * (1 - Math.min(1, Math.abs(shake))) : (what ? 0.035 : 0.12) * Math.min(2.5, far);
@@ -169,3 +178,4 @@ export function createChain(B, scene, N) {
   return api;
 }
 export const CHAIN_AIM = AIM;
+export const WHEEL_LAG = 0.5;

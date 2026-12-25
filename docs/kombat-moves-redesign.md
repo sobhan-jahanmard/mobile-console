@@ -11,7 +11,7 @@ Started on 2026-12-24 because the owner found the movements bad and too much ali
 5. R2 and R1 are very unique and very cinematic for each one.
 6. Movements and collisions are smooth.
 7. Shadow does not bend over any more. Some fighters stand tall and proud, Rostam first of all.
-8. Ember, Frost and Shadow get the stature and the look of Hashashin, and are called **Fire Hashashin**, **Ice Hashashin** and **Undead Hashashin**. The ids `ember`, `frost` and `shadow` stay.
+8. Ember, Frost and Shadow get the stature and the look of Hashashin, and are called **Hellbound Hashashin** (Fire Hashashin until 2026-12-25), **Ice Hashashin** and **Undead Hashashin**. The ids `ember`, `frost` and `shadow` stay.
 
 ## Rules for all
 
@@ -38,7 +38,7 @@ Started on 2026-12-24 because the owner found the movements bad and too much ali
 | Arash | upright archer, side on, bow in the front hand | the bow as a staff, kicks that make room, arrows |
 | Kaveh | upright, broad, hammer hanging from a straight arm | work at the anvil: hammer rhythm, shoulders, boots |
 | Sohrab | tall and springy, spear low in front, always a little on the move | spear fencing, a rider's legs |
-| Fire Hashashin | his old stance: left fist burning in front, the big sword on his back | his old moves: sword, chain, fire palm |
+| Hellbound Hashashin | his old stance: left fist burning in front, the big sword on his back | his old moves: sword, chain, thrown fire |
 | Hashashin | upright and light on his feet, one open hand low, one before the breast (the owner does not want him to crouch, 2026-12-24) | acrobatics: hands on the floor, scissors, rolls |
 
 ## Fighter by fighter
@@ -50,8 +50,8 @@ Started on 2026-12-24 because the owner found the movements bad and too much ali
 - R1: palm on the chest, the feet freeze to the floor, he skates one full circle around and draws a ring, a pillar lifts the victim up, and he fells the pillar with an axe kick.
 - L1: runs, and the floor freezes under each step.
 
-**Fire Hashashin** (`ember`)
-- **Not used.** The owner kept his new look and took his old moves, sword and chain back (2026-12-24). What follows was tried in commit 83b8c36.
+**Hellbound Hashashin** (`ember`)
+- **Not used**, except the thrown lump of coal (back since 2026-12-25). The owner kept his new look and took his old moves, sword and chain back (2026-12-24). What follows was tried in commit 83b8c36.
 - 1 short back-fist flick, 2 rising elbow, 3 knee that steps in, 4 low-to-high shin kick from the hip, burning along the shin. Low: hook to the liver, chopping calf kick.
 - Throws: a lump of blazing coal, hurled overarm like a stone, which bursts.
 - R2: tight high guard between burning forearms. Counter: slips under the blow and answers with an uppercut and a burst of fire.
