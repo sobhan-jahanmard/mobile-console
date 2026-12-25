@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BTN } from '../../games/duel/sim.js';
 import { iceDoubles } from '../../games/duel/frost.js';
-import { N, F, B, D, DB, btn, run, P1, P2, K1, K2, ICE, SLIDE, GUARD, LOW, repeatShot, iceFight, lost, DMG } from './kit.mjs';
+import { N, F, B, D, DB, DF, btn, run, P1, P2, K1, K2, ICE, SLIDE, GUARD, LOW, repeatShot, iceFight, lost, DMG } from './kit.mjs';
 
 test('ice fighter: dash, meter, motion specials', () => {
   const sim = iceFight(3);
@@ -89,7 +89,7 @@ test('slide: a little over 2 m, low, knocks down; a blocked slide stops in front
 test('ice fighter: icicle barrage fires three, creeping ice is low and launches', () => {
   let sim = iceFight(3), most = 0, seen = 0;
   const shots = new Set();
-  for (const [inp, n] of [[D, 3], [btn(B, BTN.BP), 2], [N, 60]]) for (let i = 0; i < n; i++) {
+  for (const [inp, n] of [[B, 3], [N, 2], [btn(F, BTN.BP), 2], [N, 60]]) for (let i = 0; i < n; i++) {
     sim.step(1 / 60, { a: inp });
     for (const p of sim.snapshot().pr) shots.add(p.k + p.a);
     most = Math.max(most, sim.snapshot().pr.length);
@@ -125,7 +125,7 @@ test('both feet (← 3 · 4): low, knocks down, and not faster than a guard', ()
 
 test('icicle barrage: the first flies high, each of the next two lower, and all three hit', () => {
   const sim = iceFight(3), seen = []; let hits = 0, hp = 100;
-  for (const [inp, n] of [[D, 3], [btn(B, BTN.BP), 2], [N, 60]]) for (let i = 0; i < n; i++) {
+  for (const [inp, n] of [[B, 3], [N, 2], [btn(F, BTN.BP), 2], [N, 60]]) for (let i = 0; i < n; i++) {
     sim.step(1 / 60, { a: inp });
     for (const p of sim.snapshot().pr) if (!seen.includes(p.y)) seen.push(p.y);
     const now = sim.snapshot().p[1].hp; if (now < hp) hits++; hp = now;
@@ -146,4 +146,16 @@ test('ice double (↓ → 2): one blow from it up to 3.4 m, stands still where i
   }
   let sim = iceFight(4.2); run(sim, steps); assert.equal(lost(sim), 0);
   sim = iceFight(2); run(sim, steps, GUARD); assert.equal(lost(sim), 0);
+});
+
+test('↓ + 2 is the uppercut, however far the thumb leans or rolls back; three icicles are ← → 2', () => {
+  const P = BTN.BP, first = (steps) => run(iceFight(2), [...steps, [N, 60]])[0];
+  assert.equal(first([[D, 6], [btn(D, P), 2]]), 'upper');
+  assert.equal(first([[DB, 6], [btn(DB, P), 2]]), 'upper', 'held slanted');
+  assert.equal(first([[DB, 30], [btn(DB, P), 2]]), 'upper', 'held long');
+  assert.equal(first([[D, 4], [DB, 2], [B, 2], [btn(B, P), 2]]), 'upper', 'rolled to a clean back');
+  assert.equal(first([[B, 6], [DB, 4], [btn(DB, P), 2]]), 'upper', 'from walking back');
+  assert.equal(first([[B, 30], [btn(B, P), 2]]), 'riseaxe', 'back alone stays the axe');
+  assert.equal(first([[B, 4], [N, 2], [F, 2], [btn(F, P), 2]]), 'barrage');
+  assert.equal(first([[D, 4], [DF, 2], [F, 2], [btn(F, P), 2]]), 'effigy');
 });

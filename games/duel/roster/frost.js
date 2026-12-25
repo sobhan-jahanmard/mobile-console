@@ -18,7 +18,8 @@ export const char = {
   routes: routes(['jab jab axewheel', 'fkick highkick backkick', 'lowkick icerise', 'straight round', 'jab straight round', 'axebash round fkick', 'straight jab straight', 'riseaxe jab',
     'hammer round', 'round heelturn', 'shinshatter scissor', 'shinshatter straight jab']),
   specials: [sp('DF', FP, 'shot'), sp('BF', FK, 'slide'), sp('DF', BK, 'creep'), sp('DB', FP, 'glacier'),
-    sp('DB', FK, 'spire'), sp('DF', BP, 'effigy'), sp('DB', BP, 'barrage'), sp('DB', BP, 'airaxe', true)],
+    sp('DB', FK, 'spire'), sp('DF', BP, 'effigy'), sp('BF', BP, 'barrage'), sp('DB', BP, 'airaxe', true),
+    { ...sp('DB', BP, 'upper'), plain: true }],      // ↓ ← 2 is the uppercut too, also when the thumb ends on a clean ←
   moves: {
     ...STRIKES, straight: { ...STRIKES.straight, dmg: 5 }, round: { ...STRIKES.round, dmg: 5 },
     axebash:  { s: 10, a: 3, r: 16, dmg: 5,   reach: [0.2, 1.2],   h: 'mid',  hs: 19, bs: 11, push: 0.8, stop: 4 },

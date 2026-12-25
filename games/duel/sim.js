@@ -8,6 +8,7 @@
 //   normals: ردیف ۵ بی‌جهت، ۲ پایین، ۴ عقب، ۶ جلو · air: وسط پرش · wake: ↑ + دکمه موقع بلند شدن
 //   routes: رشته‌ها؛ فقط وقتی ادامه دارن که ضربه‌ی قبلی خورده باشه. دو دکمه با هم (k: BP|BK) یعنی هم‌زمان
 //   specials: sp(حرکت، دکمه، ضربه، هوایی) با BF (←→)، DF (↓→)، DB (↓←)، DU (↓↑ بی‌دکمه)؛ آخرین حرکتِ شروع‌شده برنده‌ست
+//     plain: a motion that only gives a plain blow (never in the middle of a string)
 //   ضربه‌ای که خورد یا دفاع شد با حرکت ویژه کنسل می‌شه. L1 ضربه‌ی نهایی. →→ دَش، ←← جاخالی، دکمه‌ی گرفتن یا ۱+۳ = گرفتن
 //   لیستی که بازیکن می‌بینه: controllers/duel/moves.js · تمرین: createSim({practice}) — کامپیوتر بی‌حرکت، جان تموم نمی‌شه
 
@@ -104,7 +105,7 @@ function computer() {
         hold(15, 0, Math.random() < .25 ? 1 : 0, BLOCK);
       } else if (distance > 1.22) {
         if (roll < .19 && distance > 1.8) {
-          const list = CHARS[self.ch].specials.filter((s) => !s.air);
+          const list = CHARS[self.ch].specials.filter((s) => !s.air && !s.plain);
           const special = list[Math.floor(Math.random() * list.length)];
           if (special.motion === 'BF') hold(3, -forward);
           else hold(3, 0, 1);
@@ -674,7 +675,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       if (!chain || (!cur.cast && !cur.proj && !cur.tele && !cur.rise && !cur.vxFrom)) {
         let best = null, at = 0;
         for (const sp of C.specials) {
-          const m = sp.air || !(bb & sp.btn) ? 0 : motionFor(f, sp.motion);
+          const m = sp.air || !(bb & sp.btn) || sp.plain && chain ? 0 : motionFor(f, sp.motion);
           if (m > at) { best = sp; at = m; }
         }
         if (best && !busy(f, best.move)) return best.move;      // his last one is still in the air: the button gives its plain blow
@@ -771,8 +772,8 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       if (mv.proj && (mv.volley || [0]).includes(f.t - mv.s)) { const n = mv.volley ? mv.volley.indexOf(f.t - mv.s) : 0; spawnProj(f, mv.proj, mv.ahead?.[n], mv.lift?.[n]); }
       if (mv.hits && mv.hits.includes(f.t)) f.hitDone = false;       // ضربه‌ی بعدی همون حرکت
       // The thumb was a moment later than the button: the plain blow that just began turns into the special
-      if (f.t <= LATE && f.past.length && f.route.length === 1 && !mv.air && grounded(f) && !own.specials.some((q) => q.move === f.mv)) {
-        const h = [...f.past, ...f.hist], late = own.specials.find((q) => !q.air && q.btn && f.pressedBtn & q.btn && motion(h, q.motion) && !motion(f.past, q.motion) && !busy(f, q.move));
+      if (f.t <= LATE && f.past.length && f.route.length === 1 && !mv.air && grounded(f) && !own.specials.some((q) => q.move === f.mv && !q.plain)) {
+        const h = [...f.past, ...f.hist], late = own.specials.find((q) => !q.air && q.move !== f.mv && q.btn && f.pressedBtn & q.btn && motion(h, q.motion) && !motion(f.past, q.motion) && !busy(f, q.move));
         if (late && startMove(f, late.move)) { f.route = [late.move]; f.past = []; f.hist = []; f.fresh = 0; return; }
       }
       if (f.stepIn) { f.vx = f.t < mv.s ? f.face * f.stepIn : 0; if (f.t >= mv.s) f.stepIn = 0; }

@@ -4,7 +4,7 @@ export default [
   G('Specials|حرکات ویژه'),
   M('↓ → 1', 'Ice ball|گوی یخ'), M('← → 3', 'Ice slide|سُر خوردن'), M('↓ → 4', 'Creeping ice|یخ خزنده'),
   M('↓ ← 1', 'Ground ice|یخ‌فشان'), M('↓ ← 3', 'Rising ice|نیزه‌ی صعودی'), M('↓ → 2', 'Ice double|همزاد یخ'),
-  M('↓ ← 2', 'Icicle barrage|رگبار قندیل'), M('↓ ← 2', 'Air ice axe (jumping)|تبر یخی هوایی (در پرش)'),
+  M('← → 2', 'Icicle barrage|رگبار قندیل'), M('↓ ← 2', 'Air ice axe (jumping)|تبر یخی هوایی (در پرش)'),
   G('Strings|رشته‌ها'),
   M('1 · 1 · 4', 'Axe wheel|چرخ تبر'), M('3 · 3 · 4', 'Twice and turn|دو لگد و چرخش'), M('↓ 3 · 2', 'Ice rise|خیز یخ'), M('2 · 4', 'Fist and round kick|مشت و لگد چرخشی'),
   M('1 · 2 · 4', 'Cold trio|سه‌ضرب سرد'), M('2 · 1 · 2', 'Snow trio|سه‌ضرب برف'), M('3 · 3', 'Double kick|لگد دوگانه'),
