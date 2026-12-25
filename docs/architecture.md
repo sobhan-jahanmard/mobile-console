@@ -58,8 +58,8 @@ Kombat's menu has one **Multiplayer** (`"multiplayer": true` in the manifest, sc
 | Tab | How it finds a player |
 |---|---|
 | Local | `lan.js` knocks on port 8080 of every address of the network (`/24`), now and then also on 8088. Who answers with `/shared/nearby.svg` is Consolak. The page then joins that phone's relay as a `ctrl` with the id `peer-<id>`, which is not a pad there. No server, no internet, no native code. One side finding the other is enough. **Play on this console** opens the sides for pads of this phone (QR code, TV, Bluetooth) |
-| Friends | **For now: two codes, no server** (below). With a public lobby server (`S.server` in `host.js`; `/host?server` opens it): a friend is a code (`friends.js`, saved on the phone). The code is a hash of a secret key, made by the server. Two players are friends when each has the other's code. Whoever has your code and is not in your list yet shows as a request. Invite a friend opens the phone's share sheet (`share` on both bridges) |
-| Random | **Closed** ("Coming soon", `S.server`) until the public server has an address in `PUBLIC_URLS` (`online.js`). The phone sends `find` with the game and its rules; the server puts the two who searched longest in a room and tells both (`match`). One of them (`first`) makes the offer and runs the match |
+| Friends | With the public server (`S.server` in `host.js`; on in the apps because `PUBLIC_URLS` in `online.js` has an address, `/host?server` opens it on the dev host; without it two codes, below): a friend is a code (`friends.js`, saved on the phone). The code is a hash of a secret key, made by the server. Two players are friends when each has the other's code. Whoever has your code and is not in your list yet shows as a request. Invite a friend opens the phone's share sheet (`share` on both bridges) |
+| Random | Needs the public server too ("Coming soon" without it). The phone sends `find` with the game and its rules; the server puts the two who searched longest in a room and tells both (`match`). One of them (`first`) makes the offer and runs the match |
 
 Friends without a server (`codes.js`, `invite()` and `useCode()` in `host.js`):
 

@@ -6,7 +6,7 @@ More: [architecture](architecture.md) (who does what, messages, latency) · [art
 
 ## Online multiplayer
 
-Install Rust with Cargo and run `npm run server` from the repository root. This starts the Axum server: the website (`server/site/`, for now only a page with the state of the server) and the lobby. The default bind address is `0.0.0.0:8787`. Set `ONLINE_ADDR` or `PORT` to change it. The lobby is in memory and has no accounts: a friend code belongs to whoever has its secret key. For players outside your network it runs on Vercel ([below](#the-server-on-vercel)); its address goes into `PUBLIC_URLS` in `web/shared/online.js`.
+Install Rust with Cargo and run `npm run server` from the repository root. This starts the Axum server: the website (`server/site/`, for now only a page with the state of the server) and the lobby. The default bind address is `0.0.0.0:8787`. Set `ONLINE_ADDR` or `PORT` to change it. The lobby is in memory and has no accounts: a friend code belongs to whoever has its secret key. For players outside your network it runs on Vercel ([below](#the-server-on-vercel)); its address is `PUBLIC_URLS` in `web/shared/online.js`.
 
 For two players on one PC, leave the server running and use two separate PowerShell terminals. Each game needs its own local host process because a local room allows one host.
 
@@ -18,8 +18,8 @@ For two players on one PC, leave the server running and use two separate PowerSh
 Choose Phones for the display, enter Kombat and select **Multiplayer**. How the three tabs work: [architecture](architecture.md#multiplayer).
 
 - **Local** needs no server. Two hosts on one PC share an address, so name them: `/host?lan=127.0.0.1:8080,127.0.0.1:8090` on both.
-- **Friends** needs no server either: **Invite a friend** copies a message, paste it in **I got a code** of the other, and paste its reply back. On one PC, start both hosts with `HOST_IP` set to the PC's LAN address; Chrome hides it otherwise.
-- The friends list and **Random** wait for the public server. Add `server` to the address of both hosts (`/host?server`) to try them with the local one.
+- **Friends** without a server, as on the dev host: **Invite a friend** copies a message, paste it in **I got a code** of the other, and paste its reply back. On one PC, start both hosts with `HOST_IP` set to the PC's LAN address; Chrome hides it otherwise.
+- The friends list and **Random** need a server. The apps use the public one. Add `server` to the address of both hosts (`/host?server`) to try them with the local one.
 - Football still has **Online Multiplayer** with the list of everyone who has that page open.
 
 Each host defaults to its own hostname on port 8787 with path `/ws`. For separate devices, point both hosts to the same reachable lobby. For example, append `?online=ws://192.168.1.20:8787/ws` to the host URL, replacing the address with the development PC's LAN address. On the phone, open Football's Online Multiplayer, tap your player name and enter the PC address in **Lobby server**. A bare IP uses port 8787 and path `/ws`. Save to reconnect, or clear the field to restore automatic selection. A query setting takes priority. If the server is unreachable, open `http://<PC-IP>:8787/health` from the phone to check LAN access. HTTPS hosts need a secure WebSocket endpoint.
@@ -32,7 +32,7 @@ Each host defaults to its own hostname on port 8787 with path `/ws`. For separat
 
 ### The server on Vercel
 
-The Vercel project `consolak` runs `server/` as a container (`Dockerfile`, `vercel.json`). Vercel's own Rust runtime can't be used: its `vercel_runtime` crate has no WebSockets.
+The Vercel project `consolak` (personal account `sjahanmards-projects`, https://consolak.vercel.app) runs `server/` as a container (`Dockerfile`, `vercel.json`). Vercel's own Rust runtime can't be used: its `vercel_runtime` crate has no WebSockets.
 
 - Deploy from `server/`: `npx vercel@latest login` once, then `npx vercel@latest deploy --prod`. No push is needed, so it does not start the app builds. If the project is connected to GitHub instead, set its Root Directory to `server`.
 - Check `/api/health`, then run the `random` test above against it.

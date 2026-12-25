@@ -2,9 +2,9 @@
 // The lobby server only carries presence, invites and tiny signaling messages.
 // Everything after the invite (ping probes, menus, inputs, game states) goes peer to peer.
 
-// The public server (server/, on Vercel), like 'wss://consolak.vercel.app/ws'. Fill it in once the server answers there: that
-// opens Random and the friends list in the apps. The dev host has its own on port 8787, so tests stay off the public one.
-const PUBLIC_URLS = [];
+// The public server (server/, on Vercel). An address here opens Random and the friends list in the apps; without one friends
+// swap codes. The dev host has its own on port 8787, so tests stay off the public one.
+const PUBLIC_URLS = ['wss://consolak.vercel.app/ws'];
 let bundledUrls = [];
 /** Is there one? */
 export function usePublicServer() { bundledUrls = PUBLIC_URLS; return PUBLIC_URLS.length > 0; }

@@ -21,3 +21,4 @@ art/
 
 # The link of server/ to its Vercel project
 .vercel/
+server/.env*
