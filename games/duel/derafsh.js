@@ -57,9 +57,9 @@ function materials(B, scene) {
 // ---------------------------------------------------------------- the standard in the arena
 /**
  * It stands on one spot from the first frame that is drawn, all through the match. goTo() gives it another one: it is pulled out upwards
- * and comes down there, driven into the floor. land(x, z) is called when it hits.
+ * and comes down there, driven into the floor. land(x, z) is called when it hits, leave(x, z) when it comes out of the floor.
  */
-export function createDerafsh(B, scene, land) {
+export function createDerafsh(B, scene, land, leave) {
   const M = materials(B, scene), root = new B.TransformNode('kaveh derafsh', scene);
   const wood = solids(B, scene, 'kaveh derafsh pole', M.wood), gold = solids(B, scene, 'kaveh derafsh mounts', M.gold);
   wood.lathe([[0.02, 0.017], [0.9, 0.020], [1.8, 0.019], [2.66, 0.016]]); wood.across([[-0.52, 0.0125], [0, 0.015], [0.52, 0.0125]], BAR, -0.03);
@@ -93,14 +93,15 @@ export function createDerafsh(B, scene, land) {
     }
     writeVertices(hide, { position: V, normal: N });
   }
-  const spot = { x: 0, z: 0 }, goal = { x: 0, z: 0 }, UP = 9, DOWN = 9;
-  let way = 0, placed = false, shiver = 99;                                // way: 0 it stands · up to UP it leaves · up to UP + DOWN it comes down
+  const spot = { x: 0, z: 0 }, goal = { x: 0, z: 0 }, UP = 24, DOWN = 10, TEAR = 6, HIGH = 7;
+  let way = 0, held = false, placed = false, shiver = 99;                                // way: 0 it stands · up to UP it is torn out and flies up, out of the picture · up to UP + DOWN it comes down
   root.setEnabled(false);
   return {
     meshes: [...parts, hide],
     stands: () => placed && way === 0,
-    goTo(x, z, facing) {
-      side = facing; goal.x = x; goal.z = z;
+    /** wait: it stays up there until this is over */
+    goTo(x, z, facing, wait = false) {
+      side = facing; held = wait; goal.x = x; goal.z = z;
       if (!placed) { placed = true; way = 0; shiver = 99; spot.x = x; spot.z = z; }
       else if (way === 0 && Math.hypot(x - spot.x, z - spot.z) > 0.25) way = 0.001;
       else if (way > UP) { spot.x = x; spot.z = z; }
@@ -110,13 +111,14 @@ export function createDerafsh(B, scene, land) {
       if (!root.isEnabled()) root.setEnabled(true);
       time += dt; shiver += dt;
       if (way > 0) {
-        const was = way; way += dt;
+        const was = way; way += dt; if (held && was <= UP) way = Math.min(way, UP);
+        if (was < TEAR && way >= TEAR) leave(spot.x, spot.z);
         if (was <= UP && way > UP) { spot.x = goal.x; spot.z = goal.z; }
         if (way >= UP + DOWN) { way = 0; shiver = 0; land(spot.x, spot.z); }
       }
-      const y = way === 0 ? 0 : way <= UP ? 4 * (way / UP) ** 2 : 4 * (1 - ((way - UP) / DOWN) ** 2), k = Math.exp(-shiver / 14);
+      const pull = clamp(way / TEAR, 0, 1), y = way === 0 ? 0 : way <= TEAR ? 0.10 * pull : way <= UP ? 0.10 + (HIGH - 0.10) * ((way - TEAR) / (UP - TEAR)) ** 1.7 : HIGH * (1 - ((way - UP) / DOWN) ** 1.6), k = Math.exp(-shiver / 14);
       blow = k * Math.sin(shiver * 0.42) + (way > UP ? 0.35 : way > 0 ? -0.3 : 0);
-      root.position.set(spot.x, y, spot.z); root.rotation.set(0, side * 0.24, 0.02 * side + 0.03 * k * Math.sin(shiver * 0.9));
+      root.position.set(spot.x, y, spot.z); root.rotation.set(0, side * 0.24, 0.02 * side + 0.03 * k * Math.sin(shiver * 0.9) + (way > 0 && way <= UP ? 0.035 * pull * Math.sin(way * 2.1) * (1 - way / UP) : 0));
       wave();
     },
     release() { placed = false; way = 0; root.setEnabled(false); },

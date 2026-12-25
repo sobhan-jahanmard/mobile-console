@@ -36,31 +36,33 @@ export const char = {
     tap:       { s: 11, a: 3, r: 18, dmg: 4.5, reach: [0.2, 1.45],  h: 'mid',  hs: 18, bs: 9,  push: 0.6, fire: true },
     tap2:      { s: 9,  a: 3, r: 18, dmg: 3.5, reach: [0.2, 1.45],  h: 'mid',  hs: 19, bs: 9,  push: 0.6, fire: true, k: FP },
     tapEnd:    { s: 14, a: 4, r: 27, dmg: 8.5, reach: [0.2, 1.55], h: 'mid',  hs: 0,  bs: 13, push: 1.5, kd: 'knock', fire: true, heavy: true, k: FP },
-    rivet:     { s: 14, a: 4, r: 30, dmg: 9,   reach: [0.1, 1.2],  h: 'mid',  hs: 0,  bs: 16, push: 0.4, kd: 'launch', fire: true, heavy: true },
+    // The hammer swings through from behind on a straight arm, the face of it comes up under the chin
+    rivet:     { s: 15, a: 4, r: 31, dmg: 9,   reach: [0.1, 1.25], h: 'mid',  hs: 0,  bs: 16, push: 0.4, fy: 1.5, kd: 'launch', fire: true, heavy: true },
     // The hammer goes once round the shoulder on a straight arm, and swings back up from below
     mallet:    { s: 19, a: 4, r: 23, dmg: 10,  reach: [0.2, 1.65],  h: 'over', hs: 22, bs: 15, push: 0.9, fire: true, heavy: true },
     malletEnd: { s: 15, a: 5, r: 28, dmg: 9,   reach: [0.2, 1.65], h: 'mid',  hs: 0,  bs: 14, push: 2.0, kd: 'knock', fire: true, heavy: true, k: BP },
     upper:     { ...COMMON.upper, s: 12, r: 30, dmg: 11, reach: [0.1, 1.15], fire: true },
     lowkick:   { s: 10, a: 4, r: 16, dmg: 4.5, reach: [0.25, 1.35], h: 'low', hs: 15, bs: 8,  push: 0.7, crouch: true },
-    sweep:     { ...COMMON.sweep, s: 13, a: 4, r: 28, dmg: 7.5, reach: [0.3, 1.45] },
+    // Slow and wide: the hammer goes once round over the floor, from behind his right side to his left
+    sweep:     { ...COMMON.sweep, s: 21, a: 6, r: 32, dmg: 9.5, reach: [0.2, 1.6], push: 0.9, fire: true },
     ahammer:   { s: 8,  a: 7, r: 0,  dmg: 8,   reach: [0.15, 1.3], h: 'air',  hs: 18, bs: 11, push: 0.9, air: true, fire: true, heavy: true },
     apunch:    { ...COMMON.apunch, s: 5 },
     wakeRise:  { ...wakeHigh, s: 8, r: 25, dmg: 9, reach: [0.1, 1.25], fire: true },
     wakeLow:   { ...wakeLow, s: 9, r: 23, dmg: 7, reach: [0.2, 1.45] },
     // Boots
-    kick:      { ...COMMON.kick, s: 11, a: 4, r: 18, dmg: 7, push: 1.4 },
-    round:     { s: 14, a: 4, r: 22, dmg: 9,   reach: [0.25, 1.25], h: 'mid', hs: 21, bs: 12, push: 0.9, heavy: true },
+    kick:      { ...COMMON.kick, s: 11, a: 4, r: 18, dmg: 7, push: 1.4, fy: 0.95 },
+    round:     { s: 14, a: 4, r: 22, dmg: 9,   reach: [0.25, 1.25], h: 'mid', hs: 21, bs: 12, push: 0.9, fy: 1.1, heavy: true },
     akick:     { ...COMMON.akick, s: 8 },
     shin:      { s: 10, a: 3, r: 16, dmg: 5,   reach: [0.25, 1.25], h: 'low', hs: 16, bs: 9,  push: 0.6 },
-    stepEnd:   { s: 12, a: 4, r: 24, dmg: 9,   reach: [0.25, 1.4], h: 'mid',  hs: 0,  bs: 14, push: 1.7, kd: 'knock', heavy: true, k: BK },
-    boot:      { ...COMMON.kick, s: 14, a: 4, r: 21, dmg: 8, push: 2.4, heavy: true },
+    stepEnd:   { s: 12, a: 4, r: 24, dmg: 9,   reach: [0.25, 1.4], h: 'mid',  hs: 0,  bs: 14, push: 1.7, fy: 1.05, kd: 'knock', heavy: true, k: BK },
+    boot:      { ...COMMON.kick, s: 14, a: 4, r: 21, dmg: 8, push: 2.4, fy: 1.2, heavy: true },
     // R2 at the last moment: the blow rings on the hammer, the haft comes up under the chin
     riposte:   { s: 15, a: 4, r: 24, dmg: 8,   reach: [0, 1.6], h: 'mid', hs: 0, bs: 10, push: 0.5, kd: 'launch', fire: true, heavy: true, inv: [0, 15] },
     // ---- specials
     // The spear of the Derafsh comes over his shoulder and flies; it is on his back again once it has burnt out
     hurl:      { s: 24, a: 1, r: 26, proj: 'derafsh', heavy: true },
     // Drawn from the back, one long thrust, and back over the shoulder
-    lance:     { s: 18, a: 5, r: 30, dmg: 7, reach: [0.2, 2.0], h: 'mid', hs: 22, bs: 11, push: 1.5, chip: 1, fy: 1.35, fire: true, heavy: true },
+    lance:     { s: 18, a: 5, r: 30, dmg: 7, reach: [0.2, 1.5], h: 'mid', hs: 22, bs: 11, push: 1.5, chip: 1, fy: 1.35, fire: true, heavy: true },
     // The hammer on the floor: a low wave runs forward
     quake:     { ...pillar, s: 26, r: 37, dmg: 7, bs: 9, chip: 1, reach: [0.1, 2.9], h: 'low', kd: 'trip' },
     // A heavy run, then the shoulder. What is thrown at head height goes over him
@@ -73,7 +75,7 @@ export const char = {
 
 // body: height counted from the thrower · grav: arc · unblock: no guard stops it · own: drawn by the fighter's own module
 export const proj = {
-  derafsh: { speed: 9, y: 1.3, dmg: 6, hs: 20, bs: 12, push: 0.9, h: 'mid', life: 66, stop: 6, own: true },
+  derafsh: { speed: 12.5, y: 1.3, dmg: 6, hs: 20, bs: 12, push: 0.9, h: 'mid', life: 48, stop: 6, own: true },
 };
 
 // Kaveh: glowing tongs close round the waist, half a turn, and the rival lies on an anvil that has come up out of the floor.
@@ -101,7 +103,7 @@ export const grab = {
 };
 
 // While the iron is hot: haft, shoulder, two swings of the hammer that follow each other, one on the bent back, then he turns once with the
-// whole weight at the end of his arms and sends the rival away; the banner comes down beside him
+// whole weight at the end of his arms and sends the rival away. Before that the Derafsh is torn out of the floor where it stood, and after the last blow it comes down beside him
 export const scene = {
   name: { en: 'While the iron is hot', fa: 'تا تنور داغ است' }, len: 190,
   hits: [[16, 0.6, 5], [38, 0.7, 6], [62, 0.9, 7], [80, 0.9, 7], [106, 1.1, 9], [154, 1.6, 14]],
@@ -115,7 +117,8 @@ export const scene = {
     { t: 0, cut: true, from: { at: [0.1, 1.15], ang: 0.75, r: 2.5, h: 1.1 }, to: { at: [0.15, 1.2], ang: 0.45, r: 2.4, h: 1.2 } },
     { t: 48, cut: true, from: { at: [0.2, 1.2], ang: -0.65, r: 2.9, h: 0.8, roll: 0.05 }, to: { at: [0.25, 1.2], ang: -0.35, r: 2.8, h: 0.95 } },
     { t: 92, cut: true, from: { at: [0.2, 1.25], ang: 0.6, r: 2.9, h: 0.45 }, to: { at: [0.3, 1.0], ang: 0.35, r: 2.7, h: 0.5 } },
-    { t: 118, cut: true, from: { at: [0.0, 1.1], ang: -0.3, r: 3.6, h: 1.5 }, to: { at: [0.2, 1.1], ang: 0.1, r: 3.5, h: 0.7, roll: -0.04 } },
+    { t: 112, cut: true, home: 2.3, from: { at: [0.1, 1.45], ang: 0.22, r: 4.3, h: 1.0 }, to: { at: [0.1, 1.8], ang: 0.12, r: 4.1, h: 0.7 } },      // the Derafsh leaves its place
+    { t: 133, cut: true, from: { at: [0.0, 1.1], ang: -0.2, r: 3.6, h: 1.3 }, to: { at: [0.2, 1.1], ang: 0.1, r: 3.5, h: 0.7, roll: -0.04 } },
     { t: 156, from: { at: [0.3, 1.25], ang: 0.1, r: 3.6, h: 0.5 }, to: { at: [0.35, 1.35], ang: 0.3, r: 4.2, h: 0.55 } },
   ],
   blow: { dmg: 30, kd: 'launch', push: 1 },

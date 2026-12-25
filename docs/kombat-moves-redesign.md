@@ -67,8 +67,8 @@ Started on 2026-12-24 because the owner found the movements bad and too much ali
 - L1: he runs with a shadow on each side.
 
 **Kaveh** (`kaveh`)
-- 1 hammer fist straight down, 2 forearm like a bar of iron, 3 boot that shoves like a man at the bellows, 4 stamp with the heel through the knee. Low: hammer head pushed along the floor, hook with the haft.
-- Throws: the spear of the Derafsh Kaviani, drawn from his back (since 2026-12-25; before, a white-hot horseshoe). ← → 1 is a long stab with the same spear.
+- 1 hammer fist straight down, 2 forearm like a bar of iron, 3 the front heel into the belly, 4 the rear shin into the ribs, → 4 kicks the gate in. ← 2: the head of the hammer from below under the chin. Low: 3 the hammer head pushed along the floor, 4 the hammer round over the floor, slow. New kicks since 2026-12-25: the weight goes over the standing leg, the hips push the foot through, the knee comes back, and the hammer hangs behind him as a counterweight.
+- Throws: the spear of the Derafsh Kaviani, drawn from his back (since 2026-12-25; before, a white-hot horseshoe). ← → 1 is a stab with the same spear, 1.5 m.
 - R2: behind the head of the hammer and the leather apron. Counter: the blow rings on the hammer like a bell, the ring staggers the attacker, the haft comes up under the chin.
 - R1: tongs around the waist, laid on an anvil of glowing iron that rises from the floor, three blows in the rhythm of a smith, the third sends the victim off.
 - L1: a heavy run with the hammer trailing sparks behind him.

@@ -8,7 +8,8 @@
 //   turn       [from, to] frames in which the attacker faces the other way
 //   hits       [frame, power, hit stop, height of the flash]  (the height may be left out)
 //   ice        frames in which the victim is a block of ice
-//   shots      camera: { t, cut, at: [x, y], ang, r, h, roll, fov } from → to; a shot runs until the next one
+//   shots      camera: { t, cut, at: [x, y], ang, r, h, roll, fov } from → to; a shot runs until the next one.
+//              home: this shot looks at the place where the attacker began the match, so many metres from the middle
 //   blow       what the last frame does to the victim
 import { each } from './roster/index.js';
 
@@ -43,5 +44,5 @@ export function shotAt(scene, t) {
   while (i > 0 && t < S[i].t) i--;
   const s = S[i], end = S[i + 1] ? S[i + 1].t : scene.len, u = Math.min(1, Math.max(0, (t - s.t) / (end - s.t))), k = 1 - (1 - u) ** 2;
   const a = { ...LENS, ...s.from }, b = { ...LENS, ...s.to }, mix = (n) => a[n] + (b[n] - a[n]) * k;
-  return { x: a.at[0] + (b.at[0] - a.at[0]) * k, y: a.at[1] + (b.at[1] - a.at[1]) * k, ang: mix('ang'), r: mix('r'), h: mix('h'), roll: mix('roll'), fov: mix('fov'), cut: s.cut ? i : -1 };
+  return { x: a.at[0] + (b.at[0] - a.at[0]) * k, y: a.at[1] + (b.at[1] - a.at[1]) * k, ang: mix('ang'), r: mix('r'), h: mix('h'), roll: mix('roll'), fov: mix('fov'), cut: s.cut ? i : -1, home: s.home };
 }

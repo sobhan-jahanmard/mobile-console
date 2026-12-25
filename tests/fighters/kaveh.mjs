@@ -37,9 +37,9 @@ test('kaveh: the spear of the Derafsh leaves his hand and flies across the arena
   assert.ok(Math.abs(born - m.s) <= 1, String(born)); assert.ok(hit);
 });
 
-test('kaveh: the spear of the Derafsh reaches further than any other blow of his body, and a guard stops it', () => {
+test('kaveh: the spear of the Derafsh reaches a metre and a half and no further, and a guard stops it', () => {
   const thrust = (gap, other) => { const sim = near(fight('kaveh'), gap); run(sim, [[B, 4], [N, 2], [F, 2], [btn(F, BTN.FP), 2], [N, 50]], other); return lost(sim); };
-  assert.ok(thrust(1.8) > 5, 'far'); assert.ok(thrust(1.8, btn(N, BTN.BLOCK)) < 2, 'guard');
+  assert.ok(thrust(1.7) > 5, 'near enough'); assert.equal(thrust(2.0), 0, 'too far'); assert.ok(thrust(1.7, btn(N, BTN.BLOCK)) < 2, 'guard');
 });
 
 test('kaveh: a guard raised at the last moment rings, and the haft comes up under the chin', () => {
@@ -56,4 +56,13 @@ test('kaveh: laid on the anvil, two light blows and the third sends them off', (
   for (let i = 0; i < 260; i++) { sim.step(1 / 60, {}); const [a, d] = sim.snapshot().p; if (a.st === 'throwing') { end = [a.x, d.x]; if (seen.at(-1)?.[1] !== d.hp) seen.push([a.t, d.hp]); } }
   assert.deepEqual(seen.map(([, hp]) => hp), [100, 98, 96, 94, 86], JSON.stringify(seen));
   assert.ok(end[0] - end[1] > 2.4, 'on the other side, and far off');
+});
+
+test('kaveh: back + 2 sends them up with the head of the hammer, down + 4 is slower than down + 3 and sweeps them off their feet', () => {
+  const up = near(fight('kaveh'), 0.9); run(up, [[btn(B, BTN.BP), 2], [N, 14]]); let top = 0;
+  for (let i = 0; i < 40; i++) { up.step(1 / 60, {}); top = Math.max(top, up.snapshot().p[1].y); }
+  assert.ok(top > 0.6, String(top));
+  const M = { ...CHARS.kaveh.moves }; assert.ok(M.sweep.s >= M.lowkick.s * 2);
+  const low = near(fight('kaveh'), 1.2); run(low, [[D, 10], [btn(D, BTN.BK), 2], [D, 34]]);
+  assert.equal(low.snapshot().p[1].st, 'down');
 });

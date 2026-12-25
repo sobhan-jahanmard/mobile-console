@@ -202,7 +202,7 @@ export function createContacts(B, scene, tex) {
 /** Where the camera is → fills pos and tgt; returns { roll, fov, cut } */
 export function sceneCamera(cin, pos, tgt) {
   const S = SCENES[cin.k] || SCENES.ember, c = shotAt(S, cin.t), f = cin.f, ang = c.ang * f;
-  tgt.set(cin.x + f * c.x, c.y, 0);
+  tgt.set((c.home ? (cin.a ? c.home : -c.home) : cin.x) + f * c.x, c.y, 0);
   pos.set(tgt.x + Math.sin(ang) * c.r, Math.max(0.28, c.h), -Math.cos(ang) * c.r);
   return { roll: c.roll * f, fov: c.fov, cut: c.cut };
 }

@@ -93,7 +93,7 @@ function hotIron(B, scene) {
 
 function smithLook({ B, scene, N, outer }, fire, earth) {
   const mane = createMane(B, N, LOCKS, BODY), iron = hotIron(B, scene);
-  const derafsh = createDerafsh(B, scene, (x, z) => { fire.spark(x, 0.05, z, 1); fire.puff?.(x, 0.1, z); earth?.slam(x, z, 0.45, 4); });
+  const derafsh = createDerafsh(B, scene, (x, z) => { fire.spark(x, 0.05, z, 1); fire.puff?.(x, 0.1, z); earth?.slam(x, z, 0.45, 4); }, (x, z) => { for (let i = 0; i < 5; i++) fire.spark(x + (i - 2) * 0.05, 0.08, z, 1); earth?.slam(x, z, 0.3, 3); });
   for (const n of [N.K_Left, N.K_Right, N.K_Banner]) n?.setEnabled(false);       // two blades and a hide on a pole, from his first look
 
   // ---- the hammer
@@ -158,7 +158,10 @@ function smithLook({ B, scene, N, outer }, fire, earth) {
     if (k > 0) {
       N.grip_l.getWorldMatrix().getTranslationToRef(hp); const a = (mv ? TURNS[mv](t, m) : 80) * PI / 180; hd.set(Math.cos(a) * f, Math.sin(a), mv === 'lance' ? -0.03 : -0.10).normalize();
       // a rival nearer than the point: the shaft slides back through the hand
-      if (opp && mv && Math.abs(hd.x) > 0.5) { const over = (hp.x + hd.x * SPEAR_TIP - (opp.x + f * 0.12)) * f; if (over > 0 && (opp.x - me.x) * f > 0) { const by = Math.min(0.62, over / Math.abs(hd.x)); hp.x -= hd.x * by; hp.y -= hd.y * by; hp.z -= hd.z * by; } }
+      // For the thrust he holds it nearer to the middle: the point comes to 1.5 m, as far as the rules say (roster/kaveh.js)
+      let by = mv === 'lance' ? 0.39 : 0;
+      if (opp && mv && Math.abs(hd.x) > 0.5) { const over = (hp.x + hd.x * SPEAR_TIP - (opp.x + f * 0.12)) * f; if (over > 0 && (opp.x - me.x) * f > 0) by = Math.max(by, Math.min(0.62, over / Math.abs(hd.x))); }
+      hp.x -= hd.x * by; hp.y -= hd.y * by; hp.z -= hd.z * by;
       sp.x = lerp(sp.x, hp.x, k); sp.y = lerp(sp.y, hp.y, k); sp.z = lerp(sp.z, hp.z, k); sd.scaleInPlace(1 - k); sd.addInPlaceFromFloats(hd.x * k, hd.y * k, hd.z * k); if (sd.lengthSquared() < 1e-4) sd.set(0, 1, 0); sd.normalize();
     }
     if (fly && gone) {
@@ -206,8 +209,9 @@ function smithLook({ B, scene, N, outer }, fire, earth) {
     update({ s: me, opp, rival, clip, hidden, frozen, dtFrames, index, pr }) {
       for (const m of [iron.jaws, ...iron.reins]) if (m.isEnabled()) m.setEnabled(false);
       // The Derafsh: at home from the first frame on; the last blow of L1 and his victory call it to his side, then it goes back
-      const ended = clip?.id === 'kh_forge' && (clip.f ?? 0) > 134, called = !hidden && (ended || me.st === 'win' && me.t > 12), px = outer.position.x - me.f * BESIDE;
-      derafsh.goTo(called ? px : (index ? 1 : -1) * HOME, called ? 0.5 : 0.72, index ? -1 : 1); derafsh.update(frozen ? 0 : dtFrames);
+      // In L1 it is torn out while the camera looks at it (roster/kaveh.js, the shot with `home`) and stays up there until the last blow has landed
+      const beat = clip?.id === 'kh_forge' ? clip.f ?? 0 : 0, called = !hidden && (beat > 112 || me.st === 'win' && me.t > 12), px = outer.position.x - me.f * BESIDE;
+      derafsh.goTo(called ? px : (index ? 1 : -1) * HOME, called ? 0.5 : 0.72, index ? -1 : 1, beat > 112 && beat < 155); derafsh.update(frozen ? 0 : dtFrames);
       if (hidden) { iron.anvil.setEnabled(false); for (const q of tails) q.update(0, me.f, { hidden: true }); return; }
       mane.update(dtFrames / 60, frozen);
       const id = clip?.id || '', T = fire.frame(), f = me.f, t = me.t, lead = clip?.f ?? t, forge = id === 'kh_forge', holds = id === 'kh_grab' && me.st === 'throwing';
@@ -258,6 +262,9 @@ function smithLook({ B, scene, N, outer }, fire, earth) {
           const u = t - m.s - i * 1.4, k = smooth(u / 3) * smooth((15 - u) / 9), px = me.x + f * (0.95 + i * 0.33); if (k < 0.02) continue;
           fire.flame('torch', px, -0.03, i & 1 ? 0.12 : -0.13, f * 0.3, 1, 0, (0.72 - i * 0.05) * k, 0, 0.1, 0, T + i * 23, k, i & 1); if (u < 4) fire.spark(px, 0.05, 0, 0.6); if (i === 3) fire.lamp(1, px, 0.35, -0.4, 5 * k);
         }
+      } else if (me.mv === 'sweep' && m && t > m.s - 5 && t < e + 6) {
+        // the head scrapes over the floor: sparks and dust all the way round
+        fire.spark(ball.x, 0.06, ball.z, 1); fire.spark(ball.x, 0.10, ball.z, 0.6); if (dtFrames > 0 && earth && t % 2 === 0) earth.puff(ball.x, 0.06, ball.z, { vy: 0.22, size: 0.14, grow: 0.4, life: 26, thick: 0.36 });
       } else if (me.mv === 'riposte' && m) {
         // The blow rings on the stone: a ring of fire opens round it, and once more under the chin
         for (const [at, y, r1] of [[1, 1.32, 0.75], [m.s, 1.5, 0.5]]) { const u = (t - at) / 13; if (u <= 0 || u >= 1) continue; const r = r1 * (1 - (1 - u) ** 2.4), k = (1 - u) ** 1.2; for (let i = 0; i < 11; i++) { const w = i / 11 * 6.283 + 0.3; fire.flame('torch', me.x + f * 0.5 + Math.cos(w) * r * 0.55, y + Math.sin(w) * r, -0.12, Math.cos(w) * 0.8, Math.sin(w), 0, 0.26 + 0.1 * k, 0, 0, 0, T + i * 13, 0.95 * k, i & 1); } fire.lamp(1, me.x + f * 0.5, y, -0.6, 6.5 * k); if (u < 0.4) fire.spark(me.x + f * 0.5, y, -0.1, 1); }
