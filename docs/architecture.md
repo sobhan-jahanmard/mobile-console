@@ -80,7 +80,7 @@ All three then use the same line:
 - **The server only introduces.** `server/` (Rust, Axum) does friends, matchmaking, rooms and the exchange of WebRTC addresses. The match itself runs from phone to phone, and both close their connection to the server as soon as the direct line is open.
 - **No direct line** within 20 s (45 s with codes), or WebRTC gives up: `noDirectLine()` tells the other phone and both show a page with the reason, Retry and Back (`S.online.failed`; Football shows a notice). There is no relay for the game, so nothing else can be done then. A search leaves that player out for a minute.
 - Vercel ends every connection after 5 minutes and starts a new copy of the server then. So the client renews an idle connection after 4 (`renew()` in `createLobby`), and the server ends the others after 280 s (`MAX_AGE`).
-- Two players on two copies of the server can't find each other. While a page that needs the server is open, the app asks `/api/health` every 5 s and moves to the copy that started last (`started`).
+- Vercel may run several copies of the server at once, each with some of the players. The copies connect to each other (`server/src/copies.rs`): every copy with players opens a WebSocket to the public address (`/copies`), which leads to whichever copy Vercel picks. So they meet at the same one and tell each other who is there. One of them makes the matches for all, and messages for a player elsewhere are passed on. The apps notice nothing of it.
 - Without a server address (`hasServer()`) the app connects to the lobby only while a page that needs it is open. While `S.server` is off, that is only Football's list.
 
 ## The picture page before a game

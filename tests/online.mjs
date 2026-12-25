@@ -260,7 +260,15 @@ const parts = {
     await third.close();
     const host = await S(first, () => __mc.S.players.some(p => p.online));
     const [a, b] = host ? [first, second] : [second, first], both = fn => Promise.all([a, b].map(fn));
-    if (lobby) { assert.equal(await health(port), 0); lobby.kill(); }
+    if (lobby) {
+      const from = performance.now();
+      while (await health(port)) {                                      // all three leave, but the last goodbye takes a moment
+        assert(performance.now() - from < 3000, 'someone is still on the server');
+        await new Promise(r => setTimeout(r, 50));
+      }
+      console.log(`Random: the server is empty after ${Math.round(performance.now() - from)} ms`);
+      lobby.kill();
+    }
     console.log('Random: matched' + (lobby ? ', lobby stopped' : ''));
     await tap(a,'left'); await tap(a,'ok');
     await tap(b,'right'); await tap(b,'ok');
@@ -297,29 +305,50 @@ const parts = {
     await screen(b, 'hub');
   },
 
-  // Vercel starts a second copy of the server while Ali is still connected to the first: he moves to the new one by himself
+  // Vercel runs three copies of the server. Ali is on the first and Sam on the second, and both copies only reach the third:
+  // the players find each other all the same, and their messages arrive
   async copies() {
-    const ports = [18791, 18792], found = {};
+    const ports = [18791, 18792, 18794], found = {}, got = {}, lobbies = [], wait = async (what, ok) => {
+      for (let i = 0; i < 150; i++) { if (await ok()) return; await new Promise(r => setTimeout(r, 100)); }
+      lobbies.forEach(l => l.close());
+      front.close();
+      throw Error('copies: ' + what);
+    };
     let now = ports[0];
     const front = net.createServer(a => { const b = net.connect(now, '127.0.0.1'); a.pipe(b).pipe(a); a.on('error', () => b.destroy()); b.on('error', () => a.destroy()); });
     await new Promise(r => front.listen(18793, '127.0.0.1', r));
     globalThis.WebSocket = WebSocket;
     const { createLobby } = await import('../web/shared/online.js');
-    const search = name => {
-      const lobby = createLobby({ name, urls: ['ws://127.0.0.1:18793/ws'], key: name + '-secret-key-0001', idle: () => !found[name], onMatch: peer => { found[name] = peer.name; } });
-      lobby.find('duel@1');
-      return lobby;
-    };
-    await lobbyAt(ports[0]);
-    const lobbies = [search('Ali')];
-    while (await health(ports[0]) < 1) await new Promise(r => setTimeout(r, 100));
-    await lobbyAt(ports[1]);
+    const join = name => createLobby({
+      name, urls: ['ws://127.0.0.1:18793/ws'], key: name + '-secret-key-0001',
+      onMatch: peer => { found[name] = peer; }, onSignal: (from, data) => { got[name] = [from, data]; },
+    });
+    const env = { ONLINE_COPIES: 'ws://127.0.0.1:18793/copies', ONLINE_COPIES_KEY: 'only-for-this-test-'.repeat(2) };
+    const servers = await Promise.all(ports.map(p => run('server/target/debug/consolak-online', [], { ...env, ONLINE_ADDR: '127.0.0.1:' + p })));
+    const ali = join('Ali');
+    lobbies.push(ali);
+    await wait('Ali is connected', () => ali.status === 'ready');
     now = ports[1];
-    lobbies.push(search('Sam'));
-    for (let i = 0; i < 150 && Object.keys(found).length < 2; i++) await new Promise(r => setTimeout(r, 100));
-    lobbies.forEach(l => l.close());
+    const sam = join('Sam');
+    lobbies.push(sam);
+    await wait('Sam is connected', () => sam.status === 'ready');
+    now = ports[2];
+    assert.equal((await fetch('http://127.0.0.1:' + now + '/copies')).status >= 400, true, 'not for strangers');
+    const from = performance.now();
+    ali.find('duel@1'); sam.find('duel@1');
+    await wait('matched', () => found.Ali && found.Sam);
+    console.log(`Copies: matched after ${((performance.now() - from) / 1000).toFixed(1)} s`);
+    assert.deepEqual([found.Ali.name, found.Sam.name, found.Ali.id, found.Sam.id], ['Sam', 'Ali', sam.id, ali.id]);
+    ali.signal(sam.id, 'to Sam'); sam.signal(ali.id, 'to Ali');
+    await wait('signals', () => got.Ali && got.Sam);
+    assert.deepEqual(got, { Ali: [sam.id, 'to Ali'], Sam: [ali.id, 'to Sam'] });
+    assert.deepEqual(await Promise.all(ports.map(health)), [2, 2, 2]);
+    servers[0].kill();                                                  // Ali's copy dies without a word
+    now = ports[1];
+    ali.close();
+    await wait('Ali is gone', async () => await health(ports[1]) === 1);
+    sam.close();
     front.close();
-    assert.deepEqual(found, { Ali: 'Sam', Sam: 'Ali' });
   },
 
   // The server finds them, but their networks don't let them reach each other: both are told, and can try again

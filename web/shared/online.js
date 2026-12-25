@@ -35,7 +35,7 @@ export function hasServer() {
  */
 export function createLobby({ name, urls, key, friends = () => [], eager = () => true, idle = () => false, onChange, onMatch, onFriends, onInvite, onInviteReply, onInviteCancel, onSignal }) {
   let index = 0, deadline, wait = 800, looking = null, finding = '', busy = false;
-  let since = 0, started = 0, before = null;
+  let since = 0, before = null;
   let ws = null, closed = false, retry = null, currentName = name;
   const state = { status: 'connecting', id: null, code: '', players: [] };
 
@@ -63,7 +63,6 @@ export function createLobby({ name, urls, key, friends = () => [], eager = () =>
         state.status = 'ready';
         wait = 800;
         since = performance.now();
-        started = m.started || 0;
         before?.close();
         before = null;
         if (finding) ws.send(finding);
@@ -139,18 +138,8 @@ export function createLobby({ name, urls, key, friends = () => [], eager = () =>
     connect();
     setTimeout(() => old.close(), 10000);
   }
-  // Two players on two copies of the server can't find each other, so everyone goes to the newest one
-  async function newerCopy() {
-    const mine = started, sock = ws;
-    try {
-      const res = await fetch(new URL('/api/health', urls[index].replace(/^ws/, 'http')), { cache: 'no-store', signal: AbortSignal.timeout(4000) });
-      const health = await res.json();
-      return mine > 0 && health.started > mine && ws === sock;
-    } catch (e) { return false; }
-  }
-  const renewal = setInterval(async () => {
-    if (state.status !== 'ready' || !ws || before || !idle()) return;
-    if (performance.now() - since > 240000 || eager() && await newerCopy() && state.status === 'ready' && idle()) renew();
+  const renewal = setInterval(() => {
+    if (state.status === 'ready' && ws && !before && idle() && performance.now() - since > 240000) renew();
   }, 5000);
 
   return {

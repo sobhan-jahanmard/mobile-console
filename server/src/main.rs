@@ -3,15 +3,16 @@
 //
 // Run:  npm run server   (or: cargo run --manifest-path server/Cargo.toml)
 // Env:  ONLINE_ADDR (default 0.0.0.0:8787), or PORT (set in the container) for that port on every address
-// On Vercel it runs as a container (Dockerfile). Everything is in the memory of one instance, and gone when it stops.
+// On Vercel it runs as a container (Dockerfile). Everything is in memory only. When Vercel runs
+// several copies of it, they connect to each other and act as one (copies.rs).
 //
-// HTTP: /  the website · /health and /api/health  {ok, players, searching, rooms, instance, started, uptime} · /api/players
+// HTTP: /  the website · /health and /api/health  {ok, players, searching, rooms, copies, instance, uptime} · /api/players
 //
 // WebSocket /ws protocol (JSON):
 //   client -> server: {t:'hello', name, key?, friends?, lobby?}
-//   server -> client: {t:'welcome', id, code, started}
+//   server -> client: {t:'welcome', id, code}
 //   client -> server: {t:'find', on, game, skip:[id]}   match me with anyone who searches for the same game, except those
-//   server -> both:   {t:'match', room, peer:{id,name}, first}   first: makes the WebRTC offer and runs the match
+//   server -> both:   {t:'match', peer:{id,name}, first}   first: makes the WebRTC offer and runs the match
 //   client -> server: {t:'look', on, game}        Football's list: who has it open. Everyone else is only present
 //   server -> list:   {t:'players', players:[{id, name, game}]}
 //   client -> server: {t:'name', name}
@@ -29,16 +30,13 @@
 // Rooms: a match of the search puts its two players in a room. It lets them send each other the WebRTC setup, and ends when
 // one of them leaves: normally because the direct line is open and both closed their connection to this server.
 //
-// Copies: the host may run more than one copy of this server, for example a new one while the old one still has connections.
-// Players on two copies can't find each other. So an app compares the 'started' of its copy with /api/health now and then
-// and moves to the newer one, and no connection lives longer than MAX_AGE: Vercel cuts one off after 300 s, and starts a
-// new copy after it did.
-//
 // Friends: every app keeps a secret key. Its friend code is a hash of that key, so knowing a code is not enough to
 // pose as its owner. Two players are friends when each has the other's code in the list. The server keeps no lists:
 // they arrive with 'hello'. Who has your code but is not in your list yet, comes as a request.
 
 use std::collections::{HashMap, HashSet};
+use std::hash::{BuildHasher, Hasher, RandomState};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
@@ -50,26 +48,28 @@ use axum::routing::get;
 use axum::{Json, Router};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, Notify};
 use tokio::time::{interval, timeout, Duration};
+
+mod copies;
 
 #[derive(Clone)]
 struct AppState {
     inner: Arc<Mutex<Lobby>>,
-    /// Two different names in /health: the host runs more than one copy, and their players don't see each other
-    instance: String,
-    /// Unix time in ms: which of two copies is the newer one
-    started: u64,
+    /// Someone here came, left or changed: the other copies should know (copies.rs)
+    changed: Arc<Notify>,
+    copies: Option<copies::Settings>,
     since: Instant,
 }
 
 impl Default for AppState {
     fn default() -> Self {
-        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
+        // 20 bits: with the 32 of the counter an id still is a whole number in JavaScript
+        let origin = (RandomState::new().build_hasher().finish() >> 44).max(1);
         Self {
-            inner: Arc::new(Mutex::new(Lobby::default())),
-            instance: format!("{:08x}", now.as_nanos() as u32),
-            started: now.as_millis() as u64,
+            inner: Arc::new(Mutex::new(Lobby { origin, ..Lobby::default() })),
+            changed: Arc::default(),
+            copies: None,
             since: Instant::now(),
         }
     }
@@ -78,10 +78,16 @@ impl Default for AppState {
 #[derive(Default)]
 struct Lobby {
     next_id: u64,
+    /// Also those who are connected to other copies (tx: None)
     players: HashMap<u64, Player>,
-    next_room: u64,
-    rooms: HashMap<u64, [u64; 2]>,
-    next_turn: u64,
+    /// Which search of a player already got an opponent
+    matched: HashMap<u64, u64>,
+    /// This copy. It is the upper part of the ids of its players
+    origin: u64,
+    number: AtomicU64,
+    next_link: u64,
+    links: HashMap<u64, copies::Link>,
+    copies: HashMap<u64, copies::Copy>,
 }
 
 /// Searching for anyone who wants this game
@@ -89,7 +95,7 @@ struct Lobby {
 struct Search {
     game: String,
     skip: HashSet<u64>,
-    /// Who searches longest is matched first
+    /// Since when (Unix time in ms): who searches longest is matched first
     turn: u64,
 }
 
@@ -105,8 +111,30 @@ struct Player {
     friends: HashSet<String>,
     busy: bool,
     search: Option<Search>,
+    /// The opponent of the search
     room: Option<u64>,
-    tx: mpsc::Sender<String>,
+    /// None: connected to another copy
+    tx: Option<mpsc::Sender<String>>,
+}
+
+impl Player {
+    fn new(tx: Option<mpsc::Sender<String>>) -> Self {
+        Self {
+            name: String::new(),
+            joined: false,
+            lobby: false,
+            game: None,
+            code: String::new(),
+            friends: HashSet::new(),
+            busy: false,
+            search: None,
+            room: None,
+            tx,
+        }
+    }
+    fn post(&self, text: String) -> bool {
+        self.tx.as_ref().is_some_and(|tx| tx.try_send(text).is_ok())
+    }
 }
 
 const MAX_FRIENDS: usize = 200;
@@ -186,7 +214,7 @@ fn player_list(lobby: &Lobby) -> Vec<Value> {
 fn broadcast_players(lobby: &Lobby) {
     let payload = json!({ "t": "players", "players": player_list(lobby) }).to_string();
     for player in lobby.players.values().filter(|p| p.joined && p.lobby) {
-        let _ = player.tx.try_send(payload.clone());
+        player.post(payload.clone());
     }
 }
 
@@ -216,85 +244,105 @@ fn tell_friends(lobby: &Lobby, me: &Player, before: &HashSet<String>) {
     if me.code.is_empty() {
         return;
     }
-    for p in lobby.players.values().filter(|p| p.joined && !p.code.is_empty()) {
+    for p in lobby.players.values().filter(|p| p.joined && p.tx.is_some() && !p.code.is_empty()) {
         if p.code == me.code
             || p.friends.contains(&me.code)
             || me.friends.contains(&p.code)
             || before.contains(&p.code)
         {
-            let _ = p.tx.try_send(friends_message(lobby, p).to_string());
+            p.post(friends_message(lobby, p).to_string());
         }
     }
 }
 
-fn close_room(lobby: &mut Lobby, room: Option<u64>) {
-    for id in room.and_then(|r| lobby.rooms.remove(&r)).into_iter().flatten() {
-        if let Some(p) = lobby.players.get_mut(&id) {
-            p.room = None;
-        }
+fn close_room(lobby: &mut Lobby, id: u64) {
+    let peer = lobby.players.get_mut(&id).and_then(|p| p.room.take());
+    if let Some(p) = peer.and_then(|peer| lobby.players.get_mut(&peer)).filter(|p| p.room == Some(id)) {
+        p.room = None;
     }
 }
 
 fn remove_player(lobby: &mut Lobby, id: u64) -> Option<Player> {
     let player = lobby.players.remove(&id)?;
-    close_room(lobby, player.room);
+    for p in lobby.players.values_mut().filter(|p| p.room == Some(id)) {
+        p.room = None;
+    }
     Some(player)
 }
 
-/// Puts this player in a room with the one who has searched longest for the same game
-fn find_match(lobby: &mut Lobby, id: u64) {
-    let Some(mine) = lobby.players.get(&id).and_then(|p| p.search.clone()) else {
+fn leave(lobby: &mut Lobby, id: u64) {
+    if let Some(me) = remove_player(lobby, id).filter(|p| p.joined) {
+        tell_friends(lobby, &me, &HashSet::new());
+        if me.lobby {
+            broadcast_players(lobby);
+        }
+    }
+}
+
+/// Puts those who search for the same game in rooms, who has waited longest first. Only one copy does it for all of them,
+/// so nobody gets two opponents
+fn find_matches(lobby: &mut Lobby) {
+    if lobby.copies.keys().any(|other| *other < lobby.origin) {
         return;
-    };
-    let other = lobby
+    }
+    let mut waiting: Vec<(u64, Search)> = lobby
         .players
         .iter()
-        .filter(|(other, _)| **other != id && !mine.skip.contains(other))
-        .filter_map(|(other, p)| p.search.as_ref().map(|s| (*other, s)))
-        .filter(|(_, s)| s.game == mine.game && !s.skip.contains(&id))
-        .min_by_key(|(_, s)| s.turn)
-        .map(|(other, _)| other);
-    let Some(other) = other else { return };
-    lobby.next_room += 1;
-    let room = lobby.next_room;
-    lobby.rooms.insert(room, [other, id]);
-    for (me, peer, first) in [(other, id, true), (id, other, false)] {
-        let name = lobby.players[&peer].name.clone();
-        if let Some(p) = lobby.players.get_mut(&me) {
-            p.search = None;
-            p.room = Some(room);
+        .filter_map(|(id, p)| Some((*id, p.search.clone()?)))
+        .filter(|(id, s)| lobby.matched.get(id) != Some(&s.turn))
+        .collect();
+    waiting.sort_by_key(|(id, s)| (s.turn, *id));
+    while !waiting.is_empty() {
+        let (a, mine) = waiting.remove(0);
+        let Some(at) = waiting
+            .iter()
+            .position(|(b, s)| s.game == mine.game && !s.skip.contains(&a) && !mine.skip.contains(b))
+        else {
+            continue;
+        };
+        let (b, other) = waiting.remove(at);
+        for (me, turn, peer, first) in [(a, mine.turn, b, true), (b, other.turn, a, false)] {
+            lobby.matched.insert(me, turn);
+            let name = lobby.players[&peer].name.clone();
+            if lobby.players[&me].tx.is_some() {
+                start_match(lobby, me, peer, &name, first);
+            } else {
+                copies::tell(lobby, json!({ "k": "match", "id": me, "turn": turn, "peer": { "id": peer, "name": name }, "first": first }));
+            }
         }
-        send_player(
-            lobby,
-            me,
-            json!({ "t": "match", "room": room, "peer": { "id": peer, "name": name }, "first": first }),
-        );
+    }
+}
+
+fn start_match(lobby: &mut Lobby, id: u64, peer: u64, name: &str, first: bool) {
+    if let Some(p) = lobby.players.get_mut(&id) {
+        p.search = None;
+        p.room = Some(peer);
+        p.post(json!({ "t": "match", "peer": { "id": peer, "name": name }, "first": first }).to_string());
     }
 }
 
 /// Strangers can't send each other anything: only a room, a friendship or Football's list connects two players
 fn may_talk(lobby: &Lobby, a: u64, b: u64) -> bool {
+    // The opponent may be on another copy that this one has not heard of yet
+    if lobby.players.get(&a).is_some_and(|p| p.room == Some(b)) {
+        return true;
+    }
     match (lobby.players.get(&a), lobby.players.get(&b)) {
-        (Some(a), Some(b)) => {
-            (a.room.is_some() && a.room == b.room) || (a.lobby && b.lobby) || are_friends(a, b)
-        }
+        (Some(a), Some(b)) => (a.lobby && b.lobby) || are_friends(a, b),
         _ => false,
     }
 }
 
 fn send_player(lobby: &Lobby, to: u64, value: Value) -> bool {
-    if let Some(player) = lobby.players.get(&to).filter(|p| p.joined) {
-        player.tx.try_send(value.to_string()).is_ok()
-    } else {
-        false
+    if copies::home(to) != lobby.origin {
+        return copies::tell(lobby, json!({ "k": "to", "id": to, "m": value }));
     }
+    lobby.players.get(&to).is_some_and(|p| p.joined && p.post(value.to_string()))
 }
 
 fn send_error(lobby: &Lobby, to: u64, reason: &str) {
     if let Some(player) = lobby.players.get(&to) {
-        let _ = player
-            .tx
-            .try_send(json!({ "t": "error", "reason": reason }).to_string());
+        player.post(json!({ "t": "error", "reason": reason }).to_string());
     }
 }
 
@@ -329,7 +377,9 @@ fn handle_text(state: &AppState, id: u64, text: &str) {
                 .map(|(other, _)| *other)
                 .collect();
             for other in old {
-                remove_player(&mut lobby, other);
+                if remove_player(&mut lobby, other).is_some_and(|p| p.tx.is_none()) {
+                    copies::tell(&lobby, json!({ "k": "drop", "id": other }));
+                }
             }
         }
         if let Some(me) = lobby.players.get_mut(&id) {
@@ -339,9 +389,7 @@ fn handle_text(state: &AppState, id: u64, text: &str) {
             me.friends = parse_codes(msg.get("friends"));
             me.lobby = msg.get("lobby").and_then(|v| v.as_bool()).unwrap_or(true);
             let me = me.clone();
-            let _ = me
-                .tx
-                .try_send(json!({ "t": "welcome", "id": id, "code": me.code, "started": state.started }).to_string());
+            me.post(json!({ "t": "welcome", "id": id, "code": me.code }).to_string());
             tell_friends(&lobby, &me, &HashSet::new());
         }
         broadcast_players(&lobby);
@@ -377,16 +425,16 @@ fn handle_text(state: &AppState, id: u64, text: &str) {
                 .and_then(|v| v.as_array())
                 .map(|list| list.iter().take(50).filter_map(|v| v.as_u64()).collect())
                 .unwrap_or_default();
-            let room = lobby.players.get(&id).and_then(|p| p.room);
-            close_room(&mut lobby, room);
-            lobby.next_turn += 1;
-            let turn = lobby.next_turn;
+            close_room(&mut lobby, id);
+            let turn = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
+            // A new search never looks like the one that already got an opponent
+            let turn = lobby.matched.get(&id).map_or(turn, |old| turn.max(old + 1));
             if let Some(me) = lobby.players.get_mut(&id) {
                 // A new list of whom to skip does not lose the place in the queue
                 let turn = me.search.as_ref().map_or(turn, |s| s.turn);
                 me.search = game.map(|game| Search { game, skip, turn });
             }
-            find_match(&mut lobby, id);
+            find_matches(&mut lobby);
         }
         "friends" => {
             if let Some(me) = lobby.players.get_mut(&id) {
@@ -406,7 +454,7 @@ fn handle_text(state: &AppState, id: u64, text: &str) {
         "ping" => {
             let ts = msg.get("ts").cloned().unwrap_or(Value::Null);
             if let Some(me) = lobby.players.get(&id) {
-                let _ = me.tx.try_send(json!({ "t": "pong", "ts": ts }).to_string());
+                me.post(json!({ "t": "pong", "ts": ts }).to_string());
             }
         }
         "invite" => {
@@ -449,9 +497,8 @@ fn handle_text(state: &AppState, id: u64, text: &str) {
             if may_talk(&lobby, id, to) {
                 let _ = send_player(&lobby, to, payload);
             }
-            let room = lobby.players.get(&id).and_then(|p| p.room);
-            if room.is_some_and(|r| lobby.rooms.get(&r).is_some_and(|two| two.contains(&to))) {
-                close_room(&mut lobby, room);
+            if lobby.players.get(&id).is_some_and(|p| p.room == Some(to)) {
+                close_room(&mut lobby, id);
             }
         }
         "signal" => {
@@ -469,7 +516,7 @@ fn handle_text(state: &AppState, id: u64, text: &str) {
 }
 
 async fn ws_handler(ws: WebSocketUpgrade, State(state): State<AppState>) -> Response {
-    if state.inner.lock().unwrap().players.len() >= MAX_PLAYERS {
+    if state.inner.lock().unwrap().players.values().filter(|p| p.tx.is_some()).count() >= MAX_PLAYERS {
         return (StatusCode::SERVICE_UNAVAILABLE, "full").into_response();
     }
     ws.max_message_size(32768)
@@ -483,22 +530,8 @@ async fn handle_socket(mut socket: WebSocket, state: AppState) {
     let id = {
         let mut lobby = state.inner.lock().unwrap();
         lobby.next_id += 1;
-        let id = lobby.next_id;
-        lobby.players.insert(
-            id,
-            Player {
-                name: String::new(),
-                joined: false,
-                lobby: false,
-                game: None,
-                code: String::new(),
-                friends: HashSet::new(),
-                busy: false,
-                search: None,
-                room: None,
-                tx,
-            },
-        );
+        let id = lobby.origin << 32 | lobby.next_id;
+        lobby.players.insert(id, Player::new(Some(tx)));
         id
     };
 
@@ -511,7 +544,10 @@ async fn handle_socket(mut socket: WebSocket, state: AppState) {
         let outbound = tokio::select! {
             msg = socket.recv() => {
                 match msg {
-                    Some(Ok(Message::Text(text))) => handle_text(&state, id, text.as_str()),
+                    Some(Ok(Message::Text(text))) => {
+                        handle_text(&state, id, text.as_str());
+                        state.changed.notify_one();
+                    }
                     Some(Ok(Message::Pong(_))) => alive = true,
                     Some(Ok(Message::Close(_))) | None | Some(Err(_)) => break,
                     _ => {}
@@ -539,13 +575,8 @@ async fn handle_socket(mut socket: WebSocket, state: AppState) {
             break;
         }
     }
-    let mut lobby = state.inner.lock().unwrap();
-    if let Some(me) = remove_player(&mut lobby, id).filter(|p| p.joined) {
-        tell_friends(&lobby, &me, &HashSet::new());
-        if me.lobby {
-            broadcast_players(&lobby);
-        }
-    }
+    leave(&mut state.inner.lock().unwrap(), id);
+    state.changed.notify_one();
 }
 
 async fn root() -> Html<&'static str> {
@@ -561,9 +592,10 @@ async fn health(State(state): State<AppState>) -> impl IntoResponse {
             "version": env!("CARGO_PKG_VERSION"),
             "players": lobby.players.values().filter(|p| p.joined).count(),
             "searching": lobby.players.values().filter(|p| p.search.is_some()).count(),
-            "rooms": lobby.rooms.len(),
-            "instance": state.instance,
-            "started": state.started,
+            // A room is counted at one of its two players; the other one may already be gone
+            "rooms": lobby.players.iter().filter(|(id, p)| p.room.is_some_and(|r| **id < r || !lobby.players.contains_key(&r))).count(),
+            "copies": lobby.copies.len() + 1,
+            "instance": format!("{:05x}", lobby.origin),
             "uptime": state.since.elapsed().as_secs(),
         })
     };
@@ -590,13 +622,18 @@ async fn main() {
         let port = std::env::var("PORT").unwrap_or_else(|_| "8787".to_string());
         format!("0.0.0.0:{port}")
     });
-    let state = AppState::default();
+    let state = AppState { copies: copies::Settings::from_env(), ..AppState::default() };
+    if let Some(settings) = state.copies.clone() {
+        tokio::spawn(copies::keep_in_touch(state.clone()));
+        tokio::spawn(copies::look_for_others(state.clone(), settings));
+    }
     let app = Router::new()
         .route("/", get(root))
         .route("/health", get(health))
         .route("/api/health", get(health))
         .route("/api/players", get(api_players))
         .route("/ws", get(ws_handler))
+        .route("/copies", get(copies::accept))
         .with_state(state);
 
     let listener = tokio::net::TcpListener::bind(&addr)
@@ -621,7 +658,7 @@ async fn stopped() {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     #[test]
@@ -640,31 +677,18 @@ mod tests {
         assert_eq!(parse_target(None), None);
     }
 
-    type Inbox = mpsc::Receiver<String>;
+    pub type Inbox = mpsc::Receiver<String>;
 
-    fn connect(state: &AppState, id: u64, hello: Value) -> Inbox {
+    pub fn connect(state: &AppState, id: u64, hello: Value) -> Inbox {
         let (tx, rx) = mpsc::channel(64);
-        state.inner.lock().unwrap().players.insert(
-            id,
-            Player {
-                name: String::new(),
-                joined: false,
-                lobby: false,
-                game: None,
-                code: String::new(),
-                friends: HashSet::new(),
-                busy: false,
-                search: None,
-                room: None,
-                tx,
-            },
-        );
+        state.inner.lock().unwrap().origin = copies::home(id);
+        state.inner.lock().unwrap().players.insert(id, Player::new(Some(tx)));
         handle_text(state, id, &hello.to_string());
         rx
     }
 
     /// The last message of this kind, and nothing left in the inbox
-    fn last(rx: &mut Inbox, kind: &str) -> Option<Value> {
+    pub fn last(rx: &mut Inbox, kind: &str) -> Option<Value> {
         let mut found = None;
         while let Ok(text) = rx.try_recv() {
             let m: Value = serde_json::from_str(&text).unwrap();
@@ -724,7 +748,7 @@ mod tests {
         assert_eq!(last(&mut b, "players").unwrap()["players"].as_array().unwrap().len(), 1);
     }
 
-    fn find(state: &AppState, id: u64, game: &str, skip: Value) {
+    pub fn find(state: &AppState, id: u64, game: &str, skip: Value) {
         handle_text(state, id, &json!({"t":"find","on":true,"game":game,"skip":skip}).to_string());
     }
 
@@ -743,8 +767,8 @@ mod tests {
         assert!(last(&mut inbox[0], "match").is_none(), "another version of the game");
         find(&state, 2, "duel@1", json!([]));
         find(&state, 3, "duel@1", json!([]));
-        assert_eq!(last(&mut inbox[0], "match").unwrap(), json!({"t":"match","room":1,"peer":{"id":2,"name":"P2"},"first":true}));
-        assert_eq!(last(&mut inbox[1], "match").unwrap(), json!({"t":"match","room":1,"peer":{"id":1,"name":"P1"},"first":false}));
+        assert_eq!(last(&mut inbox[0], "match").unwrap(), json!({"t":"match","peer":{"id":2,"name":"P2"},"first":true}));
+        assert_eq!(last(&mut inbox[1], "match").unwrap(), json!({"t":"match","peer":{"id":1,"name":"P1"},"first":false}));
         assert!(last(&mut inbox[2], "match").is_none(), "the third goes on searching");
         handle_text(&state, 1, &signal);
         assert_eq!(last(&mut inbox[1], "signal").unwrap()["from"], 1);
@@ -753,7 +777,7 @@ mod tests {
         handle_text(&state, 1, &json!({"t":"invite-cancel","to":2,"failed":true}).to_string());
         let told = last(&mut inbox[1], "invite-cancel").unwrap();
         assert_eq!((&told["from"]["id"], &told["failed"]), (&json!(1), &json!(true)));
-        assert!(state.inner.lock().unwrap().rooms.is_empty());
+        assert!(state.inner.lock().unwrap().players.values().all(|p| p.room.is_none()));
         find(&state, 2, "duel@1", json!([1, 3]));
         find(&state, 1, "duel@1", json!([]));
         assert_eq!(last(&mut inbox[0], "match").unwrap()["peer"]["id"], 3);
@@ -761,7 +785,7 @@ mod tests {
 
         remove_player(&mut state.inner.lock().unwrap(), 3);
         let lobby = state.inner.lock().unwrap();
-        assert!(lobby.rooms.is_empty() && lobby.players[&1].room.is_none(), "a room ends with its first player");
+        assert!(lobby.players[&1].room.is_none(), "a room ends with its first player");
     }
 
     #[test]
