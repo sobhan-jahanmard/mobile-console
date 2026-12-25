@@ -82,9 +82,9 @@ export function createElements(B, scene, fire, ice) {
         return;
       }
       if (p.mv === 'portal' && t < 35 && other.st !== 'portal') rift(0,target,.055,Math.min(1,t/21),age);
-      if (p.mv === 'glacier' && fresh && t >= 17 && t < 30) {
-        ice.spike(target + Math.sin(t)*.42, Math.cos(t)*.33, .9 + .8*Math.sin((t-17)*.24), .22, .38*Math.sin(t), .6);
-        ice.chill(target,.25,0,.6,10);
+      if (p.mv === 'glacier' && fresh && t >= 17 && t < 30) {      // icicles, a third of the size they had until 2026-12-25
+        for (const w of [t, t + 2.1]) ice.spike(target + Math.sin(w)*.24, Math.cos(w)*.19, .3 + .27*Math.sin((t-17)*.24), .09, .30*Math.sin(w), .6, 0, true);
+        ice.chill(target,.12,0,.25,4);
       }
       if (p.mv === 'tether' && t >= 9 && t < 37) {
         const length = Math.min(Math.abs(other.x-x), Math.max(.4,(t-13)*.66)) * Math.min(1,(37-t)/9);
@@ -92,14 +92,6 @@ export function createElements(B, scene, fire, ice) {
           const px = x + d * (.28 + length*j/5), y = 1.24 + Math.sin(age*.27+j)*.075;
           if (frost) ice.dart(px,y,-.16,d,.29+length*.14,age+j,.35);
           else fire.flame('shade',px,y,-.14,d,.05,0,.8+length*.1,0,.1,0,age+j*6,1.2,j%2);
-        }
-      }
-      if (p.mv === 'gust' && t >= 8 && t < 31) {
-        const k = Math.min(1,(t-8)/7,(31-t)/5);
-        for (let j=0;j<5;j++) {
-          const px=x+d*(.45+j*.42)*k;
-          if (frost) ice.dart(px,1.18+Math.sin(age+j)*.11,-.18,d,.55*k,age+j,k);
-          else fire.flame('shade',px,1.1,-.15,d,.08,0,1.55*k,0,.2,0,age+j*7,1.25,j%2);
         }
       }
       if (p.mv === 'spire' && fresh && t < 15) ice.spike(x+d*.52, -.1, .45+t*.095, .17, d*.22, .3);

@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BTN } from '../../games/duel/sim.js';
+import { iceDoubles } from '../../games/duel/frost.js';
 import { N, F, B, D, DB, btn, run, P1, P2, K1, K2, ICE, SLIDE, GUARD, LOW, repeatShot, iceFight, lost, DMG } from './kit.mjs';
 
 test('ice fighter: dash, meter, motion specials', () => {
@@ -18,13 +19,17 @@ test('ice fighter: the combos and their damage', () => {
   const combos = [
     [0.85, [[P1, 2], [N, 7], [P2, 2], [N, 16], [K2, 2], [N, 40]], ['jab', 'straight', 'round'], DMG.frost[0]],
     [0.85, [[P2, 2], [N, 13], [P1, 2], [N, 9], [P2, 2], [N, 40]], ['straight', 'jab', 'straight'], DMG.frost[1]],
-    [0.85, [[K1, 2], [N, 12], [K1, 2], [N, 40]], ['fkick'], DMG.frost[2]],
+    [0.85, [[K1, 2], [N, 12], [K1, 2], [N, 40]], ['fkick', 'highkick'], DMG.frost[2]],
+    [0.85, [[K1, 2], [N, 12], [K1, 2], [N, 13], [K2, 2], [N, 50]], ['fkick', 'highkick', 'backkick'], 13.8],
+    [0.85, [[K2, 2], [N, 16], [K2, 2], [N, 50]], ['round', 'heelturn'], 11.4],
     [0.85, [[BF(BTN.FP), 2], [N, 12], [K2, 2], [N, 16], [K1, 2], [N, 40]], ['axebash', 'round', 'fkick'], DMG.frost[3]],
     [0.85, [[FF(BTN.BP), 2], [N, 18], [K2, 2], [N, 40]], ['hammer', 'round'], DMG.frost[4]],
     [0.85, [[BF(BTN.FK), 2], [N, 11], [P2, 2], [N, 13], [P1, 2], [N, 40]], ['shinshatter', 'straight', 'jab'], DMG.frost[5]],
     [1.1, [...jumpIn, [P1, 2], [N, 10], [P2, 2], [N, 40]], ['akick', 'jab', 'straight'], DMG.frost[6]],
     [1.1, [...ICE, [N, 42], [P2, 2], [N, 13], [P1, 2], [N, 40]], ['shot', 'straight', 'jab'], DMG.frost[7]],
   ];
+  // ← 3 · 4: the slow kick at the shin, then both feet at the legs
+  combos.push([1.2, [[BF(BTN.FK), 2], [N, 14], [K2, 2], [N, 50]], ['shinshatter', 'scissor'], 9.6]);
   for (const [gap, steps, moves, dmg] of combos) {
     const sim = iceFight(gap);
     assert.deepEqual(run(sim, steps), moves);
@@ -108,4 +113,37 @@ test('ice fighter: jump is 4 frames of take-off, 2 m high, one attack per jump',
   }
   assert.ok(top > 1.85 && top < 2.15, 'top ' + top); assert.ok(air > 42 && air < 50, 'air ' + air);
   assert.equal(moves[0], 'akick');
+});
+
+test('both feet (← 3 · 4): low, knocks down, and not faster than a guard', () => {
+  const steps = [[btn(B, BTN.FK), 2], [N, 14], [K2, 2], [N, 40]];
+  let sim = iceFight(1); run(sim, steps);
+  assert.equal(sim.snapshot().p[1].st, 'down');
+  sim = iceFight(1); run(sim, steps, LOW);
+  assert.equal(lost(sim), 0, 'a low guard stops it');
+});
+
+test('icicle barrage: the first flies high, each of the next two lower, and all three hit', () => {
+  const sim = iceFight(3), seen = []; let hits = 0, hp = 100;
+  for (const [inp, n] of [[D, 3], [btn(B, BTN.BP), 2], [N, 60]]) for (let i = 0; i < n; i++) {
+    sim.step(1 / 60, { a: inp });
+    for (const p of sim.snapshot().pr) if (!seen.includes(p.y)) seen.push(p.y);
+    const now = sim.snapshot().p[1].hp; if (now < hp) hits++; hp = now;
+  }
+  assert.equal(seen.length, 3); assert.ok(seen[0] > seen[1] + 0.3 && seen[1] > seen[2] + 0.3, 'heights ' + seen);
+  assert.equal(hits, 3);
+});
+
+test('ice double (↓ → 2): one blow from it up to 3.4 m, stands still where it struck, a guard stops it', () => {
+  const steps = [[D, 3], [btn(F, BTN.BP), 2], [N, 75]];
+  for (const gap of [0.85, 2, 3.4]) {
+    const sim = iceFight(gap), at = []; let most = 0;
+    for (const [inp, n] of steps) for (let i = 0; i < n; i++) {
+      sim.step(1 / 60, { a: inp }); const s = sim.snapshot(), [p] = s.pr; most = Math.max(most, iceDoubles(s).length);
+      if (p?.e) at.push(p.x);
+    }
+    assert.equal(lost(sim), 8, 'from ' + gap); assert.equal(most, 1); assert.ok(Math.max(...at) - Math.min(...at) < 0.02, 'it slid on after the blow');
+  }
+  let sim = iceFight(4.2); run(sim, steps); assert.equal(lost(sim), 0);
+  sim = iceFight(2); run(sim, steps, GUARD); assert.equal(lost(sim), 0);
 });

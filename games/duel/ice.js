@@ -117,6 +117,13 @@ function crystal(out, rnd, at, dir, L, r, tail = 0.12) {
   }
 }
 const shape = () => ({ p: [], n: [], i: [] });
+/** An icicle: thin, and narrower all the way up to a real point */
+function icicle(out, rnd, L, r) {
+  const n = 5, rings = [[0, 1], [0.22, 0.74], [0.5, 0.42], [0.78, 0.16]].map(([y, k], j) => Array.from({ length: n }, (_, i) => { const a = (i + (j % 2) * 0.5 + (rnd() - 0.5) * 0.3) / n * 6.283; return [Math.cos(a) * r * k, y * L, Math.sin(a) * r * k]; }));
+  const tri = (p, q, w) => { const u = [0, 1, 2].map((i) => q[i] - p[i]), v = [0, 1, 2].map((i) => w[i] - p[i]), c = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...c) || 1; for (const P of [p, q, w]) { out.p.push(...P); out.n.push(c[0] / l, c[1] / l, c[2] / l); out.i.push(out.i.length); } };
+  for (let j = 0; j < 3; j++) for (let i = 0; i < n; i++) { const k = (i + 1) % n, A = rings[j], M = rings[j + 1]; tri(A[i], A[k], M[i]); tri(A[k], M[k], M[i]); }
+  for (let i = 0; i < n; i++) tri(rings[3][i], rings[3][(i + 1) % n], [0, L, 0]);
+}
 
 const BITS = 150;                                  // بیشترین تعداد خرده‌یخ و بلور زمین با هم
 
@@ -154,13 +161,16 @@ export function createIce(B, scene, opts = {}) {
   const bitMat = material('iceBits', { tile: 1.4, alpha: 0.74 }); bitMat.needDepthPrePass = false; bitMat.backFaceCulling = true; bitMat.forceDepthWrite = true;
   const bitMesh = mesh('iceBits', one, bitMat), BM = new Float32Array(BITS * 16);
   bitMesh.thinInstanceSetBuffer('matrix', BM, 16, false); bitMesh.thinInstanceCount = 0; bitMesh.isVisible = false;
+  const pinShape = shape(); icicle(pinShape, random(11), 1, 0.16);
+  const pinMesh = mesh('icePins', pinShape, bitMat), PM = new Float32Array(BITS * 16);      // the sharp ones on the floor
+  pinMesh.thinInstanceSetBuffer('matrix', PM, 16, false); pinMesh.thinInstanceCount = 0; pinMesh.isVisible = false;
   const bits = [], Q = new B.Quaternion(), S = new B.Vector3(), P = new B.Vector3(), X = new B.Matrix();
   const add = (b) => { bits.push(b); if (bits.length > BITS) bits.shift(); };
   const rnd = Math.random, spread = (n) => (rnd() - 0.5) * 2 * n;
   // بلور ایستاده روی زمین: زود درمیاد، می‌مونه، بعد فرو می‌ره
-  function spike(x, z, h, r, lean, life, delay = 0) {
+  function spike(x, z, h, r, lean, life, delay = 0, sharp = false) {
     const yaw = rnd() * 6.28;
-    add({ up: 1, x, y: -0.03, z, h, r, t: -delay, life, q: B.Quaternion.RotationAxis(new B.Vector3(0, 0, 1), -lean).multiply(B.Quaternion.RotationAxis(B.Axis.X, spread(0.25))).multiply(B.Quaternion.RotationAxis(B.Axis.Y, yaw)) });
+    add({ up: 1, sharp, x, y: -0.03, z, h, r, t: -delay, life, q: B.Quaternion.RotationAxis(new B.Vector3(0, 0, 1), -lean).multiply(B.Quaternion.RotationAxis(B.Axis.X, spread(0.25))).multiply(B.Quaternion.RotationAxis(B.Axis.Y, yaw)) });
   }
   function shards(x, y, n, power, dir = 0, size = 1, box = 0.12) {
     for (let i = 0; i < n; i++) {
@@ -172,7 +182,7 @@ export function createIce(B, scene, opts = {}) {
   const spin = new B.Quaternion();
   function moveBits(dt) {
     for (let i = bits.length - 1; i >= 0; i--) { const b = bits[i]; b.t += dt; if (b.t > b.life) bits.splice(i, 1); }
-    let n = 0;
+    let n = 0, pins = 0;
     for (const b of bits) {
       if (b.t < 0) continue;
       let k;
@@ -187,10 +197,12 @@ export function createIce(B, scene, opts = {}) {
         k = Math.min(1, (b.life - b.t) / 0.25);
         S.set(b.r * 5 * k, b.h * 1.7 * k, b.r * 5 * k); Q.copyFrom(b.q);
       }
-      B.Matrix.ComposeToRef(S, Q, P.set(b.x, b.y, b.z), X); X.copyToArray(BM, n * 16); n++;
+      B.Matrix.ComposeToRef(S, Q, P.set(b.x, b.y, b.z), X); if (b.sharp) X.copyToArray(PM, pins++ * 16); else X.copyToArray(BM, n++ * 16);
     }
     bitMesh.thinInstanceCount = n; bitMesh.isVisible = n > 0;
     if (n) bitMesh.thinInstanceBufferUpdated('matrix');
+    pinMesh.thinInstanceCount = pins; pinMesh.isVisible = pins > 0;
+    if (pins) pinMesh.thinInstanceBufferUpdated('matrix');
   }
 
   // ---------- یخ روی زمین ----------
@@ -301,9 +313,17 @@ export function createIce(B, scene, opts = {}) {
       c.isPickable = false; c.alwaysSelectAsActiveMesh = true; c.doNotSyncBoundingInfo = true; c.setEnabled(false); return c;
     });
     const base = mesh('iceRock', rock, rockMat, outer); base.setEnabled(false);
-    let on = false;
+    let on = false, statue = null, stands = false;
     return {
       meshes: [...skins, base],
+      /** The whole body is ice and nothing else (Ice Hashashin's double). k: how far it has grown out of the floor, 0 = no statue · end: how near it is to breaking */
+      statue(k, end = 0) {
+        if ((k > 0) !== stands) {
+          stands = k > 0; statue ||= material('iceStatue', { coat: 1, tile: 2.0, swell: 0.004, glow: 0.35 });
+          skins.forEach((c, i) => { c.material = stands ? statue : coat; c.setEnabled(stands); meshes[i].setEnabled(!stands); });
+        }
+        if (stands) { statue.setFloat('front', -0.2 + 2.5 * Math.min(1, k)); statue.setFloat('crack', end); }
+      },
       // t: ثانیه از یخ زدن · left: ثانیه تا آزاد شدن
       set(frozen, t = 0, left = 1) {
         if (frozen !== on) { on = frozen; for (const c of skins) c.setEnabled(on); base.setEnabled(on); }
@@ -355,6 +375,6 @@ export function createIce(B, scene, opts = {}) {
     // Nothing of the warm-up is left when the first round opens
     calm() { bits.length = clouds.length = 0; flash = null; for (const f of floes) Object.assign(f, { id: '', t: 9, grow: 0 }); mist.reset(); snow.reset(); },
     // همه‌ی شیدرها یک بار کشیده بشن
-    warm() { shards(0, 1, 3, 1); spike(0, 0, 0.3, 0.16, 0, 0.5); floe('warm', -0.5, 0.5, 0.4, 0.2, 0.3); cloud(0, 1, 0.3, 10, 0.3); },
+    warm() { shards(0, 1, 3, 1); spike(0, 0, 0.3, 0.16, 0, 0.5); spike(0, 0.2, 0.3, 0.1, 0, 0.5, 0, true); floe('warm', -0.5, 0.5, 0.4, 0.2, 0.3); cloud(0, 1, 0.3, 10, 0.3); },
   };
 }

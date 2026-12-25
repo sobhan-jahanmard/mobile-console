@@ -6,7 +6,7 @@
 //   move       [frame, x, y, z] keys, eased between
 //   hide       [from, to] frames in which the body is not drawn
 //   turn       [from, to] frames in which the attacker faces the other way
-//   hits       [frame, power, hit stop]
+//   hits       [frame, power, hit stop, height of the flash]  (the height may be left out)
 //   ice        frames in which the victim is a block of ice
 //   shots      camera: { t, cut, at: [x, y], ang, r, h, roll, fov } from → to; a shot runs until the next one
 //   blow       what the last frame does to the victim

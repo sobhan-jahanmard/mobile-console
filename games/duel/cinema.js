@@ -302,15 +302,20 @@ export function createSceneFx(B, scene, fire, ice, impacts) {
         if (at(171)) impacts.slam(v.x, 1.1, [1.6, 0.6, 0.15]);
       }
     } else if (c.k === 'frost') {
-      if (fresh && t >= 24 && t < 44 && t % 2 === 0) { const u = (t - 24) / 20, w = t * 1.9; ice.spike(a.x + f * (0.35 + u * 0.75), Math.sin(w) * 0.3, 0.16 + 0.22 * u, 0.13, f * 0.3, 2.2 - u); }
-      if (at(26)) { ice.floe('scene', a.x + f * 0.3, v.x + f * 0.7, 0.95, 2.2, 1); ice.cloud(v.x, 0.3, 0.5, 40, 0.4); }
-      if (fresh && t >= 40 && t < 60 && t % 3 === 0) { const w = t * 2.4; ice.spike(v.x + Math.cos(w) * 0.5, Math.sin(w) * 0.36, 0.4 + (t - 40) * 0.024, 0.17, Math.cos(w) * 0.5, 1.5); }
-      if (t > 36 && t < 138) { ice.chill(v.x, 0.9, 0, 0.55, 9); ice.lamp(1, v.x, 1.1, -0.7, 2.6 + Math.sin(t * 0.2) * 0.4, true); }
-      // Shards of the shot fly on and stick in the ice
-      if (t >= 60 && t < 88) for (let i = 0; i < 3; i++) { const w = i * 2.1 + t * 0.09, k = ease((t - 60) / 12), g = clamp((t - 82) / 5, 0, 1); ice.dart(a.x + f * (0.45 + g * 0.8) + Math.cos(w) * 0.32 * (1 - g), 1.25 + Math.sin(w) * 0.36 * (1 - g), -0.15, f, 0.85 * k, T + i * 9, 0.8); }
-      if (at(87)) ice.hit(v.x - f * 0.2, 1.25, f, 0.9);
-      if (at(138)) { ice.shatter(v.x); ice.hit(v.x, 1.3, f, 1.6); impacts.slam(v.x, 1, [0.5, 1.1, 1.7]); for (let i = 0; i < 12; i++) { const w = i / 12 * 6.283; ice.spike(v.x + Math.cos(w) * 0.75, Math.sin(w) * 0.5, 0.3 + (i % 3) * 0.2, 0.17, Math.cos(w) * 0.9, 1); } }
-      if (fresh && t > 176 && t < 206 && t % 4 === 0) { const w = t * 1.7; ice.spike(v.x + Math.cos(w) * 0.42, Math.sin(w) * 0.3, 0.55 + (t - 176) * 0.03, 0.2, Math.cos(w) * 0.35, 0.7); }
+      const back = v.x + f * 0.36;
+      if (at(20)) { ice.hit(v.x - f * 0.15, 1.3, f, 0.8); ice.cloud(v.x, 1.2, 0.3, 26, 0.25); }
+      // His double comes out of the floor behind the victim
+      if (at(36)) { ice.floe('scene', back - 0.35, back + 0.35, 0.6, 1.5, 0.6); ice.cloud(back, 0.3, 0.45, 40, 0.35); }
+      if (fresh && t >= 36 && t < 54 && t % 2 === 0) { const w = t * 1.9; ice.spike(back + Math.cos(w) * 0.42, Math.sin(w) * 0.32, 0.22 + (t - 36) * 0.012, 0.10, Math.cos(w) * 0.4, (144 - t) / 60, 0, true); }
+      if (at(78)) ice.hit(v.x - f * 0.12, 0.3, f, 0.5);
+      if (at(98)) ice.hit(v.x - f * 0.12, 1.5, f, 0.9);
+      if (t > 40 && t < 144) { ice.chill(back, 0.8, 0, 0.5, 6); ice.lamp(1, back, 1.1, -0.7, 2.2 + Math.sin(t * 0.2) * 0.4, true); }
+      // The cold runs into his feet before he leaps
+      if (t >= 122 && t < 144) ice.chill(a.x, a.y + 0.2, 0, 0.3, 10);
+      if (at(144)) {
+        ice.shatter(back); ice.shatter(v.x); ice.hit(v.x, 1.2, f, 1.7); impacts.slam(v.x, 1.1, [0.5, 1.1, 1.7]);
+        for (let i = 0; i < 10; i++) { const w = i / 10 * 6.283; ice.spike(v.x + Math.cos(w) * 0.7, Math.sin(w) * 0.45, 0.2 + (i % 3) * 0.12, 0.10, Math.cos(w) * 0.8, 0.9, 0, true); }
+      }
     } else if (c.k === 'shadow') {
       const veil = span(30, 212);
       for (let i = 0; i < 8 && veil > 0.02; i++) { const w = i / 8 * 6.283 + T * 0.012, x = c.x + f * 0.2 + Math.cos(w) * 2.1, z = 0.7 + Math.sin(w) * 0.9; fire.flame('shade', x, 0, z, 0, 1, 0, 1.5 + 0.3 * Math.sin(i * 1.9), 0, 0.1, 0, T + i * 23, 1.1 * veil, i & 1); }

@@ -271,12 +271,12 @@ async function boot({ gfx }) {
     play({ ch, foe, script, every, at }) {
       window.__seed();
       const sim = fight(ch, foe), strip = at ? sheet(2, 1100, 620) : sheet(6, 426, 240);
-      approach(sim, 1.1); showHud(false);
+      approach(sim, 1.1); showHud(false); if (script.includes('PW')) sim._debugMeter(0, 200);      // a full bar, for L1
       let n = 0;
       for (const part of script.trim().split(/\s+/)) {
         const [len, all] = part.split(':'), [k, r] = [0, 1].map((n) => ((all || '').split('/')[n] || '').split('+').filter(Boolean));
         const pad = (k, f) => ({ x: k.includes('F') ? f : k.includes('B') ? -f : 0, y: k.includes('U') ? -1 : k.includes('D') ? 1 : 0, b: k.reduce((s, q) => s | (BTN[q] || 0), 0) });
-        for (let i = 0; i < +len; i++) { sim.step(1 / 60, { a: pad(k, 1), b: pad(r, -1) }); const s = sim.snapshot(); draw(s); n++; if (at ? at.includes(n) : (n - 1) % every === 0) strip.add(n + ' ' + (s.p[0].mv || s.p[0].st)); }
+        for (let i = 0; i < +len; i++) { sim.step(1 / 60, { a: pad(k, 1), b: pad(r, -1) }); const s = sim.snapshot(); draw(s); n++; if (at ? at.includes(n) : (n - 1) % every === 0) strip.add(n + ' ' + (s.cin ? 'L1 ' + s.cin.t : s.p[0].mv || s.p[0].st)); }
       }
       return { sheet: strip.url() };
     },

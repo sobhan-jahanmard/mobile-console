@@ -24,7 +24,7 @@ import { loadSohrab, sohrabKind } from './sohrab.js';
 import { createWind } from './wind.js';
 import { arashKind, loadArash } from './arash.js';
 import { hashashinKind, loadHashashin, smokeBall } from './hashashin.js';
-import { frostKind, loadFrost } from './frost.js';
+import { frostKind, iceDoubles, loadFrost } from './frost.js';
 import { doubles, loadShadow, shadowKind } from './shadow.js';
 import { loadMoves } from './moves.js';
 
@@ -1021,17 +1021,18 @@ export function createView(canvas, opts = {}) {
   const makeOne = (ch, sk) => (bodies[ch] && bodies[ch].loaded() ? bodies[ch].get() : makeFighter(scene, B, ch, shadow, spark, sk));
   const reflected = (f) => f.outer.getChildMeshes().filter((m) => !f.light?.has(m)).concat(f.extra || []);      // the light copies instead of the full bodies
   // سایه‌ی شبگرد: یک نسخه‌ی دیگه از همون مدل، سیاه و نیمه‌شفاف (فقط وقتی شبگرد تو مسابقه‌ست)
-  const clones = [];
+  const clones = [];             // [{ c: body, ch }]: the two shadows of Shadow, and one double of ice for each ice fighter
   function setFighters(list) {
     trails?.reset();
     for (const f of fighters) { if (arena) arena.unreflect(reflected(f)); f.release(); }
-    for (const c of clones) c.release();
+    for (const { c } of clones) c.release();
     clones.length = 0;
     fighters.length = 0;
     for (const p of list) fighters.push(makeOne(p.ch, p.sk | 0));
     if (fighters.length === 2) fighters.forEach((g, i) => { g.rival = fighters[1 - i]; });      // whom Zahhak's serpents look at
     if (arena) for (const f of fighters) arena.reflect(reflected(f));
-    if (list.some((p) => p.ch === 'shadow') && bodies.shadow?.loaded()) for (let i = 0; i < 2; i++) { const c = bodies.shadow.get(); c.outer.setEnabled(false); clones.push(c); }      // the finisher has one on each side
+    if (list.some((p) => p.ch === 'shadow') && bodies.shadow?.loaded()) for (let i = 0; i < 2; i++) { const c = bodies.shadow.get(); c.outer.setEnabled(false); clones.push({ c, ch: 'shadow' }); }      // the finisher has one on each side
+    if (bodies.frost?.loaded()) for (const p of list) if (p.ch === 'frost') { const c = bodies.frost.get(); c.outer.setEnabled(false); clones.push({ c, ch: 'frost' }); }
   }
   // سایه‌ی نرم زیر پای هر مبارز (زمین میدان نورش پخته شده و سایه‌ی زنده نمی‌گیره)
   let contacts = null;
@@ -1226,15 +1227,15 @@ export function createView(canvas, opts = {}) {
       if (s.fz && p.fl > 0 && !p.hd) g.outer.position.x += Math.sin(nowMs * 0.11) * 0.022;
     });
     if (fire) fire.hue(0);
-    const dark = clones.length ? doubles(s) : [];
-    clones.forEach((c, i) => {
-      const cs = dark[i];
+    const sent = clones.length ? { shadow: doubles(s), frost: ice ? iceDoubles(s) : [] } : null;
+    clones.forEach(({ c, ch }, i) => {
+      const cs = sent[ch].shift();
       if (c.outer.isEnabled(false) !== !!cs) { c.outer.setEnabled(!!cs); for (const m of c.extra) m.setEnabled(!!cs); }
       if (!cs) return;
       c.update(cs.s, now, dtFrames, s.p[1 - cs.o], null, 2 + i);
       c.outer.position.z += cs.z;
       // دنباله‌ی دود سیاه پشت سایه
-      if (fire && !cs.s.grab) for (let j = 0; j < 4; j++) fire.flame('shade', cs.s.x - cs.s.f * (0.2 + j * 0.22), 0.25 + j * 0.3, -0.1 + cs.z, -cs.s.f, 0.15, 0, 1.0 - j * 0.12, 0, 0.1, 0, fire.frame() + j * 11 + i * 31, 0.8, j & 1);
+      if (fire && ch === 'shadow' && !cs.s.grab) for (let j = 0; j < 4; j++) fire.flame('shade', cs.s.x - cs.s.f * (0.2 + j * 0.22), 0.25 + j * 0.3, -0.1 + cs.z, -cs.s.f, 0.15, 0, 1.0 - j * 0.12, 0, 0.1, 0, fire.frame() + j * 11 + i * 31, 0.8, j & 1);
     });
     elements?.(s);
     const red = s.p.find((p) => p.ch === 'shadow');
@@ -1541,7 +1542,7 @@ export function createView(canvas, opts = {}) {
     trails?.reset();
     calm();
     for (const f of fighters) { if (arena) arena.unreflect(reflected(f)); f.release(); }
-    for (const c of clones) c.release();
+    for (const { c } of clones) c.release();
     clones.length = 0;
     fighters.length = 0; chars = '';
     cast = list?.length ? list : null;

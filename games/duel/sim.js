@@ -478,8 +478,8 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     placeScene();
     const hit = S.hits.find((h) => h[0] === cin.t), fire = BURNS.has(att.ch);
     if (hit) {
-      const [, power, stop] = hit;
-      addFx('heavy', def.x - cin.f * 0.12, def.y + (def.y > 0.05 ? 0.9 : 0.8 + Math.random() * 0.6), { ch: att.ch, fire, o: F.indexOf(att) });
+      const [, power, stop, high] = hit;
+      addFx('heavy', def.x - cin.f * 0.12, def.y + (high ?? (def.y > 0.05 ? 0.9 : 0.8 + Math.random() * 0.6)), { ch: att.ch, fire, o: F.indexOf(att) });
       events.push({ type: 'hit', ids: [def.id], power, heavy: power >= 1, fire, ice: att.ch === 'frost', dark: att.ch === 'shadow' });
       shake = Math.min(1, shake + 0.25 + power * 0.4);
       freeze = stop;
@@ -767,7 +767,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     } else if (f.st === 'atk') {
       let mv = moveOf(f, f.mv);
       const own = charOf(f);
-      if (mv.proj && (mv.volley || [0]).includes(f.t - mv.s)) spawnProj(f, mv.proj, mv.ahead?.[mv.volley.indexOf(f.t - mv.s)]);
+      if (mv.proj && (mv.volley || [0]).includes(f.t - mv.s)) { const n = mv.volley ? mv.volley.indexOf(f.t - mv.s) : 0; spawnProj(f, mv.proj, mv.ahead?.[n], mv.lift?.[n]); }
       if (mv.hits && mv.hits.includes(f.t)) f.hitDone = false;       // ضربه‌ی بعدی همون حرکت
       // The thumb was a moment later than the button: the plain blow that just began turns into the special
       if (f.t <= LATE && f.past.length && f.route.length === 1 && !mv.air && grounded(f) && !own.specials.some((q) => q.move === f.mv)) {
@@ -976,9 +976,9 @@ export function createSim({ players, lang = 'fa', practice = false }) {
   }
 
   // ahead: how far in front of him it appears
-  function spawnProj(f, type, ahead = 0.6) {
+  function spawnProj(f, type, ahead = 0.6, lift = 0) {      // lift: this one flies so much higher than the table says
     const P0 = PROJ[type];
-    projs.push({ type, x: f.x + f.face * ahead, y: P0.y + (P0.body ? f.y : 0), vx: f.face * P0.speed, vy: P0.vy || 0, owner: f, face: f.face, age: 0 });
+    projs.push({ type, x: f.x + f.face * ahead, y: P0.y + lift + (P0.body ? f.y : 0), vx: f.face * P0.speed, vy: P0.vy || 0, owner: f, face: f.face, age: 0 });
     events.push({ type: 'proj', id: f.id, k: type });
   }
 
@@ -1041,10 +1041,10 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       const P0 = PROJ[p.type];
       p.age++;
       p.x += p.vx * dt;
-      if (p.spent) { p.vx *= 0.95; if (++p.spent > P0.after) { p.dead = true; addFx('fade', p.x, p.y, { ch: p.owner.ch }); } continue; }
+      if (p.spent) { p.vx *= 0.95; if (++p.spent > P0.after) { p.dead = true; addFx(p.owner.ch === 'frost' ? 'shatter' : 'fade', p.x, p.y, { ch: p.owner.ch }); } continue; }
       if (P0.grav) { p.vy -= P0.grav * dt; p.y += p.vy * dt; if (p.y < 0.15) { p.dead = true; addFx(p.owner.ch === 'frost' ? 'chips' : 'heavy', p.x, 0.2, { ch: p.owner.ch, fire: p.owner.ch === 'ember' || p.owner.ch === 'arash' }); } }
       if (Math.abs(p.x) > WALL + 1) p.dead = true;
-      if (P0.life && p.age > P0.life) { if (P0.after) { p.spent = 1; continue; } p.dead = true; addFx(p.owner.ch === 'frost' ? 'chips' : 'fade', p.x, p.y, { ch: p.owner.ch }); }
+      if (P0.life && p.age > P0.life) { if (P0.after) { p.spent = 1; if (P0.arm) p.vx *= 0.001; continue; } p.dead = true; addFx(p.owner.ch === 'frost' ? 'chips' : 'fade', p.x, p.y, { ch: p.owner.ch }); }
     }
     // برخورد دو پرتابه
     for (const p of projs) for (const q of projs) {
@@ -1067,6 +1067,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       const P0 = PROJ[p.type];
       if (!hb || Math.abs(d.x - p.x) > frontOf(d, Math.sign(p.x - d.x)) + 0.2 || !overlap([p.y - 0.22, p.y + 0.22], hb)) continue;
       if (P0.after) p.spent = 1; else p.dead = true;
+      if (P0.arm) { p.vx = Math.sign(p.vx) * 0.001; p.x = p.owner.x + p.face * Math.max(0.7, Math.abs(d.x - p.owner.x) - P0.arm); }      // it stands still where its fist landed
       const fromDir = Math.sign(p.vx);
       if (!P0.unblock && blocks(d, P0.h, fromDir)) {
         applyBlock(p.owner, d, P0);

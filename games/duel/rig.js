@@ -464,7 +464,8 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
           for (const m of both) { m.renderOverlay = !!tint; if (tint) m.overlayColor = OVERLAY[tint]; m.overlayAlpha = tint === 'ghost' ? 0.8 : 0.14; }
           for (const m of [...both, ...self.extra]) m.visibility = tint === 'ghost' ? 0.85 : 1;
         }
-        if (shell) shell.set(frozen && !hidden, iced ? (cin.t - SCENES[cin.k].ice[0]) / 60 : s.t / 60, iced ? 9 : (s.fr || 0) / 60);
+        if (shell && s.ice) shell.statue(s.ice.grown, s.ice.crack);
+        else if (shell) shell.set(frozen && !hidden, iced ? (cin.t - SCENES[cin.k].ice[0]) / 60 : s.t / 60, iced ? 9 : (s.fr || 0) / 60);
         drape?.update(dtFrames / 60, frozen);
         look.update({ s, opp, rival: self.rival?.N, dist, hidden, frozen, dtFrames, now, clip, index, pr });
       },
@@ -476,7 +477,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
         turn.rotation.z = 0; turn.position.set(0, 0, 0);
         for (const m of both) { m.renderOverlay = false; m.overlayAlpha = 0.14; }
         for (const m of [...both, ...self.extra]) m.visibility = 1;
-        if (shell) shell.set(false);
+        if (shell) { shell.set(false); shell.statue(0); }
         look.release();
         drape?.reset();
         self.rival = null;
