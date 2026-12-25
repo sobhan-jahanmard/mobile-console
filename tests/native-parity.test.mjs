@@ -159,11 +159,12 @@ test('both apps are called Consolak and carry the same mark', () => {
   assert.match(read('android/app/src/main/AndroidManifest.xml'), /android:icon="@mipmap\/ic_launcher"/);
   assert.match(read('ios/Info.plist'), /<key>CFBundleDisplayName<\/key>\s*<string>Consolak<\/string>/);
   assert.match(read('ios/project.yml'), /ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon/);
-  // scripts/app-icons.mjs draws the PNG files from brand.svg; Android has the same shape as a vector
-  const shapes = src => [...src.matchAll(/(?:\sd|pathData)="([^"]+)"/g)].map(m => m[1].replace(/[\s,]+/g, ' ').trim());
-  const svg = shapes(read('web/shared/brand.svg')), android = shapes(read('android/app/src/main/res/drawable/ic_mark.xml'));
-  assert.ok(svg.length);
-  assert.deepEqual(android, svg);
-  const png = fs.readFileSync(path.join(root, 'ios/Assets.xcassets/AppIcon.appiconset/icon-1024.png'));
-  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20), png[25]], [1024, 1024, 2], 'the App Store takes 1024 x 1024 without transparency');
+  // scripts/app-icons.mjs makes all of them from web/shared/orbit.webp. Size, and the kind of PNG: 2 without transparency, 6 with
+  const png = file => { const d = fs.readFileSync(path.join(root, file)); return [d.readUInt32BE(16), d.readUInt32BE(20), d[25]]; };
+  assert.deepEqual(png('ios/Assets.xcassets/AppIcon.appiconset/icon-1024.png'), [1024, 1024, 2], 'the App Store takes 1024 x 1024 without transparency');
+  const icon = read('android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml');
+  for (const [layer, name] of [['foreground', 'ic_mark'], ['monochrome', 'ic_mono']]) {
+    assert.match(icon, new RegExp(`<${layer} android:drawable="@drawable/${name}"`));
+    assert.deepEqual(png(`android/app/src/main/res/drawable-xxxhdpi/${name}.png`), [432, 432, 6]);
+  }
 });

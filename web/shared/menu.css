@@ -81,7 +81,7 @@
 .scene code { color:var(--cyan); }
 .scene.catalog { inset:0; width:auto; transform:none; }
 .dashboard { position:absolute; inset:0; direction:ltr; background:url(home.webp) center/100% 100%; }
-.wordmark { position:absolute; top:1.1%; left:2.35%; width:17.5%; }
+.wordmark { position:absolute; top:1.1%; left:2.35%; width:19.3%; }
 .profile,.hints { position:absolute; display:flex; align-items:center; gap:.7em; right:1.5%; }
 .profile { top:1.6%; font-size:.9em; }
 .profile time { padding-left:1.25em; margin-left:.6em; border-left:1px solid #8dc4e46b; }
@@ -240,8 +240,7 @@
 #menu:is([data-screen=video],[data-screen=paused],[data-screen=hub],[data-screen=multi],[data-screen=online],[data-screen=sides],[data-screen=characters],[data-screen=arenas],[data-screen=loading],[data-screen=results],[data-screen=guide]) { background:#010f21; }
 #menu header { top:2%; left:2.5%; right:2.5%; }
 #menu #brand { margin:0; }
-#menu #brand img { width:17vw; }
-#menu #brand { mix-blend-mode:screen; }
+#menu #brand img { width:18.7vw; }
 #menu aside { font-size:1.9vh; }
 #menu aside b { font-size:1em; }
 #menu #qr svg { width:8vh; height:8vh; }
