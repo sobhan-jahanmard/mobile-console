@@ -4,7 +4,7 @@ import { BTN, FINISHER, COMMON, wakeHigh, wakeLow, sp, rise, pillar, routes, bas
 const { FP, BP, FK, BK } = BTN;
 
 // Kaveh: everything he does he learnt at the anvil. The hammer hangs from a straight arm until it falls; it comes round late and hard, and
-// between its blows he works with fist, forearm, shoulder and boot. The slowest to come back; what lands hurts and pushes far
+// between its blows he works with straight punches, hooks, shoulder and boot. The slowest to come back; what lands hurts and pushes far
 export const remade = true;
 
 export const char = {
@@ -21,11 +21,11 @@ export const char = {
   specials: [sp('DF', FP, 'hurl'), sp('BF', FP, 'lance'), sp('DF', BP, 'quake'), sp('BF', BP, 'ram'), sp('DF', BK, 'mill'), sp('DB', BP, 'temper'), sp('DB', FK, 'dropforge', true)],
   moves: {
     ult: FINISHER,
-    // Bare fist, forearm, shoulder
-    jab:       { ...COMMON.jab, s: 7, r: 12, dmg: 3.5 },
-    jab2:      { s: 8,  a: 3, r: 13, dmg: 3,   reach: [0.2, 1.0],  h: 'high', hs: 16, bs: 8,  push: 0.6, k: FP },
-    cross:     { ...COMMON.cross, s: 10, r: 17, dmg: 7, push: 1.2 },
-    crossJab:  { s: 8,  a: 3, r: 14, dmg: 4,   reach: [0.1, 1.0],  h: 'mid',  hs: 17, bs: 8,  push: 0.6, k: FP },
+    // Fists: a long straight left, a left hook, a big right hook round the haft, a left one to the ribs. Then the shoulder
+    jab:       { ...COMMON.jab, s: 7, r: 12, dmg: 3.5, reach: [0.2, 1.25] },
+    jab2:      { s: 8,  a: 3, r: 13, dmg: 3,   reach: [0.1, 1.15], h: 'high', hs: 16, bs: 8,  push: 0.6, k: FP },
+    cross:     { ...COMMON.cross, s: 10, r: 17, dmg: 7, push: 1.2, reach: [0.1, 1.4] },
+    crossJab:  { s: 8,  a: 3, r: 14, dmg: 4,   reach: [0.1, 1.25], h: 'mid',  hs: 17, bs: 8,  push: 0.6, k: FP },
     cjab:      { ...COMMON.cjab, s: 6 },
     stepkick:  { s: 13, a: 4, r: 17, dmg: 7,   reach: [0.1, 1.15], h: 'mid',  hs: 19, bs: 11, push: 1.0, vx: 2.6 },
     dashatk:   { ...COMMON.dashatk, s: 8, r: 18, reach: [0.1, 1.2], heavy: true },
@@ -61,8 +61,8 @@ export const char = {
     // ---- specials
     // The spear of the Derafsh comes over his shoulder and flies; it is on his back again once it has burnt out
     hurl:      { s: 24, a: 1, r: 26, proj: 'derafsh', heavy: true },
-    // Drawn from the back, one long thrust, and back over the shoulder
-    lance:     { s: 18, a: 5, r: 30, dmg: 7, reach: [0.2, 1.5], h: 'mid', hs: 22, bs: 11, push: 1.5, chip: 1, fy: 1.35, fire: true, heavy: true },
+    // Drawn from the back and held by its end: one thrust with the whole length of it, and back over the shoulder
+    lance:     { s: 18, a: 5, r: 30, dmg: 7, reach: [0.2, 2.4], h: 'mid', hs: 22, bs: 11, push: 1.5, chip: 1, fy: 1.35, fire: true, heavy: true },
     // The hammer on the floor: a low wave runs forward
     quake:     { ...pillar, s: 26, r: 37, dmg: 7, bs: 9, chip: 1, reach: [0.1, 2.9], h: 'low', kd: 'trip' },
     // A heavy run, then the shoulder. What is thrown at head height goes over him

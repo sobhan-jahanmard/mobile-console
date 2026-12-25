@@ -94,18 +94,20 @@ export function createDerafsh(B, scene, land, leave) {
     writeVertices(hide, { position: V, normal: N });
   }
   const spot = { x: 0, z: 0 }, goal = { x: 0, z: 0 }, UP = 24, DOWN = 10, TEAR = 6, HIGH = 7;
-  let way = 0, held = false, placed = false, shiver = 99;                                // way: 0 it stands · up to UP it is torn out and flies up, out of the picture · up to UP + DOWN it comes down
+  let way = 0, held = false, placed = false, called = false, shiver = 99;                                // way: 0 it stands · up to UP it is torn out and flies up, out of the picture · up to UP + DOWN it comes down
   root.setEnabled(false);
   return {
     meshes: [...parts, hide],
     stands: () => placed && way === 0,
-    /** wait: it stays up there until this is over */
-    goTo(x, z, facing, wait = false) {
-      side = facing; held = wait; goal.x = x; goal.z = z;
-      if (!placed) { placed = true; way = 0; shiver = 99; spot.x = x; spot.z = z; }
-      else if (way === 0 && Math.hypot(x - spot.x, z - spot.z) > 0.25) way = 0.001;
-      else if (way > UP) { spot.x = x; spot.z = z; }
+    get x() { return spot.x; },
+    /** Without a flight. again: also when it stands somewhere already (a new match) */
+    place(x, z, facing, again) { if (placed && !again) return; if (spot.x !== x || !placed) shiver = 99; placed = true; way = 0; held = called = false; side = facing; spot.x = goal.x = x; spot.z = goal.z = z; },
+    /** Every frame while he calls it: once out of the floor, up, and down to this place, and there it stays. wait: it stays up there until this is over · near: it needn't move when it stands this close */
+    call(x, z, wait = false, near = 0) {
+      if (!called && way === 0 && Math.hypot(x - spot.x, z - spot.z) >= near) way = 0.001;
+      called = true; held = wait; if (way > 0) { goal.x = x; goal.z = z; if (way > UP) { spot.x = x; spot.z = z; } }
     },
+    rest() { called = held = false; },
     update(dt) {
       if (!placed) return;
       if (!root.isEnabled()) root.setEnabled(true);
@@ -121,7 +123,7 @@ export function createDerafsh(B, scene, land, leave) {
       root.position.set(spot.x, y, spot.z); root.rotation.set(0, side * 0.24, 0.02 * side + 0.03 * k * Math.sin(shiver * 0.9) + (way > 0 && way <= UP ? 0.035 * pull * Math.sin(way * 2.1) * (1 - way / UP) : 0));
       wave();
     },
-    release() { placed = false; way = 0; root.setEnabled(false); },
+    release() { placed = held = called = false; way = 0; root.setEnabled(false); },
   };
 }
 

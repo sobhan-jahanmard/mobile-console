@@ -9,7 +9,7 @@
 //   hits       [frame, power, hit stop, height of the flash]  (the height may be left out)
 //   ice        frames in which the victim is a block of ice
 //   shots      camera: { t, cut, at: [x, y], ang, r, h, roll, fov } from → to; a shot runs until the next one.
-//              home: this shot looks at the place where the attacker began the match, so many metres from the middle
+//              home: this shot looks at what the attacker has standing in the arena (STANDS), or where he began the match, so many metres from the middle
 //   blow       what the last frame does to the victim
 import { each } from './roster/index.js';
 
@@ -38,6 +38,8 @@ export function clipAt(list, t, len) {
 
 const LENS = { ang: 0, r: 3, h: 1, roll: 0, fov: 0.72 };
 /** The camera at frame t → { x, y, ang, r, h, roll, fov, cut } */
+/** Where the thing stands that a shot with `home` looks at, by player: the fighter that draws it writes it here (the Derafsh of kaveh.js) */
+export const STANDS = [null, null];
 export function shotAt(scene, t) {
   const S = scene.shots;
   let i = S.length - 1;

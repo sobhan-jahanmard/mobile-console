@@ -1,11 +1,12 @@
 // Kaveh: the blacksmith of the old legend, who raised his leather apron on a spear and led the people. A giant in a wolf's pelt with a
 // hammer of black stone that never cooled. It hangs from his straight arm until it falls. What he makes he makes of white-hot iron: the
-// tongs and the anvil of his grab. The Derafsh Kaviani (derafsh.js) stands where he came in, all through the match; for the end of L1 and
-// when he wins that same one comes down beside him. A spear of it is strapped to his back: he thrusts with it and throws it.
+// tongs and the anvil of his grab. The Derafsh Kaviani (derafsh.js) stands where he came in; at the end of L1 and when he wins
+// that same one flies up and comes down beside him, and there it stays. A spear of it is strapped to his back: he thrusts with it and throws it.
 // Look: the owner's concept sheet. Model: art/kaveh3/make.sh · moves: art/moves11/kaveh.py
 import { ownTable } from './moves.js';
 import { GETUP, moveData } from './sim.js';
-import { createDerafsh, createLoops, createSpear, SPEAR_TIP } from './derafsh.js';
+import { STANDS } from './scenes.js';
+import { createDerafsh, createLoops, createSpear, SPEAR_BUTT, SPEAR_TIP } from './derafsh.js';
 import { createMane } from './mane.js';
 import { createRibbon } from './ribbon.js';
 import { clamp, defineKind, lerp, smooth, withParents } from './rig.js';
@@ -158,9 +159,9 @@ function smithLook({ B, scene, N, outer }, fire, earth) {
     if (k > 0) {
       N.grip_l.getWorldMatrix().getTranslationToRef(hp); const a = (mv ? TURNS[mv](t, m) : 80) * PI / 180; hd.set(Math.cos(a) * f, Math.sin(a), mv === 'lance' ? -0.03 : -0.10).normalize();
       // a rival nearer than the point: the shaft slides back through the hand
-      // For the thrust he holds it nearer to the middle: the point comes to 1.5 m, as far as the rules say (roster/kaveh.js)
-      let by = mv === 'lance' ? 0.39 : 0;
-      if (opp && mv && Math.abs(hd.x) > 0.5) { const over = (hp.x + hd.x * SPEAR_TIP - (opp.x + f * 0.12)) * f; if (over > 0 && (opp.x - me.x) * f > 0) by = Math.max(by, Math.min(0.62, over / Math.abs(hd.x))); }
+      // For the thrust he takes it by its end, so the whole shaft is in front of his hand (below 0: the hand is that much nearer to the end)
+      let by = mv === 'lance' ? -(SPEAR_BUTT - 0.08) * part(t, m.s * 0.42, m.s * 0.74) * (1 - part(t, e + m.r * 0.16, e + m.r * 0.42)) : 0;
+      if (opp && mv && Math.abs(hd.x) > 0.5) { const over = (hp.x + hd.x * SPEAR_TIP - (opp.x + f * 0.12)) * f; if ((opp.x - me.x) * f > 0) by = Math.max(by, Math.min(0.62, over / Math.abs(hd.x))); }
       hp.x -= hd.x * by; hp.y -= hd.y * by; hp.z -= hd.z * by;
       sp.x = lerp(sp.x, hp.x, k); sp.y = lerp(sp.y, hp.y, k); sp.z = lerp(sp.z, hp.z, k); sd.scaleInPlace(1 - k); sd.addInPlaceFromFloats(hd.x * k, hd.y * k, hd.z * k); if (sd.lengthSquared() < 1e-4) sd.set(0, 1, 0); sd.normalize();
     }
@@ -208,10 +209,12 @@ function smithLook({ B, scene, N, outer }, fire, earth) {
     meshes: [...iron.meshes, ...derafsh.meshes, ...spear.meshes, ...loops.meshes, ...tails.map((q) => q.mesh)],
     update({ s: me, opp, rival, clip, hidden, frozen, dtFrames, index, pr }) {
       for (const m of [iron.jaws, ...iron.reins]) if (m.isEnabled()) m.setEnabled(false);
-      // The Derafsh: at home from the first frame on; the last blow of L1 and his victory call it to his side, then it goes back
+      // The Derafsh: at home when a match begins; the last blow of L1 and his victory call it to his side, and it stays where it came down
       // In L1 it is torn out while the camera looks at it (roster/kaveh.js, the shot with `home`) and stays up there until the last blow has landed
-      const beat = clip?.id === 'kh_forge' ? clip.f ?? 0 : 0, called = !hidden && (beat > 112 || me.st === 'win' && me.t > 12), px = outer.position.x - me.f * BESIDE;
-      derafsh.goTo(called ? px : (index ? 1 : -1) * HOME, called ? 0.5 : 0.72, index ? -1 : 1, beat > 112 && beat < 155); derafsh.update(frozen ? 0 : dtFrames);
+      const beat = clip?.id === 'kh_forge' ? clip.f ?? 0 : 0, called = !hidden && (beat > 112 || me.st === 'win' && me.t > 12), px = clamp(outer.position.x - me.f * BESIDE, -4.7, 4.7);
+      derafsh.place((index ? 1 : -1) * HOME, 0.72, index ? -1 : 1, me.st === 'intro' && !me.s && !opp?.s);
+      if (called) derafsh.call(px, 0.5, beat > 112 && beat < 155, beat ? 0 : 0.9); else derafsh.rest();
+      derafsh.update(frozen ? 0 : dtFrames); STANDS[index ? 1 : 0] = derafsh.x;
       if (hidden) { iron.anvil.setEnabled(false); for (const q of tails) q.update(0, me.f, { hidden: true }); return; }
       mane.update(dtFrames / 60, frozen);
       const id = clip?.id || '', T = fire.frame(), f = me.f, t = me.t, lead = clip?.f ?? t, forge = id === 'kh_forge', holds = id === 'kh_grab' && me.st === 'throwing';

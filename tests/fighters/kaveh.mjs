@@ -37,9 +37,9 @@ test('kaveh: the spear of the Derafsh leaves his hand and flies across the arena
   assert.ok(Math.abs(born - m.s) <= 1, String(born)); assert.ok(hit);
 });
 
-test('kaveh: the spear of the Derafsh reaches a metre and a half and no further, and a guard stops it', () => {
+test('kaveh: the spear of the Derafsh reaches with its whole length, further than any other blow of his body, and a guard stops it', () => {
   const thrust = (gap, other) => { const sim = near(fight('kaveh'), gap); run(sim, [[B, 4], [N, 2], [F, 2], [btn(F, BTN.FP), 2], [N, 50]], other); return lost(sim); };
-  assert.ok(thrust(1.7) > 5, 'near enough'); assert.equal(thrust(2.0), 0, 'too far'); assert.ok(thrust(1.7, btn(N, BTN.BLOCK)) < 2, 'guard');
+  assert.ok(thrust(2.5) > 5, 'far'); assert.ok(thrust(0.9) > 5, 'near'); assert.equal(thrust(3.1), 0, 'too far'); assert.ok(thrust(2.5, btn(N, BTN.BLOCK)) < 2, 'guard');
 });
 
 test('kaveh: a guard raised at the last moment rings, and the haft comes up under the chin', () => {

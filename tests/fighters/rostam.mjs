@@ -30,7 +30,7 @@ test('rostam: every string of the move list, and every special', () => {
 test('rostam: a bigger body is hit from further away, and high blows still pass over him when he ducks', () => {
   const jab = (d, x, other = N) => { const sim = near(fight('kaveh', d), x), [a, b] = sim.snapshot().p; run(sim, [[btn(N, BTN.FP), 2], [N, 14]], other); return lost(sim) ? b.x - a.x : 0; };
   // the furthest distance at which a jab still lands
-  const far = (d) => Math.max(...Array.from({ length: 24 }, (_, i) => jab(d, 1.15 + i * 0.02)));
+  const far = (d) => Math.max(...Array.from({ length: 40 }, (_, i) => jab(d, 1.15 + i * 0.02)));
   assert.ok(far('rostam') > far('frost') + 0.03, far('rostam') + ' ' + far('frost'));
   assert.equal(jab('rostam', 1.0, D), 0);
   const sim = near(fight('rostam', 'rostam'), 0.5); run(sim, [[N, 4]]);

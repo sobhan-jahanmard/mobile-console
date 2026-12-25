@@ -99,7 +99,7 @@ async function measure(ch) {
     if (!m || m.ult || m.throw) continue;
     const y = m.air ? .55 : 0, blow = m.reach && !m.proj && !m.cast, end = m.s + m.a + (m.r || 8), fronts = [];
     let far = 0, up = 0;
-    for (let d = 0.9; d < 2.63; d += 0.05) {
+    for (let d = 0.9; d < 3.23; d += 0.05) {
       const full = Math.abs(d - 1.6) < .01;
       if (!blow && !full) continue;
       for (let t = 0; t < 5; t++) draw(body('a', ch, 0, 1, { t: 20 + t }), body('b', 'hashashin', d, -1, { t: 20 + t }));

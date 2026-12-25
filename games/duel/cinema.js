@@ -1,7 +1,7 @@
 // The look of a fight around the bodies: finisher camera and effects (script: scenes.js), swing trails, shock rings,
 // contact shadows, and the edge light of the fighters. Used by view.js only.
 import { writeVertices } from './buffers.js';
-import { SCENES, shotAt } from './scenes.js';
+import { SCENES, STANDS, shotAt } from './scenes.js';
 import { GRABS, middleOf, onPath, shareAt, sideOf } from './grabs.js';
 import { withParents } from './rig.js';
 
@@ -202,7 +202,7 @@ export function createContacts(B, scene, tex) {
 /** Where the camera is → fills pos and tgt; returns { roll, fov, cut } */
 export function sceneCamera(cin, pos, tgt) {
   const S = SCENES[cin.k] || SCENES.ember, c = shotAt(S, cin.t), f = cin.f, ang = c.ang * f;
-  tgt.set((c.home ? (cin.a ? c.home : -c.home) : cin.x) + f * c.x, c.y, 0);
+  tgt.set((c.home ? STANDS[cin.a ? 1 : 0] ?? (cin.a ? c.home : -c.home) : cin.x) + f * c.x, c.y, 0);
   pos.set(tgt.x + Math.sin(ang) * c.r, Math.max(0.28, c.h), -Math.cos(ang) * c.r);
   return { roll: c.roll * f, fov: c.fov, cut: c.cut };
 }
