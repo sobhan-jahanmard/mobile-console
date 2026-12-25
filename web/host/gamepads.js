@@ -79,6 +79,15 @@ export function createGamepads({ join, leave, navigate, input, playing }) {
         if (r.player && playing()) send(r);
       }
     },
+    /** Who holds the right stick, L1 or R1 to a side in a menu: [[player, -1 left | 1 right]] */
+    turning() {
+      const list = [];
+      for (const { player, pad: { b, u } } of known.values()) {
+        const way = (b >> 5 & 1) - (b >> 4 & 1) || (Math.abs(u || 0) > 0.5 ? Math.sign(u) : 0);
+        if (player && way) list.push([player, way]);
+      }
+      return list;
+    },
     idOf(player) { for (const [id, r] of known) if (r.player === player) return id; return null; },
   };
 }

@@ -105,9 +105,10 @@ Started on 2026-12-24 because the owner found the movements bad and too much ali
 **Hashashin** (`hashashin`)
 - Bare hands and somersaults, daggers only in specials: 1 two fingers to the throat, 2 palm out of a low turn, 3 kick with both hands on the floor, 4 scissors in the air. Low: rolling heel, spider sweep.
 - Throws: one dagger that turns in the air, all the way (the fan of three stops after 2.75 m).
-- R2: no block at all, he sways and leads the arm past with his fingertips. Counter: back into a bridge, both feet to the chin out of a handstand.
+- R2: the guard of Hellbound Hashashin (since 2026-12-25, the owner's wish). Counter: back into a bridge, both feet to the chin out of a handstand.
 - R1: runs up the victim's body, legs around the neck, whirls round twice and pulls them over to the other side, blade at the throat in the smoke.
-- L1: a light, silent sprint along a line, no weight on the floor.
+- L1: up the chest, a leap back off both feet, two throwing stars, out of the dust behind the rival, the blade at the throat.
+- ↓ ← 1 reaches across the whole arena and always comes out on the other side; ↓ ← 4 ends sitting on the chest. No kung fu poses: he is an old Persian assassin.
 
 ## Several sessions in one folder
 

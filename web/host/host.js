@@ -1,7 +1,8 @@
 // Authoritative console, simulation and WebRTC sender in the host WebView.
 import { connect, getInfo } from '/shared/net.js';
 import { createController } from '/controllers/index.js';
-import { changeScreen, dropPlayer, inMatch, navigate, openUpdate, resetPlayer, roster, screensChanged, returnFromTransfer, touch } from './menu.js';
+import { wrapTurn } from '/shared/stage.js';
+import { changeScreen, dropPlayer, inMatch, navigate, openUpdate, resetPlayer, roster, screensChanged, returnFromTransfer, touch, turnStage } from './menu.js';
 import { cover, GRAPHICS, homeKeys, label, menuKeys, needsUpdate, sameScene, viewKey, viewOptions, tr } from '../shared/labels.js';
 import { createFit, measure, phoneName, readChoice, readFit, recommend, saveChoice } from './hardware.js';
 import { check, checkAgain, current, download, needsCheck, ready, use, versions } from './updates.js';
@@ -675,6 +676,9 @@ const gamepads = createGamepads({
   playing: () => S.screen === 'game',
 });
 
+// The fighter on the select page turns as long as the right stick, L1 or R1 is held
+setInterval(() => { if (S.screen === 'characters') for (const [p, way] of gamepads.turning()) command(p, `turn${p.side}:${wrapTurn((p.turn || 0) - way)}`); }, 60);
+
 // Gestures of a gamepad (hold, double tap, skill stick) for a game that has them
 const padGestures = createGestureInputs((p, value) => { if (p.side !== null && S.screen === 'game') receiveInput(p, value, performance.now()); });
 setInterval(() => { if (S.screen === 'game') padGestures.tick(performance.now()); }, 8);
@@ -794,7 +798,7 @@ function state() {
     players: S.players.concat(S.cpu || []).map(p => ({
       number: p.number, name: p.name, connected: p.connected, rtt: p.rtt, color: colorOf(p),
       pad: !!p.pad, local: !!p.local, side: p.side, aim: p.aim, character: p.character, locked: p.locked, ready: p.ready,
-      skin: p.skin, vote: p.vote, cpu: !!p.cpu, moves: p.moves,
+      skin: p.skin, vote: p.vote, cpu: !!p.cpu, moves: p.moves, turn: p.turn,
     })),
   };
 }
@@ -888,6 +892,7 @@ function command(p, key, checked = false) {
     onlineHostLost(onlineCtl);
     return;
   }
+  if (String(key).startsWith('turn')) { if (turnStage(S, p, key)) refresh(); return; }
   const tapped = String(key).startsWith('tap:');
   if (tapped) {
     if (updateCheck?.phase === S.phase) return;
@@ -1862,7 +1867,7 @@ function onGuestMessage(msg) {
 }
 function guestNavigate(key) {
   if (!guestMode || !guestUi) return;
-  menuAudio.play(['ok', 'back'].includes(key) ? key : 'move');
+  if (!key.startsWith('turn')) menuAudio.play(['ok', 'back'].includes(key) ? key : 'move');
   onlineCtl?.peer?.send({ t: 'nav', key, phase: guestUi.phase });
 }
 function guestActive() {

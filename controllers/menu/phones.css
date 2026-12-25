@@ -5,6 +5,10 @@
 .phones .c-menu header { z-index:1; }
 .phones .c-menu #address { top:auto; bottom:calc(var(--u)*40); color:var(--cyan); z-index:1; }
 .c-menu #view [data-tap], .c-menu #view [data-key] { pointer-events:auto; cursor:pointer; }
+.c-menu #view [data-stage] { pointer-events:auto; cursor:grab; }
+/* The right stage is above Enter and Back */
+.phones .c-menu[data-screen=characters] { --enter:74; }
+.phones .c-menu[data-screen=characters] .b { --d:60; }
 .c-menu #view .pressed { filter:brightness(1.45); }
 .c-menu #view { position:absolute; inset:0; overflow:hidden; pointer-events:none; font-size:calc(var(--u)*15); }
 .c-menu #view .players { position:absolute; left:0; right:0; bottom:max(calc(var(--u)*9),var(--safe-bottom)); display:flex; justify-content:center; gap:calc(var(--u)*14); direction:ltr; }

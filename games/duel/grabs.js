@@ -20,10 +20,16 @@
 //              middle and the other goes round him). They move to where the throw has room while they turn
 //   light      edge: times the light from behind the fighters · hall: times the light of the arena, during this grab
 //   hide       attacker not there: [from, to, …] · twin: Shadow's second body is there: [from, to]
+//   after      { move: { … } }: the same kind of plan for a blow that goes on as a paired scene when it lands on a rival who stands (`after: true` in the move).
+//              Such a plan may also have:  clips: { throwing, thrown } · drop: frames in which the attacker, still in the air, comes down onto his line ·
+//              stay: the victim keeps his side, because he already lies with the head towards the attacker
 //   shots      the camera, as in scenes.js; x is counted from the middle between the two, towards where the victim stood at the start
 import { each } from './roster/index.js';
 
 export const GRABS = each('grab');
+
+/** The plan the attacker p is in the middle of: his grab, or the scene of the blow that landed (`after`) */
+export const grabOf = (p) => GRABS[p?.ch]?.after?.[p.mv] || GRABS[p?.ch];
 
 /** Place of a body on its path at frame t → [x towards the victim, depth] */
 export function onPath(G, who, t) {

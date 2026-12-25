@@ -8,6 +8,7 @@ import { blocked, label, okLabel, tr } from '/shared/labels.js';
 import { qrSvg } from '/shared/qr.js';
 import { createClock } from '/shared/clock.js';
 import { createMenuAudio } from '/shared/menu-audio.js';
+import { createStages, standPicture } from '/shared/stage.js';
 const menuAudio = createMenuAudio();
 
 const $ = (id) => document.getElementById(id);
@@ -113,6 +114,7 @@ function show(id, msg) {
   for (const el of document.querySelectorAll('.screen')) el.classList.toggle('on', el.id === id);
 }
 
+const stages = createStages($('content'));
 let lastMenu = '';
 function onState(m) {
   state = m;
@@ -144,11 +146,12 @@ function onState(m) {
     return;
   }
   show('menu');
-  const key = JSON.stringify(m, (k, v) => k === 'rtt' ? undefined : v) + (m.screen === 'catalog' ? new Date().getMinutes() : '');
-  if (key === lastMenu) return;
+  const key = JSON.stringify(m, (k, v) => k === 'rtt' || k === 'turn' ? undefined : v) + (m.screen === 'catalog' ? new Date().getMinutes() : '');
+  if (key === lastMenu) { stages.show(m.players); return; }
   lastMenu = key;
   $('menu').dataset.screen = m.screen;
   $('content').innerHTML = layout(m);
+  stages.show(m.players);
   $('players').innerHTML = players(m);
   $('menu').classList.toggle('offline', !m.joinUrl);
   $('joinText').textContent = tr(m, 'Scan to join as a controller', 'اسکن برای اتصال دسته');
@@ -161,7 +164,7 @@ function onState(m) {
 // عکس‌ها از همون اول بار می‌شن که با عوض کردن مبارز، جای خالی دیده نشه
 const art = new Map();
 function loadArt(game) {
-  for (const c of game.characters || []) for (const src of [c.image, c.image2]) {
+  for (const c of game.characters || []) for (const src of [c.image, c.image2].concat(c.stand ? [0, 1, 2, 3].map(i => standPicture(game, c, i > 1, i % 2)) : [])) {
     if (!src || art.has(src)) continue;
     const im = new Image();
     im.src = src;

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { changeScreen, dropPlayer, navigate, openUpdate, resetPlayer, roster, screensChanged, returnFromTransfer, touch } from '../web/host/menu.js';
+import { readFileSync, statSync } from 'node:fs';
+import { changeScreen, dropPlayer, navigate, openUpdate, resetPlayer, roster, screensChanged, returnFromTransfer, touch, turnStage } from '../web/host/menu.js';
+import { standPicture } from '../web/shared/stage.js';
 import { packCode, readInvite } from '../web/host/codes.js';
 import { createBook, readCode } from '../web/host/friends.js';
 import { dropName, guestName, isPicked, myName, newGuest, pickName, readName, sameName } from '../web/host/username.js';
@@ -227,6 +228,26 @@ test('a second player on the same fighter sees the second colours before locking
   assert.match(layout(s), /class="plate p1">.*? II</);
   a.character = 0;
   assert.doesNotMatch(layout(s), / II</);
+});
+
+test('every fighter stands whole on a stage beside the list and turns; a new one shows his face first', () => {
+  const [s] = room(), [host, a, b] = s.players, tap = tapper(s);
+  Object.assign(s, { lang: 'en', tv: true, game, games: [game] });
+  s.players.forEach((p, i) => Object.assign(p, { name: 'P' + i, color: '#fff', side: i < 2 ? i : null }));
+  changeScreen(s, 'characters'); host.character = 0; a.character = 1;
+  assert.match(layout(s), /data-stage="0" data-sheet="[^"]*frost\.webp"[\s\S]*frost-l\.webp[\s\S]*data-stage="1" data-sheet="[^"]*ember\.webp"[\s\S]*ember-r\.webp/);
+  assert.ok(turnStage(s, host, 'turn0:16')); assert.equal(host.turn, 16);
+  assert.ok(turnStage(s, host, 'turn1:40'), 'the other one too'); assert.equal(a.turn, 8);
+  assert.equal(turnStage(s, b, 'turn0:3'), false, 'not somebody who only watches');
+  for (const key of ['turn2:1', 'turn0:', 'turn0:-1', 'turn0:999', 'turn']) assert.equal(turnStage(s, host, key), false, key);
+  const page = layout(s); host.turn = 5; assert.equal(layout(s), page, 'turning does not draw the page again');
+  tap(host, '0'); assert.equal(host.turn, 5); tap(host, '2'); assert.equal(host.turn, 0);
+  a.locked = true; assert.ok(turnStage(s, a, 'turn1:9'), 'also after choosing'); assert.equal(a.turn, 9);
+  changeScreen(s, 'arenas'); assert.equal(turnStage(s, host, 'turn0:4'), false);
+  for (const c of game.characters) {
+    assert.ok(c.stand.length === 2 && c.stand.every(n => n > 0.4 && n < 3.5), c.id);
+    for (const skin of [0, 1]) for (const side of [undefined, 0, 1]) assert.ok(statSync(new URL('..' + standPicture(game, c, skin, side), import.meta.url)).size > 5000, c.id);
+  }
 });
 
 test('picture sizes go up from 480p in shapes a video encoder takes, each with a higher bitrate', () => {

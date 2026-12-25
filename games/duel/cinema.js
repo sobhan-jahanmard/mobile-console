@@ -2,7 +2,7 @@
 // contact shadows, and the edge light of the fighters. Used by view.js only.
 import { writeVertices } from './buffers.js';
 import { SCENES, STANDS, shotAt } from './scenes.js';
-import { GRABS, middleOf, onPath, shareAt, sideOf } from './grabs.js';
+import { grabOf, middleOf, onPath, shareAt, sideOf } from './grabs.js';
 import { withParents } from './rig.js';
 
 const PI = Math.PI;
@@ -226,7 +226,7 @@ export function sceneLight(cin) {
 
 /** The camera of a grab: shots from grabs.js, mirrored with the side of the attacker */
 export function grabCamera(p, pos, tgt, v) {
-  const G = GRABS[p.ch], c = shotAt(G, p.t), f = sideOf(G, p), ang = c.ang * f;
+  const G = grabOf(p), c = shotAt(G, p.t), f = sideOf(G, p), ang = c.ang * f;
   tgt.set((G.path ? middleOf(G, p) : p.x + (v.x - p.x) * shareAt(G, p.t)) + f * c.x, c.y, 0);
   pos.set(clamp(tgt.x + Math.sin(ang) * c.r, -5.6, 5.6), Math.max(0.28, c.h), -Math.cos(ang) * c.r);
   return { roll: c.roll * f, cut: -1 };
@@ -237,9 +237,9 @@ export function createGrabFx(B, fire, ice, impacts) {
   let last = -1;
   const e = new B.Vector3(), h = new B.Vector3();
   return (s, fighters) => {
-    const i = s.p.findIndex((p) => p.st === 'throwing' && GRABS[p.ch]?.path && p.gl === GRABS[p.ch].len);
+    const i = s.p.findIndex((p) => p.st === 'throwing' && grabOf(p)?.path && p.gl === grabOf(p).len);
     if (i < 0) { last = -1; return; }
-    const p = s.p[i], v = s.p[1 - i], N = fighters[1 - i]?.N, G = GRABS[p.ch], f = p.f, t = p.t, T = fire.frame();
+    const p = s.p[i], v = s.p[1 - i], N = fighters[1 - i]?.N, G = grabOf(p), f = p.f, t = p.t, T = fire.frame();
     const at = (n) => t !== last && last < n && t >= n, span = (x, y) => clamp((t - x) / 6, 0, 1) * clamp((y - t) / 6, 0, 1);
     if (p.ch === 'frost' && N) {
       // Ice grows from the wrist up to the shoulder
@@ -329,7 +329,7 @@ export function createSceneFx(B, scene, fire, ice, impacts) {
     else if (c.k === 'rostam') { if (at(124)) impacts.slam(v.x, 0.7, [1.5, 0.85, 0.14]); if (at(160)) impacts.slam(v.x, 1.3, [1.5, 0.88, 0.16]); }
     else if (c.k === 'sohrab') { if (at(106)) impacts.slam(v.x, 0.8, [0.12, 0.45, 1.6]); if (at(162)) impacts.slam(v.x, 1.2, [0.14, 0.5, 1.7]); }
     else if (c.k === 'arash' && at(201)) impacts.slam(v.x, 1.0, [1.5, 0.88, 0.16]);
-    else if (c.k === 'hashashin' && at(180)) impacts.slam(a.x, 0.5, [0.9, 0.86, 0.7]);
+    else if (c.k === 'hashashin') { if (at(61)) impacts.slam(a.x, 0.5, [0.9, 0.86, 0.7]); if (at(218)) impacts.slam(v.x, 0.6, [0.9, 0.86, 0.7]); }
     last = t;
   };
 }

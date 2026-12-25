@@ -1,5 +1,6 @@
 import { cover, friendOf, GRAPHICS, HOME, itemLabel, label, menuKeys, named, okLabel, PARTS, partOf, rosterColumns, rosterSlots, SIZES, title, tr } from './labels.js';
 import { FIGHTER_MOVES, MOVE_TABS, movePage } from '../../controllers/duel/moves.js';
+import { stand } from './stage.js';
 import { PAGES as FOOTBALL } from '../../controllers/football/moves.js';
 
 export function esc(s) {
@@ -92,7 +93,9 @@ function fighters(s) {
   const cols = rosterColumns(s.game);
   // The second colours show while still choosing: whoever locks a fighter first keeps the first outfit
   const look = pair.map((p, i) => { const o = pair[1 - i]; return { ...p, skin: p.locked ? p.skin : list.length === 1 && !p.cpu && o && !o.cpu ? i : +!!(o && o.locked && o.character === p.character && !o.skin) }; });
-  return look.map((p, i) => hero(list[p.character], i, p.skin, p.locked ? 'locked' : '') + plate(s, list[p.character], p, i)).join('') +
+  // Whole on a stage, to be turned around (stage.js), where the game has such pictures
+  return look.map((p, i) => { const c = list[p.character], name = plate(s, c, p, i), cls = p.locked ? 'locked' : '';
+    return c.stand ? stand(s.game, c, i, p.skin, cls, name) : hero(c, i, p.skin, cls) + name; }).join('') +
     `<div class="middle"><h1>${title(s)}</h1><div class="tiles ${cols > 2 ? 'roster' : ''}" style="--cols:${cols}">${cards}</div></div>`;
 }
 

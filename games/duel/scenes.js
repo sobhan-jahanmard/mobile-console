@@ -3,14 +3,17 @@
 //
 // x runs from the attacker towards the victim, measured from the point between them; y is height, z depth.
 //   att, def   clips: [from, to, clip, first clip frame, last clip frame, blend]   ('loop' instead of the last frame repeats it)
-//   move       [frame, x, y, z] keys, eased between
+//   move       [frame, x, y, z] keys, eased between; a fifth value 1: straight and even into this key
+//   room       [behind the attacker, in front of him]: the room the scene needs, measured from the point between them (1.7 both without it)
+//   apart      × how much larger than the others the rival is: so many metres further from him the attacker stays
+//   say        [[frame, event, 'att' or 'def'], …]: sounds that no hit makes
 //   hide       [from, to] frames in which the body is not drawn
 //   turn       [from, to] frames in which the attacker faces the other way
 //   hits       [frame, power, hit stop, height of the flash]  (the height may be left out)
 //   ice        frames in which the victim is a block of ice
 //   shots      camera: { t, cut, at: [x, y], ang, r, h, roll, fov } from → to; a shot runs until the next one.
 //              home: this shot looks at what the attacker has standing in the arena (STANDS), or where he began the match, so many metres from the middle
-//   blow       what the last frame does to the victim
+//   blow       what the last frame does to the victim · prone: he already lies on his face, with the feet towards the attacker
 import { each } from './roster/index.js';
 
 export const SCENES = each('scene');
@@ -20,7 +23,7 @@ const ease = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 /** [x, y, z] of a body at frame t */
 export function placeAt(keys, t) {
   for (let i = 1; i < keys.length; i++) if (t < keys[i][0]) {
-    const a = keys[i - 1], b = keys[i], k = ease((t - a[0]) / (b[0] - a[0]));
+    const a = keys[i - 1], b = keys[i], u = (t - a[0]) / (b[0] - a[0]), k = b[4] ? u : ease(u);
     return [a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k];
   }
   return keys[keys.length - 1].slice(1);

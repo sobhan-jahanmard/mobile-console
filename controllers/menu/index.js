@@ -4,6 +4,7 @@ import { haptic, icon, ICONS, listeners, tap } from '../kit.js';
 import { blocked, label, okLabel, tr } from '/shared/labels.js';
 import { layout, players } from '/shared/menu-view.js';
 import { qrSvg } from '/shared/qr.js';
+import { createStages } from '/shared/stage.js';
 
 const KEYS = {
   ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
@@ -73,6 +74,38 @@ export function mount(root, { host = false, navigate, rename, setLobbyAddress, a
     if (same) send(key);
   });
   on(window, 'pointercancel', e => { if (held?.id === e.pointerId) lift(); });
+  // ---------- The fighters on their stages turn under the finger ----------
+  // The host gets every new view as 'turn<side>:<view>' and tells the other screens. Somebody who only watches turns them here alone
+  const stages = createStages($('view'));
+  let spin = null, turnSent = 0, turnTimer = 0;
+  function tellTurn() {
+    clearTimeout(turnTimer);
+    if (!spin || spin.turn === null || $('nav').hidden) return;
+    const wait = turnSent + 50 - performance.now();
+    if (wait > 0) { turnTimer = setTimeout(tellTurn, wait); return; }
+    turnSent = performance.now();
+    navigate(`turn${spin.side}:${spin.turn}`);
+    spin.turn = null;
+  }
+  on($('view'), 'pointerdown', e => {
+    const el = !spin && e.target.closest('[data-stage]');
+    if (!el) return;
+    const turned = innerHeight > innerWidth, box = el.getBoundingClientRect();
+    spin = { id: e.pointerId, side: +el.dataset.stage, turned, from: turned ? e.clientY : e.clientX, wide: turned ? box.height : box.width, turn: null };
+    stages.hold(spin.side);
+  });
+  on(window, 'pointermove', e => {
+    if (spin?.id !== e.pointerId) return;
+    const turn = stages.drag(spin.side, ((spin.turned ? e.clientY : e.clientX) - spin.from) / spin.wide);
+    if (turn !== null) { spin.turn = turn; tellTurn(); }
+  });
+  for (const type of ['pointerup', 'pointercancel']) on(window, type, e => {
+    if (spin?.id !== e.pointerId) return;
+    turnSent = 0; tellTurn();                                  // the last view at once
+    if (!$('nav').hidden) stages.release(spin.side);
+    spin = null;
+  });
+
   // ---------- A long list in the help of a game (.movePage) ----------
   // Moved by hand: the pages of the console switch off the browser's own touches (web/c/ctrl.js, shell.css)
   let drag = null, glide = 0;
@@ -226,8 +259,9 @@ export function mount(root, { host = false, navigate, rename, setLobbyAddress, a
     if (!on) return;
     const html = layout(s) + '<div class="players">' + players(s) + '</div>';
     root.dataset.screen = s.screen;
-    if (html === shownView) return;
+    if (html === shownView) return stages.show(s.players);
     $('view').innerHTML = shownView = html;
+    stages.show(s.players);
     const qr = root.querySelector('#view .qr');
     if (qr && s.joinUrl) qrSvg(s.joinUrl).then(svg => { qr.innerHTML = svg; }).catch(console.error);
   }

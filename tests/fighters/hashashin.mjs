@@ -1,18 +1,19 @@
 // hashashin: what only this fighter does. Loaded by tests/duel.test.mjs; alone: node --test tests/fighters/hashashin.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { BTN, CHARS } from '../../games/duel/sim.js';
 import { N, F, B, D, DF, DB, btn, fight, run, UP, near, apart, specialInput, grabRun } from './kit.mjs';
 
 test('hashashin: every string of the move list, and every special', () => {
   const S = (d, b) => btn(d, BTN[b]);
   const strings = [
-    [[S(N, 'FP'), S(N, 'FP'), S(N, 'BP')], ['jab', 'jab2', 'wing']],
+    [[S(N, 'FP'), S(N, 'FP'), S(N, 'BP')], ['jab', 'jab2', 'ribs']],
     [[S(N, 'FP'), S(N, 'BP'), S(N, 'BK')], ['jab', 'cross', 'trip']],
     [[S(N, 'BP'), S(N, 'FP'), S(N, 'BK')], ['cross', 'fist', 'wheel']],
     [[S(N, 'BP'), S(N, 'BP')], ['cross', 'spring']],
     [[S(N, 'FK'), S(N, 'FK'), S(N, 'BK')], ['kick', 'kick2', 'wheel']],
-    [[S(B, 'FP'), S(N, 'FP'), S(N, 'BK')], ['wing', 'fist', 'trip']],
+    [[S(B, 'FP'), S(N, 'FP'), S(N, 'BK')], ['ribs', 'fist', 'trip']],
     [[S(B, 'FK'), S(N, 'BP')], ['shin', 'spring']],
     [[S(F, 'FK'), S(N, 'BK')], ['stepkick', 'wheel']],
     [[S(F, 'BP'), S(N, 'FP'), S(N, 'FP')], ['axe', 'jab', 'jab2']],
@@ -48,7 +49,7 @@ test('hashashin: the dagger turns in the air from one end of the arena to the ot
   assert.ok(sim.snapshot().p[1].hp < 100, 'it falls short');
 });
 
-test('hashashin: he has no block, he leads the arm past him, and both feet come up under the chin', () => {
+test('hashashin: a guard at the last moment leads the arm past him, and both feet come up under the chin', () => {
   const jab = CHARS.hashashin.moves.jab.s, play = (early) => {
     const sim = near(fight('hashashin', 'hashashin'), 0.9), seen = new Set();
     for (let i = 0; i < 110; i++) {
@@ -71,5 +72,51 @@ test('hashashin: the noose, 12 in all: two turns round the neck, over to the oth
     assert.ok(all.every((s) => s.p.every((p) => Math.abs(p.x) <= 4.61)), 'nobody goes through the wall');
     let face = 0; for (let k = 0; k < 30; k++) { sim.step(1 / 60, {}); const d = sim.snapshot().p[1 - i]; if (d.st === 'down') face |= d.pn; }
     assert.ok(face, 'face down');
+  }
+});
+
+// A match with him on either side. keys: [what he holds, frames], x counted toward the rival at the start
+const asSide = (i, foe) => {
+  const sim = i ? fight(foe, 'hashashin') : fight('hashashin', foe), me = 'ab'[i], other = 'ba'[i], s = i ? -1 : 1, turn = (v) => ({ ...v, x: v.x * s });
+  return { sim, p: () => { const p = sim.snapshot().p; return [p[i], p[1 - i]]; }, go: (n, mine = N, his = N) => { for (let k = 0; k < n; k++) sim.step(1 / 60, { [me]: turn(mine), [other]: turn(his) }); }, s };
+};
+const press = (m, sp, b) => { for (const [v, n] of sp) m.go(n, v); m.go(2, btn(sp.at(-1)[0], b)); };
+const BACK = [[D, 3], [DB, 2], [B, 2]];
+
+test('hashashin: the smoke reaches him across the whole arena, and he comes out on the other side, also of a rival at the wall', () => {
+  for (const i of [0, 1]) for (const [place, mine, his] of [['far apart', B, F], ['rival at his wall', N, F], ['both in the corner', F, F], ['his own back to the wall', B, B]]) {
+    const m = asSide(i, 'rostam'); m.go(300, mine, his); m.go(4);
+    const [a, d] = m.p(), was = Math.sign(a.x - d.x);
+    press(m, BACK, BTN.FP);
+    let hit = null; for (let k = 0; k < 60 && !hit; k++) { m.go(1); const [p, q] = m.p(); if (q.hp < 100) hit = [p.x, q.x]; }
+    assert.ok(hit, `${place}: he hits`); assert.equal(Math.sign(hit[0] - hit[1]), -was, `${place}: from the other side`);
+  }
+});
+
+test('hashashin: the eagle: both daggers in the chest, he sits on it and rolls over to the other side; a guard stops all of it', () => {
+  for (const i of [0, 1]) for (const wall of [0, 1, -1]) for (const foe of ['frost', 'rostam']) {
+    const m = asSide(i, foe); if (wall) m.go(260, wall > 0 ? F : B, wall > 0 ? F : B);
+    for (let k = 0; k < 200; k++) { const [a, d] = m.p(), gap = Math.abs(a.x - d.x) - 1.5; if (Math.abs(gap) < 0.06) break; wall > 0 ? m.go(1, gap > 0 ? F : B) : m.go(1, N, gap > 0 ? B : F); }
+    m.go(6);
+    const [a, d] = m.p(), was = Math.sign(a.x - d.x); let sat = 0, far = 0;
+    press(m, BACK, BTN.BK);
+    for (let k = 0; k < 190; k++) { m.go(1); const [p, q] = m.p(); if (p.st === 'throwing') sat++; far = Math.max(far, Math.abs(p.x), Math.abs(q.x)); if (sat && p.st !== 'throwing') break; }
+    const [p, q] = m.p(), where = `${foe}, side ${i}, wall ${wall}`;
+    assert.ok(sat > 100, where); assert.ok(Math.abs(q.hp - 91.5) < 1e-6, `${where}: ${q.hp}`); assert.equal(Math.sign(p.x - q.x), -was, `${where}: the sides are changed`);
+    assert.ok(far <= 4.61, `${where}: inside the walls`);
+  }
+  for (const gap of [1.1, 1.3, 1.5, 1.8, 2.1]) {      // also from right above his head
+    const m = asSide(0, 'frost'); near(m.sim, gap); press(m, BACK, BTN.BK);
+    for (let k = 0; k < 90; k++) { m.go(1, N, btn(N, BTN.BLOCK)); assert.notEqual(m.p()[0].st, 'throwing', `guarded from ${gap} m`); }
+    assert.ok(m.p()[1].hp > 95);
+  }
+});
+
+test('hashashin: his guard on R2 is that of Hellbound Hashashin, bone by bone', () => {
+  const load = (ch) => { const f = (x) => fs.readFileSync(new URL(`../../games/duel/assets/moves/${ch}.${x}`, import.meta.url)); return { j: JSON.parse(f('json')), b: f('bin') }; }, a = load('hashashin'), h = load('ember');
+  for (const id of ['guard', 'cguard']) for (const [k, w] of [['r', 4], ['t', 3], ['s', 3]]) {
+    const [mine, his] = [[a, 'ha_'], [h, 'em_']].map(([x, pre]) => { const c = x.j.clips[pre + id], n = x.j.tracks[k].nodes.length * w * 2; return x.b.subarray(x.j.tracks[k].offset + c.o * n, x.j.tracks[k].offset + (c.o + c.n) * n); });
+    let far = mine.length === his.length ? 0 : Infinity; for (let i = 0; i < mine.length && far < 9; i += 2) far = Math.max(far, Math.abs(mine.readInt16LE(i) - his.readInt16LE(i)));
+    assert.ok(far <= 2, `${id} ${k}: ${far}`);
   }
 });

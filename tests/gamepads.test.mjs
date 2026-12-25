@@ -73,3 +73,11 @@ test('a gamepad waits while the room is full and gets in with a button later', (
   r.pads.update([pad(1), pad(2, { b: S })]);
   assert.equal(r.players.length, 2); assert.deepEqual(r.take(), [], 'the button that joins is not a command');
 });
+
+test('in a menu the right stick, L1 and R1 say which way the fighter turns, as long as they are held', () => {
+  const r = room(), ways = () => r.pads.turning().map(([p, way]) => [p.uid, way]);
+  r.pads.update([pad(1), pad(2)]); assert.deepEqual(ways(), []);
+  r.pads.update([pad(1, { u: 0.9 }), pad(2, { b: L1 })]); assert.deepEqual(ways(), [['u1', 1], ['u2', -1]]);
+  r.pads.update([pad(1, { u: 0.2 }), pad(2, { b: R1 })]); assert.deepEqual(ways(), [['u2', 1]]);
+  assert.deepEqual(r.take(), [], 'and nothing else happens');
+});

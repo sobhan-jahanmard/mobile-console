@@ -5,7 +5,7 @@
 // جابه‌جایی مبارز فقط دست sim ـه؛ حرکت ریشه‌ی کلیپ‌ها کنار گذاشته می‌شه.
 
 import { moveData, GETUP } from './sim.js';
-import { GRABS, gripAt } from './grabs.js';
+import { grabOf, gripAt } from './grabs.js';
 import { SCENES, clipAt, within } from './scenes.js';
 import { EDGE, edgeLight } from './cinema.js';
 import { createDrape } from './drape.js';
@@ -230,15 +230,15 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
       const scene = cin && SCENES[cin.k];
       if (scene) {
         const list = cin.mine ? scene.att : scene.def;
-        if (list) return { ...clipAt(list, cin.t, (id) => CLIPS[id].len), fx: cin.mine };
+        if (list) return { ...clipAt(list, cin.t, (id) => CLIPS[id].len), fx: cin.mine, flip: !cin.mine && !!scene.blow?.prone && cin.t > scene.len - 12 };
       }
       // کلیپ‌های پرتاب دور کمر می‌چرخن (۹۰ سانت بالاتر از پا)؛ نزدیک زمین کمر پایین میاد تا روی هوا نخوابه
       const inAir = () => ({ ...(t < 20 ? once('rx05_launch', 3, 1.1) : loop('rx06_tumble', 5, 1, -20)), drop: 0.72 * clamp(1 - s.y, 0, 1) * clamp((t - 8) / 12, 0, 1) });
       // The clip of a grab. An older content pack, or an online host with other rules, doesn't match the new clips:
       // then the short clip from before runs, stretched to the length of that grab.
-      const grabClip = (K, ch, side, len) => {
-        const G = GRABS[ch], fits = !G?.path || (len === G.len && CLIPS[K[side]]);
-        if (fits) return { id: K[side], f: Math.max(side === 'throwing' && K.holdFrom || 0, t), b: side === 'thrown' ? 4 : 3, flip: !!G?.path && t > G.len - 12 };
+      const grabClip = (K, holder, side, len) => {
+        const G = grabOf(holder), own = G?.clips?.[side] || K[side], fits = !G?.path || (len === G.len && CLIPS[own]);
+        if (fits) return { id: own, f: Math.max(side === 'throwing' && K.holdFrom || 0, t), b: side === 'thrown' ? 4 : 3, flip: !!G?.path && t > G.len - 12 && !(G.stay && side === 'thrown') };
         const [id, n] = K.before[side];
         return { id, f: t * n / (len || n), b: 3 };
       };
@@ -286,12 +286,12 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
         case 'cin': return loop('rx15_stagger', 4);
         case 'portal': return t < 12 ? once('rx05_launch', 2) : CLIPS.sd_skyPrey ? { id: 'sd_skyPrey', f: Math.min(t, 40), b: t < 14 ? 0 : 2 } : loop('rx06_tumble', 2, 1.5, -18);
         case 'fly': return inAir();
-        case 'thrown': return grabClip(KINDS[opp && opp.ch] || kind, opp?.ch, 'thrown', s.gl);
+        case 'thrown': return grabClip(KINDS[opp && opp.ch] || kind, opp, 'thrown', s.gl);
         case 'ko': return s.y > 0.02 ? inAir() : lying();
         case 'down': return lying();
         // Each fighter rises his own way; all take GETUP frames, the same as the simulation (no weak spot)
         case 'getup': return getUp();
-        case 'throwing': return grabClip(kind, s.ch, 'throwing', s.gl);
+        case 'throwing': return grabClip(kind, s, 'throwing', s.gl);
         case 'recoil': return once('fr42_slide_recoil', 2);
         case 'win': return loop(kind.win, 12);
         case 'atk': {
@@ -438,8 +438,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
         }
         // Offset the shoulders in depth through the close turn, not the feet in X.
         const hold = s.st === 'throwing' || s.st === 'thrown';
-        const holder = (s.st === 'throwing' ? s : opp)?.ch;
-        const held = hold && GRABS[holder];
+        const held = hold && grabOf(s.st === 'throwing' ? s : opp);
         const depth = held && !(held.path && s.gl === held.len) ? Math.sin(PI * clamp(s.t / (s.gl || (held.path ? 66 : held.len)), 0, 1)) * (s.st === 'throwing' ? -.105 : .105) : 0;
         // The grab turns both bodies half a circle (sim: x, z, tw); the small depth offset turns with them
         const tw = s.tw || 0;

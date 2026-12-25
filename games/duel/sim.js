@@ -13,7 +13,7 @@
 //   لیستی که بازیکن می‌بینه: controllers/duel/moves.js · تمرین: createSim({practice}) — کامپیوتر بی‌حرکت، جان تموم نمی‌شه
 
 import { SCENES, placeAt, within } from './scenes.js';
-import { GRABS, onPath, reach, shareAt } from './grabs.js';
+import { GRABS, grabOf, onPath, reach, shareAt } from './grabs.js';
 import { BTN, COMMON, METER_MAX } from './roster/common.js';
 import { FIGHTERS, ROSTER, each } from './roster/index.js';
 import { SEEN } from './roster/seen.js';
@@ -64,6 +64,7 @@ const DRAG = 0.86;          // کم شدن سرعت در هر فریم بعد ا
 // last: what is different about the last hit of a move with `hits` (it knocks down, the ones before it only shake)
 // up: the frame a `rise` leaves the floor, when that is before it hits · about: the frame he turns round in the air
 // hits: فریم‌هایی که ضربه‌ی بعدی همون حرکت باز می‌شه · hang: تا این فریم تو هوا می‌مونه · dive: سرعت شیرجه
+// across: a `tele` that comes out on the far side of the rival, wherever that one looks · after: the blow goes on as a paired scene (grabs.js)
 // Every fighter has his tables in roster/<id>.js
 export const CHARS = each('char');
 for (const ch in CHARS) CHARS[ch].grab = GRABS[ch];
@@ -376,6 +377,19 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     return at && { ...at, both: true };
   }
 
+  // From here on both follow one timeline (stepGrab). name: the blow that goes on as a scene
+  function takeHold(f, d, name = null) {
+    setState(f, 'throwing'); setState(d, 'thrown'); f.mv = name;
+    for (const g of [f, d]) {
+      g.buf = g.bufT = 0; g.bufThrow = g.bufPower = false; g.next = null;
+      g.hist.length = 0; g.fresh = 0;
+    }
+    f.grabY = name ? f.y : 0;
+    f.vx = f.vy = d.vx = d.vy = 0; f.y = f.grabY; d.y = 0;
+    d.face = -f.face; d.hidden = false;
+    f.grabGap = Math.abs(d.x - f.x); f.grabX = (f.x + d.x) / 2;
+  }
+
   function land(f, d, at) {
     const { mv, side, rel, R, far } = at;
     if (mv.throw) {
@@ -389,14 +403,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
         popText(f, en ? 'Escape!' : 'خنثی!', '#ffffff');
         return;
       }
-      setState(f, 'throwing'); setState(d, 'thrown');
-      for (const g of [f,d]) {
-        g.buf = g.bufT = 0; g.bufThrow = g.bufPower = false; g.next = null;
-        g.hist.length = 0; g.fresh = 0;
-      }
-      f.vx = f.vy = d.vx = d.vy = 0; f.y = d.y = 0;
-      d.face = -f.face; d.hidden = false;
-      f.grabGap = Math.abs(d.x - f.x); f.grabX = (f.x + d.x) / 2;
+      takeHold(f, d);
       popText(f, en ? 'Grab!' : 'گرفتن!', '#ffd166');
       events.push({ type: 'grab', id: f.id, ch: f.ch });
       events.push({ type: 'hit', ids: [d.id], power: 0.4 });
@@ -414,6 +421,8 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       events.push({ type: 'block', ids: [d.id] });
       freeze = 3;
       if (mv.recoil) { setState(f, 'recoil'); f.stun = mv.recoil; f.vx = -f.face * 3.2; }
+    } else if (mv.after && !at.both && grounded(d) && d.st !== 'fly') {
+      takeHold(f, d, f.mv);      // he goes on with him: the beats of the scene hurt, not this contact
     } else {
       if (f.st === 'atk') f.contact = f.t;
       const power = (mv.dmg || 8) / 12;
@@ -454,7 +463,8 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       return;
     }
     const S = SCENES[f.ch] || SCENES.ember, mid = (f.x + d.x) / 2;
-    cin = { att: f, def: d, t: 0, len: S.len, kind: f.ch, S, x0: mid, x1: Math.max(-WALL + 1.7, Math.min(WALL - 1.7, mid)), x: mid, f: f.face };
+    const [back, ahead] = S.room || [1.7, 1.7], [left, right] = f.face > 0 ? [back, ahead] : [ahead, back];
+    cin = { att: f, def: d, t: 0, len: S.len, kind: f.ch, S, x0: mid, x1: Math.max(-WALL + left, Math.min(WALL - right, mid)), x: mid, f: f.face };
     setState(d, 'cin'); d.vx = d.vy = d.y = 0;
     placeScene();
     zoom = 1;
@@ -469,6 +479,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       g.x = Math.max(-WALL, Math.min(WALL, cin.x + f * x)); g.y = y; g.z = z;
       g.hidden = within(S.hide[k], t);
     }
+    if (S.apart) att.x = Math.max(-WALL, Math.min(WALL, att.x + Math.sign(att.x - def.x) * (sizeOf(def) - 1) * S.apart));
     att.face = within(S.turn, t) ? -f : f;
     def.face = -f;
   }
@@ -487,9 +498,10 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       freeze = stop;
       def.flash = 6;
     } else if (def.flash > 0) def.flash--;
+    for (const [t, type, who] of S.say || []) if (t === cin.t) events.push({ type, id: (who === 'att' ? att : def).id, ch: att.ch });
     if (cin.t >= cin.len) {
       const d = def;
-      att.face = cin.f; att.hidden = d.hidden = false; att.y = att.z = d.z = 0;
+      att.face = cin.f; if (S.blow.prone) { att.face = Math.sign(d.x - att.x) || cin.f; d.face = -att.face; d.prone = true; } att.hidden = d.hidden = false; att.y = att.z = d.z = 0;
       cin = null;
       att.combo = 0;
       applyHit(att, d, S.blow, { power: 1, noCounter: true });
@@ -869,6 +881,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     } else if (f.st === 'getup') {
       // بالا + ۲ یا بالا + ۳ موقع بلند شدن: بلند شدن با ضربه
       const W = charOf(f).wake, name = fight && f.buf && f.bufDir >= 7 && f.t <= GETUP - 8 ? W[f.buf & BP ? BP : f.buf & FK ? FK : 0] : null;
+      if (name) f.face = d.x >= f.x ? 1 : -1;      // the other one may stand behind his head
       if (name && startMove(f, name)) { f.route = [name]; clearBuf(); return; }
       if (f.t >= GETUP) setState(f, 'idle');
     }
@@ -893,7 +906,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
 
   // The grab: f attacker, d victim. Everything about it is data (grabs.js)
   function stepGrab(f, d) {
-    const G = charOf(f).grab, t = ++f.t;
+    const G = grabOf(f), t = ++f.t;
     d.t = t;
     for (const g of [f,d]) {
       if (g.flash > 0) g.flash--;
@@ -937,14 +950,15 @@ export function createSim({ players, lang = 'fa', practice = false }) {
         d.face = !G.turn || t < (G.turn[0] + G.turn[1]) / 2 ? -f.face : f.face;
       }
     }
+    if (f.grabY) { const u = Math.min(1, t / (G.drop || 1)); f.y = f.grabY * (1 - u * u * (3 - 2 * u)); }
     for (const b of G.beats) if (b.t === t) beat(f, d, b);
     if (t < G.len) return;
     // The half turn is over: from here on they simply stand on the other sides
     if (!G.about) f.face = -f.face;
     for (const g of [f, d]) g.tw = g.z = 0;
-    f.hidden = false;
+    f.hidden = false; f.y = f.grabY = 0;
     // پاهاش سمت مهاجم
-    d.face = -f.face;
+    d.face = G.stay ? f.face : -f.face;
     setState(d, d.hp <= 0 ? 'ko' : 'down');
     d.prone = !!G.prone; d.stun = G.down; d.vx = 0; d.y = 0;
     setState(f, 'idle');
@@ -954,7 +968,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     if (b.swing) events.push({ type: 'swing', id: f.id, heavy: b.swing > 1, ch: f.ch, fire: BURNS.has(f.ch) });
     if (b.dmg) { d.hp = Math.max(floor, tenth(d.hp - b.dmg)); d.flash = 6; f.combo = 1; f.comboShow = 0; }
     if (b.gain) { gain(f, 14); gain(d, 6); }
-    if (b.fx) addFx(b.fx[0], d.x + f.face * b.fx[1], b.fx[2], { ch: f.ch, dir: -f.face, fire: b.el === 'fire', near: charOf(f).grab.shots ? 1 : 0 });
+    if (b.fx) addFx(b.fx[0], d.x + f.face * b.fx[1], b.fx[2], { ch: f.ch, dir: -f.face, fire: b.el === 'fire', near: grabOf(f).shots ? 1 : 0 });
     if (b.power) events.push({ type: 'hit', ids: [d.id], power: b.power, heavy: !!b.heavy, echo: !b.dmg, fire: b.el === 'fire', ice: b.el === 'ice', dark: b.el === 'dark' });
     if (b.echo) events.push({ type: 'hit', ids: [f.id], power: 0.3, echo: true });
     for (const [type, who] of b.say || []) events.push({ type, id: (who === 'att' ? f : d).id, ch: f.ch });
@@ -963,14 +977,15 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     if (b.stop) freeze = b.stop;
   }
 
-  // تله‌پورت: پشت سر حریف (اگه دیوار جا نداد، جلوش؛ با wedge همیشه پشتش) و یه کم بالاتر، رو به حریف
+  // تله‌پورت: پشت سر حریف (اگه دیوار جا نداد، جلوش؛ با wedge همیشه پشتش؛ با across اون طرف حریف، هر طرفی که نگاه کنه) و یه کم بالاتر، رو به حریف
   function teleport(f, d, mv) {
     if (!mv.near || Math.abs(d.x - f.x) <= mv.near) {
-      const behind = -d.face, gap = mv.near ? 0.9 : 0.86;
+      const behind = mv.across ? Math.sign(d.x - f.x) || f.face : -d.face, gap = mv.near ? 0.9 : 0.86;
       let nx = d.x + behind * gap;
       const tight = Math.abs(nx) > WALL - 0.1;
       if (tight && !mv.wedge) nx = d.x - behind * gap;
       f.x = Math.max(-WALL, Math.min(WALL, nx));
+      if (tight && mv.wedge && (f.x - d.x) * behind < 0.02) d.x = f.x - behind * 0.02;      // he stood right at the wall
       f.face = tight && mv.wedge ? -behind : d.x >= f.x ? 1 : -1;
     }
     if (!mv.near) { f.y = mv.ty ?? 0.35; f.vy = mv.tvy ?? 1.5; }
@@ -1200,7 +1215,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
           x: f.x, y: f.y, f: f.face, hp: f.hp, st: f.st, mv: f.mv, t: f.t, ex: f.ex,
           s: f.wins, cb: f.comboShow, fl: f.flash, m: f.meter, fr: f.st === 'frozen' ? f.stun : 0, hh: !!f.hitHigh, hd: f.hidden ? 1 : 0, tw: f.tw, z: f.z, j: f.juggle, pn: f.prone ? 1 : 0,
           // Length of the running grab. A phone with another version of the rules sees that its own clips don't fit (rig.js)
-          gl: f.st === 'throwing' ? charOf(f).grab.len : f.st === 'thrown' ? charOf(other(f)).grab.len : 0,
+          gl: f.st === 'throwing' ? grabOf(f).len : f.st === 'thrown' ? grabOf(other(f)).len : 0,
         })),
         pr: projs.map((p) => ({ x: p.x, y: p.y, f: p.face, o: F.indexOf(p.owner), k: p.type, a: p.age, ...(p.spent && { e: p.spent }) })),
         fx: fx.slice(),

@@ -4,7 +4,7 @@
 
 import { frameCodeRects } from '/shared/rtc.js';
 import { CHARS, PROJ, moveData } from './sim.js';
-import { GRABS } from './grabs.js';
+import { grabOf } from './grabs.js';
 // صدای بازی هم از همین ماژول در دسترس میزبانه (host.js فقط view.js رو import می‌کنه)
 export { createAudio } from './audio.js';
 import { buildArena, ARENA_DIR } from './arena.js';
@@ -1352,7 +1352,7 @@ export function createView(canvas, opts = {}) {
     const L = sceneLight(s.cin), dim = L ? L.dim : s.zm > 0.6 ? 0.45 : 1;
     lightK = lerp(lightK, dim, 1 - Math.pow(0.85, dtFrames));
     // A dark fighter's grab gets a stronger light from behind and a darker arena, so the bodies stand out
-    const own = s.p.find((p) => p.st === 'throwing' && GRABS[p.ch]?.light), G = own && GRABS[own.ch].light;
+    const own = s.p.find((p) => p.st === 'throwing' && grabOf(p)?.light), G = own && grabOf(own).light;
     edge = lerp(edge, G ? G.edge : 1, 1 - Math.pow(0.88, dtFrames)); hall = lerp(hall, G ? G.hall : 1, 1 - Math.pow(0.88, dtFrames));
     hemi.intensity = LIGHTS.hemi * (0.35 + 0.65 * lightK); key.intensity = LIGHTS.key * (0.55 + 0.45 * lightK); rim.intensity = LIGHTS.rim * (1.15 - 0.15 * lightK) * edge;
     // In a finisher the light behind the fighters takes the colour of the element
@@ -1375,7 +1375,7 @@ export function createView(canvas, opts = {}) {
       if (shot.cut !== lastCut && shot.cut >= 0) { cam.position.copyFrom(camPos); curTgt.copyFrom(camTgt); roll = shot.roll; }
       lastCut = shot.cut;
       kf = 1 - Math.pow(0.72, dtFrames);
-    } else if ([a, b].some((g) => g.st === 'throwing' && GRABS[g.ch].shots && g.gl === GRABS[g.ch].len)) {
+    } else if ([a, b].some((g) => g.st === 'throwing' && grabOf(g).shots && g.gl === grabOf(g).len)) {
       shot = grabCamera(a.st === 'throwing' ? a : b, camPos, camTgt, a.st === 'throwing' ? b : a);
     } else if (s.ph === 'intro') {
       const t = ease(s.pt / 100);

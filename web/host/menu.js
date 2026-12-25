@@ -1,11 +1,12 @@
 import { MOVE_TABS } from '../../controllers/duel/moves.js';
+import { wrapTurn } from '../shared/stage.js';
 import { friendOf, GRAPHICS, HOME, homeKeys, menuKeys, needsUpdate, rosterColumns, SIZES, TABS } from '../shared/labels.js';
 
 export const roster = s => [0, 1].map(side => side === 1 && s.cpu ? s.cpu : s.players.find(p => p.side === side));
 export const inMatch = s => ['game', 'paused'].includes(s.screen);
 const wrap = (n, size) => (n + size) % size;
 export function resetPlayer(p) {
-  return Object.assign(p, { side: null, aim: null, character: 0, skin: 0, vote: 0, locked: false, ready: false, moves: 0 });
+  return Object.assign(p, { side: null, aim: null, character: 0, skin: 0, vote: 0, locked: false, ready: false, moves: 0, turn: 0 });
 }
 export function changeScreen(s, screen) {
   s.screen = screen;
@@ -21,10 +22,11 @@ export function changeScreen(s, screen) {
     s.players.forEach(resetPlayer);
   }
   if (screen === 'characters') {
-    for (const p of s.players) { p.locked = false; p.skin = p.moves = 0; }
+    for (const p of s.players) { p.locked = false; p.skin = p.moves = p.turn = 0; }
     if (s.cpu) {
       s.cpu.character = Math.floor(Math.random() * s.game.characters.length);
       s.cpu.locked = true;
+      s.cpu.turn = 0;
       s.cpu.skin = +(s.game.characters.length === 1);              // only one to pick: the computer takes the second colours
     }
   }
@@ -108,6 +110,7 @@ export function touch(s, p, id) {
       const fighter = s.screen === 'characters';
       const list = s.games[s.index][fighter ? 'characters' : 'arenas'];
       if (!seated || n < 0 || n >= list.length || p[fighter ? 'locked' : 'ready']) return null;
+      if (fighter && p.character !== n) p.turn = 0;            // a new one shows his face first
       p[fighter ? 'character' : 'vote'] = n;
       return 'select';
     }
@@ -118,6 +121,14 @@ export function touch(s, p, id) {
     case 'results': return seated || p.local ? pick(menuKeys(s).length) : null;
   }
   return null;
+}
+
+/** The fighters on the select page turn: 'turn<side>:<view>'. Whoever has a seat may turn both, also after choosing. */
+export function turnStage(s, p, key) {
+  const [, side, view] = /^turn([01]):(\d{1,2})$/.exec(key) || [], on = side && roster(s)[side];
+  if (!on || !p.connected || p.side === null || s.screen !== 'characters') return false;
+  on.turn = wrapTurn(+view);
+  return true;
 }
 
 // Local, friends or random. A search does not go on behind another tab.
@@ -368,6 +379,7 @@ export function navigate(s, p, key) {
         if (p[lock]) { p[lock] = false; if (fighter) p.skin = 0; }
         else go(fighter ? (s.cpu ? 'hub' : 'sides') : 'characters');
       } else if (!p[lock]) {
+        const was = p.character;
         const cols = fighter && ['up', 'down'].includes(key) ? rosterColumns(game) : 0;
         if (cols) {                                    // same column, next row; the last row may be short
           const rows = Math.ceil(list.length / cols), col = p[field] % cols;
@@ -376,6 +388,7 @@ export function navigate(s, p, key) {
             if (row * cols + col < list.length) { p[field] = row * cols + col; break; }
           }
         } else if (delta) p[field] = wrap(p[field] + delta, list.length);
+        if (p.character !== was) p.turn = 0;
         if (!ok) break;
         const other = roster(s)[1 - p.side];
         if (fighter) p.skin = game.characters.length === 1 && !s.cpu ? p.side : +(other.locked && other.character === p.character && !other.skin);

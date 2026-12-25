@@ -145,14 +145,14 @@ test('every move has a clip and the clip files are complete', async () => {
   (await import('../games/duel/sohrab.js')).sohrabKind(null, null);
   (await import('../games/duel/arash.js')).arashKind(null, null, null);
   (await import('../games/duel/hashashin.js')).hashashinKind(null, null, null);
-  const { SCENES } = await import('../games/duel/scenes.js');
+  const { SCENES } = await import('../games/duel/scenes.js'), { GRABS } = await import('../games/duel/grabs.js');
   for (const [ch, C] of Object.entries(CHARS)) for (const mv of Object.keys(C.moves)) {
     assert.ok(KINDS[ch].atk[mv] || mv === 'ult', `${ch} ${mv} has no animation`);
     assert.ok(clips[(KINDS[ch].atk[mv] || {}).clip] || mv === 'ult', `${ch} ${mv} clip`);
   }
   // The fighters with their own moves: every clip is played by something, lasts as long as its move and hits on the frame of the rules
   movers.forEach((ch, i) => {
-    const K = KINDS[ch], shown = new Set([K.idle, K.intro, K.win, K.rise, K.throwing, K.thrown, ...[...SCENES[ch].att, ...(SCENES[ch].def || [])].map((q) => q[2]), ...Object.values(K.atk).map((a) => a.clip), ...(K.double || [])]);
+    const K = KINDS[ch], shown = new Set([K.idle, K.intro, K.win, K.rise, K.throwing, K.thrown, ...[...SCENES[ch].att, ...(SCENES[ch].def || [])].map((q) => q[2]), ...Object.values(K.atk).map((a) => a.clip), ...Object.values(GRABS[ch].after || {}).flatMap((g) => Object.values(g.clips)), ...(K.double || [])]);
     for (const n of ['walkF', 'walkB', 'crouchIn', 'crouch', 'guardIn', 'guard', 'cguard', 'gjolt', 'cgjolt', 'dashF', 'dashB', 'jump', ...(K.flips ? ['flipF', 'flipB'] : [])]) { assert.ok(own[i][K.own + n], `${ch} ${n}`); shown.add(K.own + n); }
     if (Object.values(K.atk).some((a) => a.run)) { assert.ok(own[i][K.own + 'run'], `${ch} run`); shown.add(K.own + 'run'); }
     for (const n of Object.keys(own[i])) assert.ok(shown.has(n), `clip ${n} is never shown`);
@@ -619,8 +619,8 @@ test('finisher scenes: every clip exists, the bodies keep their sides and stay i
         else if (seen) break;
       }
       assert.ok(seen >= S.len - 1, `${ch} scene ran`);
-      const [a, b] = sim.snapshot().p;
-      assert.ok(a.x < b.x && a.f === 1 && !a.hd && !b.hd && a.y === 0 && a.z === 0, `${ch} after the scene`);
+      const [a, b] = sim.snapshot().p, over = S.turn && S.turn[1] > S.len ? -1 : 1;      // Hashashin ends behind his rival
+      assert.ok((b.x - a.x) * over > 0 && a.f === over && !a.hd && !b.hd && a.y === 0 && a.z === 0, `${ch} after the scene`);
     }
   }
 });
