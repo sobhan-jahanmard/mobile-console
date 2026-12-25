@@ -132,10 +132,10 @@ test('shadow: every clip his ghosts use is in his file', () => {
   for (const id of shadowKind(null, null).double) assert.ok(clips[id], id + ' is missing');
 });
 
-test('shadow: his guard on R2 is that of Hashashin, bone by bone', () => {
-  const load = (ch) => { const f = (x) => fs.readFileSync(new URL(`../../games/duel/assets/moves/${ch}.${x}`, import.meta.url)); return { j: JSON.parse(f('json')), b: f('bin') }; }, a = load('shadow'), h = load('hashashin');
+test('shadow: his guard on R2 is that of Hellbound Hashashin, bone by bone', () => {
+  const load = (ch) => { const f = (x) => fs.readFileSync(new URL(`../../games/duel/assets/moves/${ch}.${x}`, import.meta.url)); return { j: JSON.parse(f('json')), b: f('bin') }; }, a = load('shadow'), h = load('ember');
   for (const id of ['guardIn', 'guard', 'cguard', 'gjolt', 'cgjolt']) for (const [k, w] of [['r', 4], ['t', 3], ['s', 3]]) {
-    const [mine, his] = [[a, 'sd_'], [h, 'ha_']].map(([x, pre]) => { const c = x.j.clips[pre + id], n = x.j.tracks[k].nodes.length * w * 2; return x.b.subarray(x.j.tracks[k].offset + c.o * n, x.j.tracks[k].offset + (c.o + c.n) * n); });
+    const [mine, his] = [[a, 'sd_'], [h, 'em_']].map(([x, pre]) => { const c = x.j.clips[pre + id], n = x.j.tracks[k].nodes.length * w * 2; return x.b.subarray(x.j.tracks[k].offset + c.o * n, x.j.tracks[k].offset + (c.o + c.n) * n); });
     let far = mine.length === his.length ? 0 : Infinity; for (let i = 0; i < mine.length && far < 9; i += 2) far = Math.max(far, Math.abs(mine.readInt16LE(i) - his.readInt16LE(i)));
     assert.ok(far <= 2, `${id} ${k}: ${far}`);
   }
