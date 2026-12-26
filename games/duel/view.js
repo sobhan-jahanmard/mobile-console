@@ -1499,6 +1499,7 @@ export function createView(canvas, opts = {}) {
           Object.assign(f, k === 1 && w ? { st: 'atk', mv: w[0], t: w[1] } : k === 2 ? { st: 'frozen', mv: null, t: 20, fr: 10 } : { st: 'intro', mv: null, t: 30 });
           f.fl = k & 1;
         }
+        snap.pr = k === 1 ? both.flatMap((f, o) => (f.ch === 'shadow' ? [{ k: 'clone', o, x: 0, y: 1, f: f.f, a: 20, e: 14 }] : [])) : [];      // a ghost that fades: see-through cloth has a shader of its own
         if (ice) ice.warm();
         if (fire) fire.smoke(0, 1, 0.5, 1);
         render(snap);

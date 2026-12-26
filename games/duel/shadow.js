@@ -77,7 +77,7 @@ export function doubles(s) {
 const pose = (s) => (s.dbl ? { ...s.dbl, atk: undefined } : null);
 
 export const shadowKind = (fire, light) => defineKind('shadow', {
-  body: 'ShadowBody', drape: { f: 0.14, b: 0.10, thigh: 0.115, lift: 1.3 }, edge: 0.28, sheen: 0.35, deep: 0.5, dye: '#ffffff', atk: ATK, own: 'sd_', idle: 'sd_idle', intro: 'sd_intro', win: 'sd_win', throwing: 'sd_two', thrown: 'sd_twinned',
+  body: 'ShadowBody', drape: { f: 0.14, b: 0.10, thigh: 0.115, lift: 1.3 }, edge: 0.28, sheen: 0.35, deep: 0.5, fades: true, dye: '#ffffff', atk: ATK, own: 'sd_', idle: 'sd_idle', intro: 'sd_intro', win: 'sd_win', throwing: 'sd_two', thrown: 'sd_twinned',
   before: { throwing: ['sh31_throw_pair', 66], thrown: ['fr32_thrown', 66] }, flips: false, airTime: 47, pose, double: ['sd_twin_b', 'sd_run', 'sd_shadeRam', 'sd_shadeSlide', 'sd_twinHold', 'sd_pit', 'sd_sky', 'sd_skyPrey', 'sd_abyssGhost'],
   look: (body) => graveLook(body, fire, light),
 });
@@ -175,7 +175,6 @@ function graveLook({ B, scene, N }, fire, light) {
         }
       }
       if (hidden) { spike.setEnabled(false); for (const b of blades) b.past.length = 0; return; }
-      N.skirt_b_01.scaling.setAll(ghost && RUNS.has(id) ? 0.5 : 1);
       for (const n of nodes) n.computeWorldMatrix(true);
       const plan = s.st === 'getup' ? null : DRAWN[id], jumped = Math.abs(s.x - seen) > 0.6 || s.f !== facing, under = N.spine_03.getAbsolutePosition().y < 0.1;
       // ---- the black spike: out of the palm and into the rival in four frames; then it is hauled in
@@ -206,7 +205,7 @@ function graveLook({ B, scene, N }, fire, light) {
       const hr = N.hand_r.getAbsolutePosition().clone(), hl = N.hand_l.getAbsolutePosition().clone(), pv = N.pelvis.getAbsolutePosition(), speed = Math.min(1, Math.hypot(pv.x - was.x, pv.y - was.y) / dt / 6); was.copyFrom(pv);
       const er = drag('r', hr, dt, 0.13), low = s.y < 0.3 && !under ? 1 : 0;
       if (hr.y > 0.05) f('shade', hr.x, hr.y - 0.06, hr.z + 0.03, 0, 1, 0, 0.55 + 0.2 * speed, er[0], er[1], 0, T, 0.55 * grow, false);
-      const runs = ghost && RUNS.has(id);      // its legs stay clear of smoke, and the tail of its coat is shorter: one sees them move
+      const runs = ghost && RUNS.has(id);      // its legs stay clear of smoke: one sees them move
       if (!runs) for (const [n, o] of [['ball_l', 7], ['ball_r', 43]]) { const q = N[n].getAbsolutePosition(); if (q.y < 0.4) f('shade', q.x - s.f * 0.06, 0.02, q.z + 0.05, -s.f * 0.25, 0.97, 0, 0.42 + 0.3 * speed, 0, 0, 0, T * 0.8 + o, (0.32 + 0.3 * speed) * grow * low, o > 20); }
       for (let i = 0; i < (runs ? 2 : 3); i++) {
         const u = (T / 62 + i * 0.37) % 1, k = Math.sin(PI * u), q = i < 2 ? N[i ? 'upperarm_r' : 'upperarm_l'].getAbsolutePosition() : N.skirt_b_03.getAbsolutePosition();
@@ -254,6 +253,6 @@ function graveLook({ B, scene, N }, fire, light) {
       if (id === 'sd_nightrise' && (t === 5 || t === 13)) fire.smoke(s.x + s.f * 0.15, 0.2, 0.7);
       if (id === 'sd_intro' && t === 1) fire.smoke(s.x, 0.3, 1.0);
     },
-    release() { N.skirt_b_01.scaling.setAll(1); grow = 0; last = ''; fire.hue(0); for (const k in lag) delete lag[k]; limbTrail.past.length = 0; flown.node.setEnabled(false); spike.setEnabled(false); for (const b of blades) { move(b, false, true); b.k = 0; settle(b, 1); b.past.length = 0; b.node.setEnabled(true); } },
+    release() { grow = 0; last = ''; fire.hue(0); for (const k in lag) delete lag[k]; limbTrail.past.length = 0; flown.node.setEnabled(false); spike.setEnabled(false); for (const b of blades) { move(b, false, true); b.k = 0; settle(b, 1); b.past.length = 0; b.node.setEnabled(true); } },
   };
 }

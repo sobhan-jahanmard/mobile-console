@@ -76,7 +76,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
   const { CLIPS } = lib, ATK = kind.atk, BIG = kind.size || 1;      // BIG: how much larger than the skeleton he is drawn (sim.js has the same number)
   const isLash = (n) => n.startsWith('lash_');
   const free = [];
-  let shade = null, container = null, second = null, dye = null, closed = false;
+  let container = null, second = null, dye = null, closed = false;
   const made = [];               // everything build() put into the scene, for dispose()
   const dyed = new Map();        // material → the same one for the second outfit
   const locks = new Map();       // hair material → its light (hairlight.js)
@@ -89,6 +89,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
       m.environmentIntensity = 1.05 * (kind.sheen ?? 1);
       if (kind.sheen) m.metallicF0Factor = kind.sheen;      // black cloth: what it throws back would make it grey
       if (kind.deep) m.albedoColor.set(kind.deep, kind.deep, kind.deep);      // darker than its picture; the second outfit has `dye`
+      if (kind.fades) m.transparencyMode = null;      // the file says opaque, and then a ghost would stay whole to the end however low its visibility is
     }
     container = c;
     const body = c.materials.find((m) => m.name === kind.body);
@@ -337,13 +338,6 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
 
     // رنگ پوشش: یخ‌زده ، حرکت قدرتی. موقع ضربه خوردن رنگی روی بدن نمیاد: لباس سیاهش هم‌رنگ کف میدان می‌شد و انگار
     // تکه‌هایی از بدنش غیب می‌شدن
-    // A ghost is black all over, whatever he wears: a material of its own, with a little grey at the edge of the body so that arms and legs can be told apart
-    const black = () => {
-      if (shade) return shade;
-      const m = shade = new B.StandardMaterial('ghost', scene), f = m.emissiveFresnelParameters = new B.FresnelParameters();
-      m.disableLighting = true; m.backFaceCulling = false; m.emissiveColor = B.Color3.White(); f.leftColor = new B.Color3(0.115, 0.12, 0.13); f.rightColor = new B.Color3(0.0025, 0.0025, 0.003); f.power = 2.6; f.bias = 0.05;
-      return m;
-    };
     const OVERLAY = { ice: new B.Color3(0.15, 0.35, 0.55), ex: new B.Color3(0.28, 0.02, 0.01) };
     const off = (i) => { for (let j = 0; j < 3; j++) tgt.s[i + j] = 0.001; };
 
@@ -462,18 +456,20 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
         else if (!pitch) turn.rotation.z = 0;
         if (Math.abs(twist) > 0.001) turn.rotation.y += twist;
 
-        // Hit flash and edge light. A ghost has neither.
-        const glow = s.ghost ? 0 : s.fl > 0 ? 0.2 * s.fl / 6 : 0;
-        for (const o of outfits) edges.get(o.m.material)?.flash(glow);
+        // Hit flash and edge light. A ghost wears the very materials of its owner, so the flash and the depth pass are his to reset: he is drawn first.
+        // The depth pass is for a ghost that fades: without it one looks through the cloth at the arms and legs inside
+        const glow = s.fl > 0 ? 0.2 * s.fl / 6 : 0, fades = s.ghost <= 0.98;
+        if (!s.ghost) for (const o of outfits) { edges.get(o.m.material)?.flash(glow); if (kind.double) o.m.material.needDepthPrePass = false; }
+        else if (fades) for (const o of outfits) o.m.material.needDepthPrePass = true;
 
-        const tint = frozen ? 'ice' : s.ghost ? 'ghost' : s.ex ? 'ex' : '';
+        const tint = frozen ? 'ice' : s.ex ? 'ex' : '';
         if (tint !== tinted) {
           tinted = tint;
           for (const m of both) { m.renderOverlay = !!OVERLAY[tint]; if (OVERLAY[tint]) m.overlayColor = OVERLAY[tint]; m.overlayAlpha = 0.14; }
           for (const m of [...both, ...self.extra]) m.visibility = 1;
-          for (const o of outfits) o.m.material = tint === 'ghost' ? black() : skin ? o.b : o.a;
+          for (const o of outfits) o.m.material = skin ? o.b : o.a;
         }
-        if (s.ghost) for (const m of [...both, ...self.extra]) m.visibility = s.ghost > 0.98 ? 1 : s.ghost;      // 1 = whole; on its way to 0 it comes apart
+        if (s.ghost) for (const m of [...both, ...self.extra]) m.visibility = fades ? s.ghost : 1;      // 1 = whole; on its way to 0 it comes apart
         if (shell && s.ice) shell.statue(s.ice.grown, s.ice.crack);
         else if (shell) shell.set(frozen && !hidden, iced ? (cin.t - SCENES[cin.k].ice[0]) / 60 : s.t / 60, iced ? 9 : (s.fr || 0) / 60);
         drape?.update(dtFrames / 60, frozen);
@@ -507,7 +503,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
       for (const [k, list] of made) for (const x of list) if (k === 'particleSystems') x.dispose(false); else if (k === 'skeletons') x.dispose(); else x.dispose(true, false);
       made.length = 0;
       for (const m of dyed.values()) m.dispose(false, true);        // the copies hold copies of the textures
-      dye?.dispose(); shade?.dispose();
+      dye?.dispose();
       container?.dispose();
       container = null;
     },
