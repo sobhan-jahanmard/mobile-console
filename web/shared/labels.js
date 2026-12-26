@@ -2,7 +2,30 @@
 // choices (football's teams) keeps two columns. host/menu.js moves the selection with the same numbers.
 export const rosterColumns = game => game.characters.length > 4 ? 5 : 2;
 const ROSTER_ROWS = 4;
-export const rosterSlots = game => { const n = game.characters.length, c = rosterColumns(game); return c === 2 ? n : Math.max(ROSTER_ROWS, Math.ceil(n / c)) * c; };
+/** The select page, row by row: { free, pro }, each a list of rows with the places in game.characters, null where nobody is yet.
+ *  Pro fighters ("pro": true in the manifest) have the lowest rows for themselves. More of them take the empty rows above, and when
+ *  none is left the page gets one more row */
+export function rosterRows(game) {
+  const cols = rosterColumns(game), all = game.characters.map((c, i) => i);
+  const rows = part => Array.from({ length: Math.ceil(part.length / cols) }, (_, r) =>
+    Array.from({ length: cols }, (_, c) => { const i = part[r * cols + c]; return i === undefined ? null : i; }));
+  const free = rows(all.filter(i => !game.characters[i].pro)), pro = rows(all.filter(i => game.characters[i].pro));
+  while (cols > 2 && free.length + pro.length < ROSTER_ROWS) free.push(Array(cols).fill(null));
+  return { free, pro };
+}
+/** Where the stick goes from fighter `at`: left and right through everybody as they stand on the page, up and down to the next row
+ *  with somebody in it, to the nearest one there */
+export function rosterStep(game, at, key) {
+  const { free, pro } = rosterRows(game), rows = free.concat(pro).filter(row => row.some(i => i !== null));
+  const step = key === 'left' || key === 'up' ? -1 : 1, wrap = (n, size) => (n + size) % size;
+  if (key === 'left' || key === 'right') {
+    const all = [].concat(...rows).filter(i => i !== null);
+    return all[wrap(all.indexOf(at) + step, all.length)];
+  }
+  const r = rows.findIndex(row => row.includes(at)), col = rows[r].indexOf(at);
+  const next = rows[wrap(r + step, rows.length)].filter(i => i !== null);      // a row is filled from the left
+  return next[Math.min(col, next.length - 1)];
+}
 
 export const tr = (s, en, fa) => s.lang === 'en' ? en : fa;
 export const named = (s, item) => tr(s, item.nameEn, item.name);

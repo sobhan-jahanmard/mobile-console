@@ -254,6 +254,14 @@
 .roster .portrait .tag { top:.1em; left:.1em; font-size:.52em; }
 .roster .portrait .tag.p1 { left:auto; right:.1em; }
 .portrait.empty { border-color:#9fb2cc26; background:#0a0e1699; }
+/* A fifth row: everything gets smaller, so that the page keeps its height */
+.tiles.roster,.phones .tiles.roster { width:min(100%,400%/var(--rows,4)); }
+/* The Pro fighters: the lowest rows, in a golden frame with their seal on its corner */
+.proRows { position:relative; grid-column:1/-1; display:grid; grid-template-columns:repeat(var(--cols),1fr); gap:inherit; margin-top:.65em; }
+.proRows:before { content:''; position:absolute; inset:-.32em; border:.11em solid #f6c63c; border-radius:.55em; background:linear-gradient(#f6c63c38,#f6c63c14); box-shadow:0 0 .7em #f6b41e66; }
+.proRows .portrait.empty { border-color:#f6c63c40; background:#1a130799; }
+.proSeal { position:absolute; z-index:1; top:-1.5em; left:-1.5em; width:1.95em; height:1.95em; filter:drop-shadow(0 .08em .16em #000a); pointer-events:none; }
+.proSeal text { font:900 33px system-ui; fill:#4a2905; }
 .phones .arenaList em { font-size:.6em; }
 .phones .tag { font-size:.65em; }
 .phones .scene.hub .choices>div { height:2.45em; }

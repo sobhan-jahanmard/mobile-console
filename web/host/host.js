@@ -21,6 +21,7 @@ import { createSpeaker, createVoice, openMic } from './voice.js';
 import { canvasFor } from '/controllers/columns.js';
 import { createTicker, STEP } from './ticker.js';
 import { forget, recovered, remember } from './recover.js';
+import { nextBillboard } from '/shared/ads.js';
 
 const PALETTE = ['#c0f86e', '#7dd9ff', '#58e6b8', '#a9b8ff'];
 const MAX_PLAYERS = 4;
@@ -34,6 +35,7 @@ const S = {
   lang: localStorage.getItem('mc.lang') || ((navigator.languages || [navigator.language]).some(l => /^fa\b/i.test(l)) ? 'fa' : 'en'),
   // update: the one that waits, or null · transfer: the page of an update
   update: null, transfer: null, arena: 'temple',
+  billboard: undefined,      // what the billboard of the arena shows in this match (ads.js); null: the game's own, undefined: not asked yet
   players: [me], tvs: new Set(), info: null, results: null, online: null, tab: 0, net: '',
   // Is there a public lobby server (PUBLIC_URLS in online.js, asked for in load())? Without one Random says "Coming soon" and friends swap
   // codes (codes.js). ?server opens the search and invitations by username on the dev host
@@ -342,6 +344,17 @@ function dropStreamView() {
   streamView = streamViewId = null;
   streamKey = '';
 }
+// The billboard behind the fighters (manifest: billboard). Every match asks for a new ad while its view is loading; screens on a cable get it
+// with the state. A slow answer holds up nobody: it is shown when it comes
+const showBillboard = () => (S.billboard === undefined ? null : streamView?.setBillboard?.(S.billboard));
+async function askBillboard(phase) {
+  if (!S.game.billboard) return;
+  const next = await nextBillboard({ dev: S.info?.platform === 'dev', arena: S.arena, lang: S.lang });
+  if (!S.game || ![phase, phase + 1].includes(S.phase)) return;
+  S.billboard = next;
+  broadcastState();
+  await showBillboard();
+}
 async function buildStreamView(id) {
   const options = viewOptions(S), key = viewKey(S);
   const mod = await import(`/games/${id}/view.js`);
@@ -357,6 +370,7 @@ async function buildStreamView(id) {
   const c = newCanvas();
   streamPhones = handheld();
   streamView = mod.createView(c, { width: c.width, height: c.height, phones: streamPhones, ...options });
+  showBillboard();
   // صبر تا مدل‌ها و شیدرها آماده بشن (صفحه‌ی «در حال بارگذاری»)، ولی نه بیشتر از ۲۰ ثانیه
   if (streamView.ready) await Promise.race([streamView.ready, new Promise((r) => setTimeout(r, 20000))]);
   streamViewId = id;
@@ -792,7 +806,7 @@ function state() {
   const { screen, cursor, index, phase, results, notice, res, gfx, adapt, stats, tab } = S;
   return {
     tab, net: S.net, server: S.server, screen, cursor, phase, results, notice, res, gfx, adapt, stats, tv: S.tv, phoneAudio: phoneOutput(), cableSound: cableSound(),
-    lang: S.lang, batch: S.info?.batch, versions: versions(), update: publicUpdate(), transfer: S.transfer, arena: S.arena, index,
+    lang: S.lang, batch: S.info?.batch, versions: versions(), update: publicUpdate(), transfer: S.transfer, arena: S.arena, billboard: S.billboard, index,
     // The first page lists every game: only what its cards show
     games: screen === 'catalog' ? S.games.map(g =>
       ({ id: g.id, name: g.name, nameEn: g.nameEn, arenas: g.arenas.slice(0, 1), characters: cover(g) })) : undefined,
@@ -1007,6 +1021,7 @@ async function startGame() {
     const { createSim } = await import('/games/' + g.id + '/sim.js');
     padGame = { ...await import(`/controllers/${g.id}/buttons.js`), ...await import(`/controllers/${g.id}/haptics.js`) };
     remember(S);
+    const billboard = askBillboard(phase).catch(error => console.warn('billboard', error));
     if (handheld() || hasStreamTv()) {
       await ensureStreamView(g.id).catch(error => {
         if (phase !== S.phase) return;
@@ -1017,6 +1032,7 @@ async function startGame() {
       });
     }
     await wiredReady(phase);
+    await Promise.race([billboard, new Promise(resolve => setTimeout(resolve, 2500))]);
     const deadline = performance.now() + 90000;
     while (phase === S.phase && onlineCtl?.peer && onlineCtl.ready !== phase) {
       if (performance.now() > deadline) throw Error('Guest display timed out');

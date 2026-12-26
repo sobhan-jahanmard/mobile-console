@@ -5,6 +5,7 @@
   "nameEn": "Kombat",
   "castView": true,
   "multiplayer": true,
+  "billboard": true,
   "arenas": [
     { "id": "temple", "name": "معبد آتش", "nameEn": "Fire Temple" },
     { "id": "persepolis", "name": "تخت جمشید", "nameEn": "Persepolis" },

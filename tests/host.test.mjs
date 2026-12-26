@@ -10,7 +10,7 @@ const store = new Map();
 globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
 const { createTicker } = await import('../web/host/ticker.js');
 const { forget, recovered, remember } = await import('../web/host/recover.js');
-const { readViewKey, rosterColumns, rosterSlots, sameScene, viewKey } = await import('../web/shared/labels.js');
+const { readViewKey, rosterColumns, rosterRows, rosterStep, sameScene, viewKey } = await import('../web/shared/labels.js');
 
 // How many frames get one step, on a screen of `hz` whose clock is rounded to whole milliseconds and jitters
 function play(hz, jitter, seconds = 60) {
@@ -63,8 +63,23 @@ test('only the fighters differ: the same scene stays', () => {
 test('the roster keeps room for more fighters', () => {
   const game = n => ({ characters: Array(n).fill({}) });
   assert.equal(rosterColumns(game(4)), 2);
-  assert.equal(rosterSlots(game(4)), 4);
-  assert.deepEqual([5, 6, 20, 21].map(n => rosterSlots(game(n))), [20, 20, 20, 25]);
+  const rows = g => { const { free, pro } = rosterRows(g); return [free.length, pro.length]; };
+  assert.deepEqual(rows(game(4)), [2, 0]);
+  assert.deepEqual([5, 6, 20, 21].map(n => rows(game(n))), [[4, 0], [4, 0], [4, 0], [5, 0]]);
+});
+
+test('Pro fighters have the lowest rows: more of them take the empty rows above, then the page grows', () => {
+  const game = (free, pro) => ({ characters: Array(free).fill({}).concat(Array(pro).fill({ pro: true })) });
+  const rows = (...n) => { const { free, pro } = rosterRows(game(...n)); return [free.length, pro.length]; };
+  assert.deepEqual([[7, 2], [7, 5], [7, 6], [7, 10], [7, 11], [15, 5], [15, 6]].map(n => rows(...n)), [[3, 1], [3, 1], [2, 2], [2, 2], [2, 3], [3, 1], [3, 2]]);
+  // Somebody in the middle of the list is Pro: 0 1 2 4 5 / 6 7 / (empty) / 3 8
+  const g = { characters: Array.from({ length: 9 }, (_, i) => ({ pro: i === 3 || i === 8 })) }, go = (at, ...keys) => keys.reduce((n, key) => rosterStep(g, n, key), at);
+  assert.deepEqual(rosterRows(g).free.slice(0, 2), [[0, 1, 2, 4, 5], [6, 7, null, null, null]]);
+  assert.deepEqual(rosterRows(g).pro, [[3, 8, null, null, null]]);
+  assert.deepEqual([go(2, 'right'), go(7, 'right'), go(8, 'right'), go(0, 'left')], [4, 3, 0, 8]);
+  assert.deepEqual([go(0, 'down'), go(0, 'down', 'down'), go(5, 'down'), go(5, 'up'), go(3, 'down'), go(8, 'up')], [6, 3, 7, 8, 0, 7]);
+  const seen = new Set(); for (let i = 0, at = 0; i < 9; i++) seen.add(at = go(at, 'right'));
+  assert.equal(seen.size, 9, 'everybody can be reached');
 });
 
 test('the TV page and what it loads use no syntax newer than Chrome 73', () => {

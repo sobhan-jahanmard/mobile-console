@@ -6,7 +6,7 @@ COPY Cargo.toml Cargo.lock ./
 RUN mkdir src && echo 'fn main() {}' > src/main.rs && cargo build --release --locked && rm -rf src
 COPY src src
 COPY site site
-COPY content.json ./
+COPY content.json billboards.json ads.json ./
 RUN touch src/main.rs && cargo build --release --locked
 
 FROM gcr.io/distroless/cc-debian12:nonroot

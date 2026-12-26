@@ -1,4 +1,4 @@
-import { cover, friendOf, GRAPHICS, HOME, itemLabel, label, menuKeys, named, okLabel, PARTS, partOf, rosterColumns, rosterSlots, SIZES, title, tr } from './labels.js';
+import { cover, friendOf, GRAPHICS, HOME, itemLabel, label, menuKeys, named, okLabel, PARTS, partOf, rosterColumns, rosterRows, SIZES, title, tr } from './labels.js';
 import { FIGHTER_MOVES, MOVE_TABS, movePage } from '../../controllers/duel/moves.js';
 import { stand } from './stage.js';
 import { PAGES as FOOTBALL } from '../../controllers/football/moves.js';
@@ -83,20 +83,28 @@ function lobby(s) {
     <div class="lobby">${slot(0)}<div class="queue">${waiting.map(device).join('')}</div>${slot(1)}</div>`;
 }
 
+// The seal of the Pro fighters: a golden star with twelve points and one border
+const STAR = Array.from({ length: 24 }, (_, i) => { const r = i % 2 ? 39.5 : 46, a = i * Math.PI / 12; return `${(50 + r * Math.sin(a)).toFixed(1)},${(50 - r * Math.cos(a)).toFixed(1)}`; }).join(' ');
+const PRO = `<svg class="proSeal" viewBox="0 0 100 100"><defs><linearGradient id="proGold" x1="0" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="#fff0a6"/><stop offset=".45" stop-color="#f6c63c"/><stop offset="1" stop-color="#c98a12"/></linearGradient></defs>
+  <polygon points="${STAR}" fill="url(#proGold)" stroke="#6b3f0a" stroke-width="5" stroke-linejoin="round"/><text x="50" y="62" text-anchor="middle">Pro</text></svg>`;
+
 function fighters(s) {
   const pair = seats(s), list = s.game.characters;
-  const cards = list.map((c, i) => {
+  const card = i => {
+    if (i === null) return '<div class="portrait empty"></div>';
+    const c = list[i];
     const picks = pair.map(p => p.character === i ? p : null);
     return `<div class="portrait ${picks[0] ? 'blue' : ''} ${picks[1] ? 'gold' : ''}" style="--c:${c.color}" data-tap="${i}">
       ${art(s, c.id + '-face')}<strong>${named(s, c)}</strong>${tags(picks, p => p.locked)}</div>`;
-  }).join('') + '<div class="portrait empty"></div>'.repeat(rosterSlots(s.game) - list.length);
-  const cols = rosterColumns(s.game);
+  };
+  const cols = rosterColumns(s.game), { free, pro } = rosterRows(s.game);
+  const cards = rows => [].concat(...rows).filter(i => i !== null || cols > 2).map(card).join('');
   // The second colours show while still choosing: whoever locks a fighter first keeps the first outfit
   const look = pair.map((p, i) => { const o = pair[1 - i]; return { ...p, skin: p.locked ? p.skin : list.length === 1 && !p.cpu && o && !o.cpu ? i : +!!(o && o.locked && o.character === p.character && !o.skin) }; });
   // Whole on a stage, to be turned around (stage.js), where the game has such pictures
   return look.map((p, i) => { const c = list[p.character], name = plate(s, c, p, i), cls = p.locked ? 'locked' : '';
     return c.stand ? stand(s.game, c, i, p.skin, cls, name) : hero(c, i, p.skin, cls) + name; }).join('') +
-    `<div class="middle"><h1>${title(s)}</h1><div class="tiles ${cols > 2 ? 'roster' : ''}" style="--cols:${cols}">${cards}</div></div>`;
+    `<div class="middle"><h1>${title(s)}</h1><div class="tiles ${cols > 2 ? 'roster' : ''}" style="--cols:${cols};--rows:${free.length + pro.length}">${cards(free)}${pro.length ? `<div class="proRows">${cards(pro)}${PRO}</div>` : ''}</div></div>`;
 }
 
 function arenas(s) {

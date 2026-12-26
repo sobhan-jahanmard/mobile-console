@@ -14,6 +14,7 @@ games/
     frost.js  ice.js    the ice fighter and all ice
     shadow.js  cape.js  the shadow fighter (his smoke is in fire.js) and his floating cape
     arena.js            the arenas: Fire Temple, Persepolis and Alamut Castle
+    billboard.js        the billboard behind the fighters: its model, and the picture or film on it (docs/architecture.md)
     audio.js            sound effects, announcer, music
     assets/
       audio/            mp3 files and CREDITS.md

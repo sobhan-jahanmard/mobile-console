@@ -1,6 +1,6 @@
 import { MOVE_TABS } from '../../controllers/duel/moves.js';
 import { wrapTurn } from '../shared/stage.js';
-import { blocked, friendOf, GRAPHICS, HOME, homeKeys, menuKeys, needsUpdate, rosterColumns, SIZES, TABS } from '../shared/labels.js';
+import { blocked, friendOf, GRAPHICS, HOME, homeKeys, menuKeys, needsUpdate, rosterStep, SIZES, TABS } from '../shared/labels.js';
 
 export const roster = s => [0, 1].map(side => side === 1 && s.cpu ? s.cpu : s.players.find(p => p.side === side));
 export const inMatch = s => ['game', 'paused'].includes(s.screen);
@@ -385,14 +385,7 @@ export function navigate(s, p, key) {
         else go(fighter ? (s.cpu ? 'hub' : 'sides') : 'characters');
       } else if (!p[lock]) {
         const was = p.character;
-        const cols = fighter && ['up', 'down'].includes(key) ? rosterColumns(game) : 0;
-        if (cols) {                                    // same column, next row; the last row may be short
-          const rows = Math.ceil(list.length / cols), col = p[field] % cols;
-          for (let row = Math.floor(p[field] / cols), i = 0; i < rows; i++) {
-            row = wrap(row + delta, rows);
-            if (row * cols + col < list.length) { p[field] = row * cols + col; break; }
-          }
-        } else if (delta) p[field] = wrap(p[field] + delta, list.length);
+        if (delta) p[field] = fighter ? rosterStep(game, p.character, key) : wrap(p[field] + delta, list.length);
         if (p.character !== was) p.turn = 0;
         if (!ok) break;
         const other = roster(s)[1 - p.side];

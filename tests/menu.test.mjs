@@ -730,8 +730,8 @@ test('rematch preserves slots, repick unlocks fighters, Home clears slots', () =
 
 test('the menus are navy and cyan: no orange, gold or brown in their styles', () => {
   for (const file of ['web/shared/base.css', 'web/shared/menu.css', 'controllers/menu/style.css', 'controllers/menu/phones.css']) {
-    // The one yellow thing, as the user asked: the box of messages that are only information
-    const css = readFileSync(new URL('../' + file, import.meta.url), 'utf8').replace(/^\.scene \.notice\.info \{.*\}$/m, '');
+    // Two yellow things, as the user asked: the box of messages that are only information, and the frame and seal of the Pro fighters
+    const css = readFileSync(new URL('../' + file, import.meta.url), 'utf8').replace(/^\.(scene \.notice\.info|pro(Rows|Seal)\b.*) \{.*\}$/gm, '');
     for (const [hex, long, short] of css.matchAll(/#(?:([0-9a-f]{6})(?:[0-9a-f]{2})?|([0-9a-f]{3})[0-9a-f]?)\b/gi)) {
       const [r, g, b] = (long || [...short].map(c => c + c).join('')).match(/../g).map(x => parseInt(x, 16));
       assert.ok(!(r > g && g > b && r - b > 40), `${file}: ${hex}`);

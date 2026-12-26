@@ -88,6 +88,15 @@ const server = http.createServer((req, res) => {
     res.end(content.bundled());
     return;
   }
+  // The billboards and ads of the online server (server/src/ads.rs), from the same files. ADS: another list, to try one
+  if (p === '/api/billboards' || p === '/api/ads') {
+    const list = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
+    const fits = (ad) => ['billboard', 'arena', 'lang'].every((key) => !ad[key] || !url.searchParams.has(key) || ad[key].includes(url.searchParams.get(key)));
+    const ads = p === '/api/ads' ? list(process.env.ADS || path.join(ROOT, 'server/ads.json')).filter(fits) : null;
+    res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(ads ? { ad: ads[Math.floor(Math.random() * ads.length)] || null } : { billboards: list(path.join(ROOT, 'server/billboards.json')) }));
+    return;
+  }
   if (ROUTES[p]) p = ROUTES[p];
   else if (p.endsWith('/')) p += 'index.html';
 

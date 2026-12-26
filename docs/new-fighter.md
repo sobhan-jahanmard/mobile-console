@@ -77,7 +77,7 @@ Everybody has 100 health and gets up in 30 frames. Pay for every strength with a
 
 - **Menu picture** 760×912 and one of the second outfit (`<id>.webp`, `<id>2.webp`): waist up, three-quarter view, the weapon or element in the raised hand, light from the side in the fighter's colour, transparent background, nothing important cut off. **Face card** `<id>-face.webp`, 320 wide: readable in the small roster grid (5 columns, 20 places).
 - **Stage of the select page:** `node scripts/duel-stands.mjs <id>` photographs both outfits from all sides and writes `stand` into the manifest. Again after his look or idle pose changed.
-- **Manifest:** Persian and English name, one line in Persian about the skill, colour, both pictures; bring the number of fighters in `description` up to date.
+- **Manifest:** Persian and English name, one line in Persian about the skill, colour, both pictures, and `"pro": true` if the owner wants him among the Pro fighters (the golden rows at the foot of the select page); bring the number of fighters in `description` up to date.
 - **Move list** in Persian and English, short names that belong to one theme (Kaveh: smithy words).
 - Check the roster, the pause page on the TV and on the pad in both languages: no text is cut off.
 

@@ -1,0 +1,4 @@
+[
+  { "id": "consolak-fa", "kind": "image", "src": "/games/duel/assets/billboards/consolak-fa.webp", "lang": ["fa"] },
+  { "id": "consolak-en", "kind": "image", "src": "/games/duel/assets/billboards/consolak-en.webp", "lang": ["en"] }
+]

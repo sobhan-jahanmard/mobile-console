@@ -58,6 +58,7 @@ use sha2::{Digest, Sha256};
 use tokio::sync::{mpsc, Notify};
 use tokio::time::{interval, timeout, Duration};
 
+mod ads;
 mod copies;
 
 #[derive(Clone)]
@@ -741,6 +742,8 @@ async fn main() {
         .route("/api/players", get(api_players))
         .route("/api/version", get(api_version))
         .route("/api/content", get(api_content))
+        .route("/api/billboards", get(ads::billboards))
+        .route("/api/ads", get(ads::ads))
         .route("/ws", get(ws_handler))
         .route("/copies", get(copies::accept))
         .with_state(state);

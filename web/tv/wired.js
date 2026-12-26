@@ -16,6 +16,7 @@ export function createWired({ canvasBox, send, onReady, onShown }) {
   let game = null, cableSound = true, audioNew = false;    // game: the loaded view.js
   let have = '', want = '', failed = '', busy = false;     // '<game id>.<resolution>'
   let snap = null, meta = null, playing = false, phase = -1;
+  let billboard;                                           // state.billboard: what the billboard of the arena shows
   let dev = false;
 
   // ---------- The game's picture and sound ----------
@@ -48,6 +49,7 @@ export function createWired({ canvasBox, send, onReady, onShown }) {
     canvas = document.createElement('canvas');
     canvasBox.append(canvas);
     view = mod.createView(canvas, { width: w, height: h, ...options });
+    if (billboard !== undefined) view.setBillboard?.(billboard);
     if (view.ready) await Promise.race([view.ready, new Promise((r) => setTimeout(r, 20000))]);
     game = mod;
     syncAudio();
@@ -77,6 +79,8 @@ export function createWired({ canvasBox, send, onReady, onShown }) {
     dev = s.dev === true;
     if (s.phase !== phase) { phase = s.phase; failed = ''; }    // a new screen is a new try
     playing = s.tv && s.screen === 'game';
+    billboard = s.billboard;
+    if (billboard !== undefined) view?.setBillboard?.(billboard);
     if (s.tv && s.game && ['loading', 'game', 'paused'].includes(s.screen)) { want = viewKey(s); load(); }
     cableSound = s.tv && s.cableSound !== false;
     syncAudio();

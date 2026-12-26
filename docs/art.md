@@ -27,6 +27,13 @@ Everything is built headless in Blender 5.2 (no GUI). The outputs are committed 
 - `ARENAS` in `games/duel/arena.js` holds the folder of each arena and its light on the fighters (sun or moon, fog, motes, exposure). A new arena needs an entry there, one in `manifest.json`, its folder in `models/` and a menu picture `assets/images/<id>.webp`. A match loads only its own arena.
 - The old procedural arena in `view.js` is only a fallback when an arena cannot load.
 
+## Billboard
+
+`games/duel/assets/billboards/`, since 2026-12-26, after the owner's picture. How it is chosen and drawn: [architecture.md](architecture.md#billboard).
+
+- `neon.glb`: `blender -b --factory-startup -P scripts/blender/build_billboard.py -- games/duel/assets/billboards/neon.glb [preview.png]`.
+- `consolak-fa.webp`, `consolak-en.webp`: Consolak's own ad, `node scripts/billboard-picture.mjs`. Few and large words: on the TV the billboard is about a fifth of the picture wide.
+
 ## Graphics levels
 
 - Low, Medium or High is chosen on the page before each game, next to the resolution. The one that suits the phone is marked as recommended ([how](architecture.md#the-picture-page-before-a-game)). It reaches the view as `opts.gfx`: `high` when the player chose it, `auto-high` when it is the recommendation (`viewOptions` in `web/shared/labels.js`).
