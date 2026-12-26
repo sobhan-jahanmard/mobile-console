@@ -67,9 +67,9 @@ function main() {
   const build = runs.find(r => versionAt(r.headSha) === version);
   if (!build) stop(`No finished "Mobile build" for ${version} yet. Push it, or wait until the run is done.`);
 
-  // Since the release before this one, or since the version before it when there is none
-  const last = quiet(() => git(['describe', '--tags', '--abbrev=0', '--match', 'v*', build.headSha]))
-    || git(['log', '--format=%H', '-G', '"version":', build.headSha, '--', 'package.json']).split('\n').find(c => versionAt(c) !== version);
+  // Since the release before this one on GitHub (old tags on this PC don't count), or since the version before it when there is none
+  const before = JSON.parse(run('gh', ['release', 'list', '--limit', '1', '--json', 'tagName']))[0]?.tagName;
+  const last = before || git(['log', '--format=%H', '-G', '"version":', build.headSha, '--', 'package.json']).split('\n').find(c => versionAt(c) !== version);
   const notes = notesOf(listOf(titles(last, build.headSha)));
 
   const apk = path.join(ROOT, 'dist', `Consolak-${version}-android.apk`), ipa = path.join(ROOT, 'dist', `Consolak-${version}-ios.ipa`);
