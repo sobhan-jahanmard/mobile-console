@@ -37,7 +37,7 @@ let BODIES = null;
 const LOADERS = { ember: loadAzar, frost: loadFrost, shadow: loadShadow, kaveh: loadKaveh, zahhak: loadZahhak, rostam: loadRostam, sohrab: loadSohrab, arash: loadArash, hashashin: loadHashashin };
 const PARTS = new Set(['ember', 'frost', 'shadow', 'kaveh', 'zahhak', 'rostam', 'sohrab', 'arash', 'hashashin']);       // loaders that split clips and body
 const OWN_MOVES = new Set(['ember', 'frost', 'shadow', 'kaveh', 'zahhak', 'rostam', 'sohrab', 'arash', 'hashashin']);   // fighters with a move file of their own (moves.js)
-const MAKE_KIND = { ember: (fire, ice, data, red, earth, wind, blue, gold) => azarKind(fire, red, gold), frost: (fire, ice) => frostKind(ice), shadow: (fire, ice, data, red, earth, wind, blue, gold, moon, grave) => shadowKind(fire, grave), kaveh: (fire, ice, data, red, earth) => kavehKind(fire, earth), zahhak: (fire, ice, data, red) => zahhakKind(fire, red), rostam: (fire, ice, data, red, earth, wind, blue, gold) => rostamKind(earth, fire, gold), sohrab: (fire, ice, data, red, earth, wind, blue) => sohrabKind(wind, earth, fire, blue), arash: (fire, ice, data, red, earth, wind, blue, gold) => arashKind(gold, earth, fire), hashashin: (fire, ice, data, red, earth, wind, blue, gold, moon) => hashashinKind(moon, earth, fire) };
+const MAKE_KIND = { ember: (fire, ice, data, red, earth, wind, blue, gold) => azarKind(fire, red, gold), frost: (fire, ice) => frostKind(ice), shadow: (fire, ice, data, red, earth, wind, blue, gold, moon, grave) => shadowKind(fire, grave), kaveh: (fire, ice, data, red, earth) => kavehKind(fire, earth), zahhak: (fire, ice, data, red) => zahhakKind(fire, red), rostam: (fire, ice, data, red, earth, wind, blue, gold) => rostamKind(earth, fire, gold), sohrab: (fire, ice, data, red, earth, wind, blue, gold) => sohrabKind(wind, earth, fire, blue, gold), arash: (fire, ice, data, red, earth, wind, blue, gold) => arashKind(gold, earth, fire), hashashin: (fire, ice, data, red, earth, wind, blue, gold, moon) => hashashinKind(moon, earth, fire) };
 async function loadBodies(ids) {
   for (const id in BODIES) if (!ids.includes(id)) { delete BODIES[id].glb; delete BODIES[id].cloth; if (!PARTS.has(id)) delete BODIES[id]; }
   await Promise.all(ids.map(async (id) => {
@@ -827,7 +827,7 @@ export function createView(canvas, opts = {}) {
   const ice = BODIES ? createIce(B, scene, fire) : null;
   const redlight = fire && createRedlight(B, scene);          // Zahhak's silk of light
   const bluelight = fire && createRedlight(B, scene, BLUE);   // and in blue for Sohrab
-  const goldlight = fire && createRedlight(B, scene, GOLD);   // and in gold for Rostam and Arash
+  const goldlight = fire && createRedlight(B, scene, GOLD);   // and in gold for Rostam, Arash and the stone on Sohrab's arm
   const moonlight = fire && createRedlight(B, scene, MOON);   // and pale as the moon for the blades of Hashashin
   const gravelight = fire && createRedlight(B, scene, INK);   // and black ink for Ghost Hashashin
   const earth = fire && createEarth(B, scene);                // Rostam's dust and stones

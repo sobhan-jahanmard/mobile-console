@@ -1,6 +1,7 @@
 // Sohrab: Rostam's young son, in blue and dark leather with the winged horse on his chest, and a spear longer than he is. What Zahhak
 // carries in red he carries in blue: a silk of light (redlight.js, fistlight.js) round his fists and along the spear. Wings of air (wind.js) and
-// a little dust (earth.js) go with it. The spear can leave his hand and always comes back.
+// a little dust (earth.js) go with it. The spear can leave his hand and always comes back. On his arm he wears what his father gave him: a red
+// band with a golden stone, and Rostam's own golden light is alive in it.
 // Look: the owner's concept sheet. Model: art/sohrab/make.sh · moves: art/moves11/sohrab.py
 import { ownTable } from './moves.js';
 import { GETUP, moveData } from './sim.js';
@@ -39,10 +40,10 @@ function pose(s, cin) {
   return { id: 'so_jump', f: t < 17 ? 28 : 49 + 15 * clamp((t - 17) / (GETUP - 17), 0, 1), b: 4, yaw: s.pn ? PI * (1 - e(8, 20)) : 0, pitch: s.pn ? sg * 90 * (1 - e(4, 17)) : 90 + 270 * e(3, 18), rise: 0.30 * Math.sin(PI * clamp((t - 3) / 15, 0, 1)) };
 }
 
-export const sohrabKind = (wind, earth, fire, blue) => defineKind('sohrab', {
+export const sohrabKind = (wind, earth, fire, blue, gold) => defineKind('sohrab', {
   body: 'SohrabBody', edge: 0.4, drape: { f: 0.14, b: 0.10, thigh: 0.115, lift: 1.3 }, atk: ATK, pose, own: 'so_', idle: 'so_idle', intro: 'so_intro', win: 'so_win',
   throwing: 'so_grab', thrown: 'so_held', airTime: 50,
-  look: (body) => riderLook(body, wind, earth, fire, blue),
+  look: (body) => riderLook(body, wind, earth, fire, blue, gold),
 });
 
 const LOCKS = [
@@ -50,6 +51,8 @@ const LOCKS = [
   { bones: ['hair_l_1', 'hair_l_2', 'hair_l_3'], stiff: [0.12, 0.05], fall: 0.4, damp: 0.91 },
   { bones: ['hair_r_1', 'hair_r_2', 'hair_r_3'], stiff: [0.12, 0.05], fall: 0.4, damp: 0.91 },
 ];
+// Rostam's stone on the armband, seen from the bone of the upper arm: its middle, then along the arm, round it and away from it (art/sohrab/armband.py prints them)
+const STONE = [[0.0737, 0.208, -0.0199], [-0.052, 0.999, 0.007], [0.075, 0, 0.997], [0.996, 0.052, -0.075]];
 const BODY = [['spine_02', 'neck_01', 0.15], ['upperarm_l', 'upperarm_r', 0.10], ['neck_01', 'head', 0.08]];
 
 // The ribbons on the spear, one set for both outfits
@@ -101,7 +104,7 @@ const GUARDS = new Set(['block', 'bstun', 'cblock', 'cbstun']);
 // In these he holds both hands on the shaft and the rival may stand nearer than its point
 const READY = new Set(['idle', 'walkF', 'walkB', 'crouch', 'dashF', 'dashB', 'land']);
 
-function riderLook({ B, scene, N, outer, lib }, wind, earth, fire, blue) {
+function riderLook({ B, scene, N, outer, lib }, wind, earth, fire, blue, gold) {
   const mane = createMane(B, N, LOCKS, BODY), lance = N.S_Spear, space = lance.parent, K = materials(B, scene);
   const nodes = withParents(N, ['weapon_r', 'grip_r', 'hand_l', 'hand_r', 'upperarm_l', 'upperarm_r', 'pelvis', 'spine_03', 'ball_l', 'ball_r', 'lowerarm_l', 'lowerarm_r', 'middle_01_l', 'middle_01_r']), ends = ['spear_knot', 'spear_tip'].map((n) => N[n]);
   const tails = [[0.52, 0.055, 0], [0.40, 0.05, 2.3]].map(([length, width, phase], i) => createRibbon(B, scene, { name: 'sohrab cape ' + i, at: N.spear_knot, nodes: N, materials: K.knot, length, width, width2: width * 1.2, wind: 6.5, weight: 6.5, phase, caps: 2 }));
@@ -254,6 +257,20 @@ function riderLook({ B, scene, N, outer, lib }, wind, earth, fire, blue) {
     }
   }
 
+  // ---- his father's stone: it breathes, threads of Rostam's gold wind round it and drift up from it, and it flares when he strikes
+  const band = outer.getChildMeshes().find((q) => q.name === 'Sohrab_Armband'), at = v3(), axes = [v3(), v3(), v3()], hub = B.Vector3.FromArray(STONE[0]), ways = STONE.slice(1).map((q) => B.Vector3.FromArray(q));
+  let rush = 0;
+  function token(s, frozen, dt) {
+    const T = gold.time, m = s.st === 'atk' || s.st === 'throwing' || s.st === 'win' || s.st === 'intro', out = s.st === 'ko' || frozen;
+    rush = lerp(rush, out ? -0.75 : m ? 1 : 0, 1 - Math.pow(0.88, dt));
+    const k = (0.82 + 0.18 * Math.sin(T * 2.6)) * (1 + 0.55 * rush), W = N.upperarm_r.getWorldMatrix(), e = 1.5 * k; band?.material?.emissiveColor?.set(e, e, e);
+    B.Vector3.TransformCoordinatesToRef(hub, W, at); axes.forEach((q, i) => { B.Vector3.TransformNormalToRef(ways[i], W, q); q.normalize(); });
+    const [a, r, n] = axes, put = (o, x, y, z) => { o[0] = at.x + a.x * x + r.x * y + n.x * z; o[1] = at.y + a.y * x + r.y * y + n.y * z; o[2] = at.z + a.z * x + r.z * y + n.z * z; };
+    gold.glow(at.x + n.x * 0.03, at.y + n.y * 0.03, at.z + n.z * 0.03, 0.15 + 0.05 * rush, 0.62 * k);
+    for (let i = 0; i < 3; i++) gold.silk((u, o) => { const w = i * 2.094 + u * 2.7 + T * 2.2, q = 1 + 0.10 * Math.sin(u * 6 + i * 2 + T * 3); put(o, Math.cos(w) * 0.041 * q, Math.sin(w) * 0.050 * q, 0.004 + 0.012 * Math.sin(u * 3.14)); }, 0.026, 0.95 * k, i + 60, { fine: 1.5 });
+    for (let i = 0; i < 3; i++) gold.silk((u, o) => { const w = T * 3.1 + i * 2.1; put(o, 0.020 * Math.cos(w * 0.4 + i * 2), 0.024 * Math.sin(w * 0.4 + i * 2), 0.004 + 0.050 * Math.sin(u * 1.57)); o[0] += 0.022 * u * Math.sin(u * 5 + w); o[1] += u * (0.13 + 0.03 * i) * (1 + 0.4 * rush); o[2] += 0.014 * u * Math.cos(u * 4 + w); }, (u) => 0.036 * (1 - 0.6 * u), 0.75 * k, i + 70, { fine: 1.4 });
+  }
+
   // The spear in flight: his own projectile in the rules (`lance`), drawn as the spear itself. The point goes a little ahead of what counts, and never backwards
   const way = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, fast: 0.4 }, spin = v3();
   let wheelAt = 0;
@@ -304,6 +321,7 @@ function riderLook({ B, scene, N, outer, lib }, wind, earth, fire, blue) {
       if (flown > 0.03) line.draw(N.hand_r.getAbsolutePosition(), tail, s.t, s.sk); else line.hide();
 
       if (blue) shine(s, id, t, f, m, opp, dist, frozen, dtFrames, index);
+      if (gold) token(s, frozen, dtFrames);
 
       // ---- the wind. Every frame counts once, however long a blow stops the time
       const key = `${s.st}:${s.mv}:${t}`, now = key !== last; last = key;
