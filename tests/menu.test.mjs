@@ -48,8 +48,8 @@ test('guests share catalog navigation, then own only their side and fighter', ()
   b(); host();
   assert.equal(s.screen, 'arenas');
   b('right'); b();
-  assert.equal(s.players[2].vote, 1);         // Fire Temple, then Persepolis
-  a('right'); a('right'); assert.equal(s.players[1].vote, 0, 'after the last arena comes the first');
+  assert.equal(s.players[2].vote, 1);         // Fire Temple, Persepolis, Alamut
+  a('right'); a('right'); a('right'); assert.equal(s.players[1].vote, 0, 'after the last arena comes the first');
   a('right'); assert.equal(a(), 'start');
   assert.equal(s.arena, 'persepolis');        // both voted for it
   assert.equal(b(), undefined);

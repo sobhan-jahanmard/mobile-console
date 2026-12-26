@@ -5,8 +5,10 @@
 //  - آتش منقل‌ها و مشعل‌ها با ذره ساخته می‌شه؛ دو نور نقطه‌ای فقط برای روشن کردن مبارزها.
 
 //
-// Two arenas come this way: the Fire Temple at night, and Persepolis at sunset (scripts/blender/build_persepolis.py → models/persepolis/).
+// Three arenas come this way: the Fire Temple at night, Persepolis at sunset (scripts/blender/build_persepolis.py → models/persepolis/)
+// and the castle of Alamut over its valley (scripts/blender/build_alamut.py → models/alamut/).
 // `look` is the light on the fighters and the air between them and the camera; the arena itself is baked.
+import { writeVertices } from './buffers.js';
 const MODELS = '/games/duel/assets/models/';
 export const ARENAS = {
   temple: {
@@ -34,6 +36,19 @@ export const ARENAS = {
       power: { hemi: 0.86, key: 1.9, rim: 2.1 },
       exposure: 1.2, contrast: 1.18, vignette: [0.06, 0.02, 0.03],
       motes: [[1, 0.80, 0.45, 0.55], [1, 0.66, 0.35, 0.35], [0.7, 0.4, 0.2, 0]],
+    },
+  },
+  alamut: {
+    dir: MODELS + 'alamut/', mirror: [0.10, 0.17], fresnel: [0.04, 2.8],
+    look: {
+      // Sunset in the mountains: the low sun from the left, cool blue air out of the valley
+      clear: [0.46, 0.43, 0.56], fog: [0.60, 0.53, 0.62], density: 0.0075,
+      hemi: [0.76, 0.74, 0.94], ground: [0.34, 0.25, 0.20],
+      keyDir: [0.80, -0.42, 0.52], key: [1, 0.77, 0.52],
+      rimDir: [0.55, -0.28, -0.85], rim: [1, 0.72, 0.45], shine: [1, 0.82, 0.60],
+      power: { hemi: 0.86, key: 1.9, rim: 2.1 },
+      exposure: 1.2, contrast: 1.18, vignette: [0.05, 0.02, 0.04],
+      motes: [[1, 0.82, 0.55, 0.5], [0.9, 0.7, 0.5, 0.3], [0.6, 0.45, 0.35, 0]],
     },
   },
 };
@@ -211,6 +226,9 @@ export function buildArena(scene, B, data, fx) {
     const h = fx.halo(null, 2.2 * k, new B.Color3(1, 0.5, 0.15), 0.42, pos.add(new B.Vector3(0, 0.3 * k, 0)));
     fires.push({ pos, k, h, seed: Math.random() * 10 });
   }
+  // Lanterns only glow: their flame is behind glass
+  const lamps = (meta.lamps || []).map((l) => ({ h: fx.halo(null, 2.4 * l.k, new B.Color3(1, 0.55, 0.2), 0.4, new B.Vector3(l.x, l.y, l.z)), seed: l.x * 3 }));
+  const bird = meta.bird ? eagle(scene, B) : null;
   // جرقه‌های ریز که بالا می‌رن. One system for all fires: each one of its own cost two draws and a buffer per frame
   const heat = fires.reduce((n, f) => n + f.k, 0);
   if (heat) {
@@ -272,6 +290,8 @@ export function buildArena(scene, B, data, fx) {
         f.h.scaling.setAll(0.9 + fl * 0.2);
         f.fl = fl;
       }
+      for (const { h, seed } of lamps) h.scaling.setAll(1 + Math.sin(now * 7 + seed) * 0.04 + Math.sin(now * 17 + seed * 2) * 0.03);
+      if (bird) bird(now);
       for (const { l, f } of lights) l.intensity = 1.1 * (f.fl || 1) * lightK;
       const lv = level * (0.35 + 0.65 * lightK);
       for (const t of leveled) t.level = lv * t.gain;
@@ -332,6 +352,35 @@ function openSky(scene, B, ARENA_DIR, mirrorMeshes, meta) {
   sky.material = mat; sky.hasVertexAlpha = false; sky.isPickable = false; sky.freezeWorldMatrix();
   mirrorMeshes.push(sky);
   return { detail() {}, update(now, lightK) { tex.level = gain * (0.35 + 0.65 * lightK); } };
+}
+
+// An eagle that circles over the valley: one small mesh, bent anew every frame. It glides, and now and then beats its wings
+function eagle(scene, B) {
+  // One wing seen from above: [out from the body, forward], leading edge first, then the fingers of the hand and the back edge
+  const WING = [[0.05, 0.16], [0.30, 0.24], [0.56, 0.27], [0.80, 0.20], [1.12, 0.10], [0.86, 0.10], [1.14, -0.04], [0.84, 0.01], [1.08, -0.17], [0.79, -0.07], [0.96, -0.27], [0.70, -0.14], [0.52, -0.22], [0.28, -0.20], [0.05, -0.16]];
+  const BODY = [[0, 0.42], [0.05, 0.36], [0.06, 0.26], [0.09, 0.10], [0.08, -0.14], [0.05, -0.28], [0.17, -0.52], [0.06, -0.56], [0, -0.57]];
+  const outline = [...WING.map(([x, z]) => [x, z, 1]), ...WING.map(([x, z]) => [-x, z, 1]), ...BODY.map(([x, z]) => [x, z, 0]), ...BODY.map(([x, z]) => [-x, z, 0])];
+  const n = WING.length, k = BODY.length, indices = [], fan = (at, list) => { for (const [a, b, c] of list) indices.push(at + a, at + b, at + c); };
+  const feathers = [[0, 1, 13], [0, 13, 14], [1, 2, 12], [1, 12, 13], [2, 3, 11], [2, 11, 12], [3, 4, 5], [3, 5, 7], [5, 6, 7], [3, 7, 9], [7, 8, 9], [3, 9, 11], [9, 10, 11]];
+  fan(0, feathers); fan(n, feathers);
+  for (let i = 0; i < k - 1; i++) indices.push(2 * n + i, 2 * n + i + 1, 2 * n + k + i, 2 * n + k + i, 2 * n + i + 1, 2 * n + k + i + 1);
+  const at = new Float32Array(outline.length * 3), colors = outline.flatMap(([x, z, wing]) => { const c = wing ? 1 - 0.55 * Math.abs(x) : z > 0.3 ? 2.2 : 0.8; return [0.36 * c, 0.27 * c, 0.21 * c, 1]; });
+  const mesh = new B.Mesh('eagle', scene), data = new B.VertexData();
+  data.positions = at; data.indices = indices; data.colors = colors; data.applyToMesh(mesh, true);
+  const m = new B.StandardMaterial('eagleMat', scene);
+  m.disableLighting = true; m.backFaceCulling = false; m.emissiveColor = new B.Color3(1, 1, 1); m.diffuseColor = B.Color3.Black(); m.specularColor = B.Color3.Black();
+  mesh.material = m; mesh.hasVertexAlpha = false; mesh.isPickable = false; mesh.alwaysSelectAsActiveMesh = true;
+  return (now) => {
+    const turn = now * 0.17, beat = Math.max(0, Math.sin(now * 0.43) - 0.62) / 0.38, flap = Math.sin(now * 8.5) * beat;
+    outline.forEach(([x, z, wing], i) => {
+      const s = Math.abs(x), arm = Math.min(s, 0.5), hand = Math.max(0, s - 0.5), up = 0.16 + flap * 0.62, tip = 0.30 + flap * 0.35 - Math.cos(now * 8.5) * beat * 0.5;
+      at[i * 3] = Math.sign(x) * (wing ? arm * Math.cos(up) + hand * Math.cos(tip) : s); at[i * 3 + 1] = wing ? arm * Math.sin(up) + hand * Math.sin(tip) : -0.02; at[i * 3 + 2] = z;
+    });
+    writeVertices(mesh, { position: at });
+    mesh.position.set(-7 + Math.sin(turn) * 8, 9.6 + Math.sin(now * 0.31) * 0.7 + beat * 0.3, 40 + Math.cos(turn) * 9);
+    mesh.rotation.set(-0.04, turn + Math.PI / 2, -0.42);        // it leans into the curve
+    mesh.freezeWorldMatrix();                                     // view.js freezes what stands still; this takes the new place
+  };
 }
 
 function nightSky(scene, B, ARENA_DIR, mirrorMeshes, meta, gate) {

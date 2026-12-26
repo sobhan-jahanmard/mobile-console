@@ -11,7 +11,7 @@
 //
 // Options: --out <folder> (default C:/Projects/KombatReview/now, never inside the repository) · --gfx low|medium|high · --every n
 //          --at 12,60,120 only these frames of a grab or of `play`, large
-//          --arena persepolis   in another arena than the temple
+//          --arena persepolis   in another arena than the temple (persepolis, alamut)
 //          --pack <folder> files with the same name are taken from here: a new app with an older content pack
 import fs from 'node:fs';
 import path from 'node:path';

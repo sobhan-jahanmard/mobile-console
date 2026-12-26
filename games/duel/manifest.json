@@ -7,7 +7,8 @@
   "multiplayer": true,
   "arenas": [
     { "id": "temple", "name": "معبد آتش", "nameEn": "Fire Temple" },
-    { "id": "persepolis", "name": "تخت جمشید", "nameEn": "Persepolis" }
+    { "id": "persepolis", "name": "تخت جمشید", "nameEn": "Persepolis" },
+    { "id": "alamut", "name": "قلعه‌ی الموت", "nameEn": "Alamut Castle" }
   ],
   "description": "مبارزه‌ی سه‌بعدی دونفره با نه مبارز: حشاشین یخ، حشاشین دوزخی، حشاشین شبح، کاوه، ضحاک، رستم، سهراب، آرش و حشاشین. چهار ضربه، دفاع جدا، رشته‌ی کمبو، و حرکت‌های ویژه‌ی هر مبارز. حشاشین یخ حریف را یخ می‌زند، حشاشین دوزخی می‌سوزاند، حشاشین شبح شبح‌های سیاهش را می‌فرستد. دو راند ببر!",
   "minPlayers": 2,

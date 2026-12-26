@@ -1,0 +1,234 @@
+{
+ "lmScale": 4.0,
+ "kind": {
+  "floor": "lm",
+  "arch": "lm",
+  "props": "full",
+  "rock": "full",
+  "plants": "cards"
+ },
+ "cards": 0.76,
+ "sky": {
+  "low": -16,
+  "high": 48,
+  "span": 180,
+  "glow": [
+   282,
+   0.55
+  ],
+  "radius": 82,
+  "gain": 1.0
+ },
+ "bird": true,
+ "lamps": [
+  {
+   "x": 7.603,
+   "y": 1.07,
+   "z": 0.888,
+   "k": 0.42
+  },
+  {
+   "x": -0.95,
+   "y": 1.31,
+   "z": 4.98,
+   "k": 0.378
+  },
+  {
+   "x": -7.35,
+   "y": 0.81,
+   "z": 3.15,
+   "k": 0.378
+  }
+ ],
+ "fires": [
+  {
+   "x": 1.72,
+   "y": 0.95,
+   "z": 3.75,
+   "k": 1.15
+  },
+  {
+   "x": 5.55,
+   "y": 0.95,
+   "z": 2.72,
+   "k": 1.15
+  },
+  {
+   "x": 4.806,
+   "y": 2.887,
+   "z": 10.968,
+   "k": 0.851
+  },
+  {
+   "x": 8.744,
+   "y": 2.887,
+   "z": 8.874,
+   "k": 0.851
+  }
+ ],
+ "materials": {
+  "M_Slab": {
+   "tex": "slab",
+   "scale": 4.0,
+   "tint": [
+    0.6,
+    0.555,
+    0.555
+   ],
+   "wet": true,
+   "level": true,
+   "thin": false
+  },
+  "M_Sigil": {
+   "tex": "sigil",
+   "scale": 1.0,
+   "tint": [
+    0.74,
+    0.69,
+    0.66
+   ],
+   "wet": true,
+   "level": true,
+   "thin": false
+  },
+  "M_Stone": {
+   "tex": "stone",
+   "scale": 2.0,
+   "tint": [
+    0.68,
+    0.61,
+    0.56
+   ],
+   "wet": false,
+   "level": false,
+   "thin": false
+  },
+  "M_Trim": {
+   "tex": "stone",
+   "scale": 1.6,
+   "tint": [
+    0.76,
+    0.69,
+    0.63
+   ],
+   "wet": false,
+   "level": false,
+   "thin": false
+  },
+  "M_Wall": {
+   "tex": "wall",
+   "scale": 3.0,
+   "tint": [
+    0.78,
+    0.7,
+    0.635
+   ],
+   "wet": false,
+   "level": false,
+   "thin": false
+  },
+  "M_Step": {
+   "tex": "stone",
+   "scale": 2.4,
+   "tint": [
+    0.66,
+    0.6,
+    0.56
+   ],
+   "wet": false,
+   "level": false,
+   "thin": false
+  },
+  "M_Tiles": {
+   "tex": "tiles",
+   "scale": 2.2,
+   "tint": [
+    0.95,
+    0.9,
+    0.86
+   ],
+   "wet": false,
+   "level": false,
+   "thin": false
+  },
+  "M_Timber": {
+   "tex": "planks",
+   "scale": 1.6,
+   "tint": [
+    0.8,
+    0.74,
+    0.7
+   ],
+   "wet": false,
+   "level": false,
+   "thin": false
+  },
+  "M_Door": {
+   "tex": "door",
+   "scale": 1.5,
+   "tint": [
+    0.95,
+    0.9,
+    0.85
+   ],
+   "wet": false,
+   "level": false,
+   "thin": false
+  },
+  "M_Cloth": {
+   "tex": "cloth",
+   "scale": 2.0,
+   "tint": [
+    0.62,
+    0.52,
+    0.52
+   ],
+   "wet": false,
+   "level": false,
+   "thin": true
+  },
+  "M_Banner": {
+   "tex": "banner",
+   "scale": 1.0,
+   "tint": [
+    0.62,
+    0.55,
+    0.55
+   ],
+   "wet": false,
+   "level": false,
+   "thin": true
+  },
+  "M_Rope": {
+   "color": [
+    0.26,
+    0.18,
+    0.1
+   ],
+   "emit": [
+    0,
+    0,
+    0
+   ],
+   "strength": 0.0
+  },
+  "M_Void": {
+   "color": [
+    0.018,
+    0.013,
+    0.012
+   ],
+   "emit": [
+    0,
+    0,
+    0
+   ],
+   "strength": 0.0
+  }
+ },
+ "sun": [
+  -0.8563681244850159,
+  0.32860639691352844,
+  -0.39831075072288513
+ ]
+}

@@ -13,12 +13,12 @@ games/
     azar.js  fire.js    the fire fighter and all flames
     frost.js  ice.js    the ice fighter and all ice
     shadow.js  cape.js  the shadow fighter (his smoke is in fire.js) and his floating cape
-    arena.js            the arenas: Fire Temple and Persepolis
+    arena.js            the arenas: Fire Temple, Persepolis and Alamut Castle
     audio.js            sound effects, announcer, music
     assets/
       audio/            mp3 files and CREDITS.md
       images/           full-body menu pictures
-      models/           arena/ (the temple), persepolis/, azar/, frost/, shadow/, fighters.json
+      models/           arena/ (the temple), persepolis/, alamut/, azar/, frost/, shadow/, fighters.json
   football/             eleven against eleven
     manifest.json       name, teams and pitch
     sim.js  ball.js     rules, players and computer; the ball's flight, curl and the goal frame
