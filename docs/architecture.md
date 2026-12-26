@@ -119,6 +119,24 @@ With Friends and Random the two players can talk (`web/host/voice.js`, the butto
 - **Apps:** the microphone needs the native part (`Microphone.java`, `HostWebView.swift`, `Info.plist`). Such an app says `mic` in `window.__device`. Older apps get the same pages without the button, so `SHELL` stays as it is; a phone with voice chat shows no button when the other one has none.
 - **iOS** does not open the microphone while the page's sound is `playback`: `web/shared/session.js` switches to `play-and-record` for as long as it is open.
 
+## Billboard
+
+Behind the fighters stands a billboard with an ad, a picture or a film. It is no piece of the arena but a part of its own, like a fighter: the arena only says where the screen has to be (`SPOTS` in `games/duel/billboard.js`: right behind the heads, below the health bars).
+
+- **Before every match** the host page asks the server two things (`web/shared/ads.js`): `GET /api/billboards`, which billboards there are (kept for 10 minutes, one is picked by chance), and `GET /api/ads?billboard=&arena=&lang=`, what this one shows. Nothing about the players goes along. Only games with `"billboard": true` in the manifest ask.
+- **No database yet:** the lists are `server/billboards.json` and `server/ads.json`, built into the server (`server/src/ads.rs`), so a push to `main` publishes them. An ad may name where it runs with the lists `billboard`, `arena` and `lang`; those that fit take turns by chance.
+
+| | Fields | Must be |
+|---|---|---|
+| Billboard | `id`, `model` | a `.glb` with a flat mesh called `screen` (UVs 0 to 1); the game brings it to the right size and height, the legs should go on for 4 m |
+| Ad | `id`, `kind` (`image` or `video`), `src`, `poster` for a film | 16:9 (another shape is cut at two sides), at most 2048 pixels wide; best 1280×720, a film H.264, short and without sound |
+
+- **Addresses** are `https://` or a file of the app (`/games/…/assets/…`, not for films: the apps' own servers can't send parts of a file). Another server must allow it with `Access-Control-Allow-Origin: *`, or WebGL refuses the picture.
+- **Every screen:** the answer is `billboard` in the state, so a screen on a cable shows the same. A TV on Wi-Fi and guests get it inside the video. An invited phone online asks for its own ad (`online-stage.js`), because an address from another phone is not to be trusted.
+- **When something is missing** (no internet, a broken file, a film the phone refuses to start) it shows the film's `poster`, or else the app's own billboard with Consolak's picture. The match waits 2.5 s for it at most, and after a failure nobody asks again for a minute.
+- **Cost:** a film sends at most 30 pictures a second to the GPU and stops while nothing is drawn (paused, in the background). It is always silent.
+- **Try one on the PC:** `ADS=my-ads.json npm run dev` with a list like `server/ads.json`.
+
 ## The picture page before a game
 
 Screen `video`, between the catalog and the game's own menu: quality (`S.gfx`) and resolution (`S.res`), chosen on the host phone or a Bluetooth pad. `openVideo()` in `host.js` fills `S.video` (`{checking, name, gfx, res}`), and Play waits for it. `hardware.js` decides in this order:
