@@ -3,7 +3,7 @@
 // as a direction, so ↓ ← 1 only worked for players who lifted the thumb in between.
 // All distances are CSS pixels; k is the pad's own zoom (window.__uiScale).
 export const RADIUS = 30;       // the whole way of the thumb, from the centre to full
-export const KNOB = 45;         // how far the drawn knob goes for that: the picture is large, the way of the thumb stays short, so motions stay quick
+export const KNOB = 31.5;       // how far the drawn knob goes for that (goes with the size of .stick in style.css and phones.css)
 export const DEAD = 7;          // a trembling thumb must not walk the fighter
 export const LEASH = 36;        // further than this from the thumb, the centre follows. A little over RADIUS: a held direction stays calm
 

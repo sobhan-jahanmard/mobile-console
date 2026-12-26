@@ -5,7 +5,7 @@ import { wrapTurn } from '/shared/stage.js';
 import { changeScreen, dropPlayer, inMatch, navigate, openUpdate, resetPlayer, roster, screensChanged, returnFromTransfer, touch, turnStage } from './menu.js';
 import { cover, GRAPHICS, homeKeys, label, menuKeys, needsUpdate, sameScene, viewKey, viewOptions, tr } from '../shared/labels.js';
 import { createFit, measure, phoneName, readChoice, readFit, recommend, saveChoice } from './hardware.js';
-import { check, checkAgain, current, download, needsCheck, ready, use, versions } from './updates.js';
+import { check, checkAgain, connected, current, download, needsCheck, ready, use, versions } from './updates.js';
 import { createMenuAudio } from '../shared/menu-audio.js';
 import { createGamepads, createGestureInputs, gameButtons, rumble, watchGamepads } from './gamepads.js';
 import { cleanInput, queueInput, nextInputs } from './inputs.js';
@@ -32,7 +32,7 @@ const S = {
   lang: localStorage.getItem('mc.lang') || ((navigator.languages || [navigator.language]).some(l => /^fa\b/i.test(l)) ? 'fa' : 'en'),
   // update: the one that waits, or null · transfer: the page of an update
   update: null, transfer: null, arena: 'temple',
-  players: [me], tvs: new Set(), info: null, results: null, online: null, tab: 0,
+  players: [me], tvs: new Set(), info: null, results: null, online: null, tab: 0, net: '',
   // Is there a public lobby server (PUBLIC_URLS in online.js, asked for in load())? Without one Random says "Coming soon" and friends swap
   // codes (codes.js). ?server opens the search and invitations by username on the dev host
   server: new URLSearchParams(location.search).has('server'),
@@ -783,7 +783,7 @@ const publicUpdate = () => S.update && { batch: S.update.batch, parts: S.update.
 function state() {
   const { screen, cursor, index, phase, results, notice, res, gfx, adapt, stats, tab } = S;
   return {
-    tab, server: S.server, screen, cursor, phase, results, notice, res, gfx, adapt, stats, tv: S.tv, phoneAudio: phoneOutput(), cableSound: cableSound(),
+    tab, net: S.net, server: S.server, screen, cursor, phase, results, notice, res, gfx, adapt, stats, tv: S.tv, phoneAudio: phoneOutput(), cableSound: cableSound(),
     lang: S.lang, batch: S.info?.batch, versions: versions(), update: publicUpdate(), transfer: S.transfer, arena: S.arena, index,
     // The first page lists every game: only what its cards show
     games: screen === 'catalog' ? S.games.map(g =>
@@ -886,6 +886,27 @@ function offerUpdate() {
 
 const checksContent = () => S.screen === 'catalog' ? S.cursor < S.games.length : S.screen === 'hub';
 let updateCheck;
+// ---------- Playing with others over the internet: only online, and only with the newest version ----------
+const JUST_NOW = 10000;
+const onlineItem = () => S.screen === 'hub' && ['multi', 'online'].includes(menuKeys(S)[S.cursor]) ? menuKeys(S)[S.cursor] : '';
+/** Friends or Random was opened. S.net: 'checking', 'offline', or '' when the page may be used. Local needs no internet */
+async function goOnline() {
+  if (connected() && !needsCheck(JUST_NOW) && !S.update) { S.net = ''; return; }
+  S.net = 'checking';
+  refresh();
+  S.update = await check().catch(() => S.update);
+  S.net = connected() ? '' : 'offline';
+  const o = S.online;
+  if (S.update && S.screen === 'multi' && S.tab > 0 && !guestMode && !(o?.found || o?.incoming || o?.outgoing || o?.peer || o?.swap)) {
+    S.tab = 0;                                                // back from there is Local: this page stays closed until the update is here
+    openUpdate(S, me);
+  }
+  refresh();
+}
+for (const type of ['online', 'offline']) addEventListener(type, () => {
+  checkAgain();
+  if (S.screen === 'multi' && S.tab > 0 && !guestMode) goOnline();
+});
 function command(p, key, checked = false) {
   if (guestMode || (S.online?.peer && !p.local && !p.online)) return;
   if (p.online && S.screen === 'sides' && key === 'back' && p.aim === null) {
@@ -893,7 +914,7 @@ function command(p, key, checked = false) {
     return;
   }
   if (String(key).startsWith('turn')) { if (turnStage(S, p, key)) refresh(); return; }
-  const tapped = String(key).startsWith('tap:');
+  const tapped = String(key).startsWith('tap:'), tabBefore = S.screen === 'multi' ? S.tab || 0 : 0;
   if (tapped) {
     if (updateCheck?.phase === S.phase) return;
     key = touch(S, p, key.slice(4));
@@ -905,7 +926,9 @@ function command(p, key, checked = false) {
       if (key === 'ok') updateCheck.players.add(p);
       return;
     }
-    if (key === 'ok' && p.connected && needsCheck()) {
+    // The way online asks every time. Without internet Multiplayer still opens at once, for Local
+    const item = onlineItem();
+    if (key === 'ok' && p.connected && needsCheck(item && (item === 'online' || connected()) ? JUST_NOW : undefined)) {
       const asking = updateCheck = { phase, players: new Set([p]) };
       S.notice = 'checking';
       refresh();
@@ -928,7 +951,9 @@ function command(p, key, checked = false) {
     }
   }
   const before = S.screen;
+  if (key === 'ok' && onlineItem() === 'online' && !S.update && !connected()) { S.notice = 'needsNet'; cue('error'); refresh(); return; }
   const effect = navigate(S, p, key);
+  if (S.screen === 'multi' && S.tab > 0 && S.tab !== tabBefore || effect === 'net-check') goOnline();
   if (before !== 'game') cue(S.notice ? 'error' : key === 'back' ? 'back' :
     before !== S.screen ? 'open' : key === 'ok' ? 'ok' : 'move');
   if (before === 'video' && S.screen === 'hub') takeVideo();

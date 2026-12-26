@@ -393,6 +393,26 @@ function multiplayer() {
   return [s, host, guest, tapper(s)];
 }
 
+test('Friends and Random wait for the check of connection and version, Local does not', () => {
+  const [s, host, a] = room();
+  Object.assign(s, { lang: 'en', game, server: true, online: { near: [], friends: [], requests: [], status: 'ready' } }); changeScreen(s, 'multi');
+  s.game = game;
+  for (const net of ['checking', 'offline']) {
+    s.net = net; s.tab = 0;
+    assert.deepEqual(menuKeys(s), ['here'], net);
+    for (const tab of [1, 2]) {
+      s.tab = tab; s.cursor = 0;
+      assert.deepEqual(menuKeys(s), net === 'offline' ? ['retry'] : []);
+      assert.match(layout(s), net === 'offline' ? /You are offline/ : /Checking your connection/);
+      assert.doesNotMatch(layout(s), /findOpponent|inviteUser/);
+      assert.equal(host('ok'), net === 'offline' ? 'net-check' : undefined);
+      assert.equal(s.online.searching, undefined);
+    }
+  }
+  s.net = 'offline'; a('ok'); assert.equal(s.notice, 'hostOnly');
+  s.net = ''; assert.deepEqual(menuKeys(s), ['findOpponent']);
+});
+
 test('Kombat has one Multiplayer: local, friends and random, in reading direction', () => {
   const [s, host, guest, tap] = multiplayer();
   assert.match(layout(s), /tab0">Local<[\s\S]*tab1">Friends<[\s\S]*tab2">Random</);

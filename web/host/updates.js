@@ -61,10 +61,12 @@ export function plan(feed, base, state) {
     using: { batch: feed.batch, time: feed.time, parts: feed.parts, versions: feed.versions, games: feed.games, files } };
 }
 
-export const needsCheck = () => !!checking || performance.now() - checked >= FRESH;
+export const needsCheck = (age = FRESH) => !!checking || performance.now() - checked >= age;
 /** The next check asks again, however short ago the last one was */
 export const checkAgain = () => { checked = -Infinity; };
-let found = null;
+let found = null, answered = false;
+/** Did a place answer the last check? Then this phone is on the internet and knows the newest version. The dev host has none to ask */
+export const connected = () => answered;
 /** The newest published list. A place answers with the list, or only with its hash and where the list is (server/src/main.rs).
  *  Nothing is asked twice: with the hash this phone has, the short answer is enough. null: nobody answered */
 async function newest(state) {
@@ -84,6 +86,7 @@ export function check() {
   return checking ??= (async () => {
     if (!base) await current();
     const state = await status(), feed = await newest(state);
+    answered = !!feed || !base.feed.length;
     if (feed) { learn(feed); found = plan(feed, base, state); }
     checked = performance.now();
     return found;

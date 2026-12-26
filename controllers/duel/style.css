@@ -38,7 +38,7 @@
 .c-duel .pad { position:absolute; inset:0; direction:ltr; }
 .c-duel .stick-zone { position:absolute; left:0; top:0; bottom:0; right:calc(var(--guard) + var(--u)*320); }
 .c-duel .stick {
-  position:absolute; pointer-events:none; width:calc(var(--u)*162); height:calc(var(--u)*162);
+  position:absolute; pointer-events:none; width:calc(var(--u)*113.4); height:calc(var(--u)*113.4);
   left:calc(var(--edge) + var(--u)*124); top:calc(50% + var(--u)*26); transform:translate(-50%,-50%);
   border-radius:50%; background:linear-gradient(160deg,#06080b,#171c25);
   box-shadow:0 2px 0 #ffffff1f,inset 0 8px 16px #000;

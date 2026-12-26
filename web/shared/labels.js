@@ -68,6 +68,8 @@ const labels = {
   applying: ['Installing…', 'در حال نصب…'], updated: ['Updated. You have the newest version.', 'به‌روز شد. جدیدترین نسخه را دارید.'],
   newApp: ['This update needs a new version of the app. Install it again, then play.', 'این به‌روزرسانی نسخه‌ی جدید برنامه را لازم دارد. برنامه را دوباره نصب کنید.'],
   checking: ['Checking for updates…', 'در حال بررسی به‌روزرسانی…'],
+  netChecking: ['Checking your connection and version…', 'در حال بررسی اینترنت و نسخه…'],
+  needsNet: ['You are offline. Connect to the internet to play online.', 'آنلاین نیستید. برای بازی آنلاین به اینترنت وصل شوید.'],
   transfer: ['Downloads', 'دانلودها'], full: ['Two players only. Both sides are taken.', 'فقط دو بازیکن؛ هر دو سمت پر است.'],
   taken: ['That side is taken. Choose the other side.', 'این سمت پر است. سمت دیگر را انتخاب کنید.'],
   choose: ['Choose a side first.', 'اول یک سمت انتخاب کنید.'], error: ['Could not load. Try again.', 'بارگذاری ناموفق بود. دوباره امتحان کنید.'],
@@ -107,6 +109,7 @@ export function menuKeys(s) {
       if (o.failed) return /^code-/.test(o.failed.id) ? ['back'] : ['retry', 'back'];
       if (o.swap) return o.swap.making ? [] : o.swap.role === 'host' ? ['enterReply', 'shareAgain'] : ['shareAgain'];
       if (page) return page.kind === 'request' ? ['befriend', 'ignore'] : [].concat((friendOf(s, page.code) || { id: null }).id !== null ? 'askPlay' : [], 'unfriend');
+      if (s.tab && s.net) return s.net === 'offline' ? ['retry'] : [];
       if (s.tab === 1 && !s.server) return ['makeInvite', 'enterCode'];
       if (s.tab === 1) return [...(o.requests || []).map(r => 'rq-' + r.code), ...(o.friends || []).map(f => 'fr-' + f.code), 'inviteUser', 'shareName'];
       if (s.tab === 2) return !s.server ? [] : [o.searching ? 'stopSearch' : 'findOpponent'];

@@ -69,6 +69,11 @@ async function stuck(page) {
   await page.keyboard.press('Escape'); await page.waitForTimeout(150);
   assert.equal(await state(page, () => __mc.S.screen), 'transfer');
 }
+/** From the page with the picture settings, which looks at the phone first */
+async function multiplayer(page) {
+  await page.waitForFunction(() => __mc.S.video && !__mc.S.video.checking);
+  await tap(page, 'ok'); await screen(page, 'hub'); await tap(page, 'ok'); await screen(page, 'multi');
+}
 const known = (page, batch) => page.waitForFunction(b => window.__mc.S.update?.batch === b, batch);
 
 try {
@@ -122,9 +127,19 @@ try {
   page = await console_(context);
   await started(page); await screen(page, 'catalog');
   await tap(page, 'ok'); await screen(page, 'video');
-  await tap(page, 'back'); await screen(page, 'catalog');
+  // Multiplayer still opens for Local. Friends and Random only with internet
+  await multiplayer(page);
+  assert.equal(await page.locator('#view [data-tap="here"]').count(), 1);
+  for (const tab of [1, 2]) {
+    await page.tap(`#view [data-tap="tab${tab}"]`);
+    await page.getByText('You are offline').waitFor();
+    assert.deepEqual(await page.locator('#view .pair [data-tap]').evaluateAll(all => all.map(e => e.dataset.tap)), ['retry']);
+  }
+  await page.tap('#view [data-tap="tab1"]'); await page.getByText('You are offline').waitFor();
   feed = online;
-  console.log('After a restart, offline: plays what is here');
+  await tap(page, 'ok'); await page.locator('#view [data-tap="makeInvite"]').waitFor();
+  await tap(page, 'back'); await screen(page, 'hub'); await tap(page, 'back'); await screen(page, 'video'); await tap(page, 'back'); await screen(page, 'catalog');
+  console.log('After a restart, offline: plays what is here, but not online');
 
   // ---- Consolak changed while the page was open: the next game asks. The server is down, the list on GitHub does
   serverUp = false;
@@ -161,7 +176,13 @@ try {
   console.log('An update that does not start: back to the one before, twice at most');
 
   // ---- One that needs a newer app, and a newer app
+  await multiplayer(page);
   publish({ 'host/host.js': app.get('host/host.js') + '\n// needs more from the app\n' }, { shell: 99 });
+  for (let i = 0; i < 2; i++) {                                                  // it came out while Multiplayer was open
+    await later(page); await page.tap('#view [data-tap="tab1"]'); await screen(page, 'transfer');
+    await tap(page, 'back'); await screen(page, 'multi');
+    assert.equal(await state(page, () => __mc.S.tab), 0, 'back is Local, and Friends stays closed');
+  }
   await page.close(); page = await console_(context);
   await started(page); await screen(page, 'transfer');
   await page.getByText('new version of the app').waitFor();

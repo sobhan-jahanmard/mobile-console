@@ -20,7 +20,7 @@
 
 /* ---------- جوی‌استیک ---------- */
 .phones .c-duel .stick-zone { right:50%; }
-.phones .c-duel .stick { width:calc(var(--u)*168); height:calc(var(--u)*168); left:calc(var(--edge) + var(--u)*92); top:calc(50% + var(--u)*90); }
+.phones .c-duel .stick { width:calc(var(--u)*117.6); height:calc(var(--u)*117.6); left:calc(var(--edge) + var(--u)*92); top:calc(50% + var(--u)*90); }
 .phones .c-duel .stick:before { display:none; }
 .phones .c-duel .stick.active { outline:none; border-color:var(--player); }
 

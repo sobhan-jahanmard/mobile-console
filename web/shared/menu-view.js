@@ -135,7 +135,9 @@ function multi(s) {
   const tabs = `<div class="tabs">${[0, 1, 2].map(i => `<div class="${i === tab ? 'open' : ''}" data-tap="tab${i}">${label(s, 'tab' + i)}</div>`).join('')}</div>`;
   const server = o.status === 'ready' ? '' : say(o.status === 'connecting' ? 'connecting' : 'onlineOffline');
   let body;
-  if (tab === 1 && !s.server) {
+  if (tab && s.net) {
+    body = `<div class="radar ${s.net === 'checking' ? 'on' : ''}"><i></i><i></i><i></i></div>` + (s.net === 'checking' ? say('netChecking') : `<p>${label(s, 'needsNet')}</p><div class="pair">${button(s, 'retry')}</div>`);
+  } else if (tab === 1 && !s.server) {
     body = `<p class="how">${label(s, 'codeHow')}</p>` + say('codeOnce') + `<div class="pair">${button(s, 'makeInvite')}${button(s, 'enterCode')}</div>`;
   } else if (tab === 1) {
     const list = (o.requests || []).map(r => ({ key: 'rq-' + r.code, name: r.name, state: 'request', note: label(s, 'wantsFriend') }))

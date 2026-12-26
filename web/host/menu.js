@@ -279,6 +279,7 @@ export function navigate(s, p, key) {
       if (!ok || !item) break;
       if (item === 'here') { go('sides'); break; }           // friends with a pad of this console: TV, QR code or Bluetooth
       if (!host) { s.notice = 'hostOnly'; break; }
+      if (item === 'retry') return 'net-check';
       if (item === 'makeInvite') return 'code-make';
       if (item === 'enterCode') return 'code-ask';
       if (item === 'inviteUser') return 'user-ask';
