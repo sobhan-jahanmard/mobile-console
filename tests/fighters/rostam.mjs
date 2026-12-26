@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BTN, CHARS, PROJ, moveData } from '../../games/duel/sim.js';
+import { SCENES } from '../../games/duel/scenes.js';
 import { N, F, B, D, DF, DB, btn, fight, run, walkIn, UP, near, lost } from './kit.mjs';
 
 test('rostam: every string of the move list, and every special', () => {
@@ -23,6 +24,8 @@ test('rostam: every string of the move list, and every special', () => {
     assert.deepEqual(run(sim, presses.flatMap((p) => { const m = CHARS.rostam.moves[want[presses.indexOf(p)]]; return [[p, 2], [N, m.s + 4]]; }).concat([[N, 34]])), want);
   }
   const specials = [[[D, DF, F], 'FP', 'boulder'], [[B, N, F], 'FP', 'lion'], [[D, DF, F], 'BP', 'skybreak'], [[D, DF, F], 'FK', 'stamp'], [[B, N, F], 'BP', 'circle'], [[D, DB, B], 'FP', 'roar'], [[D, DB, B], 'BP', 'quake']];
+  assert.equal(CHARS.rostam.specials.length, specials.length + 2);
+  assert.deepEqual(run(fight('rostam'), [[D, 3], [UP, 2], [N, 110]]), ['skyfall']);
   for (const [[p, q, r], b, want] of specials) assert.deepEqual(run(fight('rostam'), [[p, 4], [q, 2], [r, 2], [btn(r, BTN[b]), 2], [N, 90]]), [want]);
   assert.deepEqual(run(fight('rostam'), [[UP, 2], [N, 10], [D, 3], [DB, 2], [B, 2], [btn(B, BTN.FK), 2], [N, 50]]), ['mountain']);
 });
@@ -86,4 +89,43 @@ test('rostam: he turns in one place under the rival, and the rival comes down on
   const at = []; let side = 0, end = 0;
   for (let i = 0; i < 190; i++) { sim.step(1 / 60, {}); const [a, d] = sim.snapshot().p; if (a.st !== 'throwing') continue; if (!side) side = Math.sign(d.x - a.x); if (a.t > 46 && a.t < 112) at.push(a.x); end = d.x - a.x; }
   assert.ok(Math.max(...at) - Math.min(...at) < 0.12, String(Math.max(...at) - Math.min(...at))); assert.ok(end * side < -1.8, String(end));
+});
+
+// One move of his from a distance, while the rival does something: what became of both
+function play(keys, { gap = 1, foe = 'frost', wall = 0, rival = () => N, frames = 150 } = {}) {
+  const sim = near(fight('rostam', foe), gap), list = keys.flatMap(([i, n]) => Array(n).fill(i)), out = { high: 0, far: 0, seen: new Set(), cin: [] };
+  if (wall) for (let i = 0; i < 300; i++) sim.step(1 / 60, { a: { x: wall, y: 0, b: 0 }, b: { x: wall, y: 0, b: 0 } });
+  const [p] = sim.snapshot().p;
+  if (keys.some(([i]) => i.b === BTN.POWER)) sim._debugMeter(0, 200);
+  for (let i = 0; i < frames; i++) {
+    sim.step(1 / 60, { a: list[i] || N, b: rival(i, out.at || 0) }); const s = sim.snapshot(), [a, b] = s.p;
+    out.high = Math.max(out.high, a.y); out.seen.add(b.st); out.at = a.st === 'atk' ? a.t : 0; if (!s.cin && !out.cin.length) out.far = Math.max(out.far, Math.abs(a.x - p.x));
+    if (s.cin) out.cin.push(structuredClone(s)); else if (out.cin.length && !out.end) out.end = structuredClone(s);
+  }
+  out.lost = lost(sim); out.sim = sim; return out;
+}
+const FALL = [[D, 3], [UP, 2]], CALL = [[btn(N, BTN.POWER), 2]];
+
+test('rostam: he leaps out of the picture and comes down on the head of the rival, wherever that one is', () => {
+  const { dmg, s } = CHARS.rostam.moves.skyfall;
+  for (const gap of [0.9, 2.5, 5]) for (const foe of ['frost', 'zahhak']) { const r = play(FALL, { gap, foe }); assert.equal(r.lost, dmg, `${foe} at ${gap}`); assert.ok(r.high > 5, String(r.high)); }
+  for (const wall of [1, -1]) assert.equal(play(FALL, { wall }).lost, dmg, 'at the wall ' + wall);
+  assert.equal(play(FALL, { gap: 1.5, rival: () => B }).lost, dmg, 'who only walks is found');
+  assert.equal(play(FALL, { gap: 1.5, rival: () => D }).lost, dmg, 'ducking does not help');
+  assert.ok(play(FALL, { gap: 1.5, rival: () => btn(N, BTN.BLOCK) }).lost <= 3, 'a guard holds');
+  const dash = play(FALL, { gap: 1.5, rival: (i, at) => (at >= s - 12 && at < s - 9 || at >= s - 6 && at < s - 3 ? F : N) }); assert.equal(dash.lost, 0, 'a dash at the last moment gets away');
+});
+
+test('rostam: Rakhsh comes to the one he is called on, near and far, and Rostam does not take a step', () => {
+  const S = SCENES.rostam, G = S.from[0], M = CHARS.rostam.moves.ult;
+  for (const o of [{ gap: 1 }, { gap: 3 }, { gap: 6 }, { wall: 1 }, { wall: -1 }, { gap: 1, foe: 'zahhak' }]) {
+    const r = play(CALL, { ...o, frames: 420 }), name = JSON.stringify(o), first = r.cin[0], last = r.cin.at(-1), f = first?.cin.f;
+    assert.ok(first, name + ': no scene'); assert.ok(r.far < 0.05, `${name}: he walked ${r.far} m`); assert.equal(r.lost, S.blow.dmg, name);
+    assert.ok(first.cin.d >= G - 1e-6, name); assert.ok(Math.abs(first.p[1].x - first.p[0].x) >= G - 0.02, name);
+    for (const s of r.cin) { assert.ok(Math.abs(s.p[0].x) <= 4.61 && Math.abs(s.p[1].x) <= 4.61, name); assert.ok(Math.abs(s.p[0].x - first.p[0].x) < 1e-6, name + ': he moves in the scene'); }
+    assert.ok(Math.abs((last.p[1].x - last.p[0].x) * f - 1.9) < 0.02, `${name}: lies ${(last.p[1].x - last.p[0].x) * f} m away`);
+    assert.equal(r.end.p[1].pn, 2, name + ': the head towards Rostam'); assert.equal(r.end.p[1].f, -f, name);
+  }
+  const held = play(CALL, { gap: 2, rival: () => btn(N, BTN.BLOCK) }); assert.equal(held.cin.length, 0); assert.equal(held.lost, 8, 'a guard stops the horse');
+  const over = play(CALL, { gap: 2, rival: (i, at) => (at >= M.s - 20 && at < M.s - 17 ? UP : N) }); assert.equal(over.cin.length, 0); assert.equal(over.lost, 0, 'and a jump clears him');
 });

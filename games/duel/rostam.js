@@ -6,24 +6,25 @@ import { ownTable } from './moves.js';
 import { GETUP, moveData } from './sim.js';
 import { createMane } from './mane.js';
 import { createFistlight } from './fistlight.js';
+import { createRakhsh, loadRakhsh, rakhshProp } from './rakhsh.js';
 import { clamp, defineKind, lerp, smooth, withParents } from './rig.js';
 
 const DIR = '/games/duel/assets/rostam/', PI = Math.PI;
 const SIZE = 1.2, SHAFT = 0.66, BALL = 0.172, POMMEL = 0.43;       // the size is also in sim.js; the rest is the mace, in the size of the model
 
 export async function loadRostam() {
-  const [glb, cloth] = await Promise.all(['rostam.glb', 'rostam2.jpg'].map(async (f) => {
+  const [glb, cloth, rakhsh] = await Promise.all([...['rostam.glb', 'rostam2.jpg'].map(async (f) => {
     const r = await fetch(DIR + f);
     if (!r.ok) throw new Error(f + ' ' + r.status);
     return r.arrayBuffer();
-  }));
-  return { glb, cloth };
+  }), loadRakhsh()]);
+  return { glb, cloth, rakhsh };
 }
 
 const ATK = ownTable('ro_', 'jab jab2 hook cross crossEnd topple kick round cjab lowkick sweep backhand backhand2 crusher shin stepkick stepEnd tread '
-  + 'dashkick apunch amace akick wakeLow stamp circle roar mountain boulder', {
-  // He runs (clip `run`) in these frames, then the blow comes
-  ult: { clip: 'ro_ult', run: [8, 46] }, lion: { clip: 'ro_lion', run: [7, 21] },
+  + 'dashkick apunch amace akick wakeLow stamp circle roar mountain boulder skyfall', {
+  // ult: he does not run, he calls (`calls`: tests/roster.test.mjs) · lion: he runs (clip `run`) in these frames, then the blow comes
+  ult: { clip: 'ro_ult', calls: true }, lion: { clip: 'ro_lion', run: [7, 21] },
   butt: { clip: 'ro_butt', reach: 0.62 }, riposte: { clip: 'ro_riposte', reach: 0.62 }, dashatk: { clip: 'ro_dashatk', reach: 0.62 },
   upper: { clip: 'ro_upper', reach: 0.8 }, hoist: { clip: 'ro_hoist', reach: 0.85 }, crusherEnd: { clip: 'ro_crusherEnd', reach: 0.85 }, wakeRise: { clip: 'ro_wakeRise', reach: 0.8 },
   skybreak: { clip: 'ro_skybreak', reach: 0.85 }, quake: { clip: 'ro_quake', reach: 0.9 },
@@ -38,13 +39,13 @@ function pose(s, cin) {
 }
 
 export const rostamKind = (earth, fire, gold) => defineKind('rostam', {
-  body: 'RostamBody', size: SIZE, edge: 0.45, drape: { f: 0.11, b: 0.10, thigh: 0.135, lift: 0.9 }, atk: ATK, pose, own: 'ro_', idle: 'ro_idle', intro: 'ro_intro', win: 'ro_win',
+  body: 'RostamBody', size: SIZE, edge: 0.45, hair: { tint: [1.32, 1.28, 1.21], direct: 0.55 }, drape: { f: 0.11, b: 0.10, thigh: 0.135, lift: 0.9 }, atk: ATK, pose, own: 'ro_', idle: 'ro_idle', intro: 'ro_intro', win: 'ro_win',
   throwing: 'ro_grab', thrown: 'ro_held', airTime: 50, tips: [['weapon_r', 0.17, SHAFT]],
-  look: (body) => championLook(body, earth, fire, gold),
+  prop: rakhshProp, look: (body) => championLook(body, earth, fire, gold),
 });
 
 const BEHIND = -1;                                // which side of shoulders × spine is his back (the model may be mirrored)
-const BOTH = new Set(['lion', 'boulder']);              // here the light is in the right hand as well
+const BOTH = new Set(['lion', 'boulder', 'skyfall']);              // here the light is in the right hand as well
 const STONE = 0.39;                                 // half the width of the boulder
 const LOCKS = [
   { bones: ['hair_b_1', 'hair_b_2', 'hair_b_3'], stiff: [0.10, 0.035], fall: 0.5, damp: 0.90 },
@@ -57,12 +58,12 @@ const BODY = [['spine_02', 'neck_01', 0.17], ['upperarm_l', 'upperarm_r', 0.12],
 const FLOOR = { crusher: 0.55, topple: 0.35, sweep: 0.35 };
 
 // What carries the light in a blow: the left fist or the mace. The feet carry none
-const FIST = new Set('jab cjab apunch backhand backhand2 wakeRise stepkick riposte lion boulder'.split(' '));
+const FIST = new Set('jab cjab apunch backhand backhand2 wakeRise stepkick riposte lion boulder skyfall'.split(' '));
 const MACE = new Set('jab2 cross hook crossEnd topple upper sweep hoist crusher crusherEnd stepEnd amace quake skybreak circle mountain'.split(' '));
 // Frames of a clip in which the mace hangs on his back: [from, to]
-const STRAP = { ro_run: [-1, 999], ro_grab: [7, 141], ro_boulder: [5, 52], ro_lion: [2, 55], ro_ult: [2, 63], ro_labours: [-1, 37] };
+const STRAP = { ro_run: [-1, 999], ro_grab: [7, 141], ro_boulder: [5, 52], ro_lion: [2, 55], ro_skyfall: [3, 78] };
 /** Blows that burst into gold where they land (view.js) */
-export const GOLDEN = new Set([...MACE, 'butt', 'riposte', 'boulder', 'lion', 'stamp', 'roar', 'ult', 'throw']);
+export const GOLDEN = new Set([...MACE, 'butt', 'riposte', 'boulder', 'lion', 'stamp', 'roar', 'skyfall', 'ult']);
 
 // The stone he tears out of the floor: broken faces, gold in the cracks
 function makeBoulder(B, scene) {
@@ -80,7 +81,7 @@ function makeBoulder(B, scene) {
   return rock;
 }
 
-function championLook({ B, scene, N, outer }, earth, fire, gold) {
+function championLook({ B, scene, N, outer, prop, shadow }, earth, fire, gold) {
   const mane = createMane(B, N, LOCKS, BODY), mace = N.R_Mace, space = mace.parent;
   const boulder = makeBoulder(B, scene), nodes = withParents(N, ['neck_01', 'weapon_r', 'grip_r', 'hand_l', 'lowerarm_l', 'lowerarm_r', 'middle_01_l', 'middle_01_r', 'upperarm_l', 'upperarm_r', 'pelvis', 'ball_l', 'ball_r']);
   mace.rotationQuaternion ??= B.Quaternion.Identity();
@@ -88,7 +89,7 @@ function championLook({ B, scene, N, outer }, earth, fire, gold) {
   const kept = new B.Vector3(0, 1, 0);
   const back = new B.Vector3(), slung = new B.Vector3(), side = new B.Vector3(), spine = new B.Vector3(), spin = new B.Quaternion();
   let strap = 0, stone = null;
-  let held = 1, last = '', walked = [0, 0], fresh = true, did = false;
+  let held = 1, last = '', walked = [0, 0], fresh = true, did = false, landed = 0;
 
   /** The clip says where the mace points. The clips he shares with the others (being hit, falling, lying) know nothing of it:
    *  there it hangs from his fist, away from the body, and never sinks into the floor. */
@@ -128,6 +129,8 @@ function championLook({ B, scene, N, outer }, earth, fire, gold) {
 
   // ---- the gold light
   const { arms, follow, fist, wake, pillar } = createFistlight(N, gold, SIZE * 1.12), head = { past: [], k: 0 }, shocks = [];
+  const rakhsh = prop ? createRakhsh({ B, scene, prop, shadow }, { earth, fire, gold, pillar }) : null;      // L1: the horse
+  let blaze = null;
   let heat = 1, seen = 0;
   const part = (t, a, b) => clamp((t - a) / (b - a), 0, 1), swell = (t, a, b, c, e) => smooth(part(t, a, b)) * (1 - smooth(part(t, c, e)));
   /** Threads that wind up the shaft from the grip and close round the ball */
@@ -157,6 +160,17 @@ function championLook({ B, scene, N, outer }, earth, fire, gold) {
       }, (u) => wide * (0.25 + 0.75 * u), power * clamp(len * 1.6, 0.3, 1), i + 11, { fine: 2 });
     }
   }
+  /** R1: light on his two palms and nowhere else. Rings lie on each hand and turn with the rival over them, threads rise from the palms to the body */
+  function palmlight(k, T, quick) {
+    if (k < 0.02) return;
+    for (const A of arms) {
+      const [x, y, z] = A.p, way = T * (4 + 9 * quick) + (A.s === 'l' ? 0 : PI);
+      for (let i = 0; i < 6; i++) gold.silk((u, o) => { const w = way + i * 1.05 + u * (2.2 + 2 * quick), r = 0.13 + 0.035 * (i % 3) + 0.05 * quick * u; o[0] = x + Math.cos(w) * r; o[1] = y + 0.03 + 0.035 * (i % 3) + 0.02 * Math.sin(u * 7 + i + T * 8); o[2] = z + Math.sin(w) * r; }, (u) => 0.085 * Math.sin(PI * (0.12 + 0.8 * u)), k * 1.15, i + (A.s === 'l' ? 160 : 170), { fine: 1.6 });
+      for (let i = 0; i < 4; i++) gold.silk((u, o) => { const w = way * 1.2 + i * 1.57 + u * 3, r = 0.05 + 0.13 * u; o[0] = x + Math.cos(w) * r; o[1] = y + 0.02 + 0.20 * u; o[2] = z + Math.sin(w) * r; }, (u) => 0.08 * (1 - 0.6 * u), k * 0.9, i + (A.s === 'l' ? 180 : 190), { fine: 1.7 });
+      gold.glow(x, y + 0.05, z - 0.06, 0.26, k * 0.55);
+    }
+    const p = arms[0].p, q = arms[1].p; fire.lamp(1, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, -0.6, 3 * k, 'gold');
+  }
   /** Light that climbs round his whole body */
   function whirl(k, T, f, x, y, high) {
     for (let i = 0; i < 9 && k > 0.02; i++) gold.silk((u, o) => { const w = i * 0.7 + u * 4.8 + T * 6 * f, r = 0.50 + 0.24 * u + 0.05 * (i % 3); o[0] = x + Math.cos(w) * r; o[1] = y + 0.1 + u * high * k; o[2] = Math.sin(w) * r * 0.8; }, (u) => 0.19 * (1 - 0.5 * u), k * 1.05, i + 80, { fine: 1.7 });
@@ -173,9 +187,20 @@ function championLook({ B, scene, N, outer }, earth, fire, gold) {
       fire.lamp(1, o_.x, 0.55, -0.55, (big ? 5.5 : 3) * o_.size * fade, 'gold');
     }
   }
+  /** The last blow of L1: golden light runs out from the mace over the whole floor, and sparks of it go on rising */
+  function spread(dt, T) {
+    if (!blaze) return;
+    const b = blaze, k = (b.t += dt) / 78; if (k >= 1) { blaze = null; return; }
+    const out = 1 - (1 - Math.min(1, b.t / 34)) ** 2.4, fade = (1 - k) ** 1.3;
+    for (let n = 0; n < 3; n++) { const r = 0.5 + (5.6 - 1.5 * n) * out; for (let i = 0; i < 7; i++) gold.silk((u, o) => { const w = b.seed + n + i * 0.898 + u * 1.15; const q = r * (1 + 0.02 * Math.sin(w * 7 + T * 6)); o[0] = b.x + Math.cos(w) * q; o[1] = 0.05 + 0.05 * n + 0.05 * Math.sin(w * 5 + T * 7); o[2] = b.z + Math.sin(w) * q * 0.62; }, 0.20 + 0.16 * out, fade * (1.35 - 0.25 * n), i + n * 7 + 400, { fine: 1.6 }); }
+    for (let i = 0; i < 14; i++) gold.silk((u, o) => { const w = b.seed + i * 0.4488 + 0.10 * Math.sin(u * 6 + i), r = lerp(0.3 + 2.6 * out * (k < 0.4 ? k / 0.4 : 1), 0.6 + 4.8 * out, u); o[0] = b.x + Math.cos(w) * r; o[1] = 0.06 + 0.10 * Math.sin(u * PI) * (1 + i % 3); o[2] = b.z + Math.sin(w) * r * 0.62; }, (u) => 0.24 * Math.sin(PI * (0.06 + 0.88 * u)), fade * 1.1, i + 425, { fine: 1.8 });
+    for (let i = 0; i < 16; i++) { const a = b.seed + i * 2.399, r = 0.4 + 3.4 * ((i * 0.618) % 1) * out, v = ((k * 1.7 + i * 0.137) % 1), y = 2.4 * v; gold.silk((u, o) => { o[0] = b.x + Math.cos(a) * r + 0.07 * Math.sin(u * 5 + i + T * 4); o[1] = y + 0.34 * u; o[2] = b.z + Math.sin(a) * r * 0.6; }, (u) => 0.07 * Math.sin(PI * u), fade * Math.sin(PI * v) * 1.3, i + 445, { fine: 1.4 }); }
+    gold.glow(b.x, 0.5, b.z - 0.3, 1.5 + 1.2 * out, (1 - Math.min(1, b.t / 26)) * 1.1);
+    fire.lamp(1, b.x, 0.8, -1.1, 8 * fade * (0.5 + 0.5 * out), 'gold'); fire.lamp(0, b.x + b.f * 1.0, 1.6, -0.6, 2.2 * fade * out, 'gold');
+  }
   /** Drawn anew in every picture, also while a blow stops the time */
   function shine({ s, clip, frozen, dtFrames, index }, id, m) {
-    const T = gold.time, t = s.t, f = s.f, lead = clip?.f ?? t, labours = id === 'ro_labours', still = s.st === 'ko' || frozen;
+    const T = gold.time, t = s.t, f = s.f, lead = clip?.f ?? t, scene = id === 'ro_rakhsh', call = s.st === 'atk' && s.mv === 'ult' && !scene, still = s.st === 'ko' || frozen;
     heat = lerp(heat, still ? 0 : s.st === 'down' || s.st === 'thrown' ? 0.35 : 1, 1 - Math.pow(0.88, dtFrames));
     const jumped = Math.abs(s.x - seen) > 0.6, e = m ? m.s + m.a : 0, move = m && !m.ult ? s.mv : ''; seen = s.x;
     if (jumped) head.past.length = 0;
@@ -183,7 +208,8 @@ function championLook({ B, scene, N, outer }, earth, fire, gold) {
     // how much of it is in the fist and in the mace
     const blow = move ? swell(t, m.s * 0.15, m.s * 0.8, e + 4, e + 18) : 0;
     let left = FIST.has(move) ? blow * (BOTH.has(move) || move === 'riposte' ? 1 : 0.6) : 0, club = MACE.has(move) ? blow * (m.heavy || m.cast ? 1 : 0.7) : move === 'stamp' || move === 'roar' ? blow * 0.55 : 0;
-    if (labours) { left = Math.max(swell(lead, 8, 22, 28, 36), swell(lead, 48, 58, 64, 72), 0.8 * swell(lead, 90, 101, 106, 114)); club = Math.max(swell(lead, 36, 41, 46, 54), swell(lead, 112, 122, 130, 140), 1.25 * swell(lead, 143, 156, 172, 206), 0.45 * part(lead, 180, 200)); }
+    if (scene) { left = 0.6 * swell(lead, 108, 124, 150, 176); club = Math.max(0.9 * (1 - part(lead, 8, 26)), swell(lead, 40, 54, 64, 76), 1.1 * swell(lead, 76, 89, 98, 108), 1.35 * swell(lead, 106, 128, 158, 200), 0.4 * part(lead, 180, 200)); }
+    else if (call) { club = 1.1 * swell(t, 26, 42, 56, 74); left = 0.5 * swell(t, 4, 12, 20, 32); }
     else if (id === 'ro_grab' && s.st === 'throwing') left = swell(lead, 6, 40, 113, 128);
     else if (s.st === 'intro') club = 0.9 * swell(t, 16, 32, 46, 60);
     else if (s.st === 'win') club = 0.9 * smooth(part(t, 12, 28)) * (1 - 0.6 * smooth(part(t, 66, 92)));
@@ -197,12 +223,16 @@ function championLook({ B, scene, N, outer }, earth, fire, gold) {
     if (heat < 0.05 || frozen) { shocks.length = 0; return; }
     along(heat * (0.4 + 0.77 * head.k), T);
     if (head.k > 0.3) fire.lamp(1, ball.x, ball.y, ball.z - 0.45, 2.6 * heat * head.k * head.k * fire.flicker(), 'gold');
-    const swung = labours ? lead > 118 && lead < 132 || lead > 152 && lead < 165 : MACE.has(move) && t > m.s - 4 && t < e + 5;
-    if (swung) swath(head.past, heat * (labours || m.heavy || m.cast ? 1.2 : 0.8), labours ? 0.26 : m.heavy || m.cast ? 0.21 : 0.13);
-    if (labours ? lead > 18 && lead < 28 || lead > 54 && lead < 66 : FIST.has(move) && t > m.s - 4 && t < e + 5) wake(arms[0], heat * 0.75, 0.1);
+    const swung = scene ? lead > 51 && lead < 63 || lead > 86 && lead < 97 || lead > 136 && lead < 147 : MACE.has(move) && t > m.s - 4 && t < e + 5;
+    if (swung) swath(head.past, heat * (scene || m.heavy || m.cast ? 1.2 : 0.8), scene ? 0.26 : m.heavy || m.cast ? 0.21 : 0.13);
+    if (!scene && FIST.has(move) && t > m.s - 4 && t < e + 5) wake(arms[0], heat * 0.75, 0.1);
     if (id === 'ro_grab' && s.st === 'throwing' && lead > 106 && lead < 120) for (const A of arms) swath(A.past, heat * 1.15, 0.18);
-    if (id === 'ro_grab' && s.st === 'throwing') { whirl(0.55 * swell(lead, 26, 46, 104, 116), T, f, s.x, 0, 2.5); const p = arms[0].p, q = arms[1].p; fire.lamp(1, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, -0.6, 3 * heat * swell(lead, 24, 44, 110, 120), 'gold'); }
-    answer(dtFrames, T);
+    if (id === 'ro_grab' && s.st === 'throwing') palmlight(heat * swell(lead, 26, 44, 112, 120), T, part(lead, 62, 106));
+    answer(dtFrames, T); spread(dtFrames, T);
+    if (scene || call) {      // the mace stands in a pillar of light when he calls, and once more before the last blow
+      const k = scene ? swell(lead, 112, 124, 135, 140) : swell(t, 34, 45, 52, 66);
+      if (k > 0.02) { pillar(ball.x, ball.z, ball.y + 1.0 * k, k * 0.8, T, 5); whirl(k * 0.55, T, f, s.x, s.y, 1.7); gold.glow(ball.x, ball.y, ball.z - 0.2, 0.55, 0.8 * k); fire.lamp(1, ball.x, ball.y - 0.2, -0.7, 4.5 * k, 'gold'); }
+    }
     if (move === 'circle') {
       // The whole turn stays in the air behind the ball
       const k = swell(t, m.s - 6, m.s, e + 2, e + 14), old = head.past[Math.min(3, head.past.length - 1)], bx = ball.x - s.x, w0 = Math.atan2(ball.z, bx), R = Math.hypot(bx, ball.z), way = Math.sign((old[0] - s.x) * ball.z - old[2] * bx) || 1;
@@ -227,6 +257,16 @@ function championLook({ B, scene, N, outer }, earth, fire, gold) {
       const h = N.head.getAbsolutePosition(), k = swell(t, m.s - 2, m.s, e, e + 14), c = move === 'riposte' ? swell(t, 1, 3, m.s - 4, m.s + 2) : 0, p = arms[0].p;
       if (c > 0.02) { for (let i = 0; i < 6; i++) gold.silk((u, o) => { const w = i * 1.05 + u * 5 + T * 9, r = 0.07 + 0.16 * u; o[0] = p[0] + f * 0.30 * u; o[1] = p[1] + Math.cos(w) * r; o[2] = p[2] + Math.sin(w) * r; }, (u) => 0.12 * (1 - 0.6 * u), c * 1.2, i + 120, { fine: 1.7 }); fire.lamp(1, p[0], p[1], p[2] - 0.4, 3.4 * c, 'gold'); }
       if (k > 0.02) { const q = part(t, m.s, e + 10); for (let i = 0; i < 7; i++) gold.silk((u, o) => { const w = i * 0.9 + u * 2.4 + T * 2, r = 0.14 + 0.62 * q; o[0] = h.x + f * (0.20 + 0.10 * q); o[1] = h.y + 0.05 + Math.sin(w) * r; o[2] = h.z + Math.cos(w) * r; }, 0.12, k * 0.9, i + 130, { fine: 1.6 }); gold.glow(h.x + f * 0.2, h.y + 0.05, h.z - 0.15, 0.32, k * 0.4); fire.lamp(1, h.x + f * 0.2, h.y + 0.2, -0.8, 1.6 * k, 'gold'); }
+    } else if (move === 'skyfall') {
+      const A = arms[1], p = A.p, { seek, fall } = m.sky, up = swell(t, m.sky.up - 5, m.sky.up, seek[0], seek[0] + 5), down = swell(t, fall - 2, fall + 1, m.s + 1, m.s + 9);
+      // he goes up in a pillar of it, and comes down like a falling star: the light is torn upwards from the fist
+      if (up > 0.02) { pillar(head.at ?? s.x, 0, 3.4 * part(t, m.sky.up - 2, m.sky.up + 8), up, T, 3); whirl(up * 0.8, T, f, s.x, s.y, 1.9); fire.lamp(1, s.x, s.y + 1, -0.7, 3.4 * up, 'gold'); }
+      for (let i = 0; i < 12 && down > 0.02; i++) gold.silk((u, o) => { const w = i * 1.05 + u * 4 - T * 9, r = 0.05 + (0.30 + 0.05 * (i % 4)) * Math.sin(PI * Math.min(1, u * 0.9)); o[0] = p[0] - f * 0.35 * u + Math.cos(w) * r; o[1] = p[1] - 0.05 + u * (2.0 + 0.25 * (i % 3)); o[2] = p[2] + Math.sin(w) * r; }, (u) => 0.20 * (1 - 0.75 * u), down * 1.2, i + 200, { fine: 1.8 });
+      if (down > 0.02) { gold.glow(p[0], p[1], p[2] - 0.08, 0.5, down * 0.8); fire.lamp(1, p[0], p[1] - 0.1, -0.6, 4.4 * down, 'gold'); }
+      // the ring on the floor: here he comes down. It closes, and is bright once the place is fixed
+      const mark = swell(t, seek[0] - 2, seek[0] + 8, m.s - 1, m.s + 2), set = part(t, seek[1] - 3, seek[1] + 2), r = lerp(0.95, 0.42, part(t, seek[0], m.s)), x = s.x + f * m.sky.gap;
+      for (let i = 0; i < 7 && mark > 0.02; i++) gold.silk((u, o) => { const w = i * 0.9 + u * 2.4 + T * (3 + 4 * set) * (i & 1 ? 1 : -1), q = r * (1 + 0.07 * (i % 3)); o[0] = x + Math.cos(w) * q; o[1] = 0.03 + 0.02 * (i % 3); o[2] = Math.sin(w) * q * 0.75; }, 0.07 + 0.05 * set, mark * (0.5 + 0.8 * set), i + 215, { fine: 1.6 });
+      if (mark > 0.02) fire.lamp(1, x, 0.4, -0.5, mark * (0.8 + 2.2 * set), 'gold');
     } else if (move === 'roar') {
       // Waves out of his mouth, one behind the other
       const y = N.head.getAbsolutePosition().y;
@@ -257,33 +297,35 @@ function championLook({ B, scene, N, outer }, earth, fire, gold) {
   }
 
   return {
-    meshes: [boulder],
+    meshes: [boulder, ...(rakhsh?.meshes || [])],
     update(q) {
       const { s, clip, hidden, frozen, dtFrames } = q;
-      if (hidden) { boulder.setEnabled(false); stone = null; return; }
+      if (hidden) { boulder.setEnabled(false); stone = null; rakhsh?.hide(); return; }
       mane.update(dtFrames / 60, frozen);
       for (const n of nodes) n.computeWorldMatrix(true);
       const id = clip?.id || '', own = id.startsWith('ro_') && id !== 'ro_held' && id !== 'ro_prey' && s.st !== 'getup', t = s.t, f = s.f, m = s.st === 'atk' ? moveData(s.ch, s.mv) : null;
-      if (!frozen) carry(own, dtFrames, (s.mv === 'quake' || s.mv === 'mountain' || id === 'ro_labours' ? 0.8 : 1) * BALL * SIZE + 0.01, !!STRAP[id] && clip.f >= STRAP[id][0] && clip.f < STRAP[id][1]);
-      shine(q, id, m); heave(q, id, m);
+      if (!frozen) carry(own, dtFrames, (s.mv === 'quake' || s.mv === 'mountain' ? 0.8 : 1) * BALL * SIZE + 0.01, !!STRAP[id] && clip.f >= STRAP[id][0] && clip.f < STRAP[id][1]);
+      shine(q, id, m); heave(q, id, m); if (s.st === 'cin' || s.st === 'thrown') rakhsh?.hide(); else rakhsh?.update(q);
       // ---- what the floor does. Every frame counts once, however long a blow stops the time
-      const key = `${s.st}:${s.mv}:${clip && clip.id === 'ro_labours' ? Math.floor(clip.f) : t}`, now = key !== last; last = key;
+      const key = `${s.st}:${s.mv}:${clip && clip.id === 'ro_rakhsh' ? Math.floor(clip.f) : t}`, now = key !== last; last = key;
       if (!now || frozen) return;
       const floor = Math.max(0, s.y) < 0.05, r = Math.random;
       if (id === 'ro_run') {
         // The floor shakes under his run
         ['ball_l', 'ball_r'].forEach((n, i) => { const p = N[n].getAbsolutePosition(), up = p.y > 0.13; if (walked[i] && !up) { earth.puff(p.x, 0.07, p.z, { vx: -f * 0.8, vy: 0.35, size: 0.2, grow: 0.6, life: 36, thick: 0.6 }); for (let j = 0; j < 3; j++) earth.chip(p.x, 0.06, p.z, -f * r() * 1.6, 1.2 + r() * 1.4, r() - 0.5, 0.03 + r() * 0.03); } walked[i] = up; });
       }
-      if (id === 'ro_labours' && s.st !== 'thrown') {
-        const at = Math.floor(clip.f);
-        if (at === 160 || at === 161 && !did) { did = true; shock(ball.x, ball.z, 1.6); earth.slam(ball.x, ball.z, 1.7, 14); earth.crack(ball.x, 0, f, 1.7, 6, 130, 0.8); earth.crack(ball.x, 0, -f, 1.2, 8, 130, 0.7); for (let i = 0; i < 7; i++) earth.stand(ball.x + (i - 3) * 0.24, (i & 1 ? 0.3 : -0.34) + r() * 0.1, 0.22 + 0.3 * r(), 0.16 + 0.1 * r(), (i - 3) * -0.16, 46 + i * 3, i % 3); }
-        if (at < 150) did = false;
-        if (at > 164 && at % 9 === 0) earth.puff(s.x + (r() - 0.3) * 2 * f, 0.1, 0.3 + r() * 0.5, { vy: 0.12, vx: 0.15 * f, size: 0.5, grow: 0.7, life: 80, thick: 0.22 });
+      if (id === 'ro_rakhsh') {
+        const at = Math.floor(clip.f), due = (n) => at >= n && at < n + 6 && landed < n && (landed = n);
+        if (at < 40) landed = 0;
+        if (due(58) || due(92)) { const big = at >= 92 ? 1.25 : 1; earth.slam(ball.x, ball.z, 0.8 * big, 6); shock(ball.x, ball.z, 0.75 * big); for (const k of [-1, 1]) earth.crack(ball.x, 0, k, 0.8 * big, 5, 130, 0.55); }
+        if (due(142)) {
+          blaze = { t: 0, x: ball.x, z: ball.z, f, seed: r() * 6 }; shock(ball.x, ball.z, 2.0); earth.slam(ball.x, ball.z, 1.9, 15); earth.crack(ball.x, 0, f, 2.2, 6, 150, 0.85); earth.crack(ball.x, 0, -f, 1.4, 8, 150, 0.7);
+          for (let i = 0; i < 6; i++) { const k = i & 1 ? 1 : -1; earth.stand(ball.x + k * (0.5 + 0.2 * i), 0.42 + r() * 0.2, 0.2 + 0.22 * r(), 0.16 + 0.08 * r(), k * 0.3, 60 + i * 4, i % 3); }
+        }
         return;
       }
       if (s.st === 'throwing') {
-        if (t === 134) { earth.slam(q.opp.x, 0, 1.5, 13); shock(q.opp.x, 0, 1.3); for (const k of [-1, 1]) earth.crack(q.opp.x, 0, k, 1.0, 5, 90, 0.6); }     // where the other one comes down
-        if (t === 46 || t > 50 && t < 113 && (t - 57) % 8 === 4) for (const n of ['ball_l', 'ball_r']) { const p = N[n].getAbsolutePosition(); earth.puff(p.x, 0.06, p.z, { vy: 0.12, size: 0.14, grow: 0.4, life: 30, thick: 0.45 }); }      // his steps under the weight
+        if (t === 134) { earth.slam(q.opp.x, 0, 1.5, 13); for (const k of [-1, 1]) earth.crack(q.opp.x, 0, k, 1.0, 5, 90, 0.6); }     // where the other one comes down
       }
       if (s.st === 'walkF' || s.st === 'walkB') {
         // his steps leave a little dust
@@ -310,6 +352,12 @@ function championLook({ B, scene, N, outer }, earth, fire, gold) {
           if (t > 15 && t < 32 && t % 3 === 0 && stone) earth.chip(stone.x + (r() - 0.5) * 0.4, stone.y - 0.25, stone.z + (r() - 0.5) * 0.3, 0, -0.3, 0, 0.03 + r() * 0.03);
           if (t === m.s) earth.puff(s.x + f * 0.8, 1.2, 0, { vx: f * 1.6, size: 0.25, grow: 0.6, life: 30, thick: 0.4 });
           break;
+        case 'skyfall': {
+          const at = m.sky;
+          if (t === at.up) { head.at = s.x; earth.slam(s.x, 0, 1.0, 8); for (const k of [-1, 1]) earth.crack(s.x, 0, k, 0.8, 5, 70, 0.5); }
+          if (t === m.s + 3) { const x = s.x + f * at.gap * 0.8; shock(x, 0, 1.6); earth.slam(x, 0, 1.6, 14); for (const k of [-1, 1]) { earth.crack(x, 0, k * f, 1.5, 5, 110, 0.75); for (let i = 0; i < 3; i++) earth.stand(x + k * (0.45 + 0.24 * i), (i & 1 ? 0.28 : -0.3) + r() * 0.1, 0.22 + 0.2 * r(), 0.16 + 0.08 * r(), k * (0.25 + 0.15 * i), 44 + i * 3, i % 3); } }
+          break;
+        }
         case 'riposte': if (t === m.s) { shock(s.x + f * 0.3, 0, 0.8); earth.slam(s.x + f * 0.2, 0, 0.6, 3); } break;
         case 'round': case 'shin': if (t === m.s) { const p = N[s.mv === 'round' ? 'ball_r' : 'ball_l'].getAbsolutePosition(); earth.slam(p.x, 0, 0.35, 2); } break;
         case 'lion': if (t > 6 && t < e && t % 2 === 0) earth.puff(s.x - f * 0.35, 0.08, (r() - 0.5) * 0.4, { vx: -f * 1.2, vy: 0.4, size: 0.18, grow: 0.5, life: 34, thick: 0.5 }); break;
@@ -324,7 +372,7 @@ function championLook({ B, scene, N, outer }, earth, fire, gold) {
       }
       if (t < 3) did = false;
     },
-    release() { boulder.setEnabled(false); stone = null; strap = 0; heat = 1; head.k = 0; head.past.length = shocks.length = 0; for (const A of arms) { A.k = 0; A.past.length = 0; } held = 1; last = ''; fresh = true; walked = [0, 0]; did = false; mane.reset(); },
+    release() { boulder.setEnabled(false); stone = null; rakhsh?.hide(); blaze = null; landed = 0; strap = 0; heat = 1; head.k = 0; head.past.length = shocks.length = 0; for (const A of arms) { A.k = 0; A.past.length = 0; } held = 1; last = ''; fresh = true; walked = [0, 0]; did = false; mane.reset(); },
   };
 }
 const SWUNG = new Set('cross hook crossEnd hoist crusher crusherEnd upper amace'.split(' '));

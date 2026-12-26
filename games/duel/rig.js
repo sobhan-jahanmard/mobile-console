@@ -76,14 +76,15 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
   const { CLIPS } = lib, ATK = kind.atk, BIG = kind.size || 1;      // BIG: how much larger than the skeleton he is drawn (sim.js has the same number)
   const isLash = (n) => n.startsWith('lash_');
   const free = [];
-  let container = null, second = null, dye = null, closed = false;
+  let container = null, second = null, dye = null, closed = false, prop = null;      // prop: a second model that belongs to him (Rostam's horse)
   const made = [];               // everything build() put into the scene, for dispose()
   const dyed = new Map();        // material → the same one for the second outfit
   const locks = new Map();       // hair material → its light (hairlight.js)
   const edges = new Map();       // material → its edge light (cinema.js)
 
-  const ready = B.SceneLoader.LoadAssetContainerAsync('', new Uint8Array(data.glb), scene, undefined, '.glb').then((c) => {
-    if (closed) { c.dispose(); return; }
+  const ready = B.SceneLoader.LoadAssetContainerAsync('', new Uint8Array(data.glb), scene, undefined, '.glb').then(async (c) => {
+    if (kind.prop && !closed) prop = await kind.prop({ B, scene, data, body: c }).catch((e) => { console.warn('prop', e); return null; });
+    if (closed) { c.dispose(); prop?.dispose(); return; }
     for (const m of c.materials) {
       m.maxSimultaneousLights = 7;                 // پنج نور میدان + دو نور آتش و یخ
       m.environmentIntensity = 1.05 * (kind.sheen ?? 1);
@@ -124,7 +125,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
       m.maxSimultaneousLights = 7;
       try {
         const e = edgeLight(B, m), hair = /Locks2?$/.test(m.name);
-        if (hair) { m.twoSidedLighting = false; m.directIntensity = 0.32; locks.set(m, hairLight(B, m, scene)); }      // strands have a light of their own
+        if (hair) { m.twoSidedLighting = false; m.directIntensity = kind.hair?.direct ?? 0.32; if (kind.hair) m.albedoColor = new B.Color3(...kind.hair.tint); locks.set(m, hairLight(B, m, scene)); }      // strands have a light of their own
         e.edge(tone[i], (kind.edge ?? 1) * (hair ? 0.15 : 1)); edges.set(m, e);
       } catch (err) { console.warn('edge light', err); }
     }
@@ -165,7 +166,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
     // نوک دست و پا، و این‌که چقدر جلوتر از گره‌شون هستن (سومی: چقدر بالاتر روی محور خودِ گره، برای سلاح)
     const TIPS = [['hand_l', 0.09], ['hand_r', 0.09], ['ball_l', 0.07], ['ball_r', 0.07], ['lowerleg_l', 0.05], ['lowerleg_r', 0.05], ...(kind.tips || [])].filter(([n]) => N[n]);
     const limbs = withParents(N, TIPS.map((t) => t[0])), far = new B.Vector3();
-    const look = kind.look({ B, scene, N, outer, lib });       // بعد از limbs: بلورهای یخ نباید جزو گره‌های بدن بیان
+    const look = kind.look({ B, scene, N, outer, lib, prop, shadow: opts.shadow });       // بعد از limbs: بلورهای یخ نباید جزو گره‌های بدن بیان
     const drape = kind.drape ? createDrape(B, N, kind.drape) : null;      // the cloths that hang from the belt
     const shell = opts.encase ? opts.encase(outer, meshes) : null;
 
@@ -231,7 +232,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
       const scene = cin && SCENES[cin.k];
       if (scene) {
         const list = cin.mine ? scene.att : scene.def;
-        if (list) return { ...clipAt(list, cin.t, (id) => CLIPS[id].len), fx: cin.mine, flip: !cin.mine && !!scene.blow?.prone && cin.t > scene.len - 12 };
+        if (list) return { ...clipAt(list, cin.t, (id) => CLIPS[id].len), fx: cin.mine, flip: !cin.mine && scene.blow?.prone === true && cin.t > scene.len - 12 };
       }
       // کلیپ‌های پرتاب دور کمر می‌چرخن (۹۰ سانت بالاتر از پا)؛ نزدیک زمین کمر پایین میاد تا روی هوا نخوابه
       const inAir = () => ({ ...(t < 20 ? once('rx05_launch', 3, 1.1) : loop('rx06_tumble', 5, 1, -20)), drop: 0.72 * clamp(1 - s.y, 0, 1) * clamp((t - 8) / 12, 0, 1) });
@@ -245,7 +246,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
       };
       // The fighter's own stance, steps and guard, when his move file has them (moves.js)
       const mine = (name, id) => (kind.own && CLIPS[kind.own + name] ? kind.own + name : id);
-      const lying = () => (s.pn ? loop(opp?.ch === 'shadow' && CLIPS.sh33_prone_hold ? 'sh33_prone_hold' : 'rx21_prone_hold', 0) : loop('rx08_knockdown_hold', 7));
+      const lying = () => (s.pn === 2 && CLIPS.ro_prey ? { id: 'ro_prey', f: CLIPS.ro_prey.len, b: 0 } : s.pn ? loop(opp?.ch === 'shadow' && CLIPS.sh33_prone_hold ? 'sh33_prone_hold' : 'rx21_prone_hold', 0) : loop('rx08_knockdown_hold', 7));
       // بلند شدن. pitch: چرخش کل بدن دور کمر به درجه (۹۰ = طاق‌باز، سر عقب؛ منفی = دمر) · rise: بالا رفتن
       // Everyone lies with the head behind him. Face down is the forward pitch seen from the other side, so he also turns
       // round (yaw) while he rises. The body lies from the first frame: `lieDown` takes the turn out of the old pose.
@@ -312,6 +313,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
     let hitClip = '';
     function pick(s, opp, cin) {
       const c = choose(s, opp, cin);
+      if (s.pn === 2 && s.st === 'getup') c.yaw = 0;      // he lies with the head towards the rival and gets up as he lies: no half turn
       if (s.st === 'hit' && !cin) { if (s.t <= 1 || !hitClip || s.dz && c.id === 'rx15_stagger') hitClip = c.id; c.id = hitClip; c.f = Math.min(c.f, CLIPS[c.id].len); } else hitClip = '';
       return c;
     }
@@ -474,7 +476,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
         if (shell && s.ice) shell.statue(s.ice.grown, s.ice.crack);
         else if (shell) shell.set(frozen && !hidden, iced ? (cin.t - SCENES[cin.k].ice[0]) / 60 : s.t / 60, iced ? 9 : (s.fr || 0) / 60);
         drape?.update(dtFrames / 60, frozen);
-        look.update({ s, opp, rival: self.rival?.N, dist, hidden, frozen, dtFrames, now, clip, index, pr });
+        look.update({ s, opp, rival: self.rival?.N, dist, hidden, frozen, dtFrames, now, clip, index, pr, cin });
       },
       // برگشت به انبار برای مسابقه‌ی بعد (ساختن دوباره کنده)
       release() {
@@ -504,7 +506,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
       for (const [k, list] of made) for (const x of list) if (k === 'particleSystems') x.dispose(false); else if (k === 'skeletons') x.dispose(); else x.dispose(true, false);
       made.length = 0;
       for (const m of dyed.values()) m.dispose(false, true);        // the copies hold copies of the textures
-      dye?.dispose();
+      dye?.dispose(); prop?.dispose();
       container?.dispose();
       container = null;
     },

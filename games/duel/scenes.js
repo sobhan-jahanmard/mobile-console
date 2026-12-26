@@ -5,6 +5,8 @@
 //   att, def   clips: [from, to, clip, first clip frame, last clip frame, blend]   ('loop' instead of the last frame repeats it)
 //   move       [frame, x, y, z] keys, eased between; a fifth value 1: straight and even into this key
 //   room       [behind the attacker, in front of him]: the room the scene needs, measured from the point between them (1.7 both without it)
+//   from       [d, a, b] everything is measured from the attacker, who stands still; the rival begins at least d metres from him, and what he was further
+//              away than that he makes up between the frames a and b
 //   apart      × how much larger than the others the rival is: so many metres further from him the attacker stays
 //   say        [[frame, event, 'att' or 'def'], …]: sounds that no hit makes
 //   hide       [from, to] frames in which the body is not drawn
@@ -12,9 +14,10 @@
 //   hits       [frame, power, hit stop, height of the flash]  (the height may be left out)
 //   ice        frames in which the victim is a block of ice
 //   shots      camera: { t, cut, at: [x, y], ang, r, h, roll, fov } from → to; a shot runs until the next one.
+//              on: this shot is measured from where the rival began (`from`)
 //              home: this shot looks at what the attacker has standing in the arena (STANDS), or where he began the match, so many metres from the middle
 //   steel      frames of `hits` in which a blade bites (sound)
-//   blow       what the last frame does to the victim · prone: he already lies on his face, with the feet towards the attacker
+//   blow       what the last frame does to the victim · prone: he already lies on his face, with the feet towards the attacker ('towards': with the head)
 import { each } from './roster/index.js';
 
 export const SCENES = each('scene');
@@ -29,6 +32,8 @@ export function placeAt(keys, t) {
   }
   return keys[keys.length - 1].slice(1);
 }
+/** How much further away than the script says the rival still is (`from`) · d: how far he began */
+export const farAt = (S, d, t) => (d - S.from[0]) * (1 - ease((t - S.from[1]) / (S.from[2] - S.from[1])));
 export const within = (list, t) => { for (let i = 0; i < (list?.length || 0); i += 2) if (t >= list[i] && t < list[i + 1]) return true; return false; };
 
 /** The clip of one body at frame t → { id, f, b, k }; k changes with every new segment. len: length of a clip by name */
@@ -50,5 +55,5 @@ export function shotAt(scene, t) {
   while (i > 0 && t < S[i].t) i--;
   const s = S[i], end = S[i + 1] ? S[i + 1].t : scene.len, u = Math.min(1, Math.max(0, (t - s.t) / (end - s.t))), k = 1 - (1 - u) ** 2;
   const a = { ...LENS, ...s.from }, b = { ...LENS, ...s.to }, mix = (n) => a[n] + (b[n] - a[n]) * k;
-  return { x: a.at[0] + (b.at[0] - a.at[0]) * k, y: a.at[1] + (b.at[1] - a.at[1]) * k, ang: mix('ang'), r: mix('r'), h: mix('h'), roll: mix('roll'), fov: mix('fov'), cut: s.cut ? i : -1, home: s.home };
+  return { x: a.at[0] + (b.at[0] - a.at[0]) * k, y: a.at[1] + (b.at[1] - a.at[1]) * k, ang: mix('ang'), r: mix('r'), h: mix('h'), roll: mix('roll'), fov: mix('fov'), cut: s.cut ? i : -1, home: s.home, on: s.on };
 }

@@ -36,8 +36,8 @@ const K={
   aa:DB(P2), punish:(d)=>d<1.05?str([P1,7],[P2,13],[K2,0]):d<1.7?[[2,P1,-1],[17],[2,P1],[13],[2,K2]]:d<2.8?DB(P1):d<4?BF(P1):DF(P2),
  },
  rostam:{
-  far:(d)=>[[d>2.6?1.6:.2,DF(P1)],[d<3.4?2:0,DB(P2)],[d<3.6?2:.5,BF(P1)],[d<2.4?1:0,BF(P2)],[7,[[14,0,1]]],[d<2.7?1.2:0,[[3,0,1,-1],[18],[2,P2],[16],[2,P1],[9],[2,P2]]],[.8,[[10,0,-1]]],[1.5,[[14,BL]]]],
-  mid:(d)=>[[d<1.8?2:0,[[2,P2],[16],[2,P1]]],[d<1.8?1.6:0,[[2,P1,-1],[16],[2,P1],[17],[2,K2]]],[1.2,DB(P2)],[d<1.5?1:0,[[2,P1,1]]],[1.1,BF(P2)],[1.1,DF(K1)],[1,BF(P1)],[d<1.8?1.2:0,[[2,P2,1],[26],[2,P2]]],[.7,DB(P1)],[4,[[8,0,1]]],[1,[[8,0,-1]]],[.9,[[3,0,1,-1],[16],[2,P2],[16],[2,P1],[9],[2,P2]]],[2,[[14,BL]]]],
+  far:(d)=>[[1.2,DU],[d>2.6?1.6:.2,DF(P1)],[d<3.4?2:0,DB(P2)],[d<3.6?2:.5,BF(P1)],[d<2.4?1:0,BF(P2)],[7,[[14,0,1]]],[d<2.7?1.2:0,[[3,0,1,-1],[18],[2,P2],[16],[2,P1],[9],[2,P2]]],[.8,[[10,0,-1]]],[1.5,[[14,BL]]]],
+  mid:(d)=>[[.7,DU],[d<1.8?2:0,[[2,P2],[16],[2,P1]]],[d<1.8?1.6:0,[[2,P1,-1],[16],[2,P1],[17],[2,K2]]],[1.2,DB(P2)],[d<1.5?1:0,[[2,P1,1]]],[1.1,BF(P2)],[1.1,DF(K1)],[1,BF(P1)],[d<1.8?1.2:0,[[2,P2,1],[26],[2,P2]]],[.7,DB(P1)],[4,[[8,0,1]]],[1,[[8,0,-1]]],[.9,[[3,0,1,-1],[16],[2,P2],[16],[2,P1],[9],[2,P2]]],[2,[[14,BL]]]],
   close:()=>[[2.5,str([P1,8],[P1,10],[P2,0])],[2,str([P1,8],[P2,14],[K2,0])],[1.3,str([K1,13],[K2,0])],[1.1,[[2,K1,-1],[14],[2,P2]]],[1,DF(K1)],[.8,[[3,0,0,1],[2,P2,0,1]]],[2.2,[[2,TH]]],[.8,[[2,P2,1]]],[1,[[2,P1,1]]],[1,[[8,0,-1]]],[2.5,[[14,BL]]],[1.5,[[14,BL,0,1]]]],
   aa:DF(P2), punish:(d)=>d<1.05?str([P1,8],[P2,14],[K2,0]):d<1.8?[[2,P2],[16],[2,P1]]:d<2.6?BF(P1):DB(P2),
  },
@@ -66,7 +66,7 @@ const K={
   aa:DB(K2), punish:(d)=>d<1.05?str([P1,7],[P1,8],[K2,0]):d<1.45?[[2,K2]]:d<3.6?BF(P2):pick([[1,DU],[1,DB(P1)]]),
  }};
 // every fighter has the same finisher, and every bot spends it on a rival who is open
-const punish=(d,me,op)=>(me.m>=200&&d<2.6?[[2,PW]]:K[me.ch].punish(d,me,op)).map((a)=>[...a]);
+const punish=(d,me,op)=>(me.m>=200&&(d<2.6||me.ch==='rostam')?[[2,PW]]:K[me.ch].punish(d,me,op)).map((a)=>[...a]);
 // what flies: most see how it has to be met (low: guard crouching, not to be blocked: duck), one in five gets it wrong
 // in: frames until it arrives. They decide once for each thing that flies and stay with it until it is past
 const answer=(P,eta)=>{ const n=Math.min(60,Math.round(eta)+8), jump=[[Math.max(1,n-24),BL],[3,0,1,-1],[16]], block=[[n,BL]], duck=[[n,0,0,1]]; return P.unblock?pick([[3,duck],[1,jump],[1,block]]):P.h==='low'?pick([[3,[[n,BL,0,1]]],[1,jump],[1,block]]):pick([[3,block],[1,jump],[1,duck]]); };
@@ -77,6 +77,8 @@ function bot(id, react, guardP){ let q=[],hist=[],seen='',met=0,age=0;
   // reactions interrupt plans while free
   if(free){ const m=op.st==='atk'?moveData(op.ch,op.mv):null, key=op.st==='atk'?op.mv+Math.floor(old.n===undefined?0:0)+(op.t<5?'a':'b'):op.st;
    if(key!==seen){ seen=key;
+    // who leaps out of the picture comes down on their head: as many guard as against a shot, a few step away
+    if(m?.sky&&op.t<5){ const n=m.s-op.t-react; q=R()<guardP?[[Math.max(1,n-16)],[34,BL]]:R()<.3?[[Math.max(1,n-13)],[2,0,-1],[2],[2,0,-1],[12]]:[]; } else
     if(m&&op.t<(m.s+(m.a||0))&&!m.proj){ const od=Math.abs(me.x-op.x); const rr=(m.reach?m.reach[1]:1)+(m.vx?m.vx*.2:0)+(m.near||0)+.4; if(m.h==='air'||op.y>.3){ if(R()<.35) q=K[me.ch].aa.map(a=>[...a]); else if(R()<guardP) q=[[20,BL]]; } else if(od<rr&&R()<guardP){ q=[[m.s+(m.a||0)-op.t+4,BL,0,m.h==='low'?(R()<.65?1:0):m.h==='mid'||m.h==='high'?(R()<.3?1:0):0]]; } }
     // a bow that is drawn or a hand that throws can be seen: as many of these are blocked as of the blows, some are ducked or jumped
     else if(m?.proj&&op.t<m.s&&d>1.2){ if(R()<guardP) q=pick([[PROJ[m.proj].unblock?0:3,[[m.s-op.t+16,BL,0,PROJ[m.proj].h==='low'?1:0]]],[PROJ[m.proj].h==='high'?1.5:0,[[m.s-op.t+12,0,0,1]]],[PROJ[m.proj].h==='low'?1.5:0,[[Math.max(1,m.s-op.t-6)],[3,0,1,-1],[16]]]]); }

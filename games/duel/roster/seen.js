@@ -245,6 +245,7 @@ export const SEEN = {
     stamp: [1.1,'5348dddddba95'],
     circle: [1.7,'4457889deecaaaaa6'],
     roar: [0,'42255554444333'],
+    skyfall: [1.5,'dcd556689cfggkmlllllidb96'],
     mountain: [1.65,'93a455566677'],
   },
   sohrab: {

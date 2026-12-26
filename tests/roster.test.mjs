@@ -45,7 +45,8 @@ for (const id of remade) {
     make(null, null, null, null, null);
     const K = KINDS[id], M = readMoves(id);
     assert.ok(M && K.own, 'no move file of his own');
-    assert.ok(K.atk.ult?.run, 'the finisher (L1) does not run: give ATK.ult { run: [from, to] }');
+    if (K.atk.ult?.calls) assert.equal(CHARS[id].moves.ult?.ult, 'call', 'the picture shows a call, the rules a run');      // he stands and calls somebody (Rostam's horse)
+    else assert.ok(K.atk.ult?.run, 'the finisher (L1) does not run: give ATK.ult { run: [from, to] }');
     for (const n of ['idle', 'walkF', 'walkB', 'guard', 'guardIn', 'run', 'riposte']) assert.ok(M.clips[K.own + n], `clip ${K.own + n}`);
     for (const n of [K.throwing, K.thrown]) assert.ok(M.clips[n], `the grab still shows ${n}, a clip that is not his`);
     const copies = likeness(id).filter((r) => r.d < SAME);

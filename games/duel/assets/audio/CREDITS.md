@@ -168,3 +168,7 @@ Files that land under -14 LUFS reached the peak cap: limiting stopped at the all
 ## Hashashin's steel
 
 `blade_throw` (0.62 s), `blade_draw` (0.60 s), `blade_hit` (0.34 s) and `smoke_ball` (1.00 s) are our own: synthesized from noise and sine partials with numpy (`art/hashashin/sounds.py`), no recording in them. Mono 44.1 kHz MP3, 112 kbps, peak about -1.5 dBFS.
+
+## Rakhsh, the horse of Rostam
+
+`horse_neigh` (1.55 s) and `horse_gallop` (1.10 s) are our own: synthesized from sine partials and noise with numpy (`art/rakhsh/sounds.py`), no recording in them. Mono 44.1 kHz MP3, 112 kbps.

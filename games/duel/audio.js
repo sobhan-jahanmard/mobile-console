@@ -12,7 +12,7 @@ const VARIANTS = {
 const SINGLE = [
   'land', 'jump', 'throw_grab', 'fire_cast', 'fire_impact', 'fire_whoosh', 'ice_cast', 'ice_shatter',
   'ult_charge', 'ult_impact',
-  'blade_throw', 'blade_draw', 'blade_hit', 'smoke_ball',
+  'blade_throw', 'blade_draw', 'blade_hit', 'smoke_ball', 'horse_neigh', 'horse_gallop',
   'ann_round1', 'ann_round2', 'ann_round3', 'ann_final_round', 'ann_fight', 'ann_ko', 'ann_flawless',
   'ann_wins', 'ann_time', 'ann_finisher',
 ];
@@ -173,6 +173,9 @@ export function createAudio({ monitor = false } = {}) {
       case 'proj': if (e.k === 'knife') play('blade_throw', { vol: 1, jitter: 0.03 }); break;
       case 'bladeThrow': play('blade_throw', { vol: 1, rate: 1.16, jitter: 0.03 }); break;      // a throwing star is lighter: it sings higher
       case 'bladeDraw': play('blade_draw', { vol: 0.9, jitter: 0.03 }); break;
+      case 'neigh': play('horse_neigh', { vol: 0.95, rate: e.low ? 0.92 : 1, jitter: 0.02 }); break;
+      case 'gallop': play('horse_gallop', { vol: 1, jitter: 0 }); break;
+      case 'blaze': play('ult_impact', { vol: 1, rate: 0.85, jitter: 0 }); play('land', { vol: 1, rate: 0.45 }); break;      // Rostam's last blow: the light goes over the whole floor
       case 'grab': play('throw_grab', { vol: 1 }); break;
       case 'tele': case 'appear':
         if (e.ch === 'shadow') { play('whoosh_heavy', { vol: 0.9, rate: e.type === 'tele' ? 0.6 : 1.1 }); break; }

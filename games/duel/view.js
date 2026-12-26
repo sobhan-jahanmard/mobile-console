@@ -1385,15 +1385,17 @@ export function createView(canvas, opts = {}) {
     } else {
       const mid = (a.x + b.x) / 2;
       const dist = Math.abs(a.x - b.x);
-      const top = (p) => p.y + clamp(p.y, 0, 1) * 3 * ((CHARS[p.ch].size || 1) - 1), maxY = Math.max(top(a), top(b));      // a big one in the air needs more room above him
+      const top = (p) => (p.st === 'atk' && moveData(p.ch, p.mv)?.sky ? 0 : p.y + clamp(p.y, 0, 1) * 3 * ((CHARS[p.ch].size || 1) - 1)), maxY = Math.max(top(a), top(b));      // a big one in the air needs more room above him; who leaps out of the picture (`sky`) is not followed
       const zm = s.zm || 0;
       let focusX = clamp(mid, -2.4, 2.4);
+      const caller = [a, b].find((p) => p.st === 'atk' && moveData(p.ch, p.mv)?.ult === 'call' && p.t < 60), wide = caller ? ease((caller.t - 2) / 10) : 0;      // who is called comes from behind the rival: the picture opens to that side
+      if (wide) focusX += caller.f * 1.5 * wide;
       if (s.ph === 'ko' || s.ph === 'over') {
         const loser = a.st === 'ko' ? a : b.st === 'ko' ? b : null;
         if (loser) focusX = lerp(focusX, loser.x, 0.4);
       }
       camTgt.set(focusX, 1.12 + maxY * 0.62 - zm * 0.1, 0);
-      camPos.set(camTgt.x * 0.92, 1.72 + maxY * 0.36 - zm * 0.45, -Math.min(8.3, 4.6 + dist * 0.55) * (1 - zm * 0.3));        // عقب‌تر از ۸.۵ متر پشت دیوار میدانه
+      camPos.set(camTgt.x * 0.92, 1.72 + maxY * 0.36 - zm * 0.45, -Math.min(8.3, 4.6 + dist * 0.55 + 1.5 * wide) * (1 - zm * 0.3 * (1 - wide)));        // عقب‌تر از ۸.۵ متر پشت دیوار میدانه
     }
     cam.position.x = lerp(cam.position.x, camPos.x, kf);
     cam.position.y = lerp(cam.position.y, camPos.y, kf);
@@ -1477,7 +1479,7 @@ export function createView(canvas, opts = {}) {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   let stop = false;                                // صحنه بسته شد یا مسابقه‌ی واقعی شروع شد
   // A move that shows the fighter's own effects, and its frame
-  const WARM = { ember: ['lash', 20], frost: ['shot', 12], shadow: ['portal', 22], kaveh: ['hurl', 20], zahhak: ['crescent', 20], rostam: ['quake', 30], sohrab: ['wheel', 22], arash: ['dawn', 38], hashashin: ['vow', 24] };
+  const WARM = { ember: ['lash', 20], frost: ['shot', 12], shadow: ['portal', 22], kaveh: ['hurl', 20], zahhak: ['crescent', 20], rostam: ['quake', 30, 'ult', 30], sohrab: ['wheel', 22], arash: ['dawn', 38], hashashin: ['vow', 24] };
   const calm = () => { ice?.calm(); fire?.calm(); redlight?.calm(); bluelight?.calm(); goldlight?.calm(); moonlight?.calm(); gravelight?.calm(); earth?.calm(); wind?.calm(); };
   let warming = 0;
   async function warmUp() {
@@ -1496,7 +1498,8 @@ export function createView(canvas, opts = {}) {
       const pose = (k) => {
         for (const f of both) {
           const w = WARM[f.ch];
-          Object.assign(f, k === 1 && w ? { st: 'atk', mv: w[0], t: w[1] } : k === 2 ? { st: 'frozen', mv: null, t: 20, fr: 10 } : { st: 'intro', mv: null, t: 30 });
+          const j = w?.[2] && n % 6 === 2 ? 2 : 0;      // the second thing to see comes every other time (Rostam's horse)
+          Object.assign(f, k === 1 && w ? { st: 'atk', mv: w[j], t: w[j + 1] } : k === 2 ? { st: 'frozen', mv: null, t: 20, fr: 10 } : { st: 'intro', mv: null, t: 30 });
           f.fl = k & 1;
         }
         snap.pr = k === 1 ? both.flatMap((f, o) => (f.ch === 'shadow' ? [{ k: 'clone', o, x: 0, y: 1, f: f.f, a: 20, e: 14 }] : [])) : [];      // a ghost that fades: see-through cloth has a shader of its own
@@ -1505,7 +1508,7 @@ export function createView(canvas, opts = {}) {
         render(snap);
       };
       let n = 0;
-      do { pose(n++ % 3); await wait(60); } while (!off() && performance.now() - t0 < limit && (n < 4 || !scene.isReady()));
+      do { pose(n++ % 3); await wait(60); } while (!off() && performance.now() - t0 < limit && (n < 6 || !scene.isReady()));
       if (!off()) for (const k of [1, 2, 0]) pose(k);
     };
     for (const c of pairs) if (!off()) await settle(14000, c);

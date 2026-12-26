@@ -18,9 +18,10 @@ export const char = {
   wake: { [BP]: 'wakeRise', [FK]: 'wakeLow' },
   dash: { [FK]: 'dashkick' },
   routes: routes(['jab jab2 hook', 'jab cross topple', 'cross crossEnd', 'kick round', 'backhand backhand2', 'backhand backhand2 topple', 'crusher crusherEnd', 'stepkick stepEnd', 'shin hook']),
-  specials: [sp('DF', FP, 'boulder'), sp('BF', FP, 'lion'), sp('DF', BP, 'skybreak'), sp('DF', FK, 'stamp'), sp('BF', BP, 'circle'), sp('DB', FP, 'roar'), sp('DB', BP, 'quake'), sp('DB', FK, 'mountain', true)],
+  specials: [sp('DF', FP, 'boulder'), sp('BF', FP, 'lion'), sp('DF', BP, 'skybreak'), sp('DF', FK, 'stamp'), sp('BF', BP, 'circle'), sp('DB', FP, 'roar'), sp('DB', BP, 'quake'), sp('DB', FK, 'mountain', true), sp('DU', 0, 'skyfall')],
   moves: {
-    ult: FINISHER,
+    // He calls: the mace goes up, and Rakhsh is there (`scene`). He comes from behind the rival, wherever that one stands; a guard stops him, a jump clears him
+    ult: { ...FINISHER, s: 46, a: 6, r: 30, ult: 'call' },
     // An open palm like a door, straight from the hip; then the pommel; then the mace falls off the shoulder
     jab:       { s: 7,  a: 3, r: 14, dmg: 4,   reach: [0.2, 1.12], h: 'high', hs: 14, bs: 8,  push: 0.6 },
     jab2:      { s: 9,  a: 3, r: 16, dmg: 4,   reach: [0.2, 1.12], h: 'mid',  hs: 17, bs: 9,  push: 0.7, k: FP },
@@ -67,6 +68,9 @@ export const char = {
     circle:    { s: 23, a: 8, r: 36, dmg: 10, reach: [0, 1.6], h: 'mid', hs: 0, bs: 14, push: 1.8, kd: 'knock', around: true, chip: 1, heavy: true },
     // The roar: hardly hurts, but it throws the rival back, and nothing that flies gets through it (`ward`)
     roar:      { s: 14, a: 16, r: 26, dmg: 2, reach: [0, 2.2], h: 'mid', hs: 26, bs: 16, push: 2.6, cast: true, ward: 2.4, fy: 1.4 },
+    // Up out of the picture, and down with the fist on the rival's head, wherever he is. A ring of light on the floor shows where; after `seek` it stays there
+    skyfall:   { s: 58, a: 4, r: 36, dmg: 9, reach: [0, 1.15], h: 'air', hs: 0, bs: 17, push: 0.5, kd: 'trip', chip: 2, fy: 1.62, heavy: true, stop: 11, zoom: 0.7,
+      sky: { up: 12, seek: [24, 47], fall: 49, high: 6.4, touch: 0.42, gap: 0.92 } },
     mountain:  { s: 12, a: 26, r: 0, dmg: 10, reach: [0.05, 1.4], h: 'air', hs: 0, bs: 15, push: 0.6, kd: 'knock', air: true, dive: -6.5, heavy: true },
   },
 };
@@ -76,45 +80,49 @@ export const proj = {
   boulder: { speed: 8.6, y: 1.12, h: 'mid', dmg: 8, hs: 0, bs: 17, push: 1.5, kd: 'knock', chip: 2, life: 72, stop: 9, pierce: true, own: true },
 };
 
-// Rostam: both hands under the rival, up over his head at arm's length, two and a half times round with them up there, and away to the other side.
-// He stands in the middle of the turn (`share`): the rival goes round him, not he round the rival
+// Rostam: both hands under the rival and up over his head at arm's length. Two steps carry him round to the other side; there his feet stand still and only
+// the rival spins, over his palms (the spin is in the clip `ro_held`), faster and faster, and away.
+// He stands in the middle of the half turn (`share`): the rival goes round him, not he round the rival
 export const grab = {
-  len: 162, release: 113, land: 134, down: 14, swap: [42, 122], turns: 2, lift: [25, 130], share: [[24, 0.5], [44, 0]], back: [8, 140],
+  len: 162, release: 113, land: 134, down: 14, swap: [46, 66], turns: 0, lift: [25, 130], share: [[24, 0.5], [44, 0]], back: [8, 140],
   gap: [[10, 0.92], [24, 0.70], [44, 0.05], [113, 0.12], [134, 2.35], [148, 2.6], [162, 2.62]],
   beats: [
     { t: 10, power: 0.4, fx: ['hit', 0, 1.1], say: [['grab', 'att']], shake: 0.2 },
     { t: 26, swing: 1 },
     { t: 44, dmg: 3, power: 0.6, gain: true, shake: 0.45, stop: 6 },
-    { t: 62, swing: 2 }, { t: 80, swing: 2 }, { t: 97, swing: 2 },
+    { t: 74, swing: 1 }, { t: 88, swing: 2 }, { t: 98, swing: 2 }, { t: 106, swing: 2 },
     { t: 113, power: 0.5, swing: 2, shake: 0.3, stop: 4 },
     { t: 134, dmg: 11, power: 1, heavy: true, echo: true, fx: ['slam', 0, 0.1], say: [['fall', 'def']], shake: 1, zoom: 0.5, stop: 10 },
     { t: 136, fx: ['dust', 0, 0.05] },
   ],
   shots: [
     { t: 0, from: { at: [0, 1.2], ang: 0.1, r: 4.4, h: 1.5 }, to: { at: [0, 1.25], ang: 0.45, r: 3.7, h: 0.9 } },
-    { t: 30, from: { at: [0, 1.3], ang: 0.45, r: 3.7, h: 0.9 }, to: { at: [0, 1.75], ang: 0.25, r: 4.3, h: 0.45 } },
-    { t: 56, from: { at: [0, 1.75], ang: 0.25, r: 4.3, h: 0.45 }, to: { at: [-0.1, 1.7], ang: -0.35, r: 4.8, h: 0.6, roll: 0.05 } },
-    { t: 108, from: { at: [-0.1, 1.7], ang: -0.35, r: 4.8, h: 0.6, roll: 0.05 }, to: { at: [-1.3, 1.1], ang: -0.2, r: 5.0, h: 1.1 } },
+    { t: 30, from: { at: [0, 1.3], ang: 0.45, r: 3.7, h: 0.9 }, to: { at: [0, 1.6], ang: 0.25, r: 4.7, h: 0.6 } },
+    { t: 56, from: { at: [0, 1.6], ang: 0.25, r: 4.7, h: 0.6 }, to: { at: [-0.1, 1.5], ang: -0.3, r: 5.3, h: 0.7, roll: 0.03 } },
+    { t: 108, from: { at: [-0.1, 1.5], ang: -0.3, r: 5.3, h: 0.7, roll: 0.03 }, to: { at: [-1.3, 1.1], ang: -0.2, r: 5.0, h: 1.1 } },
     { t: 138, from: { at: [-1.3, 1.1], ang: -0.2, r: 5.0, h: 1.1 }, to: { at: [-1.25, 1.1], ang: 0, r: 5.2, h: 1.5 } },
   ],
 };
 
-// Seven labours: seven blows, each heavier than the one before, the last with the mace out of the sky. Then he leans on it in the dust
+// Rakhsh: he stands where he is and calls. The white horse comes at a gallop from behind the rival (games/duel/rakhsh.js) and strikes him down with both forelegs, at
+// Rostam's feet. 4 the hooves · 34 he lies · 58 and 92 the mace on his back · 142 on his head, and golden light runs over the whole floor.
+// Everything is measured from Rostam. The bodies: `rakhsh`, `prey` in art/moves11/rostam.py; the horse: clip `scene` in art/rakhsh/anim.py
 export const scene = {
-  name: { en: 'Seven labours', fa: 'هفت‌خان' }, len: 214,
-  hits: [[24, 0.5, 4], [42, 0.6, 4], [60, 0.7, 5], [80, 0.8, 6], [102, 0.9, 7], [124, 1.1, 8], [160, 1.6, 14]],
-  att: [[0, 214, 'ro_labours', 0, 214, 5]], def: [[0, 214, 'ro_prey', 0, 214, 4]],
+  name: { en: 'Rakhsh', fa: 'رخش' }, len: 214, from: [2.7, 4, 32],
+  hits: [[4, 1.1, 9, 1.35], [58, 1, 9, 0.35], [92, 1.2, 10, 0.35], [142, 1.9, 18, 0.3]],
+  say: [[34, 'fall', 'def'], [50, 'swing', 'att'], [84, 'swing', 'att'], [112, 'neigh', 'att'], [135, 'swing', 'att'], [142, 'blaze', 'att']],
+  att: [[0, 214, 'ro_rakhsh', 0, 214, 5]], def: [[0, 214, 'ro_prey', 0, 214, 3]],
   move: {
-    att: [[0, -0.6, 0, 0], [24, -0.56, 0, 0], [42, -0.48, 0, 0], [56, -0.72, 0, 0], [66, -0.72, 0, 0], [80, -0.42, 0, 0], [92, -0.5, 0, 0], [102, -0.34, 0, 0], [116, -0.62, 0, 0], [124, -0.58, 0, 0], [138, -0.5, 0, 0], [150, -0.42, 0.75, 0], [160, -0.42, 0, 0], [214, -0.4, 0, 0]],
-    def: [[0, 0.6, 0, 0], [24, 0.6, 0, 0], [59, 0.66, 0, 0], [66, 0.84, 0, 0], [80, 0.66, 0, 0], [92, 0.78, 0, 0], [102, 0.78, 0, 0], [114, 0.9, 0, 0], [124, 0.82, 0, 0], [138, 0.9, 0.95, 0], [152, 0.9, 1.0, 0], [160, 0.9, 0, 0], [214, 0.95, 0, 0]],
+    att: [[0, 0, 0, 0]],
+    def: [[0, 2.7, 0, 0], [4, 2.7, 0, 0], [34, 1.9, 0, 0, 1], [214, 1.9, 0, 0]],
   },
   hide: {}, turn: [],
   shots: [
-    { t: 0, cut: true, from: { at: [0.0, 1.35], ang: 0.7, r: 3.1, h: 1.2 }, to: { at: [0.1, 1.35], ang: 0.4, r: 2.9, h: 1.25 } },
-    { t: 50, cut: true, from: { at: [0.1, 1.35], ang: -0.6, r: 3.1, h: 0.9, roll: 0.05 }, to: { at: [0.15, 1.3], ang: -0.35, r: 3.0, h: 0.8 } },
-    { t: 91, cut: true, from: { at: [0.15, 1.3], ang: 0.5, r: 3.1, h: 0.6 }, to: { at: [0.2, 1.45], ang: 0.25, r: 3.3, h: 0.55, roll: -0.04 } },
-    { t: 128, cut: true, from: { at: [0.2, 2.1], ang: -0.35, r: 4.0, h: 0.4, roll: 0.05 }, to: { at: [0.25, 1.9], ang: -0.25, r: 4.2, h: 0.4 } },
-    { t: 160, from: { at: [0.25, 1.1], ang: -0.25, r: 4.0, h: 0.5 }, to: { at: [0.2, 1.3], ang: 0.1, r: 4.3, h: 0.9 } },
+    { t: 0, cut: true, on: true, from: { at: [0.5, 1.25], ang: -0.35, r: 4.6, h: 0.7 }, to: { at: [0.1, 1.2], ang: -0.2, r: 4.9, h: 0.6, roll: 0.04 } },
+    { t: 24, cut: true, from: { at: [2.35, 1.15], ang: 0.1, r: 6.0, h: 1.0 }, to: { at: [2.15, 1.1], ang: 0.2, r: 5.7, h: 0.9 } },
+    { t: 72, cut: true, from: { at: [1.2, 1.15], ang: -0.55, r: 4.6, h: 0.6 }, to: { at: [1.3, 1.0], ang: -0.4, r: 4.4, h: 0.6, roll: 0.03 } },
+    { t: 104, cut: true, from: { at: [2.2, 1.5], ang: 0.2, r: 6.1, h: 0.5 }, to: { at: [2.15, 1.5], ang: 0.1, r: 6.0, h: 0.45 } },
+    { t: 142, from: { at: [2.1, 1.25], ang: 0.1, r: 5.8, h: 0.7 }, to: { at: [2.15, 1.2], ang: 0.05, r: 6.0, h: 1.3 } },
   ],
-  blow: { dmg: 30, kd: 'launch', push: 1 },
+  blow: { dmg: 30, kd: 'floor', prone: 'towards', push: 0 },
 };

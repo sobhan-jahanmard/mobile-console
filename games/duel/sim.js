@@ -12,7 +12,7 @@
 //   ضربه‌ای که خورد یا دفاع شد با حرکت ویژه کنسل می‌شه. L1 ضربه‌ی نهایی. →→ دَش، ←← جاخالی، دکمه‌ی گرفتن یا ۱+۳ = گرفتن
 //   لیستی که بازیکن می‌بینه: controllers/duel/moves.js · تمرین: createSim({practice}) — کامپیوتر بی‌حرکت، جان تموم نمی‌شه
 
-import { SCENES, placeAt, within } from './scenes.js';
+import { SCENES, farAt, placeAt, within } from './scenes.js';
 import { GRABS, grabOf, onPath, reach, shareAt } from './grabs.js';
 import { BTN, COMMON, METER_MAX } from './roster/common.js';
 import { FIGHTERS, ROSTER, each } from './roster/index.js';
@@ -67,6 +67,8 @@ const DRAG = 0.86;          // کم شدن سرعت در هر فریم بعد ا
 // hits: فریم‌هایی که ضربه‌ی بعدی همون حرکت باز می‌شه · hang: تا این فریم تو هوا می‌مونه · dive: سرعت شیرجه
 // across: a `tele` that comes out on the far side of the rival, wherever that one looks · after: the blow goes on as a paired scene (grabs.js)
 // glide: [frame, speed]: he travels at that speed from this frame until the blow lands (a roll covers ground) · zoom: how much the camera leans in when it lands · blade: steel does it (sound)
+// sky: he leaps out of the picture and comes down on the rival, wherever that one is: { up: leaves the floor, seek: [above everything, the place is
+// fixed], fall: he comes down, high, touch: how high his feet still are when the blow lands at `s`, gap: from him to the rival }
 // Every fighter has his tables in roster/<id>.js
 export const CHARS = each('char');
 for (const ch in CHARS) CHARS[ch].grab = GRABS[ch];
@@ -102,7 +104,7 @@ function computer() {
       } else if (self.st === 'atk' && rival.st === 'fly' && self.contact >= 0 && roll < .5) {
         // Follow a launch into the air
         hold(6, 0, -1); hold(6); hold(2, 0, 0, FP); hold(9); hold(2, 0, 0, BP); hold(9); hold(2, 0, 0, FK); hold(12);
-      } else if (self.meter >= METER_MAX && distance < 2.6 && roll < .45) {
+      } else if (self.meter >= METER_MAX && (distance < 2.6 || CHARS[self.ch].moves.ult?.ult === 'call') && roll < .45) {
         hold(2, 0, 0, POWER); hold(30);
       } else if (danger && roll < .55) {
         hold(15, 0, Math.random() < .25 ? 1 : 0, BLOCK);
@@ -458,20 +460,27 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     if (invulnerable(d)) return;
     const rel = (d.x - f.x) * f.face;
     let hit = false;
-    // هجوم
-    f.vx = f.face * 7;
-    if (rel > 0 && rel < 1.04 && d.y < 1.1) hit = true;
+    if (mv.ult === 'call') { f.vx = 0; hit = rel > 0 && d.y < 1.1; }      // he stands where he is: whom he has called comes from behind the rival, however far away that is
+    else {
+      // هجوم
+      f.vx = f.face * 7;
+      if (rel > 0 && rel < 1.04 && d.y < 1.1) hit = true;
+    }
     if (!hit) return;
     f.hitDone = true;
     f.vx = 0;
     if (blocks(d, 'mid', f.face)) {
-      applyBlock(f, d, { bs: 20, push: 1.5, chip: 8 });
+      applyBlock(f, d, { bs: 20, push: mv.ult === 'call' ? 0 : 1.5, chip: 8 });
       addFx('block', d.x, 1.1, { ch: d.ch, o: F.indexOf(d) });
       return;
     }
     const S = SCENES[f.ch] || SCENES.ember, mid = (f.x + d.x) / 2;
     const [back, ahead] = S.room || [1.7, 1.7], [left, right] = f.face > 0 ? [back, ahead] : [ahead, back];
     cin = { att: f, def: d, t: 0, len: S.len, kind: f.ch, S, x0: mid, x1: Math.max(-WALL + left, Math.min(WALL - right, mid)), x: mid, f: f.face };
+    if (S.from) {      // measured from the attacker, who stands still. Under the first cut both move so that there is room between them, inside the walls
+      const gap = Math.max(S.from[0], rel), x = Math.max(-WALL, Math.min(WALL, d.x - f.face * gap));
+      cin.x0 = cin.x1 = cin.x = x; cin.d = gap;
+    }
     setState(d, 'cin'); d.vx = d.vy = d.y = 0;
     placeScene();
     zoom = 1;
@@ -482,8 +491,8 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     const { att, def, S, t, f } = cin, u = Math.min(1, t / 30);
     cin.x = cin.x0 + (cin.x1 - cin.x0) * u * u * (3 - 2 * u);
     for (const [g, k] of [[att, 'att'], [def, 'def']]) {
-      const [x, y, z] = placeAt(S.move[k], t);
-      g.x = Math.max(-WALL, Math.min(WALL, cin.x + f * x)); g.y = y; g.z = z;
+      const [x, y, z] = placeAt(S.move[k], t), far = S.from && k === 'def' ? farAt(S, cin.d, t) : 0;
+      g.x = Math.max(-WALL, Math.min(WALL, cin.x + f * (x + far))); g.y = y; g.z = z;
       g.hidden = within(S.hide[k], t);
     }
     if (S.apart) att.x = Math.max(-WALL, Math.min(WALL, att.x + Math.sign(att.x - def.x) * (sizeOf(def) - 1) * S.apart));
@@ -508,7 +517,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     for (const [t, type, who] of S.say || []) if (t === cin.t) events.push({ type, id: (who === 'att' ? att : def).id, ch: att.ch });
     if (cin.t >= cin.len) {
       const d = def;
-      att.face = cin.f; if (S.blow.prone) { att.face = Math.sign(d.x - att.x) || cin.f; d.face = -att.face; d.prone = true; } att.hidden = d.hidden = false; att.y = att.z = d.z = 0;
+      att.face = cin.f; if (S.blow.prone === 'towards') { d.face = -cin.f; d.prone = 2; } else if (S.blow.prone) { att.face = Math.sign(d.x - att.x) || cin.f; d.face = -att.face; d.prone = true; } att.hidden = d.hidden = false; att.y = att.z = d.z = 0;
       cin = null;
       att.combo = 0;
       applyHit(att, d, S.blow, { power: 1, noCounter: true });
@@ -808,6 +817,8 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       if (mv.vx && f.t >= (mv.vxFrom || mv.s) && f.t < (mv.about || mv.s + mv.a) && !(mv.vxFrom && f.hitDone)) f.vx = f.face * mv.vx;
       else if (mv.vxFrom) f.vx *= 0.8;          // هجوم بعد از ضربه ترمز می‌کنه
       if (mv.rise && f.t === (mv.up || mv.s)) { f.vy = mv.vy; f.y = 0.01; }
+      if (mv.sky) skyward(f, d, mv);
+      if (mv.ult === 'call' && !f.hitDone) { if (f.t === 3) events.push({ type: 'neigh', id: f.id }); if (f.t === 11) events.push({ type: 'gallop', id: f.id }); }
       if (mv.tele) {
         f.hidden = f.t >= (mv.hide || 4) && f.t < mv.tele;
         if (f.t === mv.hide) { addFx('vanish', f.x, 1.0, { ch: f.ch }); events.push({ type: 'tele', id: f.id, ch: f.ch }); }
@@ -1007,6 +1018,21 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     events.push({ type: 'appear', id: f.id, ch: f.ch });
   }
 
+  // A leap out of the picture. Up there he stays over the rival until his place is fixed; then he falls on it, and who has left it by then is safe
+  function skyward(f, d, mv) {
+    const { up, seek, fall, high, touch, gap } = mv.sky, t = f.t, soft = Math.min(1, (t - up) / (seek[0] - up));
+    if (t < up || t > mv.s + 3) return;
+    if (t === up) addFx('dust', f.x, 0.05);
+    f.y = t < fall ? high * soft * (1.25 - 0.25 * soft) : t <= mv.s ? touch + (high - touch) * (1 - ((t - fall) / (mv.s - fall)) ** 1.25) : touch * (1 - (t - mv.s) / 3);
+    f.vx = f.vy = 0;
+    if (t >= seek[0] && t <= seek[1]) {
+      let to = d.x - f.face * gap;
+      if (Math.abs(to) > WALL) { f.face = -f.face; to = d.x - f.face * gap; }      // no room on this side of him
+      f.x += (to - f.x) / (seek[1] - t + 1);
+    }
+    if (t === mv.s) { shake = Math.min(1, shake + 0.45); events.push({ type: 'fall', id: f.id }); }
+  }
+
   // ahead: how far in front of him it appears
   function spawnProj(f, type, ahead = 0.6, lift = 0) {      // lift: this one flies so much higher than the table says
     const P0 = PROJ[type];
@@ -1016,6 +1042,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
 
   function physics(f, dt) {
     if (f.st === 'thrown' || f.st === 'throwing' || f.st === 'cin' || f.st === 'portal') return;
+    if (f.st === 'atk' && f.y > 0 && moveOf(f, f.mv)?.sky) return;      // skyward() says where he is
     if (!grounded(f) || f.vy > 0) {
       // در کمبوی هوایی هر ضربه حریف رو سنگین‌تر می‌کنه تا کمبو بی‌پایان نشه
       const J = charOf(f).jump, g = f.st === 'fly' ? GRAVITY * (1 + 0.09 * f.juggle) : J && (f.st === 'jump' || f.st === 'atk') ? J.g : f.st === 'jump' || (f.st === 'atk' && moveOf(f, f.mv)?.air) ? JUMP.g : GRAVITY;
@@ -1222,11 +1249,11 @@ export function createSim({ players, lang = 'fa', practice = false }) {
         sk: Math.round(shake * 100) / 100,
         zm: Math.round(zoom * 100) / 100,
         sl: slow > 0 ? 1 : 0, fz: freeze > 0 ? 1 : 0,
-        cin: cin ? { a: F.indexOf(cin.att), t: cin.t, len: cin.len, k: cin.kind, x: cin.x, f: cin.f } : null,
+        cin: cin ? { a: F.indexOf(cin.att), t: cin.t, len: cin.len, k: cin.kind, x: cin.x, f: cin.f, d: cin.d } : null,
         p: F.map((f) => ({
           id: f.id, n: f.name, c: f.color, ch: f.ch, sk: f.skin,
           x: f.x, y: f.y, f: f.face, hp: f.hp, st: f.st, mv: f.mv, t: f.t, ex: f.ex,
-          s: f.wins, cb: f.comboShow, fl: f.flash, m: f.meter, fr: f.st === 'frozen' ? f.stun : 0, hh: !!f.hitHigh, hd: f.hidden ? 1 : 0, tw: f.tw, z: f.z, j: f.juggle, pn: f.prone ? 1 : 0, dz: f.st === 'hit' && f.dizzy ? 1 : 0,
+          s: f.wins, cb: f.comboShow, fl: f.flash, m: f.meter, fr: f.st === 'frozen' ? f.stun : 0, hh: !!f.hitHigh, hd: f.hidden ? 1 : 0, tw: f.tw, z: f.z, j: f.juggle, pn: +f.prone, dz: f.st === 'hit' && f.dizzy ? 1 : 0,
           // Length of the running grab. A phone with another version of the rules sees that its own clips don't fit (rig.js)
           gl: f.st === 'throwing' ? grabOf(f).len : f.st === 'thrown' ? grabOf(other(f)).len : 0,
         })),

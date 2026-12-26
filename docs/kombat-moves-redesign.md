@@ -85,8 +85,9 @@ Started on 2026-12-24 because the owner found the movements bad and too much ali
 - 1 open palm like a door, 2 mace out of the hips, 3 the whole sole pushed out, 4 stamp from the height of the knee. Low: grip at the ankle, mace rolled along the floor. Also a headbutt and a shoulder.
 - Throws: a boulder, torn out of the floor and hurled with both hands.
 - R2: bare forearm in front, mace across the back, he does not step back. Counter: catches the blow in his hand, pulls the attacker in, headbutt.
-- R1, as the owner wants it: picks the opponent up, holds them **over his head with both hands**, spirals round and round with them (`turns`), then throws them away **to the opposite side**. The mace hangs on his back meanwhile.
-- L1: a run that shakes the floor, slow at first, then nothing stops it.
+- R1, as the owner wants it: picks the opponent up, holds them **over his head with both hands**, turns once to the other side and stands still. Only the opponent spins up there; the gold is **on his hands**, never at his feet. Then he throws. The mace hangs on his back meanwhile.
+- ↓ ↑, as the owner wants it: leaps **out of the picture** and comes down with the fist **on the head of the opponent, wherever they are** (`skyfall`, `sky` in the rules).
+- L1, as the owner wants it: he **stands still** and calls. **Rakhsh**, his white horse, comes from behind the opponent and strikes with both forelegs; the opponent falls in front of Rostam. Mace twice on the back, the last time on the head, and golden light spreads. Golden saddle, and a golden headband like Rostam's own.
 
 **Sohrab** (`sohrab`)
 - 1 short thrust, 2 long lunge on a deep front leg, 3 kick while he leans on the planted spear, 4 butt of the spear out of a turn over the shoulder. Low: shaft drawn through both ankles, thrust from one knee.
