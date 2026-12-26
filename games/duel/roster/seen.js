@@ -38,7 +38,7 @@ export const SEEN = {
     shot: [0,'5313bbb9643'],
     effigy: [0,'3109998754333'],
     spire: [0.8,'bcdddccded9'],
-    glacier: [0,'5222aeedca7543'],
+    glacier: [0,'4222aeedca7543'],
     creep: [0,'326ddddc853'],
     barrage: [0,'324588baa853'],
     airaxe: [0,'38baa'],

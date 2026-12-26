@@ -34,7 +34,7 @@ Started on 2026-12-24 because the owner found the movements bad and too much ali
 | Rostam | tallest, chest out, chin up, feet planted, mace on the shoulder | wrestling, open palms, mace |
 | Zahhak | tall and still like a king, hands low and open, looks down on you | gestures; the serpents do the work |
 | Ghost Hashashin | stands and walks like Hashashin, guards like Hellbound Hashashin | sickles, black ghosts of himself, a black spike |
-| Ice Hashashin | upright and calm, weight on the back leg, one open palm forward | straight lines: knife hands, long straight kicks |
+| Ice Hashashin | upright and calm, stands and guards with the hands of Hellbound Hashashin | straight lines: knife hands, long straight kicks |
 | Arash | upright archer, side on, bow in the front hand | the bow as a staff, kicks that make room, arrows |
 | Kaveh | upright, broad, hammer hanging from a straight arm | work at the anvil: hammer rhythm, shoulders, boots |
 | Sohrab | tall and springy, spear low in front, always a little on the move | spear fencing, a rider's legs |
