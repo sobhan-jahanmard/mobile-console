@@ -70,7 +70,7 @@ Started on 2026-12-24 because the owner found the movements bad and too much ali
 - 1 a long straight left, 1·1 a left hook, 2 a big right hook with the fist round the haft, 2·1 a left one to the ribs (since 2026-12-25; before, forearms and shoulder), 3 the front heel into the belly, 4 the rear shin into the ribs, → 4 kicks the gate in. ← 2: the head of the hammer from below under the chin. Low: 3 the hammer head pushed along the floor, 4 the hammer round over the floor, slow. New kicks since 2026-12-25: the weight goes over the standing leg, the hips push the foot through, the knee comes back, and the hammer hangs behind him as a counterweight.
 - Throws: the spear of the Derafsh Kaviani, drawn from his back (since 2026-12-25; before, a white-hot horseshoe). ← → 1 is a stab with the same spear, held by its end: 2.4 m.
 - R2: behind the head of the hammer and the leather apron. Counter: the blow rings on the hammer like a bell, the ring staggers the attacker, the haft comes up under the chin.
-- R1: tongs around the waist, laid on an anvil of glowing iron that rises from the floor, three blows in the rhythm of a smith, the third sends the victim off.
+- R1: the wrestlers' salto (since 2026-12-26; before, he swung the victim round with the tongs). Both arms round the waist with the haft as the lock, he lifts the victim, arches back over his heels, turns over in the air and lands on top: the victim's back meets an anvil of glowing iron that rose behind him. Then the tongs hold the victim there, three blows in the rhythm of a smith, the third sends the victim off.
 - L1: a heavy run with the hammer trailing sparks behind him.
 - He needs his own move file first: `art/moves11/kaveh.py`, `kind.own`, and his id in `PARTS` and `OWN_MOVES` of `view.js`.
 

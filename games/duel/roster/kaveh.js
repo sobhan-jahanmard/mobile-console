@@ -1,4 +1,5 @@
 // kaveh: his whole table. char: buttons, strings, blows · proj: what he throws · grab: R1 · scene: L1. What each field means: ../sim.js, ../grabs.js, ../scenes.js
+import { PATH } from './path-kaveh.js';
 import { BTN, FINISHER, COMMON, wakeHigh, wakeLow, sp, rise, pillar, routes, base } from './common.js';
 
 const { FP, BP, FK, BK } = BTN;
@@ -78,27 +79,28 @@ export const proj = {
   derafsh: { speed: 12.5, y: 1.3, dmg: 6, hs: 20, bs: 12, push: 0.9, h: 'mid', life: 48, stop: 6, own: true },
 };
 
-// Kaveh: glowing tongs close round the waist, half a turn, and the rival lies on an anvil that has come up out of the floor.
-// Two light blows, two taps beside them, and the third sends them off
+// R1: the salto. Both arms round the waist, the haft behind the rival's back; he lifts him off the floor, arches back over his own heels and turns over in the
+// air: the rival lands on his back on the anvil that rose behind him. He stands up, holds him with the tongs and strikes three times, the third sends the
+// victim off (lines and clips: art/moves11/kh_grab.py)
 export const grab = {
-  len: 160, release: 122, down: 14, swap: [14, 42], gap: [[10, 0.95], [44, 0.95], [122, 0.95], [146, 2.5], [160, 2.6]], share: [[122, 0.5], [146, 0.19], [160, 0.183]],
+  len: PATH.len, release: 138, down: 14, path: PATH, grip: [[6, 0, 0], [12, 0, 0.85], [26, 0, 1.09], [36, 0, 1.35], [46, 0, 1.25], [50, 0, 0.66], [138, 0, 0.66], [162, 0, 0]],
   beats: [
-    { t: 10, power: 0.4, fx: ['hit', 0, 1.0], say: [['grab', 'att']], shake: 0.2, stop: 3 },
-    { t: 18, swing: 1 },
-    { t: 47, dmg: 2, power: 0.7, el: 'fire', echo: true, fx: ['heavy', 0, 0.72], shake: 0.4, stop: 5 },
-    { t: 70, dmg: 2, power: 0.6, el: 'fire', echo: true, gain: true, fx: ['heavy', -0.05, 0.95], shake: 0.35, stop: 5 },
-    { t: 88, dmg: 2, power: 0.7, el: 'fire', echo: true, fx: ['heavy', -0.05, 0.95], shake: 0.4, stop: 6 },
-    { t: 112, swing: 2 },
-    { t: 122, dmg: 8, power: 1, heavy: true, el: 'fire', echo: true, fx: ['heavy', 0, 0.95], say: [['fall', 'def']], shake: 1, zoom: 0.5, stop: 11 },
-    { t: 146, power: 0.4, fx: ['dust', 0, 0.05], say: [['fall', 'def']], shake: 0.4 },
+    { t: 12, power: 0.4, fx: ['hit', 0, 1.0], say: [['grab', 'att']], shake: 0.2, stop: 3 },
+    { t: 34, swing: 2 },
+    { t: 50, dmg: 4, power: 1, heavy: true, el: 'fire', echo: true, fx: ['heavy', 0, 0.72], say: [['fall', 'def']], shake: 0.8, zoom: 0.4, stop: 9 },
+    { t: 86, dmg: 1, power: 0.6, el: 'fire', echo: true, gain: true, fx: ['heavy', -0.05, 0.95], shake: 0.35, stop: 5 },
+    { t: 104, dmg: 2, power: 0.7, el: 'fire', echo: true, fx: ['heavy', -0.05, 0.95], shake: 0.4, stop: 6 },
+    { t: 128, swing: 2 },
+    { t: 138, dmg: 7, power: 1, heavy: true, el: 'fire', echo: true, fx: ['heavy', 0, 0.95], say: [['fall', 'def']], shake: 1, zoom: 0.5, stop: 11 },
+    { t: 162, power: 0.4, fx: ['dust', 0, 0.05], say: [['fall', 'def']], shake: 0.4 },
   ],
-  // from the tongs round to the anvil, low while the hammer goes up, and after the victim
+  // close on the lock, wide and low for the arch, then round to the anvil, low while the hammer goes up, and after the victim
   shots: [
-    { t: 0, from: { at: [0.0, 1.2], ang: 0.1, r: 4.2, h: 1.4 }, to: { at: [0.05, 1.1], ang: 0.4, r: 3.0, h: 1.0 } },
-    { t: 24, from: { at: [0.05, 1.1], ang: 0.4, r: 3.0, h: 1.0 }, to: { at: [0.0, 1.0], ang: -0.4, r: 3.1, h: 1.35 } },
-    { t: 56, from: { at: [0.0, 1.0], ang: -0.4, r: 3.1, h: 1.35 }, to: { at: [0.0, 1.05], ang: -0.55, r: 2.9, h: 1.2 } },
-    { t: 92, from: { at: [0.0, 1.05], ang: -0.55, r: 2.9, h: 1.2 }, to: { at: [0.05, 1.4], ang: -0.3, r: 3.7, h: 0.4, roll: 0.04 } },
-    { t: 122, from: { at: [0.05, 1.3], ang: -0.3, r: 3.7, h: 0.4, roll: 0.04 }, to: { at: [-0.6, 1.05], ang: 0, r: 4.7, h: 1.4 } },
+    { t: 0, from: { at: [0.0, 1.15], ang: 0.1, r: 4.0, h: 1.3 }, to: { at: [-0.1, 1.05], ang: 0.25, r: 3.2, h: 0.9 } },
+    { t: 27, from: { at: [-0.3, 1.2], ang: 0.2, r: 4.0, h: 0.65 }, to: { at: [-0.85, 1.05], ang: -0.1, r: 3.9, h: 0.7 } },
+    { t: 58, from: { at: [-0.85, 1.05], ang: -0.1, r: 3.9, h: 0.8 }, to: { at: [-0.82, 1.05], ang: -0.55, r: 3.0, h: 1.25 } },
+    { t: 108, from: { at: [-0.82, 1.05], ang: -0.55, r: 3.0, h: 1.2 }, to: { at: [-0.78, 1.4], ang: -0.3, r: 3.7, h: 0.4, roll: 0.04 } },
+    { t: 138, from: { at: [-0.78, 1.3], ang: -0.3, r: 3.7, h: 0.4, roll: 0.04 }, to: { at: [-1.42, 1.05], ang: 0, r: 4.7, h: 1.4 } },
   ],
 };
 

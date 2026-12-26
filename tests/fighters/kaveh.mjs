@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BTN, CHARS } from '../../games/duel/sim.js';
-import { N, F, B, D, DF, DB, btn, fight, run, walkIn, UP, near, lost } from './kit.mjs';
+import { N, F, B, D, DF, DB, btn, fight, run, walkIn, UP, near, lost, grabRun } from './kit.mjs';
 
 test('kaveh: every string of the move list, and every special', () => {
   const S = (d, b, wait = 12) => [btn(d, BTN[b]), wait];
@@ -54,7 +54,7 @@ test('kaveh: laid on the anvil, two light blows and the third sends them off', (
   run(sim, [[btn(N, BTN.THROW), 2]]);
   const seen = []; let end = null;
   for (let i = 0; i < 260; i++) { sim.step(1 / 60, {}); const [a, d] = sim.snapshot().p; if (a.st === 'throwing') { end = [a.x, d.x]; if (seen.at(-1)?.[1] !== d.hp) seen.push([a.t, d.hp]); } }
-  assert.deepEqual(seen.map(([, hp]) => hp), [100, 98, 96, 94, 86], JSON.stringify(seen));
+  assert.deepEqual(seen.map(([, hp]) => hp), [100, 96, 95, 93, 86], JSON.stringify(seen));
   assert.ok(end[0] - end[1] > 2.4, 'on the other side, and far off');
 });
 
@@ -65,4 +65,14 @@ test('kaveh: back + 2 sends them up with the head of the hammer, down + 4 is slo
   const M = { ...CHARS.kaveh.moves }; assert.ok(M.sweep.s >= M.lowkick.s * 2);
   const low = near(fight('kaveh'), 1.2); run(low, [[D, 10], [btn(D, BTN.BK), 2], [D, 34]]);
   assert.equal(low.snapshot().p[1].st, 'down');
+});
+
+test('kaveh: the salto goes backwards over him onto the anvil, never jumps, and takes 14', () => {
+  for (const index of [0, 1]) for (const wall of [0, 1, -1]) {
+    const { shots, end } = grabRun(...(index ? ['rostam', 'kaveh'] : ['kaveh', 'rostam']), { index, wall }), me = index, foe = 1 - index, side = index ? -1 : 1;
+    const at = (t) => shots.find((s) => s.p[me].t === t).p, gap = (t) => (at(t)[foe].x - at(t)[me].x) * side;
+    assert.ok(gap(14) > 0.4 && gap(52) < -0.8 && Math.abs(gap(52) - gap(130)) < 0.12, `${index} ${wall}: ${gap(14)} ${gap(52)}`);
+    for (let i = 1; i < shots.length; i++) for (const k of [0, 1]) assert.ok(Math.abs(shots[i].p[k].x - shots[i - 1].p[k].x) < 0.16 && Math.abs(shots[i].p[k].x) <= 4.6 + 1e-9, `frame ${shots[i].p[me].t}`);
+    assert.equal(end.p[foe].hp, 86); assert.equal(end.p[foe].st, 'down');
+  }
 });

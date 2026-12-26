@@ -14,5 +14,5 @@ export default [
   M('→ 3', 'Shoulder step|گام با شانه'), M('→ 4', 'Boot|لگد پوتین'), M('↓ 2', 'Beam lift|بلند کردن تیر'), M('↓ 3', 'Along the floor (low)|پتک روی زمین (پایین)'), M('↓ 4', 'Hammer round the floor (slow, low)|چرخ پتک روی زمین (کند، پایین)'),
   G('Getting up|بلند شدن'),
   M('↑ 2', 'Getup with the hammer|برخاستن با پتک'), M('↑ 3', 'Low getup|برخاستن از پایین'),
-  ...always('While the iron is hot|تا تنور داغ است', 'On the anvil|روی سندان'),
+  ...always('While the iron is hot|تا تنور داغ است', 'Salto onto the anvil|سالتو روی سندان'),
 ];

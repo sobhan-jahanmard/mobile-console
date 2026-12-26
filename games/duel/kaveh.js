@@ -5,6 +5,7 @@
 // Look: the owner's concept sheet. Model: art/kaveh3/make.sh · moves: art/moves11/kaveh.py
 import { ownTable } from './moves.js';
 import { GETUP, moveData } from './sim.js';
+import { GRABS, onPath } from './grabs.js';
 import { STANDS } from './scenes.js';
 import { createDerafsh, createLoops, createSpear, SPEAR_BUTT, SPEAR_TIP } from './derafsh.js';
 import { createMane } from './mane.js';
@@ -221,23 +222,23 @@ function smithLook({ B, scene, N, outer }, fire, earth) {
       const own = id.startsWith('kh_') && id !== 'kh_held' && id !== 'kh_iron' && me.st !== 'getup', m = me.st === 'atk' ? moveData(me.ch, me.mv) : null;
       for (const n of nodes) n.computeWorldMatrix(true);
       if (Math.abs(me.x - seen) > 0.6) { fresh = true; past.length = 0; } seen = me.x;
-      if (!frozen) carry(own, dtFrames, id === 'kh_win' && lead > 88 || holds && lead > 136 || me.mv === 'hurl' && m && t > 7 && t < m.s + 12);
+      if (!frozen) carry(own, dtFrames, id === 'kh_win' && lead > 88 || holds && lead > 152 || me.mv === 'hurl' && m && t > 7 && t < m.s + 12);
       const fly = (pr || []).find((p) => p.o === index && p.k === 'derafsh');
       if (!frozen) carrySpear(me, m, t, dtFrames, fly, opp, T);
       for (const q of tails) q.update(dtFrames / 60, fly && gone ? fly.f : me.f, { hidden: !spear.root.isEnabled(), frozen });
       if (dtFrames > 0 && !frozen) { past.unshift([ball.x, ball.y, ball.z]); if (past.length > 9) past.pop(); }
       heat = lerp(heat, frozen ? 0 : me.st === 'ko' ? 0.3 : m && m.heavy ? 1.5 : 1, 1 - Math.pow(0.88, dtFrames));
 
-      // ---- the tongs round the waist, and the anvil
+      // ---- the anvil that waits behind him for the salto, and the tongs that hold the rival on it
       let risen = 0;
       if (holds) {
-        if (rival && lead > 3 && lead < 101) {
-          const w = rival.spine_01 || rival.pelvis; w.computeWorldMatrix(true); const c = w.getAbsolutePosition(), up = (rival.spine_03 || rival.head).getAbsolutePosition(), h = N.middle_01_l.getAbsolutePosition(), k = 1.45 - 0.42 * smooth(part(lead, 5, 10));
+        if (rival && lead > 64 && lead < 117) {
+          const w = rival.spine_01 || rival.pelvis; w.computeWorldMatrix(true); const c = w.getAbsolutePosition(), up = (rival.spine_03 || rival.head).getAbsolutePosition(), h = N.middle_01_l.getAbsolutePosition(), k = 1.45 - 0.42 * smooth(part(lead, 64, 72));
           a0.copyFrom(c); lay(iron.jaws, a0, a1.copyFrom(up).subtractInPlace(c), loose.copyFrom(h).subtractInPlace(c), k); const near = B.Vector3.TransformCoordinates(new B.Vector3(0.2, 0, 0), iron.jaws.computeWorldMatrix(true));
           a1.copyFrom(near).subtractInPlace(h); const long = Math.max(0.05, a1.length()); for (const r of iron.reins) { lay(r, h, a1, kept.set(0, 0, 1)); r.scaling.y = long; }
-          kept.set(0, -1, 0); fire.lamp(1, c.x, c.y, c.z - 0.4, 2.2 * fire.flicker()); if (lead < 48) fire.spark(near.x, near.y, near.z, 0.25);
+          kept.set(0, -1, 0); fire.lamp(1, c.x, c.y, c.z - 0.4, 2.2 * fire.flicker()); if (lead < 78) fire.spark(near.x, near.y, near.z, 0.25);
         }
-        risen = opp ? smooth(part(lead, 24, 42)) * (1 - smooth(part(lead, 130, 152))) : 0; if (lead < 44 && opp) stage = opp.x;
+        risen = smooth(part(lead, 10, 32)) * (1 - smooth(part(lead, 146, 168))); const G = GRABS.kaveh; stage = me.x + f * (onPath(G, 'def', 60)[0] - onPath(G, 'att', lead)[0]);
       } else if (me.st === 'intro') { risen = 1 - smooth(part(t, 33, 54)); stage = me.x + f * 1.0; }
       if (me.st === 'intro' || holds) stand(stage + (holds ? (stage > me.x ? 0.16 : -0.16) : 0), stage > me.x ? 1 : -1, risen, T); else if (iron.anvil.isEnabled()) iron.anvil.setEnabled(false);
       if (heat < 0.05) return;
@@ -245,7 +246,7 @@ function smithLook({ B, scene, N, outer }, fire, earth) {
       // ---- a low heat always in the stone, a blaze in a blow
       const e = m ? m.s + m.a : 0; let blow = m && HAMMER.has(me.mv) ? swell(t, m.s * 0.3, m.s, e + 1, e + 10) * (m.heavy || m.cast ? 1 : 0.6) : 0;
       if (forge) blow = Math.max(swell(lead, 54, 62, 65, 70), swell(lead, 74, 80, 83, 88), swell(lead, 96, 106, 108, 114), swell(lead, 122, 134, 164, 182));
-      else if (holds) blow = Math.max(0.7 * swell(lead, 62, 70, 72, 76), 0.8 * swell(lead, 80, 88, 90, 95), swell(lead, 108, 121, 126, 136));
+      else if (holds) blow = Math.max(0.7 * swell(lead, 78, 86, 88, 92), 0.8 * swell(lead, 96, 104, 106, 111), swell(lead, 124, 137, 142, 152));
       else if (me.st === 'win') blow = 0.8 * swell(t, 12, 28, 66, 90);
       const running = id === 'kh_run' || me.mv === 'ram' && m && t < e; if (running) blow = Math.max(blow, 0.55);
       fire.lamp(index, ball.x, ball.y, ball.z - 0.35, (0.2 + 1.1 * blow) * heat * fire.flicker());
@@ -281,8 +282,8 @@ function smithLook({ B, scene, N, outer }, fire, earth) {
       if (!earth) return;
       if (me.st === 'walkF' || me.st === 'walkB' || id === 'kh_run') ['ball_l', 'ball_r'].forEach((n, i) => { const p = N[n].getAbsolutePosition(), up = p.y > 0.085; if (walked[i] && !up) { earth.puff(p.x, 0.05, p.z, { vy: 0.12, size: id === 'kh_run' ? 0.16 : 0.08, grow: 0.25, life: 26, thick: 0.32 }); } walked[i] = up; });
       if (me.st === 'land' && at(1)) earth.slam(me.x, 0, 0.45, 2);
-      if (me.st === 'win' && at(100) || holds && at(152)) earth.slam(ball.x, ball.z, 0.4, 2);
-      if (holds && at(26)) earth.slam(opp ? opp.x : me.x, 0, 0.7, 5);
+      if (me.st === 'win' && at(100) || holds && at(168)) earth.slam(ball.x, ball.z, 0.4, 2);
+      if (holds && at(12)) earth.slam(stage, 0, 0.7, 5);
       if (forge && at(106)) earth.slam(ball.x, ball.z, 0.7, 5);
       if (forge && at(154)) { fire.puff?.(ball.x, ball.y, 0.9); earth.slam(ball.x, 0, 1.1, 8); }
       if (m && FLOOR[me.mv] && t === (me.mv === 'dropforge' ? -1 : me.mv === 'quake' ? m.s : e)) { earth.slam(ball.x, ball.z, FLOOR[me.mv], 6); if (me.mv === 'quake') earth.crack(me.x + f * 0.95, 0, f, 2.1, m.a, 90); }

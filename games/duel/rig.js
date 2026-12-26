@@ -441,7 +441,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
         outer.position.set(s.x + shift * s.f + depth * Math.sin(tw) - (grip ? grip[0] * (BIG - 1) * s.f : 0), s.y + (s.st === 'getup' && clip?.rise * BIG || 0) - (grip ? grip[1] * (BIG - 1) : 0), (s.z || 0) + depth * Math.cos(tw));
         outer.rotation.y = tw;
         // چرخش بدن دور کمر (بلند شدن)؛ بعدش نرم به صفر برمی‌گرده
-        pitch = clip?.pitch !== undefined && s.st === 'getup' ? clip.pitch * PI / 180 : lerp(pitch, 0, 1 - Math.pow(0.6, dtFrames));
+        pitch = clip?.pitch !== undefined && s.st === 'getup' ? clip.pitch * PI / 180 : lerp(Math.atan2(Math.sin(pitch), Math.cos(pitch)), 0, 1 - Math.pow(0.6, dtFrames));      // who rolled all the way round (360°) stands: without this he would turn back once more
         if (pitch) {
           layBody(pitch, s.st === 'getup' && clip?.yaw || 0);
           if (Math.abs(pitch) < 0.002) { pitch = 0; turn.position.set(0, 0, 0); }

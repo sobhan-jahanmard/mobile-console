@@ -73,10 +73,10 @@ test('counter: a guard raised at the last moment turns the blow into his riposte
 });
 
 test('grab: with `turns` both go round several times and still end on the other sides', () => {
-  const G = GRABS.kaveh, had = G.turns, sides = (l) => { let n = 0, last = 0; for (const s of l.shots) { const w = Math.sign(s.p[1].x - s.p[0].x); if (w && last && w !== last) n++; if (w) last = w; } return n; };
+  const G = GRABS.rostam, had = G.turns, sides = (l) => { let n = 0, last = 0; for (const s of l.shots) { const w = Math.sign(s.p[1].x - s.p[0].x); if (w && last && w !== last) n++; if (w) last = w; } return n; };
   try {
-    G.turns = 0; const once = sides(grabRun('kaveh', 'ember'));
-    G.turns = 2; const often = sides(grabRun('kaveh', 'ember'));
+    G.turns = 0; const once = sides(grabRun('rostam', 'ember'));
+    G.turns = 2; const often = sides(grabRun('rostam', 'ember'));
     assert.equal(once, 1); assert.equal(often, 5);
   } finally { if (had === undefined) delete G.turns; else G.turns = had; }
 });
