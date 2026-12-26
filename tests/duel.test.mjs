@@ -28,6 +28,29 @@ test('↓ ← 1 without lifting the thumb, however far down it went', () => {
   for (const back of [30, 60, 90]) assert.deepEqual(run(fight(), withPress(thumb([-back, 0], [-back + 60, 0]), BTN.FP)), ['lash'], back + ' back');
 });
 
+test('↓ ← and ↓ → out of a walk, slanted, and with the thumb resting before the button, for every fighter', () => {
+  const rest = (steps, n) => [...steps, [steps.at(-1)[0], n]];
+  for (const [ch, C] of Object.entries(CHARS)) for (const q of C.specials.filter((q) => !q.air && q.btn && /^D[BF]$/.test(q.motion))) {
+    const s = q.motion === 'DB' ? -1 : 1, name = `${ch} ${q.motion} ${q.btn}`;
+    const last = (steps) => run(near(fight(ch), 3), withPress(steps, q.btn)).at(-1);
+    for (const down of [35, 60]) for (const slant of [0, 0.4, 0.75]) {
+      const at = [s * down * slant, down], to = [s * (down * slant + 40), down];
+      assert.equal(last(thumb(at, to)), q.move, name + ' from rest, ' + slant);
+      assert.equal(last(rest(thumb(at, to), 40)), q.move, name + ' and the thumb rests there, ' + slant);
+      // it was walking the same way before: 40 px aside for a second
+      const walk = thumb([s * 40, 0], ...Array(12).fill([s * 40, 0]), [s * 40 + at[0], down], [s * 40 + to[0], down]);
+      if (down > 40 || slant < 0.5) assert.equal(last(walk), q.move, name + ' out of a walk, ' + slant);
+    }
+  }
+});
+
+test('who only walks back with a restless thumb gets the plain blow', () => {
+  for (const wave of [6, 11]) for (let turn = 6; turn < 12; turn++) {
+    const walk = thumb([-40, 0], ...Array.from({ length: turn }, (_, i) => [-40, i % 2 ? wave : -wave]));
+    assert.deepEqual(run(near(fight('frost'), 3), withPress(walk, BTN.FP)), ['axebash'], wave + ' px, ' + turn);
+  }
+});
+
 test('a held direction does not drift: the thumb may wander a little', () => {
   const stick = createStick();
   stick.down(0, 0); stick.move(80, 0);
@@ -40,7 +63,7 @@ test('a slanted ↓ counts when the thumb goes on into a clean ← or →, and o
   assert.deepEqual(run(fight('frost'), [[a, 5], [B, 4], [btn(B, BTN.FP), 2], [N, 20]]), ['glacier']);
   assert.deepEqual(run(fight('frost'), [[z, 5], [F, 4], [btn(F, BTN.FP), 2], [N, 20]]), ['shot']);
   assert.deepEqual(run(fight('frost'), [[a, 8], [btn(a, BTN.FP), 2], [N, 20]]), ['cjab'], 'a low jab stays a low jab');
-  assert.deepEqual(run(fight('frost'), [[a, 5], [B, 45], [btn(B, BTN.FP), 2], [N, 20]]), ['axebash'], 'walking back');
+  assert.deepEqual(run(fight('frost'), [[a, 5], [B, 60], [btn(B, BTN.FP), 2], [N, 20]]), ['axebash'], 'walking back');
   assert.deepEqual(run(fight(), [[B, 5], [z, 2], [F, 3], [btn(F, BTN.FP), 2], [N, 20]]), ['lash'], '← → through a dip');
 });
 

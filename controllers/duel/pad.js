@@ -127,6 +127,8 @@ export function mountPad(root, { buttons, onInput, onPress }) {
   pad.addEventListener('pointermove', (e) => {
     const at = point(e);
     if (e.pointerId === stickId) {
+      // While the phone is busy with the picture, one event stands for several places: a quick ↓ on the way must not get lost
+      for (const one of e.getCoalescedEvents?.() || []) { const p = point(one); setStick(stick.move(p.x, p.y, k())); }
       setStick(stick.move(at.x, at.y, k()));
       placeBase();
       return;

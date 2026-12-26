@@ -39,11 +39,12 @@ const CHORD = 4;            // buttons pressed within this many frames belong to
 const WAIT = 30;            // a second press that waits behind the first is forgotten after this many frames
 const PORTAL = 40;          // Ghost Hashashin's pit: from the grip under the floor to the slam
 const LATE = 4;             // a motion that is finished this many frames after its button still counts
-const HIST = 72;            // تاریخچه‌ی جهت‌ها برای تشخیص حرکت ویژه (فریم)
+const HIST = 90;            // تاریخچه‌ی جهت‌ها برای تشخیص حرکت ویژه (فریم)
 const MOTION_WIN = 20;      // دسته‌ی لمسی دقیق نیست: پنجره‌ی بلندتر از دسته‌ی واقعی
 // On a touch pad the thumb stays on the last direction while the other hand reaches 1-4. Holding the last direction
 // keeps the motion alive this long, and the earlier parts are counted back from where that hold started.
 const MOTION_HOLD = 40;
+const DOWN_HOLD = 55;        // the same for a motion that begins with ↓: nobody walks that way, so it can wait longer for its button
 const METER_RATE = 0.675;   // half of the first versions: a finisher takes twice as long to earn
 const BAR = 100;
 const JUGGLE_MAX = 6;
@@ -538,15 +539,17 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     const fx = x * f.face;
     return 5 + fx + y * 3;
   }
-  // A thumb seldom goes straight down. In the history a steep diagonal is written as STEEP + direction: it is still
-  // that diagonal, and it also counts as the "down" of a motion that ends in a clean ← or →.
-  const STEEP = 10;
-  const noteDir = (dir, inp) => dir <= 3 && dir !== 2 && inp.y > Math.abs(inp.x) * 1.3 ? dir + STEEP : dir;
+  // A thumb seldom goes straight down, least of all one that was already holding ←. So the history also says how low a
+  // direction was, in steps of 5° under ← or →: direction + LOW × steps. A dip that is low enough, and clearly lower than the
+  // clean ← or → after it, counts as the "down" of a motion. A thumb that only wanders while it holds ← stays above that.
+  const LOW = 10, DIP = 6, TURN = 3;                    // from 30°, and at least 15° lower than the end
+  const noteDir = (dir, inp) => dir === 2 || dir === 5 || inp.y <= 0 ? dir : dir + LOW * Math.floor(Math.atan2(inp.y, Math.abs(inp.x)) * 36 / Math.PI);
+  const way = (h) => h % LOW, low = (h) => Math.floor(h / LOW);
   const IS = {
-    B: (d) => d % STEEP === 4 || d % STEEP === 1 || d === 7,
-    F: (d) => d % STEEP === 6 || d % STEEP === 3 || d === 9,
-    D: (d) => d === 2,
-    U: (d) => d >= 7 && d < STEEP,
+    B: (d) => way(d) === 4 || way(d) === 1 || way(d) === 7,
+    F: (d) => way(d) === 6 || way(d) === 3 || way(d) === 9,
+    D: (d) => way(d) === 2,
+    U: (d) => way(d) >= 7,
   };
   // دنباله‌ی جهت‌ها در چند فریم اخیر (به ترتیب). آخرین جزء باید تازه باشه.
   // جواب: ۰ یعنی نه؛ وگرنه هرچی بزرگ‌تر، اول حرکت تازه‌تر (پایین، جلو بعد از عقب رفتن یعنی پایین، جلو)
@@ -558,20 +561,21 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     // جزء آخر باید در ۱۰ فریم اخیر باشه (یا از اون موقع نگه داشته شده باشه)
     while (i >= 0 && n - 1 - i < 10 && !seq[k](h[i])) i--;
     if (i < 0 || n - 1 - i >= 10) return 0;
+    const held = seq[0] === IS.D && low(h[i]) < 9 ? DOWN_HOLD : MOTION_HOLD;      // lower than 45° is still crouching
     // اول نگه داشتن جزء آخر: بقیه‌ی جزءها از اونجا به عقب شمرده می‌شن
     let start = i;
-    while (start > 0 && seq[k](h[start - 1]) && i - start < MOTION_HOLD) start--;
-    if (start > 0 && seq[k](h[start - 1])) return 0;        // too long ago: that was walking, not a motion
+    while (start > 0 && seq[k](h[start - 1]) && i - start < held) start--;
+    const walked = start > 0 && seq[k](h[start - 1]);       // too long ago: that was walking, not a motion
     k--;
     const end = i;
-    for (i = start - 1; i >= 0 && start - 1 - i < MOTION_WIN && k >= 0; i--) if (seq[k](h[i])) k--;
+    if (!walked) for (i = start - 1; i >= 0 && start - 1 - i < MOTION_WIN && k >= 0; i--) if (seq[k](h[i])) k--;
     const score = (at) => HIST + 1 - n + at;        // n: two histories of different lengths compare
     if (k < 0) return HIST * 2 + score(i + 1);
-    // No straight ↓, but a steep diagonal that went on into a clean ← or →. Any motion drawn exactly goes before it
-    if (seq[0] !== IS.D || seq[1] === IS.U || h[end] % STEEP > 6 || h[end] % STEEP < 4) return 0;
-    for (i = end; i >= 0 && h[i] === h[end]; i--);
-    if (end - i > MOTION_HOLD) return 0;
-    for (let j = i; j >= 0 && i - j < MOTION_WIN; j--) if (h[j] > STEEP) return score(j);
+    // No straight ↓, but a dip that went on into a clean ← or →, also out of a long walk. Any motion drawn exactly goes before it
+    if (seq[0] !== IS.D || seq[1] === IS.U || way(h[end]) > 6 || way(h[end]) < 4) return 0;
+    for (i = end; i >= 0 && way(h[i]) === way(h[end]); i--);
+    if (end - i > held) return 0;
+    for (let j = i; j >= 0 && i - j < MOTION_WIN; j--) if (way(h[j]) <= 3 && low(h[j]) >= Math.max(DIP, low(h[end]) + TURN)) return score(j);
     return 0;
   }
   // The motion counts as it was when the button went down: a press that waits in the buffer must not go stale
@@ -581,12 +585,12 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     const h = f.hist, n = h.length;
     // A diagonal on the way through the stick's dead zone is not a horizontal tap.
     // Keep the broader IS.F / IS.B matches for special moves only.
-    if (n < 3 || h[n - 1] !== dir || h[n - 2] !== 5) return false;
+    if (n < 3 || way(h[n - 1]) !== dir || h[n - 2] !== 5) return false;
     let i = n - 2;
     while (i >= 0 && h[i] === 5) i--;
-    if (i < 0 || n - 1 - i > 12 || h[i] !== dir) return false;
+    if (i < 0 || n - 1 - i > 12 || way(h[i]) !== dir) return false;
     const end = i;
-    while (i >= 0 && h[i] === dir) i--;
+    while (i >= 0 && way(h[i]) === dir) i--;
     return end - i <= 8;
   }
 
@@ -628,10 +632,12 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     f.prevB = b;
     const dir = dirOf(f, inp);
     const note = (at, always) => {
-      const d = noteDir(dirOf(f, at), at);
-      if (!always && d === f.hist[f.hist.length - 1]) return;
+      const d = noteDir(dirOf(f, at), at), last = f.hist[f.hist.length - 1];
+      if (!always && way(d) === way(last)) { if (d > last) f.hist[f.hist.length - 1] = d; return; }     // only the lowest place on the way
+      // From ↘ to ↙ between two pictures: the thumb went through ↓
+      if (way(d) + way(last) === 4 && way(d) !== 2) { f.hist.push(2); f.fresh++; }
       f.hist.push(d); f.fresh++;
-      if (f.hist.length > HIST) f.hist.shift();
+      while (f.hist.length > HIST) f.hist.shift();
     };
     if (inp.path) for (const at of inp.path) note(at, false);
     note(inp, !paused);
