@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BTN } from '../../games/duel/sim.js';
 import { iceDoubles } from '../../games/duel/frost.js';
+import { SCENES } from '../../games/duel/scenes.js';
 import { N, F, B, D, DB, DF, btn, run, P1, P2, K1, K2, ICE, SLIDE, GUARD, LOW, repeatShot, iceFight, lost, DMG } from './kit.mjs';
 
 test('ice fighter: dash, meter, motion specials', () => {
@@ -167,5 +168,15 @@ test('ice fighter: his guard on R2 is that of Hellbound Hashashin, bone by bone'
     const [mine, his] = [[a, 'fz_'], [h, 'em_']].map(([x, pre]) => { const c = x.j.clips[pre + id], n = x.j.tracks[k].nodes.length * w * 2; return x.b.subarray(x.j.tracks[k].offset + c.o * n, x.j.tracks[k].offset + (c.o + c.n) * n); });
     let far = mine.length === his.length ? 0 : Infinity; for (let i = 0; i < mine.length && far < 9; i += 2) far = Math.max(far, Math.abs(mine.readInt16LE(i) - his.readInt16LE(i)));
     assert.ok(far <= 2, `${id} ${k}: ${far}`);
+  }
+});
+
+test('ice fighter, L1: his double stands right behind the rival it holds by the shoulders, as large as he is, on both sides', () => {
+  const S = SCENES.frost, held = S.def.find((q) => q[2] === 'fz_held');
+  assert.ok(held && held[0] <= S.twin[0] && held[1] === S.twin[1], 'the rival is held as long as the double is there');
+  for (const [ch, big] of [['ember', 1], ['rostam', 1.2]]) for (const f of [1, -1]) for (const t of [58, 78, 98, 130]) {
+    const p = [{ ch: 'frost', x: -0.5 * f, f }, { ch, x: 0.56 * f, f: -f }], [d, more] = iceDoubles({ p, pr: [], cin: { k: 'frost', a: 0, f, t } });
+    assert.ok(d && !more); assert.equal(d.s.f, -f); assert.equal(d.s.big, big); assert.equal(d.s.dbl.f, t - S.twin[0]);
+    assert.ok(Math.abs((d.s.x - p[1].x) * f - S.behind * big) < 1e-9, `${ch} ${f} ${t}`);
   }
 });

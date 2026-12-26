@@ -88,23 +88,23 @@ export const grab = {
   ],
 };
 
-// The mirror: his palm stops the victim, his double of ice rises behind and holds them, two kicks, then both feet through the ice of both
+// The mirror: his palm stops the victim, his double of ice rises behind, takes them by both shoulders and pulls them up, two kicks while it holds them, then both feet through the ice of both
 export const scene = {
   name: { en: 'Ice mirror', fa: 'آینه‌ی یخ' }, len: 176,
   hits: [[20, 0.6, 4, 1.2], [78, 0.6, 4, 0.3], [98, 0.9, 6, 1.4], [144, 1.5, 13]],
   att: [[0, 176, 'fz_mirror', 0, 176, 5]],
-  def: [[0, 78, STAGGER, 0, 20, 5], [78, 98, STAGGER, 8, 20, 3], [98, 144, STAGGER, 10, 20, 3], [144, 176, TUMBLE, 0, 'loop', 3]],
+  def: [[0, 36, STAGGER, 0, 9, 5], [36, 144, 'fz_held', 0, 108, 4], [144, 176, TUMBLE, 0, 'loop', 3]],
   move: {
     att: [[0, -0.5, 0, 0], [20, -0.42, 0, 0], [50, -0.62, 0, 0], [72, -0.5, 0, 0], [98, -0.48, 0, 0], [122, -1.3, 0, 0], [130, -1.3, 0, 0], [144, -0.42, 0.36, 0], [160, -0.62, 0, 0], [176, -0.62, 0, 0]],
     def: [[0, 0.5, 0, 0], [20, 0.5, 0, 0], [30, 0.56, 0, 0], [144, 0.56, 0, 0], [158, 1.1, 0.75, 0], [176, 1.6, 0.35, 0]],
   },
   hide: {}, turn: [], ice: [104, 144],
-  twin: [38, 144], behind: 0.36,          // his double: from which frame to which, and how far behind the victim (frost.js)
+  twin: [38, 144], behind: 0.46,          // his double: from which frame to which, and how far behind the victim (frost.js, GAP in the source of the clips: its hands lie on the shoulders of `fz_held`)
   shots: [
     { t: 0, cut: true, from: { at: [0, 1.0], ang: 0.55, r: 2.9, h: 0.8 }, to: { at: [0.1, 1.2], ang: 0.35, r: 2.4, h: 1.1 } },
     { t: 36, cut: true, from: { at: [0.75, 0.9], ang: -0.75, r: 2.7, h: 0.5, roll: 0.04 }, to: { at: [0.65, 1.25], ang: -0.45, r: 2.5, h: 1.15 } },
-    { t: 70, cut: true, from: { at: [0.1, 0.8], ang: 0.35, r: 3.0, h: 0.7 }, to: { at: [0.2, 1.1], ang: 0.2, r: 3.0, h: 0.9 } },
-    { t: 108, cut: true, from: { at: [-0.7, 0.8], ang: 0.7, r: 3.0, h: 0.5, roll: -0.05 }, to: { at: [-0.3, 1.0], ang: 0.45, r: 3.1, h: 0.6, roll: -0.03 } },
+    { t: 70, cut: true, from: { at: [0.15, 0.95], ang: 0.35, r: 3.3, h: 0.8 }, to: { at: [0.25, 1.15], ang: 0.2, r: 3.2, h: 1.0 } },
+    { t: 108, cut: true, from: { at: [-0.35, 1.0], ang: 0.7, r: 3.9, h: 0.6, roll: -0.05 }, to: { at: [-0.1, 1.12], ang: 0.45, r: 3.8, h: 0.7, roll: -0.03 } },
     { t: 141, cut: true, from: { at: [0.25, 1.15], ang: -0.1, r: 3.6, h: 0.6 }, to: { at: [0.4, 1.1], ang: -0.25, r: 4.0, h: 0.8 } },
   ],
   blow: { dmg: 30, kd: 'knock', push: 1 },

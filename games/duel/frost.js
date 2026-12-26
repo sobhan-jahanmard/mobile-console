@@ -1,7 +1,7 @@
 // یخ‌زاد: جدول حرکت‌ها و جلوه‌های خودش (بخار سرد کف دست‌ها، تیر یخ بین دو کف دست، ردّ یخ زیر سُر خوردن). مدل و انیمیشن: rig.js ، یخ: ice.js
 // مدل از art/ice_hashashin (حشاشین یخ) → models/frost. دورش و زیر پاش یخی نیست (از ۲۰۲۶-۱۲-۲۵)، فقط بخار دست‌ها. فریم‌های کلیپ‌ها با فریم‌های sim.js یکی‌اند.
 
-import { PROJ, moveData } from './sim.js';
+import { CHARS, PROJ, moveData } from './sim.js';
 import { SCENES } from './scenes.js';
 import { FROST_DIR } from './fire.js';
 import { iceAxe } from './props.js';
@@ -34,10 +34,13 @@ const OUT = 0.2, BACK = moveData('frost', 'effigy').ahead[0] - OUT, REACH = 1.15
 
 /** His double of ice: [{ o: whose, s: the state rig.js draws (`ice`: how far it has grown, how near it is to breaking), z: depth }]. No rules of its own, only a place and a frame of a clip */
 export function iceDoubles(s) {
-  const out = [], double = (p, x, f, id, frame, grown, crack = 0) => out.push({ o: s.p.indexOf(p), z: 0, s: { ...p, x, y: 0, z: 0, f, st: 'atk', mv: 'effigy', hd: 0, ex: false, fl: 0, ice: { grown, crack }, dbl: { id, f: frame, b: 0 } } });
+  const out = [], double = (p, x, f, id, frame, grown, crack = 0, big = 0) => out.push({ o: s.p.indexOf(p), z: 0, s: { ...p, x, y: 0, z: 0, f, st: 'atk', mv: 'effigy', hd: 0, ex: false, fl: 0, ice: { grown, crack }, dbl: { id, f: frame, b: 0 }, big } });
   if (s.cin) {
     const S = SCENES.frost, t = s.cin.t, [a, b] = S.twin || [0, 0];
-    if (s.cin.k === 'frost' && t >= a && t < b) double(s.p[s.cin.a], s.p[1 - s.cin.a].x + s.cin.f * S.behind, -s.cin.f, 'fz_mirrorHold', t - a, (t - a) / 18, clamp((t - 98) / 90, 0, 0.5));
+    if (s.cin.k === 'frost' && t >= a && t < b) {
+      const def = s.p[1 - s.cin.a], big = CHARS[def.ch].size || 1;      // as much larger as the victim is (Rostam), so its hands lie on his shoulders too
+      double(s.p[s.cin.a], def.x + s.cin.f * S.behind * big, -s.cin.f, 'fz_mirrorHold', t - a, (t - a) / 18, clamp((t - 98) / 90, 0, 0.5), big);
+    }
     return out;
   }
   for (const pr of s.pr) if (pr.k === 'effigy') {

@@ -449,7 +449,8 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
           layBody(pitch, s.st === 'getup' && clip?.yaw || 0);
           if (Math.abs(pitch) < 0.002) { pitch = 0; turn.position.set(0, 0, 0); }
         }
-        outer.scaling.set(s.f * BIG, BIG, BIG);
+        const tall = s.big || BIG;      // a double can be as large as the one it holds (frost.js)
+        outer.scaling.set(s.f * tall, tall, tall);
         // Weight: a blow knocks the whole body back like a spring, a dash leans into its direction
         if (s.fl > flashed && (s.st === 'hit' || s.st === 'cin' || s.st === 'bstun')) { const big = opp && opp.st === 'atk' && moveData(opp.ch, opp.mv)?.heavy ? 1.7 : 1; swayV += (s.hh === false ? -0.022 : 0.03) * big; wasHit = (Math.random() < 0.5 ? -1 : 1) * 0.16 * big; }
         flashed = s.fl;

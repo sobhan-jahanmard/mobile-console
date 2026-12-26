@@ -301,7 +301,7 @@ export function createSceneFx(B, scene, fire, ice, impacts) {
         if (at(171)) impacts.slam(v.x, 1.1, [1.6, 0.6, 0.15]);
       }
     } else if (c.k === 'frost') {
-      const back = v.x + f * 0.36;
+      const back = v.x + f * SCENES.frost.behind;
       if (at(20)) { ice.hit(v.x - f * 0.15, 1.3, f, 0.8); ice.cloud(v.x, 1.2, 0.3, 26, 0.25); }
       // His double comes out of the floor behind the victim
       if (at(36)) { ice.floe('scene', back - 0.35, back + 0.35, 0.6, 1.5, 0.6); ice.cloud(back, 0.3, 0.45, 40, 0.35); }
