@@ -12,6 +12,7 @@ const VARIANTS = {
 const SINGLE = [
   'land', 'jump', 'throw_grab', 'fire_cast', 'fire_impact', 'fire_whoosh', 'ice_cast', 'ice_shatter',
   'ult_charge', 'ult_impact',
+  'blade_throw', 'blade_draw', 'blade_hit', 'smoke_ball',
   'ann_round1', 'ann_round2', 'ann_round3', 'ann_final_round', 'ann_fight', 'ann_ko', 'ann_flawless',
   'ann_wins', 'ann_time', 'ann_finisher',
 ];
@@ -143,7 +144,8 @@ export function createAudio({ monitor = false } = {}) {
   function onEvent(e) {
     switch (e.type) {
       case 'swing':
-        if (e.fire) play('fire_whoosh', { vol: 0.8 });
+        if (e.blade) play('blade_draw', { vol: 0.45, rate: 1.12 });
+        else if (e.fire) play('fire_whoosh', { vol: 0.8 });
         play(e.heavy ? 'whoosh_heavy' : 'whoosh_light', { vol: e.heavy ? 0.75 : 0.55 });
         break;
       case 'hit': {
@@ -153,7 +155,8 @@ export function createAudio({ monitor = false } = {}) {
         if (e.ice) play('ice_shatter', { vol: 0.9 });
         if (e.fire) play('fire_impact', { vol: 0.85 });
         if (e.dark) play('whoosh_heavy', { vol: 0.8, rate: 0.5 });
-        play(e.heavy ? 'hit_heavy' : 'hit_light', { vol: p, rate: e.heavy ? 0.92 : 1.05 });
+        if (e.blade) play('blade_hit', { vol: 0.95 });
+        play(e.heavy ? 'hit_heavy' : 'hit_light', { vol: e.blade ? p * 0.6 : p, rate: e.heavy ? 0.92 : 1.05 });
         break;
       }
       case 'block':
@@ -165,10 +168,15 @@ export function createAudio({ monitor = false } = {}) {
       case 'cast':
         if (e.ch === 'shadow') { play('whoosh_heavy', { vol: 0.8, rate: 0.55 }); play('ult_charge', { vol: 0.35, rate: 1.7 }); break; }      // صدای بم و کشیده
         if (e.ch === 'rostam') { play('land', { vol: 1, rate: 0.5 }); play('bodyfall', { vol: 0.6, rate: 0.6 }); play('whoosh_heavy', { vol: 0.7, rate: 0.55, delay: 0.08 }); break; }      // stone, not fire
+        if (e.ch === 'hashashin') { play('blade_draw', { vol: 0.7 }); break; }      // steel, not fire; the throw itself is heard when it leaves the hand
         play(e.ch === 'frost' ? 'ice_cast' : 'fire_cast', { vol: e.ex ? 1 : 0.85, rate: e.ex ? 0.9 : 1 }); break;
+      case 'proj': if (e.k === 'knife') play('blade_throw', { vol: 1, jitter: 0.03 }); break;
+      case 'bladeThrow': play('blade_throw', { vol: 1, rate: 1.16, jitter: 0.03 }); break;      // a throwing star is lighter: it sings higher
+      case 'bladeDraw': play('blade_draw', { vol: 0.9, jitter: 0.03 }); break;
       case 'grab': play('throw_grab', { vol: 1 }); break;
       case 'tele': case 'appear':
         if (e.ch === 'shadow') { play('whoosh_heavy', { vol: 0.9, rate: e.type === 'tele' ? 0.6 : 1.1 }); break; }
+        if (e.ch === 'hashashin') { if (e.type === 'tele') play('smoke_ball', { vol: 1 }); else { play('smoke_ball', { vol: 0.5, rate: 1.35 }); play('whoosh_light', { vol: 0.6, rate: 0.85 }); } break; }
         play('fire_whoosh', { vol: 0.9, rate: e.type === 'tele' ? 0.85 : 1.15 }); break;
       case 'ult': play('ult_charge', { vol: 1, jitter: 0 }); break;
       case 'jump': play('jump', { vol: 0.45 }); break;

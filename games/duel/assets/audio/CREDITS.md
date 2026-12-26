@@ -164,3 +164,7 @@ Freesound preview file names are `<id>_<userid>-hq.mp3`; for example, 503277 is 
 | bodyfall_2 | 0.950 s | -14.1 | -1.4 dBFS | 14.3 KB |
 
 Files that land under -14 LUFS reached the peak cap: limiting stopped at the allowed amount.
+
+## Hashashin's steel
+
+`blade_throw` (0.62 s), `blade_draw` (0.60 s), `blade_hit` (0.34 s) and `smoke_ball` (1.00 s) are our own: synthesized from noise and sine partials with numpy (`art/hashashin/sounds.py`), no recording in them. Mono 44.1 kHz MP3, 112 kbps, peak about -1.5 dBFS.

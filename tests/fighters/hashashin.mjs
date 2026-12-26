@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { BTN, CHARS } from '../../games/duel/sim.js';
+import { grab, scene } from '../../games/duel/roster/hashashin.js';
 import { N, F, B, D, DF, DB, btn, fight, run, UP, near, apart, specialInput, grabRun } from './kit.mjs';
 
 test('hashashin: every string of the move list, and every special', () => {
@@ -119,4 +120,26 @@ test('hashashin: his guard on R2 is that of Hellbound Hashashin, bone by bone', 
     let far = mine.length === his.length ? 0 : Infinity; for (let i = 0; i < mine.length && far < 9; i += 2) far = Math.max(far, Math.abs(mine.readInt16LE(i) - his.readInt16LE(i)));
     assert.ok(far <= 2, `${id} ${k}: ${far}`);
   }
+});
+
+test('hashashin: the pommel from behind leaves the rival reeling for one free blow, once in a combo', () => {
+  const sim = near(fight('hashashin'), 1.6), throwBall = [[D, 2], [DB, 2], [B, 2], [btn(B, BTN.FP), 2]];
+  run(sim, throwBall);
+  let free = 0, out = 0, dizzy = 0;
+  for (let i = 1; i < 150 && !out; i++) { run(sim, [[N, 1]]); const [me, v] = sim.snapshot().p; dizzy += v.dz; if (dizzy && !free && me.st !== 'atk') free = i; if (dizzy && v.st !== 'hit') out = i; }
+  assert.ok(dizzy > 30, `he sways for a while: ${dizzy}`); assert.ok(out - free >= 10 && out - free <= 24, `one free blow, not more: ${out - free}`);
+});
+
+test('hashashin: steel sounds like steel: no fire in the throw, the smoke ball or the stars', () => {
+  const src = fs.readFileSync(new URL('../../games/duel/audio.js', import.meta.url), 'utf8');
+  for (const n of ['blade_throw', 'blade_draw', 'blade_hit', 'smoke_ball']) { assert.ok(src.includes(`'${n}'`), n); assert.ok(fs.existsSync(new URL(`../../games/duel/assets/audio/${n}.mp3`, import.meta.url)), n); }
+  assert.equal(scene.say.filter(([, k]) => k === 'bladeThrow').length, 2);
+});
+
+test('hashashin: after the eagle he rolls over the floor, not on the spot, and in the noose the dagger is drawn before it cuts', () => {
+  const { path, len } = grab.after.pounce, x = (t) => path.att[t >> 1][0], roll = x(90) - x(62);
+  assert.ok(roll > 1.6 && roll < 2.3, `the roll covers ${roll.toFixed(2)} m`); assert.ok(Math.abs(x(len) - x(92)) < 0.05, 'then he stands');
+  for (let t = 64; t < 90; t += 2) assert.ok(x(t + 2) >= x(t), 'always onwards');
+  const draw = grab.beats.find((b) => b.say?.some(([k]) => k === 'bladeDraw')).t, cut = grab.beats.findLast((b) => b.dmg).t;
+  assert.ok(cut - draw >= 20, `everybody sees the draw: ${cut - draw} frames`);
 });

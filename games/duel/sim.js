@@ -66,6 +66,7 @@ const DRAG = 0.86;          // کم شدن سرعت در هر فریم بعد ا
 // up: the frame a `rise` leaves the floor, when that is before it hits · about: the frame he turns round in the air
 // hits: فریم‌هایی که ضربه‌ی بعدی همون حرکت باز می‌شه · hang: تا این فریم تو هوا می‌مونه · dive: سرعت شیرجه
 // across: a `tele` that comes out on the far side of the rival, wherever that one looks · after: the blow goes on as a paired scene (grabs.js)
+// glide: [frame, speed]: he travels at that speed from this frame until the blow lands (a roll covers ground) · zoom: how much the camera leans in when it lands · blade: steel does it (sound)
 // Every fighter has his tables in roster/<id>.js
 export const CHARS = each('char');
 for (const ch in CHARS) CHARS[ch].grab = GRABS[ch];
@@ -254,7 +255,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     } else if (name === 'slide') {
       events.push({ type: 'slide', id: f.id });
     } else {
-      events.push({ type: 'swing', id: f.id, heavy: !!(mv.heavy || mv.kd), ch: f.ch, fire: !!(mv.rise || mv.fire) });
+      events.push({ type: 'swing', id: f.id, heavy: !!(mv.heavy || mv.kd), ch: f.ch, fire: !!(mv.rise || mv.fire), blade: !!mv.blade });
     }
     return true;
   }
@@ -436,9 +437,10 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       const more = n && C.routes.some((r) => r.length > n && f.route.every((m, i) => r[i] === m));
       applyHit(f, d, mv, { power, pushK: more ? 0.35 : 1, noCounter: at.both });
       addFx(mv.kd || mv.dmg >= 12 ? 'heavy' : 'hit', sx, y, { ch: f.ch, fire: BURNS.has(f.ch) && !!(mv.rise || mv.fire) });
-      events.push({ type: 'hit', ids: [d.id], power, heavy: !!(mv.heavy || mv.kd), dark: f.ch === 'shadow' && !!mv.tele, fire: BURNS.has(f.ch) && !!(mv.rise || mv.tele || mv.fire) });
+      events.push({ type: 'hit', ids: [d.id], power, heavy: !!(mv.heavy || mv.kd), blade: !!mv.blade, dark: f.ch === 'shadow' && !!mv.tele, fire: BURNS.has(f.ch) && !!(mv.rise || mv.tele || mv.fire) });
       events.push({ type: 'hit', ids: [f.id], power: power * 0.25, echo: true });
       freeze = mv.stop || (mv.heavy || mv.kd ? 8 : 5);
+      if (mv.zoom) zoom = Math.max(zoom, mv.zoom);
       // کشیدن با زنجیر: سرعتی که با اصطکاک حالت «hit» دقیقاً جلوی مشت تموم بشه
       if (mv.pull && d.st === 'hit') {
         d.vx = -f.face * Math.max(0, Math.abs(d.x - f.x) - mv.pull) * FPS * (1 - DRAG) / DRAG;
@@ -498,7 +500,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     if (hit) {
       const [, power, stop, high] = hit;
       addFx('heavy', def.x - cin.f * 0.12, def.y + (high ?? (def.y > 0.05 ? 0.9 : 0.8 + Math.random() * 0.6)), { ch: att.ch, fire, o: F.indexOf(att) });
-      events.push({ type: 'hit', ids: [def.id], power, heavy: power >= 1, fire, ice: att.ch === 'frost', dark: att.ch === 'shadow' });
+      events.push({ type: 'hit', ids: [def.id], power, heavy: power >= 1, blade: !!S.steel?.includes(cin.t), fire, ice: att.ch === 'frost', dark: att.ch === 'shadow' });
       shake = Math.min(1, shake + 0.25 + power * 0.4);
       freeze = stop;
       def.flash = 6;
@@ -799,6 +801,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
         if (late && startMove(f, late.move)) { f.route = [late.move]; f.past = []; f.hist = []; f.fresh = 0; return; }
       }
       if (f.stepIn) { f.vx = f.t < mv.s ? f.face * f.stepIn : 0; if (f.t >= mv.s) f.stepIn = 0; }
+      if (mv.glide && f.t >= mv.glide[0] && f.t <= mv.s) f.vx = f.t < mv.s ? f.face * mv.glide[1] : 0;
       if (mv.hang && f.t <= mv.hang) { f.vy = 0; f.vx = 0; }       // تو هوا می‌مونه
       if (mv.dive && f.t >= mv.s && f.t < mv.s + mv.a) f.vy = mv.dive;   // شیرجه با زاویه‌ی ثابت
       if (mv.about && f.t === mv.about) f.face = d.x >= f.x ? 1 : -1;      // over the rival: from here on he faces them again
@@ -979,7 +982,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     if (b.dmg) { d.hp = Math.max(floor, tenth(d.hp - b.dmg)); d.flash = 6; f.combo = 1; f.comboShow = f.dazed = 0; }
     if (b.gain) { gain(f, 14); gain(d, 6); }
     if (b.fx) addFx(b.fx[0], d.x + f.face * b.fx[1], b.fx[2], { ch: f.ch, dir: -f.face, fire: b.el === 'fire', near: grabOf(f).shots ? 1 : 0 });
-    if (b.power) events.push({ type: 'hit', ids: [d.id], power: b.power, heavy: !!b.heavy, echo: !b.dmg, fire: b.el === 'fire', ice: b.el === 'ice', dark: b.el === 'dark' });
+    if (b.power) events.push({ type: 'hit', ids: [d.id], power: b.power, heavy: !!b.heavy, blade: !!b.blade, echo: !b.dmg, fire: b.el === 'fire', ice: b.el === 'ice', dark: b.el === 'dark' });
     if (b.echo) events.push({ type: 'hit', ids: [f.id], power: 0.3, echo: true });
     for (const [type, who] of b.say || []) events.push({ type, id: (who === 'att' ? f : d).id, ch: f.ch });
     if (b.shake) shake = Math.min(1, shake + b.shake);
@@ -1117,7 +1120,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
         applyHit(p.owner, d, P0, { power: 0.8, freeze: P0.freeze });
         const dark = p.owner.ch === 'shadow', fire = BURNS.has(p.owner.ch), ice = p.owner.ch === 'frost';
         addFx(ice ? 'chips' : 'heavy', p.x, p.y, { fire, ch: p.owner.ch });
-        events.push({ type: 'hit', ids: [d.id], power: 0.8, heavy: true, fire, ice, dark });
+        events.push({ type: 'hit', ids: [d.id], power: 0.8, heavy: true, blade: !!P0.blade, fire, ice, dark });
         if (P0.link && p.owner.st === 'atk' && moveOf(p.owner, p.owner.mv).proj) p.owner.contact = p.owner.t;
         freeze = P0.stop || 5;
         if (d.st === 'ko') onKO(d);

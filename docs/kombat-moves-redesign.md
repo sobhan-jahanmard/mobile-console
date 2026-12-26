@@ -103,12 +103,12 @@ Started on 2026-12-24 because the owner found the movements bad and too much ali
 - L1: an archer's run with the bow in his hand and an arrow already drawn from the quiver.
 
 **Hashashin** (`hashashin`)
-- Bare hands and somersaults, daggers only in specials: 1 two fingers to the throat, 2 palm out of a low turn, 3 kick with both hands on the floor, 4 scissors in the air. Low: rolling heel, spider sweep.
+- Bare hands and somersaults, daggers only in specials: 1 two fingers to the throat, 2 a long step and the rear fist into the belly (since 2026-12-26; the palm out of a whole turn could not be read), 3 kick with both hands on the floor, 4 scissors in the air. Low: rolling heel, spider sweep.
 - Throws: one dagger that turns in the air, all the way (the fan of three stops after 2.75 m).
 - R2: the guard of Hellbound Hashashin (since 2026-12-25, the owner's wish). Counter: back into a bridge, both feet to the chin out of a handstand.
-- R1: runs up the victim's body, legs around the neck, whirls round twice and pulls them over to the other side, blade at the throat in the smoke.
+- R1: runs up the victim's body, legs around the neck, whirls round twice and pulls them over to the other side, kneels on the back, draws the dagger from his belt in plain sight, then the throat.
 - L1: up the chest, a leap back off both feet, two throwing stars, out of the dust behind the rival, the blade at the throat.
-- ↓ ← 1 reaches across the whole arena and always comes out on the other side; ↓ ← 4 ends sitting on the chest. No kung fu poses: he is an old Persian assassin.
+- ↓ ← 1 reaches across the whole arena and always comes out on the other side; the pommel on the head leaves the rival dizzy for one free blow; ↓ ← 4 ends sitting on the chest and a roll of about 1.9 m. No kung fu poses: he is an old Persian assassin.
 
 ## Several sessions in one folder
 

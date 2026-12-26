@@ -5,6 +5,7 @@
 //   beats      [{ t, …}] in order:
 //                dmg, power (vibration and sound of the hit), heavy, el (fire, ice, dark), echo (the attacker feels it too), gain (meter)
 //                stop (hit stop), shake, zoom
+//                blade: steel bites (sound)
 //                fx: [kind, x, y], x measured in front of the attacker from the victim · swing: 1 light, 2 heavy
 //                say: sounds, [event, 'att' or 'def']
 //   Where the bodies stand, one of the two:

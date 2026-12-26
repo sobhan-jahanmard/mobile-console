@@ -13,6 +13,7 @@
 //   ice        frames in which the victim is a block of ice
 //   shots      camera: { t, cut, at: [x, y], ang, r, h, roll, fov } from → to; a shot runs until the next one.
 //              home: this shot looks at what the attacker has standing in the arena (STANDS), or where he began the match, so many metres from the middle
+//   steel      frames of `hits` in which a blade bites (sound)
 //   blow       what the last frame does to the victim · prone: he already lies on his face, with the feet towards the attacker
 import { each } from './roster/index.js';
 
