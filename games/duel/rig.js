@@ -280,6 +280,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
         case 'jump': return { id: kind.flips && jumpDir > 0 ? mine('flipF', 'mv06_jump_fwd') : kind.flips && jumpDir < 0 ? mine('flipB', 'mv07_jump_back') : mine('jump', 'mv05_jump'), f: warp([[0, 5], [kind.airTime, 50]], t), b: 3 };
         case 'land': return { id: mine('jump', 'mv05_jump'), f: Math.min(64, 49 + t), b: 4 };
         case 'hit': {
+          if (s.dz && t > 24) return loop('rx15_stagger', 7, 1, 22);      // pulled in and dizzy: he sinks forward and sways
           const m = opp && opp.st === 'atk' ? moveData(opp.ch, opp.mv) : null;
           const heavy = m && m.heavy;
           return once(m && m.h === 'low' ? 'rx03_hit_low' : m && m.h === 'over' ? 'rx04_hit_overhead' : s.hh && !heavy ? 'rx01_hit_light' : 'rx02_hit_heavy', 2);
@@ -311,7 +312,7 @@ export function createFighters(B, scene, lib, data, kind, opts = {}) {
     let hitClip = '';
     function pick(s, opp, cin) {
       const c = choose(s, opp, cin);
-      if (s.st === 'hit' && !cin) { if (s.t <= 1 || !hitClip) hitClip = c.id; c.id = hitClip; c.f = Math.min(c.f, CLIPS[c.id].len); } else hitClip = '';
+      if (s.st === 'hit' && !cin) { if (s.t <= 1 || !hitClip || s.dz && c.id === 'rx15_stagger') hitClip = c.id; c.id = hitClip; c.f = Math.min(c.f, CLIPS[c.id].len); } else hitClip = '';
       return c;
     }
 

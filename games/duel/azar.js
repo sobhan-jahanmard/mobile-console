@@ -105,17 +105,20 @@ function fireLook({ B, scene, N, outer, lib }, fire) {
       ax.scaleInPlace(1 / s);
       const k = clamp((1 - Math.abs(ax.y) - 0.12) / 0.25, 0, 1);
       if (k > 0) {
-        const q = at(w, EDGE[0] * 0.05, 0.75, EDGE[1] * 0.05, p2), m = drag('blade', q, dt, 0.06, d2);
-        f('line', q.x, q.y - 0.05, q.z, 0, 1, 0, 0.78 * s, m.x, m.y, m.z, T, k * power, false, ax);
-        f('line', q.x + vx * 0.07, q.y - 0.05, q.z + vz * 0.07, 0, 1, 0, 0.52 * s, m.x, m.y, m.z, T + 19, k * 0.9 * power, true, ax);
+        // Low flames, a third of what they were (the owner's wish, 2026-12-26): three side by side cover the blade, two more hide the seams
+        const m = drag('blade', at(w, EDGE[0] * 0.05, 0.75, EDGE[1] * 0.05, p2), dt, 0.022, d2);
+        for (let i = 0; i < 5; i++) {
+          const front = i > 2, q = at(w, EDGE[0] * 0.05, front ? 0.56 + 0.4 * (i - 3) : 0.35 + 0.4 * i, EDGE[1] * 0.05, p2), o = front ? 0.05 : 0;
+          f('line', q.x + vx * o, q.y - 0.02, q.z + vz * o, 0, 1, 0, (front ? 0.22 : 0.28) * s, m.x, m.y, m.z, T + i * 19, k * (front ? 0.6 : 0.9) * power, i & 1, ax);
+        }
       }
       for (let i = 0; i < 9; i++) {
-        const q = at(w, EDGE[0] * 0.05, 0.2 + 0.1325 * i, EDGE[1] * 0.05, p2), m = drag('s' + i, q, dt, 0.055 + 0.02 * Math.sin(i * 2.1), d2);
-        f('torch', q.x, q.y, q.z, 0, 1, 0, (0.6 + 0.16 * Math.sin(i * 2.7 + 1)) * s, m.x, m.y, m.z, T + i * 23.7, (1 - k) * power, i & 1);
+        const q = at(w, EDGE[0] * 0.05, 0.2 + 0.1325 * i, EDGE[1] * 0.05, p2), m = drag('s' + i, q, dt, 0.022 + 0.008 * Math.sin(i * 2.1), d2);
+        f('torch', q.x, q.y, q.z, 0, 1, 0, (0.27 + 0.06 * Math.sin(i * 2.7 + 1)) * s, m.x, m.y, m.z, T + i * 23.7, (1 - k) * power, i & 1);
         if (i % 3 === 1) fire.spark(q.x, q.y, q.z, 0.12);
       }
       const q = at(w, 0, 0.75, 0, p2);
-      fire.lamp(1, q.x, q.y + 0.1, q.z, 4 * fl * s * power);
+      fire.lamp(1, q.x + vx * 0.4, q.y + 0.35, q.z + vz * 0.4, 1.8 * fl * s * power);      // not close to the steel: it would burn out white
     }
     // The molten chain: a flame on the sun at its end and small ones along it
     if (chainOn) {

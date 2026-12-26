@@ -48,7 +48,9 @@ export const char = {
     // همون، از وسط پرش: پشت سر حریف بالای سرش درمیاد
     airtele:  { s: 16, a: 6, r: 0, dmg: 9, reach: [0, 1.1], h: 'air', hs: 0, bs: 14, push: 1.0, kd: 'knock', inv: [0, 15], hide: 5, tele: 13, wedge: true, hang: 14, ty: 1.25, tvy: 0, air: true, fire: true, heavy: true },
     // زنجیر گداخته: تقریباً تا ته میدان می‌رسه؛ کم‌کم جلو می‌ره و حریف رو می‌کشه تا دم مشت. اگه دفاع بشه یا خطا بره، برگشتش خیلی کنده
-    lash:     { s: 14, a: 14, r: 32, dmg: 5,  reach: [0.2, 9.0], h: 'high', hs: 40, bs: 14, push: 0, cast: true, grow: true, pull: 0.85, fy: 1.25 },
+    // daze [frames, damage]: he reels until this many frames after the chain is home again, long enough for one free blow. That blow throws him down
+    // and does only this share of its damage, so do all that follow in the combo; without that this one throw won 8 of 10 fights (scripts/duel-balance.mjs)
+    lash:     { s: 14, a: 14, r: 32, dmg: 2,  reach: [0.2, 9.0], h: 'high', hs: 40, bs: 14, push: 0, cast: true, grow: true, pull: 0.85, fy: 1.25, daze: [14, 0.6] },
     // A lump of his own fire, torn off the burning fist and hurled overarm like a stone. It bursts where it lands
     coal:     { s: 20, a: 1, r: 30, proj: 'coal', heavy: true },
     // ستون آتش که زیر پای حریف از زمین درمیاد

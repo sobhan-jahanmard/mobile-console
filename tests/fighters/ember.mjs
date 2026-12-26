@@ -187,3 +187,20 @@ test('the grab of the fire fighter takes about three seconds, throws the rival f
     assert.equal(v.hp, 84);
   }
 });
+
+test('the chain leaves the rival dizzy for one free blow that throws him down, near and far, and only once in a combo', () => {
+  const lash = [[B, 4], [N, 1], [F, 2], [btn(F, BTN.FP), 2]];
+  for (const dist of [1.3, 3, 5]) {
+    const sim = fight(); apart(sim, dist); run(sim, lash);
+    let free = 0, out = 0, dizzy = 0;
+    for (let i = 1; i < 150 && !out; i++) { run(sim, [[N, 1]]); const [me, v] = sim.snapshot().p; dizzy += v.dz; if (!free && me.st !== 'atk') free = i; if (dizzy && v.st !== 'hit') out = i; }
+    assert.ok(out - free >= 12 && out - free <= 17, `${dist} m: ${out - free} frames`);
+  }
+  // the free blow lands although he guards as soon as he can, and a second chain in the same combo leaves nobody dizzy
+  const sim = fight(); apart(sim, 3); run(sim, lash); run(sim, [[N, 20]]);
+  while (sim.snapshot().p[0].st === 'atk') run(sim, [[N, 1]], btn(N, BTN.BLOCK));
+  const hp = sim.snapshot().p[1].hp; run(sim, [[btn(N, BTN.BP), 2], [N, 12]], btn(N, BTN.BLOCK));
+  assert.ok(sim.snapshot().p[1].hp < hp, 'the blow after the chain'); assert.equal(sim.snapshot().p[1].st, 'fly'); let again = 0;
+  run(sim, lash, btn(N, BTN.BLOCK)); for (let i = 0; i < 80; i++) { run(sim, [[N, 1]], btn(N, BTN.BLOCK)); again += sim.snapshot().p[1].dz; }
+  assert.equal(again, 0);
+});

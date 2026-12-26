@@ -179,7 +179,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
   const other = (f) => (f === F[0] ? F[1] : F[0]);
   const grounded = (f) => f.y <= 0.0001 && f.vy <= 0;
   const setState = (f, st) => {
-    f.st = st; f.t = 0; f.mv = null; f.ex = false;
+    f.st = st; f.t = 0; f.mv = null; f.ex = false; f.dizzy = false;
     if (st !== 'down' && st !== 'getup' && st !== 'ko') f.prone = false;      // با صورت روی زمین
   };
   const grabbing = () => F.some((f) => f.st === 'throwing');
@@ -264,10 +264,11 @@ export function createSim({ players, lang = 'fa', practice = false }) {
     let dmg = mv.dmg || 0;
     const counter = def.st === 'atk' && def.t < (moveOf(def, def.mv) || {}).s;
     if (counter && !opts.noCounter) { dmg *= 1.25; popText(att, en ? 'Counter!' : 'ضدحمله!', '#ffd166'); }
-    att.combo++;
+    if (++att.combo === 1) att.dazed = 0;
     att.comboShow = att.combo;
     const S = charOf(att).scale;
     const scale = S ? S[Math.min(att.combo, S.length) - 1] : Math.max(0.4, 1 - 0.1 * (att.combo - 1));
+    if (att.dazed) dmg *= att.dazed;
     const real = S ? tenth(dmg * scale) : Math.max(1, Math.round(dmg * scale));
     att.comboDmg = tenth(att.comboDmg + real);
     def.hp = Math.max(floor, tenth(def.hp - real));
@@ -294,6 +295,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       return;
     }
     const airborne = !grounded(def) || def.st === 'fly';
+    const reeling = def.dizzy && !airborne;      // a dizzy man falls at the first blow: that one is free, not a whole string
     if (airborne) def.juggle++;
     if (mv.portal && !airborne) {
       setState(def, 'portal');
@@ -308,13 +310,15 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       // The last hit of an air string drives the opponent into the floor
       if (mv.air && !tooMany && att.route.length >= AIR_CHAIN) { def.vy = -9.5; def.vx = dir * 1.6; }
       def.y = Math.max(def.y, 0.01);
-    } else if (mv.kd === 'trip' || mv.kd === 'knock') {
-      setState(def, mv.kd === 'knock' ? 'fly' : 'down');
-      if (mv.kd === 'knock') { def.vy = 4.5; def.vx = dir * 4; def.y = 0.01; }
+    } else if (mv.kd === 'trip' || mv.kd === 'knock' || reeling) {
+      setState(def, mv.kd !== 'trip' ? 'fly' : 'down');
+      if (mv.kd !== 'trip') { def.vy = 4.5; def.vx = dir * 4; def.y = 0.01; }
       def.stun = 42; def.vx = def.vx || dir * 1.5;
     } else {
       setState(def, 'hit');
       def.stun = (mv.hs || 16) + (counter ? 6 : 0);
+      // Dizzy until some frames after the attacker is free again, from near and far alike. Once in a combo, or the chain could go on for ever
+      if (mv.daze && !att.dazed) { def.dizzy = true; att.dazed = mv.daze[1]; def.stun = Math.max(def.stun, mv.s + mv.a + mv.r - att.t + mv.daze[0]); }
       def.hitHigh = (mv.h === 'high' || mv.h === 'air' || mv.h === 'over');
       def.vx = dir * (mv.push || 1) * 4 * (opts.pushK ?? 1);
       if (Math.abs(def.x) > WALL - 0.2) att.vx = -dir * (mv.push || 1) * 3;
@@ -966,7 +970,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
   }
   function beat(f, d, b) {
     if (b.swing) events.push({ type: 'swing', id: f.id, heavy: b.swing > 1, ch: f.ch, fire: BURNS.has(f.ch) });
-    if (b.dmg) { d.hp = Math.max(floor, tenth(d.hp - b.dmg)); d.flash = 6; f.combo = 1; f.comboShow = 0; }
+    if (b.dmg) { d.hp = Math.max(floor, tenth(d.hp - b.dmg)); d.flash = 6; f.combo = 1; f.comboShow = f.dazed = 0; }
     if (b.gain) { gain(f, 14); gain(d, 6); }
     if (b.fx) addFx(b.fx[0], d.x + f.face * b.fx[1], b.fx[2], { ch: f.ch, dir: -f.face, fire: b.el === 'fire', near: grabOf(f).shots ? 1 : 0 });
     if (b.power) events.push({ type: 'hit', ids: [d.id], power: b.power, heavy: !!b.heavy, echo: !b.dmg, fire: b.el === 'fire', ice: b.el === 'ice', dark: b.el === 'dark' });
@@ -1213,7 +1217,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
         p: F.map((f) => ({
           id: f.id, n: f.name, c: f.color, ch: f.ch, sk: f.skin,
           x: f.x, y: f.y, f: f.face, hp: f.hp, st: f.st, mv: f.mv, t: f.t, ex: f.ex,
-          s: f.wins, cb: f.comboShow, fl: f.flash, m: f.meter, fr: f.st === 'frozen' ? f.stun : 0, hh: !!f.hitHigh, hd: f.hidden ? 1 : 0, tw: f.tw, z: f.z, j: f.juggle, pn: f.prone ? 1 : 0,
+          s: f.wins, cb: f.comboShow, fl: f.flash, m: f.meter, fr: f.st === 'frozen' ? f.stun : 0, hh: !!f.hitHigh, hd: f.hidden ? 1 : 0, tw: f.tw, z: f.z, j: f.juggle, pn: f.prone ? 1 : 0, dz: f.st === 'hit' && f.dizzy ? 1 : 0,
           // Length of the running grab. A phone with another version of the rules sees that its own clips don't fit (rig.js)
           gl: f.st === 'throwing' ? grabOf(f).len : f.st === 'thrown' ? grabOf(other(f)).len : 0,
         })),
