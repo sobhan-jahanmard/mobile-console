@@ -497,6 +497,30 @@ test('practice: the computer stands still, health never runs out and comes back,
   assert.notEqual(sim.snapshot().p[1].st, 'atk');
 });
 
+test('practice: the dummy crouches and guards as it is told during the match, and never answers', () => {
+  const dummy = { low: false, guard: false };
+  const sim = createSim({ practice: true, dummy, players: [{ id: 'a', ch: 'ember' }, { id: 'b', ch: 'rostam', cpu: true }] });
+  const wait = n => { for (let i = 0; i < n; i++) sim.step(1 / 60, {}); return sim.snapshot().p[1]; };
+  for (let i = 0; i < 200 && sim.snapshot().ph !== 'fight'; i++) wait(1);
+  for (const [low, guard, st] of [[false, false, 'idle'], [true, false, 'crouch'], [true, true, 'cblock'], [false, true, 'block']]) {
+    Object.assign(dummy, { low, guard });
+    assert.equal(wait(3).st, st);
+  }
+  // The guard holds against a whole string of high and middle blows; Rostam's counter stays away
+  near(sim, 0.85);
+  let blocked = 0;
+  for (let i = 0; i < 600; i++) {
+    sim.step(1 / 60, { a: i % 12 < 2 ? btn(N, [BTN.FP, BTN.BP][(i / 12 | 0) % 2]) : N });
+    const p = sim.snapshot().p[1];
+    assert.ok(['block', 'bstun', 'idle'].includes(p.st), p.st);      // idle: the one frame between the two
+    assert.equal(p.hp, 100);
+    blocked += p.st === 'bstun';
+  }
+  assert.ok(blocked > 20);
+  dummy.guard = false;
+  assert.equal(wait(60).st, 'idle');
+});
+
 test('random play never throws (landing after an air hit, all fighter pairs)', () => {
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const dirs = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.8, 0.8], [-0.8, 0.8], [0.8, -0.8], [-0.8, -0.8]];
@@ -516,9 +540,10 @@ test('random play in practice: nobody loses, the match never ends', () => {
   let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const dirs = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.8, 0.8], [-0.8, 0.8], [0.8, -0.8], [-0.8, -0.8]];
   for (const a of Object.keys(CHARS)) for (const b of Object.keys(CHARS)) {
-    const sim = createSim({ practice: true, players: [{ id: 'a', ch: a }, { id: 'b', ch: b, cpu: true }] });
+    const dummy = {}, sim = createSim({ practice: true, dummy, players: [{ id: 'a', ch: a }, { id: 'b', ch: b, cpu: true }] });
     let ia = { x: 0, y: 0, b: 0 };
     for (let i = 0; i < 60 * 60; i++) {
+      if (i % 300 === 0) Object.assign(dummy, { low: rnd() < 0.5, guard: rnd() < 0.5 });
       if (rnd() < 0.15) { const d = dirs[(rnd() * 9) | 0]; ia = { x: d[0], y: d[1], b: rnd() < 0.6 ? 1 << ((rnd() * 7) | 0) : 0 }; }
       sim.step(1 / 60, { a: ia });
       const s = sim.snapshot();

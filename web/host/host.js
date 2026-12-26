@@ -88,6 +88,8 @@ function cue(id) {
   if (phoneOutput()) menuAudio.play(id);
   else to('tv', { t: 'cue', id });
 }
+// The app is in the background (another app, or the screen is off). On a computer the console may sit in a tab behind the one of its TV
+const away = () => document.hidden && !(S.info?.platform === 'dev' && S.tv);
 const syncMenuAudio = () => menuAudio.enable(!guestMode && menuActive() && phoneOutput() && !document.hidden, menuMusic());
 // The first touch lets the sound start where the browser waits for one
 window.addEventListener('pointerdown', () => { if (!guestMode) syncMenuAudio(); }, true);
@@ -250,7 +252,7 @@ function syncStreamAudio(mod) {
   const want = hasStreamTv() && !!mod.createAudio;
   if (want === !!streamAudio) return false;
   if (want) {
-    try { streamAudio = mod.createAudio(); streamAudioNew = true; } catch (e) { console.warn('audio', e); }
+    try { streamAudio = mod.createAudio(); streamAudioNew = true; streamAudio.setAway?.(away()); } catch (e) { console.warn('audio', e); }
   } else { streamAudio.destroy(); streamAudio = null; }
   return true;
 }
@@ -308,6 +310,7 @@ function syncPhoneAudio() {
     if (phoneAudioFor !== want || phoneAudio || !mod.createAudio) return;
     phoneAudio = mod.createAudio({ monitor: true });
     phoneAudioNew = true;
+    phoneAudio.setAway?.(away());
   }).catch((e) => console.warn('phone audio', e));
 }
 window.addEventListener('cablesound', () => refresh());
@@ -779,7 +782,10 @@ setInterval(() => {
 
 const colorOf = p => p.cpu ? '#58e6b8' : PALETTE[(p.number - 1) % PALETTE.length];
 // Without the list of files: only this phone needs it
-const publicUpdate = () => S.update && { batch: S.update.batch, parts: S.update.parts, versions: S.update.versions, app: S.update.app, total: S.update.total, done: S.update.done };
+const publicUpdate = () => {
+  const { batch, parts, versions, app, total, done } = wantedUpdate() || {};
+  return parts ? { batch, parts, versions, app, total, done } : null;
+};
 function state() {
   const { screen, cursor, index, phase, results, notice, res, gfx, adapt, stats, tab } = S;
   return {
@@ -789,6 +795,7 @@ function state() {
     games: screen === 'catalog' ? S.games.map(g =>
       ({ id: g.id, name: g.name, nameEn: g.nameEn, arenas: g.arenas.slice(0, 1), characters: cover(g) })) : undefined,
     video: screen === 'video' ? S.video : undefined,
+    dummy: S.practice ? S.dummy : undefined,              // practice: how the opponent stands { low, guard }
     online: publicOnline(),
     display: S.display, dev: S.info?.platform === 'dev',
     // Paused: the seat on the right stands on the left of the picture right now. The TV puts each move list on its side.
@@ -844,10 +851,12 @@ function saveLanguage() {
   }
 }
 
+// What the open page of an update is about: Kombat's part waits until somebody opens Kombat (S.update.first is Consolak alone)
+const wantedUpdate = () => S.transfer && S.transfer.game !== 'duel' && S.update?.first || S.update;
 let task;
 async function transfer(effect) {
   task?.abort();
-  const mine = task = new AbortController(), job = S.transfer, update = S.update;
+  const mine = task = new AbortController(), job = S.transfer, update = wantedUpdate();
   if (!job) return;
   if (effect === 'pause') { job.status = 'paused'; return; }
   // What has arrived stays in the app, for the next time
@@ -859,7 +868,7 @@ async function transfer(effect) {
     job.status = 'applying';
     refresh();
     await use(update);
-    sessionStorage.setItem('mc.updated', JSON.stringify({ game: S.games[S.index].id }));
+    sessionStorage.setItem('mc.updated', JSON.stringify({ game: S.games[S.index].id, console: update === S.update?.first }));
     location.reload();
     return;
   } catch (error) {
@@ -870,7 +879,8 @@ async function transfer(effect) {
   }
   refresh();
 }
-// The first page asks for an update by itself, and there is no way around it. One that needs a newer app is only told once
+// The first page asks for Consolak's update by itself, and there is no way around it. One that needs a newer app is only told once.
+// Kombat's own is not mentioned here: it is asked for when Kombat is opened
 let offered = '';
 async function lookForUpdate() {
   S.update = await check().catch(() => S.update);
@@ -878,7 +888,7 @@ async function lookForUpdate() {
   refresh();
 }
 function offerUpdate() {
-  if (S.screen !== 'catalog' || guestMode || !S.update || S.update.app && offered === S.update.batch) return;
+  if (S.screen !== 'catalog' || guestMode || !needsUpdate(S) || S.update.app && offered === S.update.batch) return;
   offered = S.update.batch;
   openUpdate(S, me);
   refresh();
@@ -891,15 +901,15 @@ const JUST_NOW = 10000;
 const onlineItem = () => S.screen === 'hub' && ['multi', 'online'].includes(menuKeys(S)[S.cursor]) ? menuKeys(S)[S.cursor] : '';
 /** Friends or Random was opened. S.net: 'checking', 'offline', or '' when the page may be used. Local needs no internet */
 async function goOnline() {
-  if (connected() && !needsCheck(JUST_NOW) && !S.update) { S.net = ''; return; }
+  if (connected() && !needsCheck(JUST_NOW) && !needsUpdate(S, S.game)) { S.net = ''; return; }
   S.net = 'checking';
   refresh();
   S.update = await check().catch(() => S.update);
   S.net = connected() ? '' : 'offline';
   const o = S.online;
-  if (S.update && S.screen === 'multi' && S.tab > 0 && !guestMode && !(o?.found || o?.incoming || o?.outgoing || o?.peer || o?.swap)) {
+  if (needsUpdate(S, S.game) && S.screen === 'multi' && S.tab > 0 && !guestMode && !(o?.found || o?.incoming || o?.outgoing || o?.peer || o?.swap)) {
     S.tab = 0;                                                // back from there is Local: this page stays closed until the update is here
-    openUpdate(S, me);
+    openUpdate(S, me, S.game);
   }
   refresh();
 }
@@ -951,7 +961,7 @@ function command(p, key, checked = false) {
     }
   }
   const before = S.screen;
-  if (key === 'ok' && onlineItem() === 'online' && !S.update && !connected()) { S.notice = 'needsNet'; cue('error'); refresh(); return; }
+  if (key === 'ok' && onlineItem() === 'online' && !needsUpdate(S, S.games[S.index]) && !connected()) { S.notice = 'needsNet'; cue('error'); refresh(); return; }
   const effect = navigate(S, p, key);
   if (S.screen === 'multi' && S.tab > 0 && S.tab !== tabBefore || effect === 'net-check') goOnline();
   if (before !== 'game') cue(S.notice ? 'error' : key === 'back' ? 'back' :
@@ -1010,7 +1020,7 @@ async function startGame() {
       await new Promise(resolve => setTimeout(resolve, 50));
     }
     if (phase !== S.phase) return;
-    sim = createSim({ lang: S.lang, practice: !!S.practice, players: roster(S).map(p => ({
+    sim = createSim({ lang: S.lang, practice: !!S.practice, dummy: S.dummy, players: roster(S).map(p => ({
       id: p.key, name: p.name, color: colorOf(p), ch: g.characters[p.character].id, skin: p.skin, cpu: !!p.cpu,
     })) });
     syncSenders();
@@ -1024,7 +1034,7 @@ async function startGame() {
   }
   S.results = null;
   lastSnap = null;
-  changeScreen(S, roster(S).every(p => p?.connected) ? 'game' : 'paused');
+  changeScreen(S, roster(S).every(p => p?.connected) && !away() ? 'game' : 'paused');
   localStorage.setItem('mc.recent', g.id);
   refresh();
   const ticker = createTicker();
@@ -1161,7 +1171,7 @@ const gameKey = game => game ? `${game.id}@${rulesOf(game)}` : null;
 const RESTING = ['catalog', 'hub', 'settings', 'language', 'guide', 'invite', 'multi', 'online'];
 // Random works in two steps since both have to accept: phones with the older way are never matched with this one
 const searchKey = game => gameKey(game) + '~2';
-const canPlay = game => !!game && !needsUpdate(S);
+const canPlay = game => !!game && !needsUpdate(S, game);
 const reachable = () => !guestMode && RESTING.includes(S.screen) && !(S.online?.found || S.online?.peer || S.online?.incoming || S.online?.outgoing || S.online?.swap);
 const onlineShown = () => !guestMode && ['online', 'multi'].includes(S.screen);
 // The open page can't do without the lobby server
@@ -1955,7 +1965,18 @@ const controller = createController({
   },
   rename,
 });
-document.addEventListener('visibilitychange', syncMenuAudio);
+// In the background nothing plays and no match goes on: it waits on the pause page. The connections stay, so a friend can still
+// answer an invitation
+document.addEventListener('visibilitychange', () => {
+  const on = away();
+  for (const a of matchAudio()) a.setAway?.(on);
+  guestStage?.setAway(on);
+  syncMenuAudio();
+  if (guestMode && guestUi) menuAudio.enable(!['loading', 'game'].includes(guestUi.screen) && !on, false);
+  if (!on) return;
+  if (guestMode) { if (guestUi?.screen === 'game') guestNavigate('pause'); }
+  else if (S.screen === 'game') command(me, 'pause');
+});
 refresh();
 watchGamepads(list => gamepads.update(list));
 window.__hostReady = true;
@@ -1986,7 +2007,7 @@ function afterUpdate() {
   if (!at || S.screen !== 'catalog') return;
   S.index = Math.max(0, S.games.findIndex(g => g.id === at.game));
   changeScreen(S, 'catalog');
-  S.notice = 'updated';
+  S.notice = at.console ? 'updatedConsole' : 'updated';
   refresh();
 }
 // After the phone ended this page in a match (recover.js): the same match again, or its sides when friends played too.
@@ -2009,6 +2030,7 @@ function comeBack() {
     Object.assign(me, m.me, { locked: true });
     Object.assign(S.cpu, m.cpu, { locked: true });
     S.practice = m.practice;
+    S.dummy = { low: false, guard: false };
     S.arena = m.arena;
     changeScreen(S, 'loading');
   } else if (!m.solo) changeScreen(S, 'sides');

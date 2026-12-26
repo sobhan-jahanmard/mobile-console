@@ -106,9 +106,9 @@ export function createAudio({ monitor = false } = {}) {
     }
   }
 
-  let paused = false, resumedAt = 0, sleep = 0, quit = false;
+  let paused = false, away = false, resumedAt = 0, sleep = 0, quit = false;
   function keepRunning() {
-    if (paused || ctx.state === 'running' || ctx.state === 'closed' || performance.now() - resumedAt < 500) return;
+    if (paused || away || ctx.state === 'running' || ctx.state === 'closed' || performance.now() - resumedAt < 500) return;
     resumedAt = performance.now();
     ctx.resume().catch(() => {});
   }
@@ -126,10 +126,17 @@ export function createAudio({ monitor = false } = {}) {
         if (ctx.state === 'running') { tone(587, 585, 0.5, 0.11, { to: ui }); tone(392, 391, 0.75, 0.13, { to: ui, at: 0.1 }); }
         sleep = setTimeout(() => { if (paused) ctx.suspend().catch(() => {}); }, 950);
       } else {
-        ctx.resume().catch(() => {});
+        if (!away) ctx.resume().catch(() => {});
         if (!quit) { tone(392, 392.5, 0.34, 0.1, { to: ui }); tone(587, 588, 0.5, 0.12, { to: ui, at: 0.09 }); }
         quit = false;
       }
+    },
+    /** The app is in the background: silent at once. Coming back does not start a paused match again */
+    setAway(on) {
+      if (on === away) return;
+      away = on;
+      clearTimeout(sleep);
+      if (on || paused) ctx.suspend().catch(() => {}); else ctx.resume().catch(() => {});
     },
     stopMusic(fade) { quit = paused; stopCrowd(fade); },
     /** This sound was made in the middle of a match: the crowd is already there */

@@ -1,6 +1,6 @@
 import { MOVE_TABS } from '../../controllers/duel/moves.js';
 import { wrapTurn } from '../shared/stage.js';
-import { friendOf, GRAPHICS, HOME, homeKeys, menuKeys, needsUpdate, rosterColumns, SIZES, TABS } from '../shared/labels.js';
+import { blocked, friendOf, GRAPHICS, HOME, homeKeys, menuKeys, needsUpdate, rosterColumns, SIZES, TABS } from '../shared/labels.js';
 
 export const roster = s => [0, 1].map(side => side === 1 && s.cpu ? s.cpu : s.players.find(p => p.side === side));
 export const inMatch = s => ['game', 'paused'].includes(s.screen);
@@ -46,9 +46,9 @@ export function dropPlayer(s, p) {
 }
 
 // The page of an update, over the page that asked for it. It stays until the update is here. The one who asked and the host's
-// own controls work it
-export function openUpdate(s, p) {
-  s.transfer = { from: s.screen, cursor: s.cursor, requester: p.number, status: 'confirm' };
+// own controls work it. game: the one that was opened; null: the console asks for itself
+export function openUpdate(s, p, game = null) {
+  s.transfer = { from: s.screen, cursor: s.cursor, requester: p.number, status: 'confirm', game: game && game.id };
   changeScreen(s, 'transfer');
 }
 export function returnFromTransfer(s) {
@@ -169,7 +169,7 @@ export function navigate(s, p, key) {
       if (!ok) break;
       if (s.cursor === count) { s.cursor = s.index; break; }                   // Home: this page, back to the games
       if (s.cursor > count) return go(HOME[at]);
-      if (needsUpdate(s)) return openUpdate(s, p);
+      if (needsUpdate(s, game)) return openUpdate(s, p, game);
       go('video');
       break;
     }
@@ -188,7 +188,8 @@ export function navigate(s, p, key) {
     case 'transfer':
       if (!p.local && !p.pad && s.transfer.requester !== p.number || s.transfer.status === 'applying') return;
       if (s.update.app) return ok || back ? 'close' : undefined;
-      if (ok) return s.transfer.status === 'progress' ? 'pause' : 'download';       // no way back: an update is required
+      if (ok) return s.transfer.status === 'progress' ? 'pause' : 'download';
+      if (back && !blocked(s)) return 'close';                // Consolak's own is required: no way back
       break;
     case 'hub': {
       const keys = menuKeys(s);
@@ -197,7 +198,7 @@ export function navigate(s, p, key) {
       if (back) return go('video');
       if (ok && item === 'guide') return go('guide');
       if (ok && item === 'online' && !p.local) { s.notice = 'hostOnly'; break; }
-      if (ok && needsUpdate(s)) return openUpdate(s, p);
+      if (ok && needsUpdate(s, game)) return openUpdate(s, p, game);
       if (ok && item === 'multi') { s.game = game; go('multi'); break; }
       if (ok && item === 'online') {
         s.game = game;
@@ -212,6 +213,7 @@ export function navigate(s, p, key) {
         s.cpu = { ...resetPlayer({ key: 'cpu', name: 'CPU', number: 0, connected: true }), side: 1, cpu: true };
         go('characters');
         s.practice = practice;
+        s.dummy = { low: false, guard: false };
         return;
       }
       if (ok) { s.game = game; go('sides'); }
@@ -405,7 +407,11 @@ export function navigate(s, p, key) {
       break;
     }
     case 'game':
-      if (key === 'pause' && (seated || p.local)) go('paused');
+      if (!seated && !p.local) break;
+      if (key === 'pause') go('paused');
+      // Practice: the opponent stands or crouches, with or without his guard. The running match reads the same object
+      else if (s.practice && key === 'stance') s.dummy.low = !s.dummy.low;
+      else if (s.practice && key === 'guard') s.dummy.guard = !s.dummy.guard;
       break;
     case 'paused': {
       if (!seated && !p.local) break;

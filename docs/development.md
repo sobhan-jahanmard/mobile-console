@@ -115,6 +115,7 @@ Since 0.27 a change reaches installed apps without a new install: pages, menus, 
 
 - **Versions people see:** an app brings its own version (0.27.0). Every update of a part counts on from 101 in that line: Consolak 0.27.102, Kombat 0.27.101. The part that did not change keeps its number, and `scripts/publish-update.mjs` counts by itself. Every menu has one very small in its corner: the console's own, or Kombat's on the pages of Kombat. Whether something is new is decided by the hashes and the commit time, never by these numbers.
 - **Take one back:** revert the commit, push, and publish again. Phones only take a list whose commit is later than theirs.
+- **When phones ask for it:** Consolak when the app opens, Kombat when Kombat is opened.
 - **Only a new app brings** changes in `android/` and `ios/`. When the pages need such a change, count `SHELL` up in `scripts/content.mjs`, `ContentStore.java` and `ContentStore.swift`. Phones with an older app then say that a new version of the app is needed. Publish only after the new apps can be installed.
 - The server's own code is separate: a push to `main` updates it. Never edit `server/content.json` by hand.
 - Apps before 0.27 can't take these updates. They still use the old Kombat packs on the branch `consolak-content-v1`: leave that branch as it is.

@@ -135,7 +135,8 @@ function computer() {
 }
 
 // practice: تمرین — کامپیوتر کاری نمی‌کنه، جان تموم نمی‌شه و دوباره پر می‌شه، وقت و راند نداره، نوار قدرت همیشه پره
-export function createSim({ players, lang = 'fa', practice = false }) {
+// dummy: how the computer stands in practice, { low, guard }. It is read in every frame, so the host changes it during the match
+export function createSim({ players, lang = 'fa', practice = false, dummy = {} }) {
   const cpu = players[1].cpu && !practice ? computer() : null;
   const floor = practice ? 1 : 0;
   const en = lang === 'en';
@@ -344,6 +345,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
 
   // R2 at the last moment: the guard turns the blow away and answers it at once, each fighter in his own way
   function counter(att, def, mv, x, y) {
+    if (practice && players[1].cpu && def === F[1]) return false;      // the dummy only guards, it never answers
     if (!moveOf(def, 'riposte') || def.st !== 'block' && def.st !== 'cblock' || def.t > COUNTER || def.counterWait || mv.cast || !grounded(att) || !grounded(def)) return false;
     def.counterWait = COUNTER_WAIT;
     def.face = att.x >= def.x ? 1 : -1;
@@ -1242,6 +1244,7 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       if (cpu && phase === 'fight' && !freeze && !cin) {
         inputs = { ...inputs, [F[1].id]: cpu(F[1], F[0], projs) };
       }
+      if (practice && players[1].cpu) inputs = { ...inputs, [F[1].id]: { x: 0, y: dummy.low ? 1 : 0, b: dummy.guard ? BLOCK : 0 } };
       return frame(inputs);
     },
     snapshot() {

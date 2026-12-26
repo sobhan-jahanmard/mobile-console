@@ -26,6 +26,12 @@
   transition:transform .05s;
 }
 .c-duel #pause svg { width:24px; stroke-width:3.2; }
+/* Practice: two small buttons for how the opponent stands and whether he guards, under pause */
+.c-duel #dummy { position:absolute; left:var(--mid-l); right:var(--mid-r); top:calc(max(var(--u)*16,var(--safe-top)) + 92px); display:flex; justify-content:center; gap:14px; pointer-events:none; }
+.c-duel #dummy button { position:relative; width:32px; height:32px; padding:0; display:grid; place-items:center; border-radius:10px; background:#1d232d; color:#e7ebf2; box-shadow:inset 0 0 0 1px #ffffff2e; pointer-events:auto; }
+.c-duel #dummy button:after { content:""; position:absolute; inset:-7px; }
+.c-duel #dummy svg { width:20px; stroke-width:2; }
+.c-duel #dummy button.pressed { background:#4a5364; }
 /* Host only: toggles the FPS / latency overlay on the TV. */
 .c-duel #statsBtn { top:auto; bottom:calc(var(--u)*22); font:700 11px/1 system-ui; align-content:center; color:#9aa5b6; }
 .c-duel #statsBtn svg { width:17px; }

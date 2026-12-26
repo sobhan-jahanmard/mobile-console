@@ -7,12 +7,14 @@ export const rosterSlots = game => { const n = game.characters.length, c = roste
 export const tr = (s, en, fa) => s.lang === 'en' ? en : fa;
 export const named = (s, item) => tr(s, item.nameEn, item.name);
 // Updates come for the console as a whole and for Kombat as a whole (web/host/updates.js). s.update: the one that waits.
-// It is required: nobody plays before it is here
+// It is required: nobody plays before it is here. Consolak's is asked for when the app opens and before every game, Kombat's
+// only when somebody opens Kombat
 export const PARTS = { consolak: ['Consolak', 'کنسولک'], duel: ['Kombat', 'کامبت'] };
 export const partOf = game => game.id === 'duel' ? 'duel' : 'consolak';
-export const needsUpdate = s => !!s.update;
-/** The page of an update has no way back. Only when it takes a newer app there is nothing to do on it */
-export const blocked = s => s.screen === 'transfer' && !!s.update && !s.update.app;
+export const needsUpdate = (s, game) => !!s.update && s.update.parts.some(part => part === 'consolak' || !!game && part === partOf(game));
+/** The page of Consolak's update has no way back. Kombat's has one: the console itself works, only Kombat stays closed. One that
+ *  takes a newer app has nothing to do on it */
+export const blocked = s => s.screen === 'transfer' && !!s.update && !s.update.app && s.update.parts.includes('consolak');
 const labels = {
   home: ['Consolak home', 'خانه‌ی کنسولک'], catalog: ['Games', 'بازی‌ها'], invite: ['Invite players', 'دعوت بازیکنان'],
   settings: ['Settings', 'تنظیمات'], guide: ['How to play', 'راهنمای بازی'],
@@ -66,6 +68,7 @@ const labels = {
   progress: ['Downloading', 'در حال دانلود'], failed: ['Download failed', 'دانلود ناموفق بود'],
   update: ['Update', 'به‌روزرسانی'], required: ['Update required', 'به‌روزرسانی لازم است'],
   applying: ['Installing…', 'در حال نصب…'], updated: ['Updated. You have the newest version.', 'به‌روز شد. جدیدترین نسخه را دارید.'],
+  updatedConsole: ['Consolak is updated.', 'کنسولک به‌روز شد.'],
   newApp: ['This update needs a new version of the app. Install it again, then play.', 'این به‌روزرسانی نسخه‌ی جدید برنامه را لازم دارد. برنامه را دوباره نصب کنید.'],
   checking: ['Checking for updates…', 'در حال بررسی به‌روزرسانی…'],
   netChecking: ['Checking your connection and version…', 'در حال بررسی اینترنت و نسخه…'],

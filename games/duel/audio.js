@@ -231,11 +231,11 @@ export function createAudio({ monitor = false } = {}) {
     breath(380, 3000, 0, 0.3, 0.15);
   }
 
-  let paused = false, resumedAt = 0, sleep = 0, quit = false;      // quit: the match ended from the pause page
+  let paused = false, away = false, resumedAt = 0, sleep = 0, quit = false;      // quit: the match ended from the pause page
   // سیستم هم می‌تونه صدا رو نگه داره (تماس، قفل صفحه، رفتن به برنامه‌ی دیگه). حالتش روی iOS «interrupted» ـه
   // نه «suspended»، و خودش همیشه برنمی‌گرده.
   function keepRunning() {
-    if (paused || ctx.state === 'running' || ctx.state === 'closed' || performance.now() - resumedAt < 500) return;
+    if (paused || away || ctx.state === 'running' || ctx.state === 'closed' || performance.now() - resumedAt < 500) return;
     resumedAt = performance.now();
     ctx.resume().catch(() => {});
   }
@@ -260,10 +260,17 @@ export function createAudio({ monitor = false } = {}) {
         // The engine sleeps once the cue has faded, so the music goes on from here afterwards
         sleep = setTimeout(() => { if (paused) ctx.suspend().catch(() => {}); }, 950);
       } else {
-        ctx.resume().catch(() => {});
+        if (!away) ctx.resume().catch(() => {});
         if (!quit) resumeCue();
         quit = false;
       }
+    },
+    /** The app is in the background: silent at once. Coming back does not start a paused match again */
+    setAway(on) {
+      if (on === away) return;
+      away = on;
+      clearTimeout(sleep);
+      if (on || paused) ctx.suspend().catch(() => {}); else ctx.resume().catch(() => {});
     },
     stopMusic(fade) { quit = paused; stopMusic(fade); },
     /** This audio was made in the middle of a match (the sound moved to another screen): the music is already on */

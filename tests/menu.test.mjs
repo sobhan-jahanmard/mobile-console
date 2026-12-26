@@ -15,7 +15,7 @@ import { hitKeys } from '../controllers/duel/keys.js';
 import { hitPattern, PRESS, pressPattern } from '../controllers/duel/haptics.js';
 import { forMotor, onOff } from '../controllers/kit.js';
 import { FIGHTER_MOVES, MOVE_TABS, movePage } from '../controllers/duel/moves.js';
-import { GRAPHICS, HOME, menuItems, menuKeys, okLabel, SIZES, viewKey, viewOptions } from '../web/shared/labels.js';
+import { GRAPHICS, HOME, menuItems, menuKeys, okLabel, SIZES, blocked, viewKey, viewOptions } from '../web/shared/labels.js';
 
 const read = id => JSON.parse(readFileSync(new URL(`../games/${id}/manifest.json`, import.meta.url)));
 const game = read('duel'), football = read('football');
@@ -298,14 +298,14 @@ function seats(a, b) {
   a('left'); a(); b('right'); b();
 }
 
-test('an update is required, has no way back, and belongs to whoever asked for it', () => {
+test('an update of Consolak is required, has no way back, and belongs to whoever asked for it', () => {
   const [s, host, a, b] = room();
-  Object.assign(s, { lang: 'en', games: [game, football], count: 2, update: waiting('duel') });
+  Object.assign(s, { lang: 'en', games: [game, football], count: 2, update: waiting('consolak') });
   s.players.forEach(p => Object.assign(p, { name: 'P', color: '#fff' }));
   const page = () => layout({ ...s, game: s.games[s.index] });
   a();
   assert.deepEqual([s.screen, s.transfer.status, menuItems(s)], ['transfer', 'confirm', ['Update']]);
-  assert.match(page(), /Update required/); assert.match(page(), /<h2>Kombat <bdi dir="ltr">0\.27\.103</); assert.match(page(), />1\.0 MB</);
+  assert.match(page(), /Update required/); assert.match(page(), /<h2>Consolak <bdi dir="ltr">0\.27\.102</); assert.match(page(), />1\.0 MB</);
   assert.equal(b(), undefined, 'another guest has no say in it');
   for (const status of ['confirm', 'progress', 'paused', 'failed', 'applying']) {
     s.transfer.status = status;
@@ -320,6 +320,18 @@ test('an update is required, has no way back, and belongs to whoever asked for i
   s.transfer.status = 'applying'; assert.equal(a(), undefined); assert.equal(a('back'), undefined); assert.match(page(), /Installing/);
   returnFromTransfer(s);
   host('right'); host(); assert.equal(s.screen, 'transfer', 'football waits for it too');
+});
+
+test('an update of Kombat alone is asked for only in Kombat, and can be left', () => {
+  const [s, host, a] = room();
+  Object.assign(s, { lang: 'en', games: [game, football], count: 2, update: waiting('duel') });
+  host('right'); host(); assert.equal(s.screen, 'video', 'football does not need it'); host('back');
+  host('left'); a();
+  assert.deepEqual([s.screen, s.transfer.game, blocked({ ...s })], ['transfer', 'duel', false]);
+  assert.equal(host('back'), 'close');
+  s.transfer.status = 'progress'; assert.equal(a('back'), 'close');
+  s.transfer.status = 'applying'; assert.equal(a('back'), undefined);
+  returnFromTransfer(s); assert.equal(s.screen, 'catalog');
 });
 
 test('both parts in one update, and one for a newer app says so and can be closed', () => {
@@ -365,11 +377,21 @@ test('single player uses one controller and any opponent, with direct arena choi
 });
 
 test('practice: the third hub item seats the computer as a dummy; leaving the hub clears it', () => {
-  const [s, host] = room();
+  const [s, host, guest] = room();
   host(); host(); host('down'); host('down'); host();
   assert.equal(s.screen, 'characters');
   assert.equal(s.practice, true);
   assert.ok(s.cpu);
+  // How he stands is changed during the match, by who plays or on the host phone
+  assert.deepEqual(s.dummy, { low: false, guard: false });
+  const { dummy } = s, before = s.phase;
+  s.screen = 'game';
+  host('stance'); assert.deepEqual(dummy, { low: true, guard: false });
+  host('guard'); assert.deepEqual(dummy, { low: true, guard: true });
+  host('stance'); assert.deepEqual(dummy, { low: false, guard: true });
+  guest('guard'); assert.deepEqual(dummy, { low: false, guard: true }, 'a guest who only watches changes nothing');
+  assert.deepEqual([s.screen, s.phase], ['game', before]);
+  s.screen = 'characters';
   host('back');
   assert.equal(s.practice, false);
   const [t, h2] = room();

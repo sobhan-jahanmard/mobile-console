@@ -60,6 +60,42 @@ test('a phone takes what is newer and downloads only what changed', () => {
   assert.equal(plan(next, base, { ...idle, have: [next.files['games/duel/new.glb'][1]] }).done, 3);
 });
 
+test('Consolak first, when the app opens; Kombat later, when it is opened', () => {
+  const older = plan(list({ 'games/duel/sim.js': 'rules 1b' }, 2), base, idle).using, has = using => ({ ...idle, using, have: Object.values(using.files) });
+  const next = list({ 'games/duel/sim.js': 'rules 2', 'controllers/duel/moves.js': 'moves 2', 'host/host.js': 'host 2' }, 3);
+  for (const state of [idle, has(older)]) {
+    const now = state.using || base, { first, ...whole } = plan(next, base, state);
+    assert.deepEqual([whole.parts, first.parts], [['consolak', 'duel'], ['consolak']]);
+    assert.deepEqual(first.need.map(f => f[0]), ['https://files/web/host/host.js']);
+    // Kombat stays exactly as it is, also when it came with an update
+    const { using } = first;
+    assert.deepEqual(using.parts, { consolak: next.parts.consolak, duel: now.parts.duel });
+    assert.deepEqual(using.games, { football: next.games.football, duel: now.games.duel });
+    assert.equal(using.files['games/duel/sim.js'], state.using?.files['games/duel/sim.js']);
+    assert.ok(![next.batch, now.batch].includes(using.batch));
+    // Then only Kombat waits, known from the list that was kept
+    const rest = plan(using.later, base, has(using));
+    assert.deepEqual([rest.parts, rest.first, rest.batch, rest.need.length], [['duel'], undefined, next.batch, 2]);
+    assert.deepEqual([rest.using.parts, rest.using.later], [next.parts, undefined]);
+    assert.deepEqual(rest.using.files, whole.using.files, 'the same as both at once');
+    assert.equal(plan(next, base, has(rest.using)), null);
+    // A newer list takes the place of the one that was kept
+    assert.deepEqual(plan(list({ 'games/duel/sim.js': 'rules 3', 'host/host.js': 'host 2' }, 4), base, has(using)).parts, ['duel']);
+  }
+  assert.equal(plan(next, base, { ...idle, failed: { batch: plan(next, base, idle).first.batch, times: 2 } }), null, 'Kombat does not come without its Consolak');
+});
+
+test('a new Consolak starts beside an older Kombat: it needs only these names of it', () => {
+  // The menu opens before Kombat has its update. A name that an older Kombat does not have would stop the whole page
+  const known = { 'moves.js': ['FIGHTER_MOVES', 'MOVE_TABS', 'movePage'] }, used = {};
+  for (const [file, data] of workingFiles()) {
+    if (!file.endsWith('.js') || partOf(file) === 'duel' || file.startsWith('vendor/')) continue;
+    for (const [, names, from] of data.toString().matchAll(/^(?:import|export)\s+([^;]*?)\s+from\s+['"][^'"]*\/duel\/([^'"]+)['"]/gm))
+      (used[from] ??= new Set()), names.replace(/[{}]/g, '').split(',').forEach(n => used[from].add(n.trim().split(/\s/)[0]));
+  }
+  assert.deepEqual(Object.fromEntries(Object.entries(used).map(([f, n]) => [f, [...n].sort()])), known);
+});
+
 test('from one update to the next, and back to a file the app came with', () => {
   const first = list({ 'games/duel/sim.js': 'rules 2', 'host/host.js': 'host 2' }, 2), using = plan(first, base, idle).using;
   const state = { ...idle, using, have: Object.values(using.files) };

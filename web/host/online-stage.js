@@ -19,7 +19,7 @@ function pictureSize(res, box) {
 export function createGuestStage(canvasBox, picture = () => null) {
   let view = null, game = null, audio = null, canvas = null;
   let have = '', loading = Promise.resolve();
-  let snap = null, last = null, playing = false, audioNew = false, closed = false, manifest = null, wanted = '720p';
+  let snap = null, last = null, playing = false, audioNew = false, closed = false, manifest = null, wanted = '720p', away = document.hidden;
 
   function drop() {
     have = '';
@@ -32,7 +32,7 @@ export function createGuestStage(canvasBox, picture = () => null) {
     const on = !!(game && game.createAudio);
     if (on === !!audio) return;
     if (!on) { if (audio) { audio.destroy(); audio = null; } return; }
-    try { audio = game.createAudio({ monitor: true }); audioNew = true; }
+    try { audio = game.createAudio({ monitor: true }); audioNew = true; audio.setAway?.(away); }
     catch (e) { console.warn('online audio', e); audio = null; }
   }
   async function build(key) {
@@ -116,5 +116,7 @@ export function createGuestStage(canvasBox, picture = () => null) {
     snap = null; playing = false;
     drop();
   }
-  return { onState, onSnap, resize, destroy };
+  /** The app went to the background or came back */
+  function setAway(on) { away = on; audio?.setAway?.(on); }
+  return { onState, onSnap, resize, setAway, destroy };
 }

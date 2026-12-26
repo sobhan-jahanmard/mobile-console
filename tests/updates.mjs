@@ -31,7 +31,7 @@ const github = http.createServer((req, res) => {
   if (url === '/api/content') lists++;
   if (url === '/content.json' || url.startsWith('/api/')) { res.writeHead(feed ? 200 : 404, headers); res.end(feed ? JSON.stringify(feed) : ''); return; }
   const file = url.replace(/^\/files\/(web\/)?/, '');
-  asked.push(file);
+  if (url.startsWith('/files/')) asked.push(file);                               // a program on the PC may look what is on this port
   if (broken > 0 && /big/.test(file)) { broken--; res.writeHead(503); res.end(); return; }
   if (!published.has(file)) { res.writeHead(404); res.end(); return; }
   res.end(published.get(file));
@@ -62,7 +62,7 @@ async function started(page) {
 }
 /** As if the last check was more than a minute ago: the next OK on a game asks again before it does anything */
 const later = page => state(page, async () => (await import('/host/updates.js')).checkAgain());
-/** There is no way around an update: no second button, and Back is gone and does nothing */
+/** There is no way around an update of Consolak: no second button, and Back is gone and does nothing */
 async function stuck(page) {
   assert.equal(await page.locator('#view .choices [data-tap]').count(), 1);
   assert.equal(await page.locator('#nav [data-key="back"]').isVisible(), false);
@@ -90,15 +90,17 @@ try {
   await tv.evaluate(() => { window.__old = true; }); await guest.evaluate(() => { window.__old = true; });
   await started(page);
   await known(page, kombat.batch);
-  await screen(page, 'transfer');                                                // the first page asks by itself
-  await stuck(page);
+  await page.waitForTimeout(300); await screen(page, 'catalog');                 // the first page says nothing about Kombat
+  await page.tap('#view [data-tap="game1"]'); await tap(page, 'ok'); await screen(page, 'video');      // football opens
+  await tap(page, 'back'); await screen(page, 'catalog');
+  await page.tap('#view [data-tap="game0"]'); await tap(page, 'ok'); await screen(page, 'transfer');   // Kombat asks
+  await tap(page, 'back'); await screen(page, 'catalog'); await tap(page, 'ok'); await screen(page, 'transfer');
   await page.getByText('Update required').waitFor();
   assert.match(await page.locator('#view .transfer').innerText(), /Kombat 9\.9\.101[\s\S]*MB/);
   broken = 3;                                                                    // the connection breaks for good after three tries
   await tap(page, 'ok');
   await page.waitForFunction(() => __mc.S.transfer?.status === 'failed');
   assert.equal(await text('/games/duel/sim.js').then(t => t.endsWith('// new rules\n')), false, 'nothing changes before everything is here');
-  await stuck(page);
   asked = [];
   await tap(page, 'ok');
   await page.waitForFunction(() => window.__mc?.S.notice === 'updated');
@@ -143,7 +145,7 @@ try {
 
   // ---- Consolak changed while the page was open: the next game asks. The server is down, the list on GitHub does
   serverUp = false;
-  const consolak = publish({ 'shared/labels.js': app.get('shared/labels.js') + '\n// new console\n' });
+  publish({ 'shared/labels.js': app.get('shared/labels.js') + '\n// new console\n' });
   await page.tap('#view [data-tap="game1"]'); await page.waitForTimeout(150);
   await later(page);
   await tap(page, 'ok'); await screen(page, 'transfer');                        // football too comes with the new console
@@ -157,6 +159,37 @@ try {
   serverUp = true;
   console.log('Consolak: asked for before a game, no way around it');
 
+  // ---- Both changed: Consolak when the app opens, Kombat when Kombat is opened, also after a start without a connection
+  const both = publish({ 'shared/labels.js': app.get('shared/labels.js') + '\n// newer console\n', 'games/duel/sim.js': sim + '\n// newer rules\n' });
+  const seen = await context.newPage(); await seen.goto(base + '/'); await seen.evaluate(() => { window.__old = true; });
+  await page.close(); page = await console_(context);
+  await started(page); await screen(page, 'transfer');                          // by itself
+  assert.match(await page.locator('#view .transfer').innerText(), /Consolak/);
+  assert.doesNotMatch(await page.locator('#view .transfer').innerText(), /Kombat/);
+  await stuck(page);
+  asked = [];
+  await tap(page, 'ok');
+  await page.waitForFunction(() => window.__mc?.S.notice === 'updatedConsole');
+  assert.deepEqual(asked, ['shared/labels.js']);
+  assert.ok((await text('/shared/labels.js')).endsWith('// newer console\n') && (await text('/games/duel/sim.js')).endsWith('// new rules\n'));
+  await seen.waitForFunction(() => !window.__old); await seen.close();
+  await known(page, both.batch); await page.waitForTimeout(300); await screen(page, 'catalog');
+  feed = null;
+  await page.close(); await stop(); await start(); page = await console_(context);
+  await started(page); await known(page, both.batch); await screen(page, 'catalog');
+  await page.tap('#view [data-tap="game1"]'); await tap(page, 'ok'); await screen(page, 'video'); await tap(page, 'back'); await screen(page, 'catalog');
+  await page.tap('#view [data-tap="game0"]'); await tap(page, 'ok'); await screen(page, 'transfer');
+  assert.match(await page.locator('#view .transfer').innerText(), /Kombat/);
+  await tap(page, 'back'); await screen(page, 'catalog');
+  feed = both; asked = []; lists = 0;
+  await later(page); await tap(page, 'ok'); await screen(page, 'transfer'); await tap(page, 'ok');
+  await page.waitForFunction(() => window.__mc?.S.notice === 'updated');
+  assert.deepEqual([asked, lists], [['games/duel/sim.js'], 0], 'the list was kept');
+  assert.equal((await json('/api/info')).batch, both.batch);
+  assert.ok((await text('/games/duel/sim.js')).endsWith('// newer rules\n'));
+  await tap(page, 'ok'); await screen(page, 'video');
+  console.log('Both: Consolak at the start, Kombat when it is opened');
+
   // ---- An update whose page does not start
   for (const times of [1, 2]) {
     const bad = times === 1 ? publish({ 'host/host.js': 'throw Error("does not start")' }) : feed;
@@ -166,7 +199,7 @@ try {
     await page.waitForFunction(() => !window.__mc && document.readyState === 'complete');
     assert.equal((await json('/api/info')).batch, bad.batch);
     await stop(); await start();
-    assert.equal((await json('/api/info')).batch, consolak.batch, 'the next start has the version from before');
+    assert.equal((await json('/api/info')).batch, both.batch, 'the next start has the version from before');
     assert.deepEqual((await json('/api/content')).failed, { batch: bad.batch, times });
   }
   await page.close(); page = await console_(context);
