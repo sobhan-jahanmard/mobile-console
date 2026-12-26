@@ -24,7 +24,8 @@
 .phones .c-duel.watching .who { display:flex; top:auto; bottom:calc(var(--u)*18); left:calc(var(--edge) + 8px); right:auto; flex-direction:row; font-size:14px; text-shadow:0 0 4px #000; }
 
 /* ---------- جوی‌استیک ---------- */
-.phones .c-duel .stick-zone { right:50%; }
+/* Up to the buttons: a strip that is neither stick nor button would swallow the thumb */
+.phones .c-duel .stick-zone { right:calc(var(--guard) + var(--u)*212); }
 .phones .c-duel .stick { width:calc(var(--u)*117.6); height:calc(var(--u)*117.6); left:calc(var(--edge) + var(--u)*92); top:calc(50% + var(--u)*90); }
 .phones .c-duel .stick:before { display:none; }
 .phones .c-duel .stick.active { outline:none; border-color:var(--player); }

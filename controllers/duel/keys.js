@@ -1,6 +1,7 @@
 // شکل چهار دکمه‌ی مثلثی: یه مربع که دو قطرش کشیده شده، با یه دایره (R2، دفاع) وسطش.
 // هر دکمه داخل یه گودی توی بدنه نشسته: گودی ثابته و خود دکمه موقع فشار می‌ره توش.
 const AROUND = 70;                         // how far outside the square a touch still counts
+export const BESIDE = 28;                  // the same on the side of the stick, while no thumb is on the stick yet (pad.js)
 export const SIZE = 344, HUB = 60;          // ضلع مربع و شعاع دکمه‌ی گرد وسط (همون واحد --u در style.css)
 const M = SIZE / 2;
 const TURN = { left: 0, top: 1, right: 2, bottom: 3 };
@@ -79,10 +80,10 @@ export function drawKeys(keys, [hub, h]) {
 }
 
 // کدوم بخش مربع زیر انگشته؟ x و y نسبت به مرکز، half = نصف ضلع.
-export function hitKeys(x, y, half) {
+export function hitKeys(x, y, half, left = AROUND) {
   const ax = Math.abs(x), ay = Math.abs(y), unit = half / M;
   // A thumb that lands a little outside still means the nearest button. 1 needs it most: beside it lies the zone of the stick
-  if (Math.max(ax, ay) > half + AROUND * unit) return [];
+  if (Math.max(ax, ay) > half + AROUND * unit || -x > half + left * unit) return [];
   if (Math.hypot(x, y) < (HUB - 2) * unit) return ['hub'];
   const h = x < 0 ? 'left' : 'right', v = y < 0 ? 'top' : 'bottom';
   // روی خط بین دو مثلث: هر دو با هم (مثلاً ۱+۳ = گرفتن)

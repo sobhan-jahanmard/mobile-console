@@ -1,4 +1,4 @@
-// The football pad under real fingers, in Chrome (npm run test:pad): several touches at once, every button at its place on
+// The pads under real fingers, in Chrome (npm run test:pad). Football: several touches at once, every button at its place on
 // every kind of screen, and nothing left hanging when the page loses the finger.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -166,10 +166,55 @@ async function strips([w, h, inset]) {
   assert.deepEqual(p.errors, []);
 }
 
+// Kombat: wherever the left thumb lands, ↓ ← and then 4 arrive as they were made, and nothing else is pressed
+async function kombat([w, h, tv]) {
+  const page = await (await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true })).newPage(), errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.route('**/ctrl.js', r => r.fulfill({ contentType: 'text/javascript', body: '' }));
+  await page.goto(`http://127.0.0.1:${port}/`);
+  await page.evaluate(async tv => {
+    const { createController } = await import('/controllers/index.js');
+    document.getElementById('overlay').hidden = true; window.got = [];
+    createController({ navigate() {}, input: v => window.got.push({ ...v }) }).update({ screen: 'game', lang: 'en', tv, number: 1, players: [{ number: 1, side: 0, character: 0, color: '#ff5a5a' }], game: { id: 'duel', characters: [{ id: 'frost', name: 'x', nameEn: 'x' }] } });
+  }, tv);
+  await page.waitForSelector('.square .keys'); await page.waitForTimeout(200);
+  const cdp = await page.context().newCDPSession(page), up = h > w, down = new Map(), name = `Kombat ${w}x${h} ${tv ? 'with' : 'without'} a TV`;
+  const spot = (id, [x, y]) => up ? { x: w - y, y: x, id } : { x, y, id };
+  const send = type => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...down].map(([id, p]) => spot(id, p)) });
+  const touch = (id, p) => { down.set(id, p); return send('touchStart'); };
+  const move = (id, dx, dy) => { const p = down.get(id); down.set(id, [p[0] + dx, p[1] + dy]); return send('touchMove'); };
+  const lift = id => { const p = spot(id, down.get(id)); down.delete(id); return cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [p] }); };
+  const got = () => page.evaluate(() => window.got.splice(0));
+  const box = sel => page.evaluate(([sel, up]) => { const r = document.querySelector(sel).getBoundingClientRect(); return up ? { l: r.top, r: r.bottom, t: innerWidth - r.right, b: innerWidth - r.left } : { l: r.left, r: r.right, t: r.top, b: r.bottom }; }, [sel, up]);
+  const q = await box('.square'), p = await box('#pause'), l1 = await box('.l1'), size = q.r - q.l, four = [q.r - size * 0.14, (q.t + q.b) / 2], H = Math.min(w, h);
+  const beside = q.l - size * 28 / 344 - 4;             // closer than this it is button 1
+  for (let y = 12; y < H - 50; y += 44) for (let x = 45; x <= beside; x += Math.min(44, Math.max(1, beside - x))) {
+    if (x > p.l - 24 && x < p.r + 24 && y < p.b + 24) continue;          // pause: Chrome gives it a touch close by too
+    const at = `${name}, thumb at ${Math.round(x)},${y}`;
+    await touch(1, [x, y]); for (const [dx, dy] of [[0, 20], [0, 20], [-15, 0], [-20, -15], [-20, -20]]) await move(1, dx, dy);
+    await touch(2, four); await lift(2); await lift(1);
+    const all = await got(), on = all.findIndex(v => v.b);
+    assert.ok(all.slice(0, on).some(v => v.y > 0.55 && Math.abs(v.x) < 0.42), at + ': down');
+    assert.ok(all[on].x < -0.42, at + ': back');
+    assert.deepEqual([...new Set(all.map(v => v.b))], [0, 8], at + ': only 4');
+    if (x === beside) break;
+  }
+  // L1 is still a button: a short tap, a long press, and at once while the stick or R2 is held
+  const power = [(l1.l + l1.r) / 2, (l1.t + l1.b) / 2], bits = async () => [...new Set((await got()).map(v => v.b))];
+  await touch(1, power); await lift(1); assert.deepEqual(await bits(), [64, 0], name + ': a tap on L1');
+  await touch(1, power); await page.waitForTimeout(120); assert.deepEqual(await bits(), [64], name + ': L1 held'); await lift(1); await got();
+  await touch(1, [60, H - 80]); await touch(2, power); assert.ok((await bits()).includes(64), name + ': L1 beside the stick'); await lift(2); await lift(1); await got();
+  await touch(1, [(q.l + q.r) / 2, (q.t + q.b) / 2]); await touch(2, power); assert.ok((await bits()).includes(80), name + ': R2 + L1'); await lift(2); await lift(1); await got();
+  // 1 with a thumb that lands a little beside it
+  await touch(1, [q.l - 8, (q.t + q.b) / 2]); assert.deepEqual(await bits(), [1], name + ': beside 1'); await lift(1);
+  assert.equal((await got()).at(-1).b, 0);
+  assert.deepEqual(errors, []);
+}
+
 try {
-  const jobs = [fingers(), fingers({ tv: false }), ...[[844, 390, [0, 0]], [844, 390, [47, 47]], [852, 393, [59, 59]], [932, 430, [59, 59]], [667, 375, [0, 0]], [915, 412, [30, 0]], [915, 412, [0, 30]], [1024, 768, [0, 0]], [390, 844, [47, 34]]].map(strips), ...[[844, 390], [667, 375], [932, 430, { tv: false }], [740, 360, { tv: false }], [1180, 820], [390, 844]].map(places)];
+  const jobs = [...[[844, 390, true], [844, 390, false], [667, 375, true], [740, 360, false], [932, 430, true], [390, 844, true], [390, 844, false]].map(kombat), fingers(), fingers({ tv: false }), ...[[844, 390, [0, 0]], [844, 390, [47, 47]], [852, 393, [59, 59]], [932, 430, [59, 59]], [667, 375, [0, 0]], [915, 412, [30, 0]], [915, 412, [0, 30]], [1024, 768, [0, 0]], [390, 844, [47, 34]]].map(strips), ...[[844, 390], [667, 375], [932, 430, { tv: false }], [740, 360, { tv: false }], [1180, 820], [390, 844]].map(places)];
   const failed = (await Promise.allSettled(jobs)).filter(r => r.status === 'rejected');
   for (const f of failed) console.error(f.reason);
   assert.equal(failed.length, 0);
-  console.log('PASS: football pad, touches and places');
+  console.log('PASS: football and Kombat pads, touches and places');
 } finally { await browser.close(); server.kill(); }

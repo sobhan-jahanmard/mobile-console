@@ -663,7 +663,9 @@ export function createSim({ players, lang = 'fa', practice = false, dummy = {} }
       if (f.next && f.next.age < CHORD) f.next.buf |= press.buf;
       else f.next = { ...press, hist: f.fresh ? f.hist.slice(-f.fresh) : [] };
     } else if (press) {
-      const more = f.bufT > 0;
+      // An L1 without a full meter does nothing, so it must not swallow the button that comes after it
+      const idle = f.bufPower && !press.pow && f.meter < METER_MAX && f.st !== 'hit' && f.st !== 'fly';
+      const more = f.bufT > 0 && !idle;
       f.buf = (more ? f.buf : 0) | press.buf;
       f.bufThrow = more && f.bufThrow || press.thr;
       f.bufPower = more && f.bufPower || press.pow;

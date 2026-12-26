@@ -88,6 +88,13 @@ test('a special pressed at the end of another blow is not lost while it waits', 
   assert.deepEqual(run(sim, [[N, total - 18], [D, 2], [B, 2], [N, 6], [btn(N, BTN.FP), 2], [N, 14]]).at(-1), 'glacier');
 });
 
+test('an L1 without a full meter does not swallow the button after it', () => {
+  for (const ch of Object.keys(CHARS)) for (const wait of [1, 2, 6, 9]) {
+    const held = btn(N, BTN.POWER);
+    assert.equal(run(near(fight(ch), 1), [[held, wait], [btn(N, BTN.POWER | BTN.BK), 3], [N, 30]])[0], CHARS[ch].normals[5][BTN.BK], `${ch}, 4 after ${wait} frames`);
+  }
+});
+
 test('a string typed quickly comes out whole, for every fighter', () => {
   const rows = { 5: N, 2: D, 4: B, 6: F };
   for (const [ch, C] of Object.entries(CHARS)) for (const r of C.routes) for (const every of [9, 14]) {

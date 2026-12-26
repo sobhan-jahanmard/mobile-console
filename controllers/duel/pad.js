@@ -4,13 +4,18 @@
 // لمس خط بین دو مثلث هر دو دکمه رو با هم می‌زنه. onPress جای دکمه‌هایی رو می‌ده که همین الان فشرده شدن (لرزش).
 // روی دسکتاپ با کیبورد هم کار می‌کنه (WASD / جهت‌ها + U I J K برای ۱ ۲ ۳ ۴، L دفاع، Q قدرت، E گرفتن).
 import { box, point } from '../kit.js';
-import { drawKeys, hitKeys } from './keys.js';
+import { BESIDE, drawKeys, hitKeys } from './keys.js';
 import { createStick, KNOB } from './stick.js';
 
 const KEYS = {
   left: ['KeyU'], top: ['KeyI'], bottom: ['KeyJ', 'Space'], right: ['KeyK'],
   hub: ['KeyL', 'ShiftLeft', 'ShiftRight'], l1: ['KeyQ'], r1: ['KeyE'],
 };
+
+// The stick begins wherever the left thumb lands, also on L1 and beside 1. There a touch that moves is the stick, and one that
+// stays is the button. L1 waits a moment to find out (it may cost a full meter); nothing else ever waits.
+const DRAG = 12;                // CSS px
+const L1_WAIT = 70;             // ms
 
 export function mountPad(root, { buttons, onInput, onPress }) {
   const bit = Object.fromEntries(buttons.map((b, i) => [b.at, i]));
@@ -37,6 +42,7 @@ export function mountPad(root, { buttons, onInput, onPress }) {
   const state = { x: 0, y: 0, b: 0 };
   let stickId = null, zoneBox = null;
   const touches = new Map();   // pointerId → bitmask دکمه‌های زیر انگشت
+  const maybe = new Map();     // pointerId → where a touch landed that may still turn out to be the stick, and L1's timer
   const keys = new Set();
   let last = '';
 
@@ -67,11 +73,11 @@ export function mountPad(root, { buttons, onInput, onPress }) {
     [square, l1, r1] = ['.square', '.l1', '.r1'].map((s) => box(root.querySelector(s)));
   }
   const onShoulder = (r, x, y) => y < r.top + r.height + 3 && x > r.left - 8 && x < r.left + r.width + 8;
-  function hitMask(x, y) {
+  function hitMask(x, y, left) {
     if (onShoulder(l1, x, y)) return 1 << bit.l1;
     if (onShoulder(r1, x, y)) return 1 << bit.r1;
     let m = 0;
-    for (const at of hitKeys(x - square.left - square.width / 2, y - square.top - square.height / 2, square.width / 2)) m |= 1 << bit[at];
+    for (const at of hitKeys(x - square.left - square.width / 2, y - square.top - square.height / 2, square.width / 2, left)) m |= 1 << bit[at];
     return m;
   }
 
@@ -104,28 +110,55 @@ export function mountPad(root, { buttons, onInput, onPress }) {
     if (fresh) onPress?.(buttons.filter((_, i) => fresh & (1 << i)).map((x) => x.at));
   }
 
+  function startStick(id, at) {
+    stickId = id;
+    zoneBox = box(zone);
+    stick.down(at.x, at.y);
+    placeBase();
+    base.classList.add('active');
+    setStick(REST);
+  }
+  function settle(id) {
+    clearTimeout(maybe.get(id)?.timer);
+    maybe.delete(id);
+  }
+
   pad.addEventListener('pointerdown', (e) => {
     measure();
-    const at = point(e), m = hitMask(at.x, at.y);
-    const inStick = zone.contains(e.target) || e.target === zone;
+    const free = stickId === null;
+    const at = point(e), m = hitMask(at.x, at.y, free ? BESIDE : undefined);
+    const inStick = zone.contains(e.target);
     if (!m && inStick) {
       // جوی‌استیک (فقط یک انگشت)
-      if (stickId !== null) return;
-      stickId = e.pointerId;
-      zoneBox = box(zone);
-      stick.down(at.x, at.y);
+      if (!free) return;
       capture(pad, e.pointerId);
-      placeBase();
-      base.classList.add('active');
-      setStick(REST);
+      startStick(e.pointerId, at);
       return;
     }
-    touches.set(e.pointerId, m);
-    capture(pad, e.pointerId);
+    const id = e.pointerId, power = m === 1 << bit.l1;
+    capture(pad, id);
+    if (free && (power || inStick)) maybe.set(id, at);
+    // R2 + L1 breaks out of a combo: with R2 down it is surely L1
+    if (free && power && !(state.b & 1 << bit.hub)) {
+      touches.set(id, 0);
+      at.timer = setTimeout(() => { at.timer = 0; touches.set(id, m); updateButtons(); }, L1_WAIT);
+      return;
+    }
+    touches.set(id, m);
     updateButtons();
   });
   pad.addEventListener('pointermove', (e) => {
-    const at = point(e);
+    const at = point(e), from = maybe.get(e.pointerId);
+    if (from) {
+      if (stickId !== null || at.x >= square.left) { if (!from.timer) settle(e.pointerId); }
+      else if (Math.hypot(at.x - from.x, at.y - from.y) * k() > DRAG) {
+        settle(e.pointerId);
+        touches.delete(e.pointerId);
+        updateButtons();
+        startStick(e.pointerId, from);
+      }
+      if (from.timer && maybe.has(e.pointerId)) return;
+    }
     if (e.pointerId === stickId) {
       // While the phone is busy with the picture, one event stands for several places: a quick ↓ on the way must not get lost
       for (const one of e.getCoalescedEvents?.() || []) { const p = point(one); setStick(stick.move(p.x, p.y, k())); }
@@ -148,6 +181,9 @@ export function mountPad(root, { buttons, onInput, onPress }) {
       setStick(REST);
       return;
     }
+    // A tap on L1 that was shorter than its wait
+    if (maybe.get(e.pointerId)?.timer && e.type === 'pointerup') { touches.set(e.pointerId, 1 << bit.l1); updateButtons(); }
+    settle(e.pointerId);
     if (touches.delete(e.pointerId)) updateButtons();
   };
   pad.addEventListener('pointerup', end);
@@ -180,6 +216,7 @@ export function mountPad(root, { buttons, onInput, onPress }) {
 
   function release() {
     keys.clear();
+    for (const id of [...maybe.keys()]) settle(id);
     touches.clear();
     dimTimers.forEach(id => clearTimeout(id));
     btnEls.forEach(el => el.classList.remove('down'));
@@ -194,6 +231,7 @@ export function mountPad(root, { buttons, onInput, onPress }) {
 
   return {
     destroy() {
+      for (const id of [...maybe.keys()]) settle(id);
       dimTimers.forEach(id => clearTimeout(id));
       window.removeEventListener('blur', release);
       document.removeEventListener('visibilitychange', release);
