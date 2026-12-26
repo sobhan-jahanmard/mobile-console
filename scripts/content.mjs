@@ -50,16 +50,18 @@ export function* workingFiles(root = ROOT) {
 /** Time of the last commit: of two lists the later one is newer */
 export const commitTime = (cwd = ROOT) => Number(execFileSync('git', ['show', '-s', '--format=%ct', 'HEAD'], { cwd, encoding: 'utf8' }));
 
-/** The names people see: { consolak: '0.27.102', duel: '0.27.101' }. A new app brings its own version, 0.27.0; every update of a
- *  part counts on from 101 in the line of that app. A part that did not change keeps its name. The hashes decide, not these.
+/** The names people see: { consolak: '0.28.002', duel: '0.28.001' }. A new app brings its own version, 0.28.0; every update of a
+ *  part counts on from 001 in the line of that app, always with three digits. A part that did not change keeps its name. The
+ *  hashes decide, not these. Until 2026-12-26 the count began at 101: 0.28.101 was the first of its line, so 0.28.002 follows it.
  *  old: the list published last */
 export function versionsOf(parts, old, app, update) {
   const line = app.replace(/\.\d+$/, '.');
   return Object.fromEntries(Object.entries(parts).map(([part, hash]) => {
     const last = old && (old.versions?.[part] || old.app);
     if (last && old.parts[part] === hash) return [part, last];
-    const count = last?.startsWith(line) ? Number(last.slice(line.length)) : 0;
-    return [part, update ? line + Math.max(101, count + 1) : app];
+    const own = !last?.startsWith(line) ? '' : last === '0.28.101' ? '001' : last.slice(line.length);
+    const count = /^\d{3,}$/.test(own) ? Number(own) : 0;                      // 0.28.5 is an app, not the fifth update
+    return [part, update ? line + String(count + 1).padStart(3, '0') : app];
   }));
 }
 /** What an app built from the working folder brings */

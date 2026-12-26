@@ -24,15 +24,19 @@ test('Consolak and Kombat are each one whole with one hash', () => {
   assert.deepEqual(JSON.parse(contentText(base)), base);
 });
 
-test('the versions people see: the app 0.27.0, its updates 0.27.101, 0.27.102, each part by itself', () => {
+test('the versions people see: the app 0.27.0, its updates 0.27.001, 0.27.002, each part by itself', () => {
   const first = { app: '0.27.0', parts: { consolak: 'a', duel: 'b' } };                 // published before there were names
-  assert.deepEqual(versionsOf({ consolak: 'a2', duel: 'b' }, first, '0.27.0', true), { consolak: '0.27.101', duel: '0.27.0' });
-  const second = { app: '0.27.0', parts: { consolak: 'a2', duel: 'b' }, versions: { consolak: '0.27.101', duel: '0.27.0' } };
-  assert.deepEqual(versionsOf({ consolak: 'a3', duel: 'b2' }, second, '0.27.0', true), { consolak: '0.27.102', duel: '0.27.101' });
+  assert.deepEqual(versionsOf({ consolak: 'a2', duel: 'b' }, first, '0.27.0', true), { consolak: '0.27.001', duel: '0.27.0' });
+  const second = { app: '0.27.0', parts: { consolak: 'a2', duel: 'b' }, versions: { consolak: '0.27.001', duel: '0.27.0' } };
+  assert.deepEqual(versionsOf({ consolak: 'a3', duel: 'b2' }, second, '0.27.0', true), { consolak: '0.27.002', duel: '0.27.001' });
   assert.deepEqual(versionsOf(second.parts, second, '0.27.1', true), second.versions, 'what did not change keeps its name');
-  assert.deepEqual(versionsOf({ consolak: 'a3', duel: 'b2' }, { ...second, versions: { consolak: '0.27.199', duel: '0.26.150' } }, '0.27.1', true), { consolak: '0.27.200', duel: '0.27.101' });
-  assert.deepEqual(versionsOf({ consolak: 'a2', duel: 'b2' }, second, '0.28.0', false), { consolak: '0.27.101', duel: '0.28.0' }, 'a new app');
-  assert.deepEqual(versionsOf({ consolak: 'a4', duel: 'b' }, null, '0.27.0', true), { consolak: '0.27.101', duel: '0.27.101' });
+  assert.deepEqual(versionsOf({ consolak: 'a3', duel: 'b2' }, { ...second, versions: { consolak: '0.27.099', duel: '0.26.150' } }, '0.27.1', true), { consolak: '0.27.100', duel: '0.27.001' });
+  assert.deepEqual(versionsOf({ consolak: 'a2', duel: 'b2' }, second, '0.28.0', false), { consolak: '0.27.001', duel: '0.28.0' }, 'a new app');
+  assert.deepEqual(versionsOf({ consolak: 'a4', duel: 'b' }, null, '0.27.0', true), { consolak: '0.27.001', duel: '0.27.001' });
+  const now = (consolak, duel) => ({ app: '0.28.0', parts: { consolak: 'a', duel: 'b' }, versions: { consolak, duel } });
+  assert.deepEqual(versionsOf({ consolak: 'a2', duel: 'b2' }, now('0.28.101', '0.28.999'), '0.28.0', true), { consolak: '0.28.002', duel: '0.28.1000' }, 'the count once began at 101');
+  assert.deepEqual(versionsOf({ consolak: 'a2', duel: 'b2' }, now('0.28.101', '0.28.004'), '0.29.0', true), { consolak: '0.29.001', duel: '0.29.001' }, 'a new line begins again');
+  assert.deepEqual(versionsOf({ consolak: 'a2', duel: 'b2' }, now('0.28.5', '0.28.0'), '0.28.5', true), { consolak: '0.28.001', duel: '0.28.001' }, '0.28.5 is an app, not the fifth update');
 });
 
 test('two phones play together with the same code, whatever the pictures look like', () => {

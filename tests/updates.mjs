@@ -96,7 +96,7 @@ try {
   await page.tap('#view [data-tap="game0"]'); await tap(page, 'ok'); await screen(page, 'transfer');   // Kombat asks
   await tap(page, 'back'); await screen(page, 'catalog'); await tap(page, 'ok'); await screen(page, 'transfer');
   await page.getByText('Update required').waitFor();
-  assert.match(await page.locator('#view .transfer').innerText(), /Kombat 9\.9\.101[\s\S]*MB/);
+  assert.match(await page.locator('#view .transfer').innerText(), /Kombat 9\.9\.001[\s\S]*MB/);
   broken = 3;                                                                    // the connection breaks for good after three tries
   await tap(page, 'ok');
   await page.waitForFunction(() => __mc.S.transfer?.status === 'failed');
@@ -108,7 +108,7 @@ try {
   assert.equal(await state(page, () => __mc.S.screen), 'catalog');
   assert.ok((await text('/games/duel/sim.js')).endsWith('// new rules\n'));
   assert.equal((await json('/api/info')).batch, kombat.batch);
-  assert.deepEqual(await state(page, async () => [(await import('/host/updates.js')).versions(), __mc.S.games.map(g => g.rules)]), [{ consolak: '9.9.0', duel: '9.9.101' }, [kombat.games.duel, kombat.games.football]]);
+  assert.deepEqual(await state(page, async () => [(await import('/host/updates.js')).versions(), __mc.S.games.map(g => g.rules)]), [{ consolak: '9.9.0', duel: '9.9.001' }, [kombat.games.duel, kombat.games.football]]);
   lists = 0;
   await page.reload(); await started(page); await screen(page, 'catalog'); await page.waitForTimeout(500);
   assert.deepEqual([lists, await state(page, () => __mc.S.update)], [0, null], 'the same hash: the list is not asked for');
