@@ -13,7 +13,7 @@
   "maxPlayers": 2,
   "colors": ["#5fd8ff", "#ff7a3a"],
   "characters": [
-    { "id": "frost", "nameEn": "Ice Hashashin", "name": "حشاشین یخ", "skill": "تیر یخ، سُر خوردن و یخ زدن حریف", "image": "/games/duel/assets/images/frost.webp", "image2": "/games/duel/assets/images/frost2.webp", "color": "#77dbff", "stand": [1.94, 0.664] },
+    { "id": "frost", "nameEn": "Ice Hashashin", "name": "حشاشین یخ", "skill": "تیر یخ، سُر خوردن و یخ زدن حریف", "image": "/games/duel/assets/images/frost.webp", "image2": "/games/duel/assets/images/frost2.webp", "color": "#77dbff", "stand": [1.95, 0.647] },
     { "id": "ember", "nameEn": "Hellbound Hashashin", "name": "حشاشین دوزخی", "skill": "شمشیر آتشین، زنجیر گداخته و تله‌پورت", "image": "/games/duel/assets/images/ember.webp", "image2": "/games/duel/assets/images/ember2.webp", "color": "#ffae54", "stand": [1.99, 0.737] },
     { "id": "shadow", "nameEn": "Ghost Hashashin", "name": "حشاشین شبح", "skill": "شبح‌های سیاهی که می‌دوند، سیخ سیاه و دروازه‌ی سقوط", "image": "/games/duel/assets/images/shadow.webp", "image2": "/games/duel/assets/images/shadow2.webp", "color": "#9aa0aa", "stand": [2.03, 0.512] },
     { "id": "kaveh", "nameEn": "Kaveh Ahangar", "name": "کاوه آهنگر", "skill": "پتک سنگی گداخته، نیزه‌ی درفش کاویانی و ضربه‌های سنگین", "image": "/games/duel/assets/images/kaveh.webp", "image2": "/games/duel/assets/images/kaveh2.webp", "color": "#d9825a", "stand": [2.42, 0.54] },
