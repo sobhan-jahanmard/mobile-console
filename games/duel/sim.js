@@ -65,6 +65,7 @@ const DRAG = 0.86;          // کم شدن سرعت در هر فریم بعد ا
 // last: what is different about the last hit of a move with `hits` (it knocks down, the ones before it only shake)
 // up: the frame a `rise` leaves the floor, when that is before it hits · about: the frame he turns round in the air
 // hits: فریم‌هایی که ضربه‌ی بعدی همون حرکت باز می‌شه · hang: تا این فریم تو هوا می‌مونه · dive: سرعت شیرجه
+// ward: nothing that flies comes nearer than this while the blow lasts · wardAt: [from, to]: while these frames last, and from every side
 // across: a `tele` that comes out on the far side of the rival, wherever that one looks · after: the blow goes on as a paired scene (grabs.js)
 // glide: [frame, speed]: he travels at that speed from this frame until the blow lands (a roll covers ground) · zoom: how much the camera leans in when it lands · blade: steel does it (sound)
 // sky: he leaps out of the picture and comes down on the rival, wherever that one is: { up: leaves the floor, seek: [above everything, the place is
@@ -1128,7 +1129,8 @@ export function createSim({ players, lang = 'fa', practice = false }) {
       if (p.dead || p.spent) continue;
       const d = other(p.owner);
       const W = d.st === 'atk' && moveOf(d, d.mv);
-      if (W && W.ward && d.t >= W.s && d.t < W.s + W.a && (p.x - d.x) * d.face > -0.2 && Math.abs(p.x - d.x) < W.ward) {      // blown away before it arrives
+      const [from, to] = W && W.wardAt || [W && W.s, W && W.s + W.a];
+      if (W && W.ward && d.t >= from && d.t < to && (W.wardAt || (p.x - d.x) * d.face > -0.2) && Math.abs(p.x - d.x) < W.ward) {      // blown away before it arrives
         p.dead = true; addFx(p.owner.ch === 'frost' ? 'chips' : 'fade', p.x, p.y, { ch: p.owner.ch }); addFx('block', p.x, p.y);
         continue;
       }

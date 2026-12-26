@@ -1,6 +1,6 @@
 // sohrab: his whole table. char: buttons, strings, blows · proj: what he throws · grab: R1 · scene: L1. What each field means: ../sim.js, ../grabs.js, ../scenes.js
 import { BTN, FINISHER, COMMON, wakeHigh, wakeLow, sp, rise, routes, base } from './common.js';
-import { PATH } from './path-sohrab.js';
+import { PATH, ANSWER } from './path-sohrab.js';
 
 const { FP, BP, FK, BK } = BTN;
 
@@ -30,9 +30,10 @@ export const char = {
     cross:     { s: 12, a: 3, r: 20, dmg: 6,   reach: [0.2, 1.5],  h: 'mid',  hs: 18, bs: 9,  push: 0.8, fire: true },
     crossEnd:  { s: 14, a: 4, r: 26, dmg: 7.5, reach: [0.2, 1.55], h: 'mid',  hs: 0,  bs: 12, push: 1.7, kd: 'knock', heavy: true, k: BP, fire: true },
     topple:    { s: 13, a: 4, r: 28, dmg: 6.5, reach: [0.2, 1.5],  h: 'low',  hs: 0,  bs: 12, push: 0.7, kd: 'trip', heavy: true, k: BK, fire: true },
-    poke:      { s: 15, a: 3, r: 27, dmg: 3.6,  reach: [0.25, 1.6], h: 'mid',  hs: 17, bs: 8,  push: 0.6, fire: true },
-    poke2:     { s: 11, a: 3, r: 23, dmg: 2.5, reach: [0.25, 1.55], h: 'high', hs: 18, bs: 8,  push: 0.6, k: FP, fire: true },
-    poke3:     { s: 13, a: 4, r: 28, dmg: 5.5, reach: [0.25, 1.6], h: 'mid',  hs: 0,  bs: 11, push: 1.7, kd: 'knock', heavy: true, k: FP, fire: true },
+    // The long thrusts: the hand holds the shaft near its end, so the point goes half as far again as it would from the middle
+    poke:      { s: 15, a: 3, r: 27, dmg: 3,    reach: [0.25, 2.78], h: 'mid',  hs: 17, bs: 8,  push: 0.6, fire: true },
+    poke2:     { s: 11, a: 3, r: 23, dmg: 2, reach: [0.25, 2.2], h: 'high', hs: 18, bs: 8,  push: 0.6, k: FP, fire: true },
+    poke3:     { s: 13, a: 4, r: 28, dmg: 4.5, reach: [0.25, 2.2], h: 'mid',  hs: 0,  bs: 11, push: 1.7, kd: 'knock', heavy: true, k: FP, fire: true },
     gaff:      { s: 13, a: 4, r: 28, dmg: 8,   reach: [0.1, 1.3],  h: 'mid',  hs: 0,  bs: 15, push: 0.4, kd: 'launch', heavy: true, fire: true },
     chop:      { s: 20, a: 4, r: 21, dmg: 8,   reach: [0.2, 1.5],  h: 'over', hs: 21, bs: 13, push: 0.8, heavy: true, fire: true },
     chopEnd:   { s: 13, a: 5, r: 28, dmg: 7,   reach: [0.1, 1.3],  h: 'mid',  hs: 0,  bs: 14, push: 0.4, kd: 'launch', heavy: true, k: BP, fire: true },
@@ -53,8 +54,8 @@ export const char = {
     wakeRise:  { ...wakeHigh, dmg: 8, reach: [0.1, 1.25], fire: true }, wakeLow: { ...wakeLow, dmg: 7 },
     dashatk:   { ...COMMON.dashatk, s: 9, r: 21, dmg: 8, reach: [0.2, 1.55], fire: true },
     dashkick:  { s: 9,  a: 4, r: 20, dmg: 8,   reach: [0.2, 1.35], h: 'mid',  hs: 21, bs: 12, push: 1.3, vx: 3, heavy: true },
-    // R2 at the last moment: the turning shaft takes the arm along, the knee, and the shaft up under the jaw
-    riposte:   { s: 9,  a: 11, r: 22, dmg: 2, reach: [0, 1.5],    h: 'mid',  hs: 26, bs: 12, push: 0.2, hits: [16], last: { dmg: 4, kd: 'launch', push: 0.9, stop: 10 }, heavy: true, stop: 5, inv: [0, 20], fire: true },
+    // R2 at the last moment: the turning shaft takes the arm along, and the point is there. It goes on as `grab.after.riposte`: five thrusts and the throw
+    riposte:   { s: 13, a: 3,  r: 26, dmg: 4, reach: [0, 2.3],    h: 'mid',  hs: 24, bs: 12, push: 0.8, after: true, heavy: true, stop: 5, inv: [0, 16], fire: true },
     // The spear itself, the whole way across. While it is out his hands are empty, and then it comes home on its ribbon
     javelin:   { s: 19, a: 1, r: 36, proj: 'lance' },
     // He really runs: six strides behind the lance
@@ -62,8 +63,8 @@ export const char = {
     // A horse that rears: he goes up behind the point
     rearup:    { ...rise, s: 7, r: 32, dmg: 9.5, vx: 1.1, vy: 5.6 },
     hooves:    { s: 17, a: 5, r: 28, dmg: 7, reach: [0, 1.7], h: 'low', hs: 0, bs: 12, push: 0.7, kd: 'trip', around: true, crouch: true, heavy: true, fire: true },
-    // The spear turns in front of him so fast that nothing flies through it
-    wheel:     { s: 15, a: 22, r: 28, dmg: 4, reach: [0, 1.45], h: 'mid', hs: 20, bs: 12, push: 0.7, hits: [27], chip: 1, ward: 1.3, heavy: true, fire: true },
+    // The spear turns in front of him so fast that nothing flies through it, from the moment it begins to turn until it stands still again
+    wheel:     { s: 15, a: 22, r: 28, dmg: 4, reach: [0, 1.45], h: 'mid', hs: 20, bs: 12, push: 0.7, hits: [27], chip: 1, ward: 1.3, wardAt: [3, 54], heavy: true, fire: true },
     // Over the rival on the shaft; the point comes from behind
     vault:     { s: 43, a: 11, r: 20, dmg: 8, reach: [0, 1.3], h: 'mid', hs: 0, bs: 13, push: 1.1, kd: 'knock', rise: true, up: 9, vy: 8, vx: 4.8, vxFrom: 11, about: 34, around: true, heavy: true, fire: true },
     falcon:    { s: 10, a: 27, r: 0, dmg: 8.5, reach: [0.05, 1.25], h: 'air', hs: 0, bs: 14, push: 0.7, kd: 'knock', air: true, dive: -5.5, vx: 4.6, vxFrom: 10, heavy: true, fire: true },
@@ -94,6 +95,28 @@ export const grab = {
     { t: 110, from: { at: [0.3, 1.6], ang: -0.35, r: 4.8, h: 0.9 }, to: { at: [0.1, 1.6], ang: -0.15, r: 4.4, h: 0.6 } },
     { t: 131, from: { at: [0.1, 1.6], ang: -0.15, r: 4.4, h: 0.6 }, to: { at: [-0.5, 1.0], ang: 0, r: 4.8, h: 1.2 } },
   ],
+  // R2 at the last moment: thigh, shoulder, ribs, out of a turn the other shoulder, and the fifth goes into the belly and stays there.
+  // He lifts them off the floor on the spear and throws them over his head to the other side
+  after: {
+    riposte: {
+      len: ANSWER.len, down: 14, path: ANSWER, clips: { throwing: 'so_answer', thrown: 'so_skewered' },
+      beats: [
+        { t: 1, dmg: 1.5, power: 0.5, blade: true, echo: true, fx: ['hit', -0.15, 0.75], say: [['grab', 'att']], shake: 0.15, stop: 4 },
+        { t: 9, swing: 1 }, { t: 14, dmg: 1.5, power: 0.55, blade: true, echo: true, fx: ['hit', -0.1, 1.38], shake: 0.15, stop: 4 },
+        { t: 22, swing: 1 }, { t: 27, dmg: 1.5, power: 0.55, blade: true, echo: true, fx: ['hit', -0.12, 1.1], shake: 0.18, stop: 4 },
+        { t: 38, swing: 2 }, { t: 45, dmg: 1.5, power: 0.7, blade: true, heavy: true, echo: true, fx: ['hit', -0.22, 1.32], shake: 0.25, stop: 5 },
+        { t: 58, swing: 2 }, { t: 64, dmg: 2.5, power: 1, heavy: true, blade: true, echo: true, gain: true, fx: ['heavy', -0.15, 1.0], shake: 0.5, zoom: 0.4, stop: 12 },
+        { t: 92, swing: 2 },
+        { t: 124, dmg: 2.5, power: 1, heavy: true, echo: true, fx: ['slam', 0, 0.1], say: [['fall', 'def']], shake: 0.7, zoom: 0.3, stop: 8 },
+      ],
+      shots: [
+        { t: 0, from: { at: [0, 1.1], ang: 0.2, r: 4.3, h: 1.1 }, to: { at: [0.1, 1.1], ang: 0.42, r: 3.7, h: 0.8 } },
+        { t: 32, from: { at: [0.1, 1.1], ang: 0.42, r: 3.7, h: 0.8 }, to: { at: [0.2, 1.05], ang: 0.2, r: 3.5, h: 0.7 } },
+        { t: 64, from: { at: [0.2, 1.05], ang: 0.2, r: 3.3, h: 0.7 }, to: { at: [0.0, 1.75], ang: 0.0, r: 5.1, h: 0.5 } },
+        { t: 92, from: { at: [0.0, 1.75], ang: 0.0, r: 5.1, h: 0.5 }, to: { at: [-1.1, 1.0], ang: -0.12, r: 4.9, h: 0.9 } },
+      ],
+    },
+  },
 };
 
 // Son of the storm: the lance carries the rival off at a run, off the point, the butt out of a turn, the foot and the shaft throw them up,
@@ -103,7 +126,7 @@ export const scene = {
   hits: [[8, 0.9, 6], [44, 0.9, 7], [64, 0.8, 6], [84, 0.8, 6], [106, 1.1, 9], [162, 1.6, 14]],
   att: [[0, 212, 'so_storm', 0, 212, 5]], def: [[0, 212, 'so_prey', 0, 212, 4]],
   move: {
-    att: [[0, -0.55, 0, 0], [8, -0.42, 0, 0], [38, 0.53, 0, 0], [44, 0.56, 0, 0], [52, 0.58, 0, 0], [64, 0.72, 0, 0], [84, 0.72, 0, 0], [98, 0.62, 0, 0], [119, 0.6, 0, 0], [127, 0.64, 0.5, 0], [140, 0.8, 2.3, 0], [150, 0.86, 2.75, 0], [157, 0.84, 1.7, 0], [162, 0.82, 0, 0], [212, 0.82, 0, 0]],
+    att: [[0, -0.55, 0, 0], [8, -0.42, 0, 0], [38, 0.53, 0, 0], [44, 0.56, 0, 0], [52, 0.58, 0, 0], [64, 0.72, 0, 0], [84, 0.72, 0, 0], [98, 0.62, 0, 0], [119, 0.6, 0, 0], [127, 0.64, 0.5, 0], [140, 0.8, 2.3, 0], [150, 0.86, 2.75, 0], [157, 0.84, 1.7, 0], [162, 0.82, 0, 0], [179, 0.82, 0, 0], [195, 0.46, 0, 0], [212, 0.46, 0, 0]],
     def: [[0, 0.5, 0, 0], [8, 0.68, 0, 0], [38, 1.63, 0, 0], [44, 1.7, 0, 0], [54, 1.76, 0, 0], [64, 1.74, 0, 0], [76, 1.78, 0, 0], [84, 1.74, 0, 0], [94, 1.6, 0.65, 0], [106, 1.45, 0.45, 0], [120, 1.38, 1.6, 0], [136, 1.32, 2.05, 0], [150, 1.28, 1.75, 0], [162, 1.24, 0, 0], [212, 1.24, 0, 0]],
   },
   hide: {}, turn: [],
@@ -115,5 +138,5 @@ export const scene = {
     { t: 148, cut: true, from: { at: [1.05, 2.4], ang: 0.5, r: 4.4, h: 0.6 }, to: { at: [1.0, 0.9], ang: 0.4, r: 3.5, h: 0.6 } },
     { t: 164, from: { at: [1.0, 0.9], ang: 0.4, r: 3.5, h: 0.6 }, to: { at: [0.95, 1.1], ang: 0.15, r: 3.9, h: 0.7 } },
   ],
-  blow: { dmg: 30, kd: 'launch', push: 1 },
+  blow: { dmg: 30, kd: 'floor', push: 0 },      // he lies where the spear has nailed him down
 };

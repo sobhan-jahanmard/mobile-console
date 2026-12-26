@@ -92,9 +92,11 @@ Started on 2026-12-24 because the owner found the movements bad and too much ali
 **Sohrab** (`sohrab`)
 - 1 short thrust, 2 long lunge on a deep front leg, 3 kick while he leans on the planted spear, 4 butt of the spear out of a turn over the shoulder. Low: shaft drawn through both ankles, thrust from one knee.
 - Throws: the spear itself, wrapped in wind; it comes back to his hand.
-- R2: the spear turns like a wheel. Counter: the wheel catches the weapon arm, knee, shaft to the jaw.
+- R2 (since 2026-12-26, the owner's wish): the spear turns like a wheel. Counter: **five thrusts at five places** (thigh, shoulder, ribs, the other shoulder out of a turn, belly). The fifth stays in: he lifts the rival off the floor on the spear and throws them **over his head to the other side** (`grab.after.riposte`, clips `so_answer` and `so_skewered`).
+- ← 1, as the owner wants it: half as far again as his other thrusts. He holds the spear **near its end**, and the string (← 1 · 1 · 1) follows from there.
+- ← → 2, as the owner wants it: a blow that is a shield too. Nothing that flies gets through while the spear turns (`ward`, `wardAt` in the rules).
 - R1: spear through the belt, the victim goes up on it like a banner, he gallops a circle, plants it and vaults over; the victim is flung off the bending shaft.
-- L1: lance under the arm, a rider's charge on foot.
+- L1: lance under the arm, a rider's charge on foot. The spear nails the rival to the floor and **that is the end**: they stay down, no last flight (since 2026-12-26).
 
 **Arash** (`arash`)
 - 1 tip of the bow as a jab, 2 arrow stabbed by hand, 3 back kick that pushes him away, 4 bow swung like a staff with both hands. Low: string at the ankle, sliding shot.
