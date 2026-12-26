@@ -39,6 +39,7 @@
   <img src="/orbit.webp" width="680" height="428" alt="">
   <h1 lang="en" dir="ltr">Consolak</h1>
   <p id="version" role="status">آخرین نسخه</p>
+  <p id="update" hidden></p>
 </header>
 <!-- These two addresses always lead to the newest release, so the buttons work even when the script below gets no answer -->
 <main id="files">
@@ -54,14 +55,22 @@
 </footer>
 <script>
   const $ = id => document.getElementById(id);
-  function show(release) {
-    const date = new Date(release.published_at).toLocaleDateString('fa-IR', { dateStyle: 'long' });
-    $('version').textContent = `نسخه‌ی ${release.tag_name.replace(/^v/, '')} · ${date}`;
+  const day = time => new Date(time).toLocaleDateString('fa-IR', { dateStyle: 'long' });
+  // The files are those of the last app; what came after it the app takes by itself when it opens. So the newest version is that of the last
+  // update (/api/version of this server), as long as it belongs to this app: a new app brings everything before it
+  function show(release, online) {
+    const app = release.tag_name.replace(/^v/, ''), parts = online?.app === app ? online.versions || {} : {};
+    const newest = Object.values(parts).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).pop(), updated = newest && newest !== app;
+    $('version').textContent = updated ? `آخرین نسخه: ${newest} · ${day(online.time * 1000)}` : `آخرین نسخه: ${app} · ${day(release.published_at)}`;
+    $('update').textContent = updated ? `فایل نصب ${app} است و وقتی برنامه را با اینترنت باز کنی، خودش به ${newest} به‌روز می‌شود.` : '';
+    $('update').hidden = !updated;
     for (const [id, name] of [['apk', 'Consolak-android.apk'], ['ipa', 'Consolak-ios.ipa']]) {
       const file = release.assets.find(a => a.name === name);
       if (file) $(id).querySelector('small').textContent = Math.round(file.size / 1e6) + ' MB';
     }
-    const news = (release.body || '').split(/\r?\n/).filter(line => line.startsWith('- '));
+    // The updates stand at the end of the release page, the newest first (scripts/release.mjs); here they come before the rest
+    const [first, updates = ''] = (release.body || '').replace(/\r/g, '').split('\n## Updates inside the app\n');
+    const news = (updates + '\n' + first).split('\n').filter(line => line.startsWith('- '));
     $('news').querySelector('ul').replaceChildren(...news.map(line => Object.assign(document.createElement('li'), { textContent: line.slice(2) })));
     $('news').hidden = !news.length;
   }
@@ -70,8 +79,9 @@
     $('files').hidden = true;
   }
   // Asked from the visitor's own browser: GitHub allows 60 questions an hour for each address
+  const online = fetch('/api/version', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
   fetch('https://api.github.com/repos/sobhan-jahanmard/mobile-console/releases/latest')
-    .then(async r => { if (r.ok) show(await r.json()); else if (r.status === 404) none(); })
+    .then(async r => { if (r.ok) show(await r.json(), await online); else if (r.status === 404) none(); })
     .catch(() => { /* the buttons work without it */ });
 </script>
 </body>

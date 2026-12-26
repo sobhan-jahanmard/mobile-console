@@ -11,6 +11,7 @@ test('the list of changes leaves out titles that say nothing to a player', () =>
 test('the download page of the site links to the files of the newest release', () => {
   const page = fs.readFileSync(new URL('../server/site/download.html', import.meta.url), 'utf8');
   for (const name of Object.values(APPS)) assert.equal(page.split(`/releases/latest/download/${name}"`).length, 2, name);
+  assert.ok(page.includes("fetch('/api/version'") && page.includes(UPDATES), 'the newest version and its news count updates too');
 });
 
 test('updates are added to the page of their version, newest first and once', () => {

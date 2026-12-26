@@ -107,7 +107,7 @@ Every version of the app has a page under [Releases](https://github.com/sobhan-j
 3. `npm run release -- --send` publishes it as `v<version>`.
 
 - The `.apk` has to be the one from this PC (`dist/`). Each GitHub Actions run signs with a new key, and Android doesn't install such a file over the app people have. Keep a copy of `%USERPROFILE%\.android\debug.keystore`: without it nobody can update without uninstalling first.
-- **Download page:** https://consolak.vercel.app/download (`server/site/download.html`). Its buttons lead straight to the files of the newest release on GitHub, so nothing passes through our server and the page needs no change for a new version. That is why the files have the same names in every release, `Consolak-android.apk` and `Consolak-ios.ipa`.
+- **Download page:** https://consolak.vercel.app/download (`server/site/download.html`). Its buttons lead straight to the files of the newest release on GitHub, so nothing passes through our server and the page needs no change for a new version. It shows the newest version, updates included: the version of the last update from `/api/version` when that belongs to the released app, and says that the app takes it by itself after the install. The files are not built again for an update (two builds, about 15 minutes and 215 MB to upload each time, for something every phone does by itself). That is why the files have the same names in every release, `Consolak-android.apk` and `Consolak-ios.ipa`.
 - **Size:** GitHub allows 2 GB for each file of a release and has no limit on the total or on downloads. The files are not part of the git repository.
 - An update without a new app gets no release of its own: `npm run update -- --send` adds its changes to the page of the current version.
 
