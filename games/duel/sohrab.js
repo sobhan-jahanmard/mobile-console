@@ -42,7 +42,7 @@ function pose(s, cin) {
 
 export const sohrabKind = (wind, earth, fire, blue, gold) => defineKind('sohrab', {
   body: 'SohrabBody', edge: 0.4, drape: { f: 0.14, b: 0.10, thigh: 0.115, lift: 1.3 }, atk: ATK, pose, own: 'so_', idle: 'so_idle', intro: 'so_intro', win: 'so_win',
-  throwing: 'so_grab', thrown: 'so_held', airTime: 50,
+  throwing: 'so_grab', holdFrom: 8, thrown: 'so_held', airTime: 50,
   look: (body) => riderLook(body, wind, earth, fire, blue, gold),
 });
 
@@ -90,11 +90,10 @@ function createLine(B, scene, pair) {
   };
 }
 
-// The finisher and the grab, in frames of their clips: the lance takes the rival along, the horse rears, he follows them up, dives, lands
+// The finisher, in frames of its clip: the lance takes the rival along, the horse rears, he follows them up, dives, lands
 const STORM = { run: 8, off: 44, rear: 106, up: 119, dive: 152, land: 162 };
-const BANNER = { on: 14, up: 26, ride: 34, plant: 112, snap: 131, land: 153 };
-// R2 at the last moment, when the first thrust lands: four thrusts, the fifth into the belly, up, over his head, down behind him
-const ANSWER = { stabs: [1, 14, 27, 45, 64], belly: 64, up: 76, off: 100, land: 124 };
+// The grab: the shove, four thrusts, the fifth into the belly, up, over his head, down behind him
+const GRAB = { stabs: [25, 38, 51, 69, 88], belly: 88, up: 100, off: 124, land: 148 };
 
 // What the light runs along: the spear, in nearly everything he does. The strong blows are brighter and leave more behind
 const SPEAR = new Set('jab jab2 cjab butt cross crossEnd topple poke poke2 poke3 gaff chop chopEnd round upper sweep alance apunch wakeRise dashatk javelin gallop rearup hooves wheel vault falcon riposte'.split(' '));
@@ -201,8 +200,7 @@ function riderLook({ B, scene, N, outer, lib }, wind, earth, fire, blue, gold) {
     // how much of it is in the spear
     let want = act && SPEAR.has(s.mv) ? swell * (strong ? 1 : 0.6) : 0;
     if (scene_) want = t < 100 ? 0.85 : t < STORM.dive ? 1.1 : t < STORM.land + 10 ? 1.3 : 0.5;
-    else if (id === 'so_answer') want = 0.8 + 0.4 * smooth(part(t, ANSWER.belly - 6, ANSWER.belly)) - 0.9 * smooth(part(t, ANSWER.off + 4, ANSWER.land));
-    else if (s.st === 'throwing') want = 0.35 + 0.6 * smooth(part(t, BANNER.on, BANNER.up)) * (1 - part(t, BANNER.land, BANNER.land + 12));
+    else if (s.st === 'throwing') want = 0.8 + 0.4 * smooth(part(t, GRAB.belly - 6, GRAB.belly)) - 0.9 * smooth(part(t, GRAB.off + 4, GRAB.land));
     else if (GUARDS.has(s.st)) want = 0.55; else if (flown > 0.05) want = 1.1;
     else if (id === 'so_intro') want = 0.8 * smooth(part(t, 14, 24)) * (1 - part(t, 46, 60)); else if (id === 'so_win') want = 0.6 * smooth(part(t, 14, 30));
     power = lerp(power, want, 1 - Math.pow(0.55, dt));
@@ -231,18 +229,15 @@ function riderLook({ B, scene, N, outer, lib }, wind, earth, fire, blue, gold) {
     if (id === 'so_intro') { disc(c, f, PI / 2 - 2 * PI * smooth((t - 18) / 26), smooth(part(t, 18, 24)) * (1 - smooth(part(t, 40, 48))) * 1.2, T); return; }
     if (GUARDS.has(s.st)) { disc(c, f, wheelAt, 0.42 + (s.st === 'block' || s.st === 'cblock' ? 0 : 0.6), T); return; }
     if (flown > 0.05) { stream(away.x, away.y, 1.9, 1.1 * smooth(flown), T); fire.lamp(1, tip.x, tip.y, -0.45, 3.6 * flown, 'blue'); }
-    if (id === 'so_answer') {
-      for (const n of ANSWER.stabs) if (t >= n - 5 && t < n + 4) wake(point, n === ANSWER.belly ? 1.3 : 1, n === ANSWER.belly ? 0.18 : 0.12);
-      const lift = smooth(part(t, ANSWER.up - 4, ANSWER.up + 6)) * (1 - smooth(part(t, ANSWER.off - 4, ANSWER.off + 8)));
+    if (s.st === 'throwing') {
+      for (const n of GRAB.stabs) if (t >= n - 5 && t < n + 4) wake(point, n === GRAB.belly ? 1.3 : 1, n === GRAB.belly ? 0.18 : 0.12);
+      const lift = smooth(part(t, GRAB.up - 4, GRAB.up + 6)) * (1 - smooth(part(t, GRAB.off - 4, GRAB.off + 8)));
       if (lift > 0.02) { whirl(s.x + f * 0.3, 0, f, lift, T); fire.lamp(1, s.x + f * 0.3, 1.4, -0.7, 3.4 * lift, 'blue'); }
-      if (t > ANSWER.up + 10 && t < ANSWER.off + 9) wake(point, 1.3, 0.18);
-    } else if (s.st === 'throwing') {
-      if (t > BANNER.snap - 3 && t < BANNER.snap + 10) wake(point, 1.3, 0.18);
-      const k = smooth(part(t, BANNER.plant - 2, BANNER.plant + 3)) * (1 - smooth(part(t, BANNER.snap, BANNER.snap + 8))); if (k > 0.02) pillar(tail.x, tail.z, 1.4 * k, k, T, 2);
+      if (t > GRAB.up + 10 && t < GRAB.off + 9) wake(point, 1.3, 0.18);
     }
     if (!act) return;
     const after = (n = 12) => smooth(part(t, m.s - 3, m.s + 1)) * (1 - smooth(part(t, end, end + n)));
-    if (SPEAR.has(s.mv) && !['javelin', 'wheel', 'hooves'].includes(s.mv) && t > m.s - 5 && t < end + 5) wake(point, heat * (strong ? 1.2 : 0.8), strong ? 0.17 : 0.10);
+    if (SPEAR.has(s.mv) && !['javelin', 'wheel', 'hooves', 'riposte'].includes(s.mv) && t > m.s - 5 && t < end + 5) wake(point, heat * (strong ? 1.2 : 0.8), strong ? 0.17 : 0.10);
     switch (s.mv) {
       case 'gallop': { const k = smooth(part(t, 6, m.s)) * (1 - smooth(part(t, end, end + 12))); stream(f, 0, 1.7, k, T); fire.lamp(1, tip.x, tip.y, -0.45, 3 * k, 'blue'); break; }
       case 'rearup': case 'wakeRise': { const k = after(16); whirl(s.x, s.y, f, k, T); fire.lamp(1, s.x + f * 0.3, s.y + 1, -0.7, 3.4 * k, 'blue'); break; }
@@ -252,7 +247,7 @@ function riderLook({ B, scene, N, outer, lib }, wind, earth, fire, blue, gold) {
         const up = smooth(part(t, m.up - 2, m.up + 2)) * (1 - smooth(part(t, m.up + 8, m.up + 22))), k = after(12); pillar(s.x + f * 0.1, 0.05, 1.9 * up, up, T, 2);
         if (k > 0.02) stream(-f * 0.5, -1, 1.3, k, T); fire.lamp(1, k > up ? tip.x : s.x, k > up ? 0.6 : 0.5, -0.5, 3.6 * Math.max(k, up), 'blue'); break;
       }
-      case 'riposte': { const k = smooth(part(t, 1, 4)) * (1 - smooth(part(t, m.s - 6, m.s - 1))); disc(c, f, wheelAt, k * 1.4, T); fire.lamp(1, s.x + f * 0.6, 1.1, -0.6, 3.6 * k, 'blue'); break; }
+      case 'riposte': { const k = smooth(part(t, 1, 4)) * (1 - smooth(part(t, m.s - 2, m.s + 3))), up = smooth(part(t, m.hits[0] - 3, m.hits[0] + 1)) * (1 - smooth(part(t, end + 2, end + 14))); disc(c, f, wheelAt, k * 1.4, T); whirl(s.x + f * 0.5, 0, f, up, T); if (t > m.hits[0] - 5 && t < end + 4) wake(point, 1.2, 0.17); fire.lamp(1, s.x + f * 0.6, 1.1, -0.6, 3.6 * Math.max(k, up), 'blue'); break; }
       case 'falcon': { const k = after(8); stream(f * 0.65, -1, 1.6, k, T); fire.lamp(1, tip.x, tip.y, -0.45, 3.2 * k, 'blue'); break; }
     }
   }
@@ -292,14 +287,14 @@ function riderLook({ B, scene, N, outer, lib }, wind, earth, fire, blue, gold) {
     if (id === 'so_intro' && t > 18 && t < 44) { const a = 2 * PI * smooth((t - 18) / 26); return spin.set(f * Math.sin(a), Math.cos(a), 0.18 * Math.sin(a)); }
     return null;
   }
-  /** The rival who hangs on it: bigger or smaller than the one the clip was made with, the shaft always goes under the belt */
+  /** The rival who hangs on it: bigger or smaller than the one the clip was made with, the point always stays in the belly */
   const held_ = v3(), dir = v3();
-  function banner(s, id, t, rival) {
-    const own = id === 'so_answer', [on, off] = own ? [ANSWER.belly + 2, ANSWER.off] : [BANNER.on, BANNER.snap], P = own ? rival?.spine_01 : rival?.pelvis; if (s.st !== 'throwing' || !P || t < on - 5 || t > off + 1) return null;
+  function skewer(s, t, rival) {
+    const on = GRAB.belly + 2, off = GRAB.off, P = rival?.spine_01; if (s.st !== 'throwing' || !P || t < on - 5 || t > off + 1) return null;
     P.computeWorldMatrix(true); P.getWorldMatrix().getTranslationToRef(held_);
     const k = smooth((t - on + 5) / 9) * smooth((off + 2 - t) / 4);
     B.Vector3.TransformNormalToRef(UP, N.weapon_r.getWorldMatrix(), dir); dir.normalize(); N.grip_r.getWorldMatrix().getTranslationToRef(spin);
-    if (!own) held_.y -= 0.06; held_.subtractInPlace(spin); const l = held_.length(); if (l < 0.25 || B.Vector3.Dot(held_, dir) < l * 0.6) return null;
+    held_.subtractInPlace(spin); const l = held_.length(); if (l < 0.25 || B.Vector3.Dot(held_, dir) < l * 0.6) return null;
     return spin.set(lerp(dir.x, held_.x / l, k), lerp(dir.y, held_.y / l, k), lerp(dir.z, held_.z / l, k));
   }
   /** How far the clip lets the shaft run through his hands (art/moves11/sohrab.py writes it next to the clip) */
@@ -314,9 +309,9 @@ function riderLook({ B, scene, N, outer, lib }, wind, earth, fire, blue, gold) {
       if (hidden) { line.hide(); for (const q of tails) q.update(dtFrames / 60, s.f, { skin: s.sk | 0, hidden, frozen }); return; }
       mane.update(dtFrames / 60, frozen);
       for (const n of nodes) n.computeWorldMatrix(true);
-      const id = clip?.id || '', scene_ = id === 'so_storm', own = id.startsWith('so_') && id !== 'so_held' && id !== 'so_prey' && id !== 'so_skewered' && s.st !== 'getup', f = s.f, m = s.st === 'atk' ? moveData(s.ch, s.mv) : null, t = scene_ ? Math.floor(clip.f) : s.t;
+      const id = clip?.id || '', scene_ = id === 'so_storm', own = id.startsWith('so_') && id !== 'so_held' && id !== 'so_prey' && s.st !== 'getup', f = s.f, m = s.st === 'atk' ? moveData(s.ch, s.mv) : null, t = scene_ ? Math.floor(clip.f) : s.t;
       const near = opp && opp.st !== 'down' && opp.st !== 'ko' && Math.abs(opp.y - s.y) < 1.4 && (scene_ ? t > STORM.off - 2 && t < STORM.up : dist > 0 && dist < 2.4 && (m ? !m.around && !m.ult && t > m.s * 0.4 : READY.has(s.st))) ? opp.x - f * (m || scene_ ? 0.12 : 0.30) : null;
-      if (!frozen) carry(own, dtFrames, f, flight(s, f, pr, index), turning(s, id, t, f, m, dtFrames) || banner(s, id, t, rival), near, slide(clip));
+      if (!frozen) carry(own, dtFrames, f, flight(s, f, pr, index), turning(s, id, t, f, m, dtFrames) || skewer(s, t, rival), near, slide(clip));
       for (const q of tails) q.update(dtFrames / 60, f, { skin: s.sk | 0, hidden, frozen });
       if (flown > 0.03) line.draw(N.hand_r.getAbsolutePosition(), tail, s.t, s.sk); else line.hide();
 
@@ -341,18 +336,12 @@ function riderLook({ B, scene, N, outer, lib }, wind, earth, fire, blue, gold) {
       }
       if (id === 'so_win' && t === 26) wind.wings(s.x, 1.4, f, 1.3, { life: 36 });
       if (id === 'so_win' && t > 26 && t < 74 && t % 8 === 0) wind.spiral(s.x, 0, 0.7, 2.2, 2, { power: 0.7 });
-      if (id === 'so_answer') {
-        if (t === 45 || t === ANSWER.belly) { wind.gust(tip.x - f * 0.5, tip.y, 0, f, 1.2, 3); dust(s.x + f * 0.3, 4); }
-        if (t === ANSWER.up + 4) { wind.spiral(s.x + f * 0.4, 0, 0.7, 2.2, 4, { power: 0.8 }); dust(s.x, 4); }
-        if (t === ANSWER.off - 2) wind.wings(s.x, 1.5, -f, 1.2, { life: 30 });
-        if (t === ANSWER.land) { earth?.slam(opp.x, 0, 1.0, 7); wind.ring(opp.x, 0.12, 0, 0.3, 3, { grow: 1.2, life: 22 }); }
-      } else if (s.st === 'throwing') {
-        if (t === BANNER.up) { wind.ring(s.x, 0.4, s.z || 0, 0.9, 2, { turn: 0.7 }); dust(s.x, 3); }
-        if (t > BANNER.ride && t < BANNER.plant && t % 5 === 0) { const q = N[t % 10 ? 'ball_l' : 'ball_r'].getAbsolutePosition(); for (let i = 0; i < 3; i++) earth?.puff(q.x + (r() - 0.5) * 0.2, 0.06, q.z + (r() - 0.5) * 0.2, { vx: (r() - 0.5), vy: 0.3, size: 0.12, grow: 0.42, life: 28, thick: 0.36 }); }
-        if (t === 70) wind.spiral(s.x, 0, 1.0, 2.2, 4, { power: 0.8 });
-        if (t === BANNER.plant) { earth?.slam(tail.x, tail.z, 0.7, 5); earth?.crack(tail.x, tail.z, f, 0.6, 4, 80, 0.4); }
-        if (t === BANNER.snap) wind.wings(s.x, 1.5, -f, 1.2, { life: 30 });
-        if (t === BANNER.land) { earth?.slam(opp.x, 0, 1.0, 7); wind.ring(opp.x, 0.12, 0, 0.3, 3, { grow: 1.2, life: 22 }); }
+      if (s.st === 'throwing') {
+        if (t === 11) dust(s.x + f * 0.2, 3);
+        if (t === GRAB.stabs[3] || t === GRAB.belly) { wind.gust(tip.x - f * 0.5, tip.y, 0, f, 1.2, 3); dust(s.x + f * 0.3, 4); }
+        if (t === GRAB.up + 4) { wind.spiral(s.x + f * 0.4, 0, 0.7, 2.2, 4, { power: 0.8 }); dust(s.x, 4); }
+        if (t === GRAB.off - 2) wind.wings(s.x, 1.5, -f, 1.2, { life: 30 });
+        if (t === GRAB.land) { earth?.slam(opp.x, 0, 1.0, 7); wind.ring(opp.x, 0.12, 0, 0.3, 3, { grow: 1.2, life: 22 }); }
       }
       if (s.st === 'walkF' || s.st === 'walkB') ['ball_l', 'ball_r'].forEach((n, i) => { const p = N[n].getAbsolutePosition(), up = p.y > 0.085; if (walked[i] && !up) earth?.puff(p.x, 0.05, p.z, { vy: 0.1, size: 0.07, grow: 0.18, life: 22, thick: 0.22 }); walked[i] = up; });
       if ((s.st === 'dashF' || s.st === 'dashB') && t === 3) { wind.gust(s.x, 0.9, 0, s.st === 'dashF' ? f : -f, 1.3, 3, { power: 0.7 }); dust(s.x, 3); }
@@ -362,7 +351,7 @@ function riderLook({ B, scene, N, outer, lib }, wind, earth, fire, blue, gold) {
       switch (s.mv) {
         case 'crossEnd': case 'poke3': case 'dashatk': if (t === m.s) dust(s.x, 3); break;
         case 'javelin': if (t === m.s) { wind.gust(s.x + f * 0.8, 1.35, 0, f, 1.4, 4); dust(s.x + f * 0.4, 3); } break;
-        case 'riposte': if (t === 2) wind.ring(s.x + f * 0.5, 1.2, 0, 0.5, 2, { turn: 0.5, life: 18 }); break;
+        case 'riposte': if (t === 2) wind.ring(s.x + f * 0.5, 1.2, 0, 0.5, 2, { turn: 0.5, life: 18 }); if (t === m.hits[0]) wind.gust(s.x + f * 0.6, 1.1, 0, f * 0.2, 1.2, 3, { vy: 4 }); break;
         case 'stepEnd': case 'heel': if (t === m.s) dust(s.x, 2); break;
         case 'gallop': if (t > 6 && t < e && t % 5 === 0) { const q = N[t % 10 ? 'ball_l' : 'ball_r'].getAbsolutePosition(); dust(q.x, 3, 1.3); } if (t === m.s) wind.wings(s.x, 1.3, f, 1.0); break;
         case 'rearup': if (t === m.s) { wind.wings(s.x, s.y + 1.35, f, 1.2, { vy: 1.6 }); dust(s.x + f * 0.4, 6, 1.4); } break;

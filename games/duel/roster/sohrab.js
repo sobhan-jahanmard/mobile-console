@@ -1,6 +1,6 @@
 // sohrab: his whole table. char: buttons, strings, blows · proj: what he throws · grab: R1 · scene: L1. What each field means: ../sim.js, ../grabs.js, ../scenes.js
 import { BTN, FINISHER, COMMON, wakeHigh, wakeLow, sp, rise, routes, base } from './common.js';
-import { PATH, ANSWER } from './path-sohrab.js';
+import { PATH } from './path-sohrab.js';
 
 const { FP, BP, FK, BK } = BTN;
 
@@ -54,8 +54,8 @@ export const char = {
     wakeRise:  { ...wakeHigh, dmg: 8, reach: [0.1, 1.25], fire: true }, wakeLow: { ...wakeLow, dmg: 7 },
     dashatk:   { ...COMMON.dashatk, s: 9, r: 21, dmg: 8, reach: [0.2, 1.55], fire: true },
     dashkick:  { s: 9,  a: 4, r: 20, dmg: 8,   reach: [0.2, 1.35], h: 'mid',  hs: 21, bs: 12, push: 1.3, vx: 3, heavy: true },
-    // R2 at the last moment: the turning shaft takes the arm along, and the point is there. It goes on as `grab.after.riposte`: five thrusts and the throw
-    riposte:   { s: 13, a: 3,  r: 26, dmg: 4, reach: [0, 2.3],    h: 'mid',  hs: 24, bs: 12, push: 0.8, after: true, heavy: true, stop: 5, inv: [0, 16], fire: true },
+    // R2 at the last moment: the turning shaft takes the arm along, the knee, and the shaft up under the jaw
+    riposte:   { s: 9,  a: 11, r: 22, dmg: 2, reach: [0, 1.5],    h: 'mid',  hs: 26, bs: 12, push: 0.2, hits: [16], last: { dmg: 4, kd: 'launch', push: 0.9, stop: 10 }, heavy: true, stop: 5, inv: [0, 20], fire: true },
     // The spear itself, the whole way across. While it is out his hands are empty, and then it comes home on its ribbon
     javelin:   { s: 19, a: 1, r: 36, proj: 'lance' },
     // He really runs: six strides behind the lance
@@ -76,47 +76,27 @@ export const proj = {
   lance: { speed: 12.8, y: 1.32, dmg: 5, hs: 20, bs: 12, push: 1.1, h: 'mid', life: 38, stop: 6, own: true },
 };
 
-// Sohrab: the spear goes under the belt and the rival goes up on it like a banner; he gallops a circle and a half with them, plants the butt,
-// hangs his whole weight on the shaft, and it flings them back over the way they came
+// Sohrab: he shoves them off with the shaft and strikes five times: thigh, shoulder, ribs, out of a turn the other shoulder, and the fifth goes into the belly
+// and stays there. He lifts them off the floor on the spear and throws them over his head to the other side (the owner's wish)
 export const grab = {
-  len: PATH.len, down: 12, path: PATH,
+  len: PATH.len, down: 14, path: PATH,
   beats: [
-    { t: 14, dmg: 2, power: 0.45, fx: ['hit', 0, 0.95], say: [['grab', 'att']], shake: 0.25, stop: 4 },
-    { t: 27, swing: 2 },
-    { t: 113, power: 0.35, shake: 0.35, stop: 3 },
-    { t: 131, swing: 2, shake: 0.3, stop: 4 },
-    { t: 153, dmg: 11, power: 1, heavy: true, echo: true, gain: true, fx: ['slam', 0, 0.1], say: [['fall', 'def']], shake: 0.9, zoom: 0.4, stop: 10 },
+    { t: 10, swing: 2, power: 0.25, say: [['grab', 'att']], shake: 0.15 },
+    { t: 25, dmg: 1.5, power: 0.5, blade: true, fx: ['hit', -0.15, 0.75], shake: 0.15, stop: 4 },
+    { t: 33, swing: 1 }, { t: 38, dmg: 1.5, power: 0.55, blade: true, fx: ['hit', -0.1, 1.38], shake: 0.15, stop: 4 },
+    { t: 46, swing: 1 }, { t: 51, dmg: 1.5, power: 0.55, blade: true, fx: ['hit', -0.12, 1.1], shake: 0.18, stop: 4 },
+    { t: 62, swing: 2 }, { t: 69, dmg: 1.5, power: 0.7, blade: true, heavy: true, fx: ['hit', -0.22, 1.32], shake: 0.25, stop: 5 },
+    { t: 82, swing: 2 }, { t: 88, dmg: 3, power: 1, heavy: true, blade: true, echo: true, gain: true, fx: ['heavy', -0.15, 1.0], shake: 0.5, zoom: 0.4, stop: 12 },
+    { t: 116, swing: 2 },
+    { t: 148, dmg: 4, power: 1, heavy: true, echo: true, fx: ['slam', 0, 0.1], say: [['fall', 'def']], shake: 0.8, zoom: 0.3, stop: 9 },
   ],
   shots: [
-    { t: 0, from: { at: [0, 1.15], ang: 0, r: 4.2, h: 1.4 }, to: { at: [0.05, 1.3], ang: 0.4, r: 3.8, h: 0.7 } },
-    { t: 20, from: { at: [0.05, 1.3], ang: 0.4, r: 3.8, h: 0.7 }, to: { at: [0.1, 1.75], ang: 0.25, r: 5.0, h: 0.6 } },
-    { t: 34, from: { at: [0.1, 1.75], ang: 0.25, r: 5.0, h: 0.6 }, to: { at: [0.1, 1.6], ang: 0.05, r: 5.2, h: 0.6 } },
-    { t: 66, from: { at: [0.1, 1.6], ang: 0.05, r: 5.2, h: 0.6 }, to: { at: [0.3, 1.6], ang: -0.35, r: 4.8, h: 0.9 } },
-    { t: 110, from: { at: [0.3, 1.6], ang: -0.35, r: 4.8, h: 0.9 }, to: { at: [0.1, 1.6], ang: -0.15, r: 4.4, h: 0.6 } },
-    { t: 131, from: { at: [0.1, 1.6], ang: -0.15, r: 4.4, h: 0.6 }, to: { at: [-0.5, 1.0], ang: 0, r: 4.8, h: 1.2 } },
+    { t: 0, from: { at: [0, 1.15], ang: 0, r: 4.2, h: 1.3 }, to: { at: [0, 1.1], ang: 0.2, r: 4.3, h: 1.1 } },
+    { t: 24, from: { at: [0, 1.1], ang: 0.2, r: 4.3, h: 1.1 }, to: { at: [0.1, 1.1], ang: 0.42, r: 3.7, h: 0.8 } },
+    { t: 56, from: { at: [0.1, 1.1], ang: 0.42, r: 3.7, h: 0.8 }, to: { at: [0.2, 1.05], ang: 0.2, r: 3.5, h: 0.7 } },
+    { t: 88, from: { at: [0.2, 1.05], ang: 0.2, r: 3.3, h: 0.7 }, to: { at: [0.0, 1.75], ang: 0.0, r: 5.1, h: 0.5 } },
+    { t: 116, from: { at: [0.0, 1.75], ang: 0.0, r: 5.1, h: 0.5 }, to: { at: [-1.1, 1.0], ang: -0.12, r: 4.9, h: 0.9 } },
   ],
-  // R2 at the last moment: thigh, shoulder, ribs, out of a turn the other shoulder, and the fifth goes into the belly and stays there.
-  // He lifts them off the floor on the spear and throws them over his head to the other side
-  after: {
-    riposte: {
-      len: ANSWER.len, down: 14, path: ANSWER, clips: { throwing: 'so_answer', thrown: 'so_skewered' },
-      beats: [
-        { t: 1, dmg: 1.5, power: 0.5, blade: true, echo: true, fx: ['hit', -0.15, 0.75], say: [['grab', 'att']], shake: 0.15, stop: 4 },
-        { t: 9, swing: 1 }, { t: 14, dmg: 1.5, power: 0.55, blade: true, echo: true, fx: ['hit', -0.1, 1.38], shake: 0.15, stop: 4 },
-        { t: 22, swing: 1 }, { t: 27, dmg: 1.5, power: 0.55, blade: true, echo: true, fx: ['hit', -0.12, 1.1], shake: 0.18, stop: 4 },
-        { t: 38, swing: 2 }, { t: 45, dmg: 1.5, power: 0.7, blade: true, heavy: true, echo: true, fx: ['hit', -0.22, 1.32], shake: 0.25, stop: 5 },
-        { t: 58, swing: 2 }, { t: 64, dmg: 2.5, power: 1, heavy: true, blade: true, echo: true, gain: true, fx: ['heavy', -0.15, 1.0], shake: 0.5, zoom: 0.4, stop: 12 },
-        { t: 92, swing: 2 },
-        { t: 124, dmg: 2.5, power: 1, heavy: true, echo: true, fx: ['slam', 0, 0.1], say: [['fall', 'def']], shake: 0.7, zoom: 0.3, stop: 8 },
-      ],
-      shots: [
-        { t: 0, from: { at: [0, 1.1], ang: 0.2, r: 4.3, h: 1.1 }, to: { at: [0.1, 1.1], ang: 0.42, r: 3.7, h: 0.8 } },
-        { t: 32, from: { at: [0.1, 1.1], ang: 0.42, r: 3.7, h: 0.8 }, to: { at: [0.2, 1.05], ang: 0.2, r: 3.5, h: 0.7 } },
-        { t: 64, from: { at: [0.2, 1.05], ang: 0.2, r: 3.3, h: 0.7 }, to: { at: [0.0, 1.75], ang: 0.0, r: 5.1, h: 0.5 } },
-        { t: 92, from: { at: [0.0, 1.75], ang: 0.0, r: 5.1, h: 0.5 }, to: { at: [-1.1, 1.0], ang: -0.12, r: 4.9, h: 0.9 } },
-      ],
-    },
-  },
 };
 
 // Son of the storm: the lance carries the rival off at a run, off the point, the butt out of a turn, the foot and the shaft throw them up,

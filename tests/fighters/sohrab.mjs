@@ -1,7 +1,7 @@
 // sohrab: what only this fighter does. Loaded by tests/duel.test.mjs; alone: node --test tests/fighters/sohrab.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BTN, CHARS, PROJ, moveData } from '../../games/duel/sim.js';
+import { BTN, CHARS, PROJ } from '../../games/duel/sim.js';
 import { SEEN } from '../../games/duel/roster/seen.js';
 import { N, F, B, D, DF, DB, btn, fight, run, walkIn, UP, near, lost, grabRun } from './kit.mjs';
 
@@ -37,24 +37,14 @@ test('sohrab: the spear flies across the whole arena, once, and is back before h
   assert.equal(most, 1, 'he has one spear');
 });
 
-// the rival strikes, he raises the guard just before it lands
-function countered(foe, press, x = 0.95) {
-  const sim = near(fight('sohrab', foe), x), seen = [], hit = moveData(foe, 'jab').s;
-  for (let i = 0; i < 260; i++) {
-    sim.step(1 / 60, { b: i < 2 ? press : N, a: i >= hit - 3 && i < hit + 3 ? btn(N, BTN.BLOCK) : N });
-    seen.push(sim.snapshot());
+test('sohrab: the counter is a knee and then the shaft, and only the shaft lifts the rival off the floor', () => {
+  const sim = near(fight('sohrab', 'kaveh'), 0.95), seen = [], hit = CHARS.kaveh.moves.jab.s, R = CHARS.sohrab.moves.riposte;
+  for (let i = 0; i < 90; i++) {
+    sim.step(1 / 60, { b: i < 2 ? btn(N, BTN.FP) : N, a: i >= hit - 3 && i < hit + 3 ? btn(N, BTN.BLOCK) : N });
+    const [a, b] = sim.snapshot().p; if (a.mv === 'riposte' && seen.at(-1)?.[0] !== b.hp) seen.push([b.hp, b.st]);
   }
-  return seen;
-}
-test('sohrab: the counter is five thrusts, the fifth lifts the rival off the floor, and they come down on the other side', () => {
-  for (const foe of ['kaveh', 'rostam', 'frost', 'ember', 'shadow']) {
-    const shots = countered(foe, btn(N, BTN.FP)), hp = [], start = shots[0].p, end = shots.at(-1).p;
-    for (const s of shots) if (hp.at(-1) !== s.p[1].hp) hp.push(s.p[1].hp);
-    assert.deepEqual(hp, [100, 98.5, 97, 95.5, 94, 91.5, 89], foe);
-    assert.ok(shots.some((s) => s.p[0].st === 'throwing' && s.p[0].mv === 'riposte') && !shots.some((s) => s.p[1].st === 'fly'), foe);
-    assert.equal(Math.sign(end[1].x - end[0].x), -Math.sign(start[1].x - start[0].x), foe); assert.equal(end[0].hp, 100);
-    assert.ok(shots.every((s) => s.p.every((p) => Math.abs(p.x) <= 4.61)), 'nobody leaves the arena');
-  }
+  assert.deepEqual(seen.map(([, st]) => st), ['recoil', 'hit', 'fly']);
+  assert.ok(Math.abs(seen[1][0] - (100 - R.dmg)) < 0.2 && lost(sim) >= R.dmg + 4, JSON.stringify(seen)); assert.equal(sim.snapshot().p[0].hp, 100);
 });
 
 test('sohrab: after the finisher the rival stays where the spear has put him down', () => {
@@ -121,13 +111,13 @@ test('sohrab: nothing that flies gets through the wind wheel, whoever throws it,
   const sim = near(fight('sohrab'), 1); run(sim, [[B, 3], [N, 2], [F, 2], [btn(F, BTN.BP), 2], [N, 70]]); assert.ok(lost(sim) >= CHARS.sohrab.moves.wheel.dmg);
 });
 
-test('sohrab: up on the spear like a banner, once and a half round, flung off the shaft; 13 in all, with the rival on the other side', () => {
-  for (const o of [{}, { index: 1 }, { wall: 1 }, { wall: -1 }]) {
-    const { shots, end } = o.index ? grabRun('ember', 'sohrab', o) : grabRun('sohrab', 'ember', o), me = o.index || 0, hp = [];
+test('sohrab: R1 is five thrusts, the fifth lifts the rival off the floor, and they come down on the other side; 13 in all', () => {
+  for (const foe of ['ember', 'rostam', 'frost', 'shadow']) for (const o of [{}, { index: 1 }, { wall: 1 }, { wall: -1 }]) {
+    const { shots, end } = o.index ? grabRun(foe, 'sohrab', o) : grabRun('sohrab', foe, o), me = o.index || 0, hp = [], what = foe + JSON.stringify(o);
     for (const s of shots) if (hp.at(-1) !== s.p[1 - me].hp) hp.push(s.p[1 - me].hp);
-    assert.deepEqual(hp, [100, 98, 87], JSON.stringify(o));
+    assert.deepEqual(hp, [100, 98.5, 97, 95.5, 94, 91, 87], what);
     const first = Math.sign(shots[0].p[1 - me].x - shots[0].p[me].x), last = Math.sign(end.p[1 - me].x - end.p[me].x);
-    assert.equal(last, -first, JSON.stringify(o));
-    assert.ok(shots.every((s) => s.p.every((p) => Math.abs(p.x) <= 4.61)), 'nobody leaves the arena ' + JSON.stringify(o));
+    assert.equal(last, -first, what);
+    assert.ok(shots.every((s) => s.p.every((p) => Math.abs(p.x) <= 4.61)), 'nobody leaves the arena ' + what);
   }
 });

@@ -14,5 +14,5 @@ export default [
   M('→ 3', 'Into the saddle|سوار شدن'), M('→ 4', 'Horse kick|جفتک'), M('↓ 2', 'Spear from the knee (launch)|نیزه از زانو (پرتاب بالا)'), M('↓ 3', 'Rider at rest (low)|لگد نشسته (پایین)'), M('↓ 4', 'Through both ankles|از میان دو قوزک'),
   G('Getting up|بلند شدن'),
   M('↑ 2', 'Spear getup|برخاستن با نیزه'), M('↑ 3', 'Both heels (low)|جفت پاشنه (پایین)'),
-  ...always('Son of the storm|پسر توفان', 'The banner|پرچم'),
+  ...always('Son of the storm|پسر توفان', 'Five thrusts|پنج نیزه'),
 ];
