@@ -9,6 +9,7 @@ import { grabOf } from './grabs.js';
 export { createAudio } from './audio.js';
 import { buildArena, ARENAS } from './arena.js';
 import { createBillboard, SPOTS } from './billboard.js';
+import { HOLDERS, pickHolders } from './holders.js';
 import { createFire, radialTexture } from './fire.js';
 import { createIce } from './ice.js';
 import { createElements } from './elements.js';
@@ -691,7 +692,7 @@ export function createView(canvas, opts = {}) {
     return h;
   }
   const braziers = [];
-  let arena = null, billboard = null;
+  let arena = null, billboard = null, holding = [];
   if (ARENA) {
     // میدان Blender: حیاط معبد آتش با نور پخته
     arena = buildArena(scene, B, ARENA, { spark, halo, flames: !!BODIES });
@@ -1360,7 +1361,7 @@ export function createView(canvas, opts = {}) {
     for (let i = 0; i < 3; i++) tint[i] = lerp(tint[i], (L ? L.tint : TINT0)[i], 0.12);
     rim.diffuse.set(RIM0.r * tint[0], RIM0.g * tint[1], RIM0.b * tint[2]);
     if (arena) arena.update(now, lightK * hall);
-    if (billboard) billboard.update(now, lightK * hall);
+    if (billboard) billboard.update(now, lightK * hall, (s.p[0].x + s.p[1].x) / 2);
     for (const br of braziers) {
       const f = 0.85 + Math.sin(now * 13 + br.seed) * 0.08 + Math.sin(now * 29 + br.seed * 2) * 0.06;
       br.light.intensity = 0.9 * f * lightK;
@@ -1558,7 +1559,13 @@ export function createView(canvas, opts = {}) {
     ready: warmUp().catch((e) => console.warn('warm-up', e)),
     drawCode,
     // What the billboard shows in this match (web/shared/ads.js); null: Consolak's own picture. Until the first call there is none
-    setBillboard: async (item) => billboard?.show(item),
+    // holders: two fighters who are not in this match; without them the view picks two and keeps them as long as it can
+    setBillboard: async (item, holders) => {
+      const fighting = cast || [];
+      if (holders?.length) holding = holders.filter((id) => HOLDERS[id]);
+      else if (!holding.length || holding.some((id) => fighting.includes(id))) holding = pickHolders(Object.keys(HOLDERS), fighting);
+      return billboard?.show(item, holding);
+    },
     // Same scene, other screen: the picture's size, and phones or TV. Draw a frame after it.
     setLayout(o) {
       W = o.width; H = o.height; phones = !!o.phones;

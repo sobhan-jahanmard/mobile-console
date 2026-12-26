@@ -21,7 +21,7 @@ import { createSpeaker, createVoice, openMic } from './voice.js';
 import { canvasFor } from '/controllers/columns.js';
 import { createTicker, STEP } from './ticker.js';
 import { forget, recovered, remember } from './recover.js';
-import { nextBillboard } from '/shared/ads.js';
+import { nextBillboard, twoOthers } from '/shared/ads.js';
 
 const PALETTE = ['#c0f86e', '#7dd9ff', '#58e6b8', '#a9b8ff'];
 const MAX_PLAYERS = 4;
@@ -36,6 +36,7 @@ const S = {
   // update: the one that waits, or null · transfer: the page of an update
   update: null, transfer: null, arena: 'temple',
   billboard: undefined,      // what the billboard of the arena shows in this match (ads.js); null: the game's own, undefined: not asked yet
+  holders: [],               // the two fighters who hold it: never those of this match
   players: [me], tvs: new Set(), info: null, results: null, online: null, tab: 0, net: '',
   // Is there a public lobby server (PUBLIC_URLS in online.js, asked for in load())? Without one Random says "Coming soon" and friends swap
   // codes (codes.js). ?server opens the search and invitations by username on the dev host
@@ -346,9 +347,10 @@ function dropStreamView() {
 }
 // The billboard behind the fighters (manifest: billboard). Every match asks for a new ad while its view is loading; screens on a cable get it
 // with the state. A slow answer holds up nobody: it is shown when it comes
-const showBillboard = () => (S.billboard === undefined ? null : streamView?.setBillboard?.(S.billboard));
+const showBillboard = () => (S.billboard === undefined ? null : streamView?.setBillboard?.(S.billboard, S.holders));
 async function askBillboard(phase) {
   if (!S.game.billboard) return;
+  S.holders = twoOthers(S.game.characters.map(c => c.id), viewOptions(S).fighters);
   const next = await nextBillboard({ dev: S.info?.platform === 'dev', arena: S.arena, lang: S.lang });
   if (!S.game || ![phase, phase + 1].includes(S.phase)) return;
   S.billboard = next;
@@ -806,7 +808,7 @@ function state() {
   const { screen, cursor, index, phase, results, notice, res, gfx, adapt, stats, tab } = S;
   return {
     tab, net: S.net, server: S.server, screen, cursor, phase, results, notice, res, gfx, adapt, stats, tv: S.tv, phoneAudio: phoneOutput(), cableSound: cableSound(),
-    lang: S.lang, batch: S.info?.batch, versions: versions(), update: publicUpdate(), transfer: S.transfer, arena: S.arena, billboard: S.billboard, index,
+    lang: S.lang, batch: S.info?.batch, versions: versions(), update: publicUpdate(), transfer: S.transfer, arena: S.arena, billboard: S.billboard, holders: S.holders, index,
     // The first page lists every game: only what its cards show
     games: screen === 'catalog' ? S.games.map(g =>
       ({ id: g.id, name: g.name, nameEn: g.nameEn, arenas: g.arenas.slice(0, 1), characters: cover(g) })) : undefined,

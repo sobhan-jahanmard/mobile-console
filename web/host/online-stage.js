@@ -4,8 +4,8 @@
 import { RESOLUTIONS } from '/shared/rtc.js';
 import { canvasFor } from '/controllers/columns.js';
 import { soundSession } from '/shared/session.js';
-import { readViewKey, sameScene, viewKey } from '/shared/labels.js';
-import { nextBillboard } from '/shared/ads.js';
+import { readViewKey, sameScene, viewKey, viewOptions } from '/shared/labels.js';
+import { nextBillboard, twoOthers } from '/shared/ads.js';
 
 const even = (n) => Math.floor(n / 16) * 16;
 function pictureSize(res, box) {
@@ -70,7 +70,7 @@ export function createGuestStage(canvasBox, picture = () => null) {
     // This phone asks for its own ad: an address from the other phone is not to be trusted
     if (!s.game.billboard || asked === s.phase) return;
     asked = s.phase;
-    const shown = nextBillboard({ dev: s.dev, arena: s.arena, lang: s.lang }).then((b) => view?.setBillboard?.(b)).catch((e) => console.warn('billboard', e));
+    const shown = nextBillboard({ dev: s.dev, arena: s.arena, lang: s.lang }).then((b) => view?.setBillboard?.(b, twoOthers(s.game.characters.map((c) => c.id), viewOptions(s).fighters))).catch((e) => console.warn('billboard', e));
     await Promise.race([shown, new Promise((r) => setTimeout(r, 2500))]);
   }
 

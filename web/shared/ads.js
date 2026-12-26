@@ -20,6 +20,12 @@ async function read(url, signal) {
   if (!response.ok) throw Error('HTTP ' + response.status + ' ' + url);
   return response.json();
 }
+/** Who holds the banner: two of the game's fighters, by chance, who are not in this match */
+export function twoOthers(ids, fighting) {
+  const rest = ids.filter(id => !fighting.includes(id)), two = [];
+  while (two.length < 2 && rest.length) two.push(...rest.splice(Math.floor(Math.random() * rest.length), 1));
+  return two;
+}
 let boards = [], listed = -Infinity, failed = -Infinity;
 /** { board, ad } for the next match. ad: null when there is none for this billboard; null: nobody answered. Then the game shows
  *  its own. dev: the dev host answers itself */

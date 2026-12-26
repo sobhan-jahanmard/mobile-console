@@ -121,19 +121,20 @@ With Friends and Random the two players can talk (`web/host/voice.js`, the butto
 
 ## Billboard
 
-Behind the fighters stands a billboard with an ad, a picture or a film. It is no piece of the arena but a part of its own, like a fighter: the arena only says where on its floor it stands and how wide the screen is (`SPOTS` in `games/duel/billboard.js`). It is inside the arena, 1.8 m behind the fighters. The first metre belongs to what they call up (horse, throne, standard).
+Behind the fighters two others hold a banner with an ad, a picture or a film. In the code it is the billboard. It is no piece of the arena but a part of its own, like a fighter: the arena only says where on its floor it stands and how wide the screen is (`SPOTS` in `games/duel/billboard.js`). It is inside the arena, 1.75 m behind the fighters. The first metre belongs to what they call up (horse, throne, standard).
 
 - **Before every match** the host page asks the server two things (`web/shared/ads.js`): `GET /api/billboards`, which billboards there are (kept for 10 minutes, one is picked by chance), and `GET /api/ads?billboard=&arena=&lang=`, what this one shows. Nothing about the players goes along. Only games with `"billboard": true` in the manifest ask.
 - **No database yet:** the lists are `server/billboards.json` and `server/ads.json`, built into the server (`server/src/ads.rs`), so a push to `main` publishes them. An ad may name where it runs with the lists `billboard`, `arena` and `lang`; those that fit take turns by chance.
 
 | | Fields | Must be |
 |---|---|---|
-| Billboard | `id`, `model` | a `.glb` with a flat mesh called `screen` (UVs 0 to 1); the game brings the screen to the right width and stands the model's lowest point on the floor, so its legs decide the height |
+| Billboard | `id`, `model` | a `.glb` with a flat mesh called `screen` (UVs 0 to 1); the game brings the screen to the right width and stands the model's lowest point on the floor, so the model decides the height. With the points `pole_l` and `pole_r` it is a banner: a fighter holds each pole, and the meshes `screen` and `hem` move like cloth (they need enough points for that) |
 | Ad | `id`, `kind` (`image` or `video`), `src`, `poster` for a film | 16:9 (another shape is cut at two sides), at most 2048 pixels wide; best 1280×720, a film H.264, short and without sound |
 
+- **Who holds it:** two fighters by chance who are not in this match (`twoOthers` in `web/shared/ads.js`, `holders` in the state), new ones for every match. `games/duel/holders.js` draws them from light copies (`assets/holders/<id>.glb`, at most 18,000 triangles, pictures of 512 and one of 1024), because a whole fighter takes about 80 MB on a phone. They breathe, and their heads follow the fight. If one cannot load, the banner stands there without him.
 - **Addresses** are `https://` or a file of the app (`/games/…/assets/…`, not for films: the apps' own servers can't send parts of a file). Another server must allow it with `Access-Control-Allow-Origin: *`, or WebGL refuses the picture.
 - **Every screen:** the answer is `billboard` in the state, so a screen on a cable shows the same. A TV on Wi-Fi and guests get it inside the video. An invited phone online asks for its own ad (`online-stage.js`), because an address from another phone is not to be trusted.
-- **When something is missing** (no internet, a broken file, a film the phone refuses to start) it shows the film's `poster`, or else the app's own billboard with Consolak's picture. The match waits 2.5 s for it at most, and after a failure nobody asks again for a minute.
+- **When something is missing** (no internet, a broken file, a film the phone refuses to start) it shows the film's `poster`, or else the app's own banner with Consolak's picture. The match waits 2.5 s for it at most, and after a failure nobody asks again for a minute.
 - **Cost:** a film sends at most 30 pictures a second to the GPU and stops while nothing is drawn (paused, in the background). It is always silent.
 - **Try one on the PC:** `ADS=my-ads.json npm run dev` with a list like `server/ads.json`.
 

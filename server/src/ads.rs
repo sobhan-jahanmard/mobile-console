@@ -2,7 +2,7 @@
 //! files, built into the server, so a push publishes them. `fits` and `pick` stay when a database gives the lists.
 //!
 //!   GET /api/billboards                               which billboards there are: { "billboards": [{ id, model }] }
-//!   GET /api/ads?billboard=neon&arena=temple&lang=fa  what one of them shows now: { "ad": { id, kind, src, poster } or null }
+//!   GET /api/ads?billboard=banner&arena=temple&lang=fa  what one of them shows now: { "ad": { id, kind, src, poster } or null }
 use std::collections::HashMap;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -49,7 +49,7 @@ mod tests {
     use super::*;
 
     fn place(lang: &str) -> HashMap<String, String> {
-        HashMap::from([("billboard".into(), "neon".into()), ("arena".into(), "temple".into()), ("lang".into(), lang.into())])
+        HashMap::from([("billboard".into(), "banner".into()), ("arena".into(), "temple".into()), ("lang".into(), lang.into())])
     }
 
     #[test]
@@ -62,7 +62,7 @@ mod tests {
     fn an_ad_runs_only_where_it_wants_to() {
         assert_eq!(pick(list(ADS), &place("fa"), 7)["id"], "consolak-fa");
         assert_eq!(pick(list(ADS), &place("en"), 7)["id"], "consolak-en");
-        let ads = vec![json!({ "id": "a", "arena": ["alamut"] }), json!({ "id": "b" }), json!({ "id": "c", "billboard": ["neon"] })];
+        let ads = vec![json!({ "id": "a", "arena": ["alamut"] }), json!({ "id": "b" }), json!({ "id": "c", "billboard": ["banner"] })];
         assert_eq!(pick(ads.clone(), &place("fa"), 0)["id"], "b");
         assert_eq!(pick(ads, &place("fa"), 1)["id"], "c");
         assert!(pick(vec![json!({ "id": "a", "lang": ["en"] })], &place("fa"), 3).is_null());

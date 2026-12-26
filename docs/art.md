@@ -31,7 +31,9 @@ Everything is built headless in Blender 5.2 (no GUI). The outputs are committed 
 
 `games/duel/assets/billboards/`, since 2026-12-26, after the owner's picture. How it is chosen and drawn: [architecture.md](architecture.md#billboard).
 
-- `neon.glb`: `blender -b --factory-startup -P scripts/blender/build_billboard.py -- games/duel/assets/billboards/neon.glb [preview.png]`.
+- `banner.glb`: the cloth, its hem and the two poles, `blender -b --factory-startup -P scripts/blender/build_banner.py -- games/duel/assets/billboards/banner.glb`.
+- `games/duel/assets/holders/<id>.glb`: the light copy of every fighter who holds it, made from his own model: `blender -b --factory-startup -P scripts/blender/build_holders.py -- <id> games/duel/assets/holders/<id>.glb [preview.png]`. Again after his look changed. All have the same skeleton, so the pose is in the script once.
+- A neon board on two posts stood there before and was refused by the owner on 2026-12-26.
 - `consolak-fa.webp`, `consolak-en.webp`: Consolak's own ad, `node scripts/billboard-picture.mjs`. Few and large words: on the TV the billboard is about a quarter of the picture wide.
 
 ## Graphics levels
