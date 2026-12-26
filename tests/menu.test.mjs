@@ -48,9 +48,10 @@ test('guests share catalog navigation, then own only their side and fighter', ()
   b(); host();
   assert.equal(s.screen, 'arenas');
   b('right'); b();
-  assert.equal(s.players[2].vote, 0);         // one arena: Fire Temple
-  assert.equal(a(), 'start');
-  assert.equal(s.arena, 'temple');
+  assert.equal(s.players[2].vote, 1);         // Fire Temple, then Persepolis
+  a('right'); a('right'); assert.equal(s.players[1].vote, 0, 'after the last arena comes the first');
+  a('right'); assert.equal(a(), 'start');
+  assert.equal(s.arena, 'persepolis');        // both voted for it
   assert.equal(b(), undefined);
   assert.equal(s.screen, 'loading');
 });
@@ -368,7 +369,7 @@ test('single player uses one controller and any opponent, with direct arena choi
   host();
   assert.equal(s.screen, 'arenas');
   host('right'); assert.equal(host(), 'start');
-  assert.equal(s.arena, 'temple');
+  assert.equal(s.arena, 'persepolis');
   changeScreen(s, 'results');
   host('down'); host(); host('back');
   assert.equal(s.screen, 'hub');

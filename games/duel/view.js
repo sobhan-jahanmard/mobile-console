@@ -7,7 +7,7 @@ import { CHARS, PROJ, moveData } from './sim.js';
 import { grabOf } from './grabs.js';
 // صدای بازی هم از همین ماژول در دسترس میزبانه (host.js فقط view.js رو import می‌کنه)
 export { createAudio } from './audio.js';
-import { buildArena, ARENA_DIR } from './arena.js';
+import { buildArena, ARENAS } from './arena.js';
 import { createFire, radialTexture } from './fire.js';
 import { createIce } from './ice.js';
 import { createElements } from './elements.js';
@@ -47,7 +47,7 @@ async function loadBodies(ids) {
     BODIES[id] = Object.assign(BODIES[id] || {}, ...got, moves && { moves });
   }));
 }
-let temple = null;
+let place = null;              // the arena of this match: { id, meta, glb }
 function loadScript(src) {
   return new Promise((res, rej) => {
     const s = document.createElement('script');
@@ -71,13 +71,15 @@ export async function preload({ arena, fighters } = {}) {
     if (!window.BABYLON.GUI) await loadScript('/vendor/babylon.gui.js');
     if (!window.BABYLON.SceneLoader.IsPluginForExtensionAvailable('.glb')) await loadScript('/vendor/babylon.gltf2.js');
     if (!window.BABYLON.SceneLoader.IsPluginForExtensionAvailable('.glb')) throw new Error('GLB loader missing');
-    const ground = arena === 'temple' ? {
-      meta: await (await file(ARENA_DIR + 'arena.json')).json(),
-      glb: await (await file(ARENA_DIR + 'arena.glb')).arrayBuffer(),
+    const dir = ARENAS[arena]?.dir;
+    const ground = dir ? {
+      id: arena,
+      meta: await (await file(dir + 'arena.json')).json(),
+      glb: await (await file(dir + 'arena.glb')).arrayBuffer(),
     } : null;
     MODELS = models;
     BODIES = { ember, frost };
-    temple = ground;
+    place = ground;
   })();
   const pending = loading;
   await pending.catch(error => { if (loading === pending) loading = null; throw error; });
@@ -583,7 +585,7 @@ function makeFighter(scene, B, ch, shadow, spark, skinNo = 0) {
 
 // ---------------- صحنه ----------------
 export function createView(canvas, opts = {}) {
-  const ARENA = opts.arena === 'temple' ? temple : null;
+  const ARENA = opts.arena && place?.id === opts.arena ? place : null, LOOK_AT = ARENA && ARENAS[ARENA.id].look;
   const B = window.BABYLON;
   let W = opts.width || 1280, H = opts.height || 720;
   let phones = !!opts.phones;                      // the picture is shown on phones, under the buttons of the pad
@@ -614,17 +616,14 @@ export function createView(canvas, opts = {}) {
   const LIGHTS = { hemi: 0.42, key: 1.2, rim: 0.7 };
   let RIM0 = rim.diffuse.clone();
   if (ARENA) {
-    // میدان آتش: نور گرم مشعل‌ها از جلو، نور مه‌آلود دروازه از پشت (لبه‌ی بدن)
-    // Night: warm braziers in front, cold moonlight from the gate behind the fighters
-    scene.clearColor = new B.Color4(0.04, 0.06, 0.12, 1);
-    scene.fogDensity = 0.014;
-    scene.fogColor = new B.Color3(0.11, 0.13, 0.21);
-    hemi.diffuse = new B.Color3(0.72, 0.74, 0.86); hemi.groundColor = new B.Color3(0.24, 0.13, 0.07);
-    key.direction = new B.Vector3(0.25, -0.75, 0.6);
-    key.diffuse = new B.Color3(1, 0.78, 0.55);
-    rim.diffuse = new B.Color3(0.58, 0.72, 1); rim.specular = new B.Color3(0.7, 0.82, 1);
-    // Only the fighters take these lights (the arena is baked): strong enough to read black cloth from the sofa
-    LIGHTS.hemi = 0.78; LIGHTS.key = 1.55; LIGHTS.rim = 2.3;
+    // The light of this arena on the fighters, and its air (arena.js)
+    const L = LOOK_AT, c3 = (c) => new B.Color3(...c), v3 = (v) => new B.Vector3(...v);
+    scene.clearColor = new B.Color4(...L.clear, 1);
+    scene.fogDensity = L.density; scene.fogColor = c3(L.fog);
+    hemi.diffuse = c3(L.hemi); hemi.groundColor = c3(L.ground);
+    key.direction = v3(L.keyDir); key.diffuse = c3(L.key);
+    rim.direction = v3(L.rimDir); rim.diffuse = c3(L.rim); rim.specular = c3(L.shine);
+    Object.assign(LIGHTS, L.power);
     RIM0 = rim.diffuse.clone();
     key.shadowEnabled = false;   // زمین نور پخته داره؛ سایه‌ی زیر پا جداگونه کشیده می‌شه
   }
@@ -639,7 +638,7 @@ export function createView(canvas, opts = {}) {
   // Graphics setting: low / medium / high stay as they are (high is the cinematic look). "auto-high" and so on, what the
   // host recommends for a phone, start there too, but may go down and back up with the phone's speed.
   const [, AUTO, LEVEL] = /^(auto)?-?(\w*)$/.exec(opts.gfx || 'auto'), TOP = { low: 1, medium: 2, high: 3 }[LEVEL] ?? 3, FIXED = AUTO ? null : TOP;
-  const EXPOSURE = ARENA ? 1.2 : 1.05, CONTRAST = ARENA ? 1.18 : 1.1;
+  const EXPOSURE = LOOK_AT?.exposure ?? 1.05, CONTRAST = LOOK_AT?.contrast ?? 1.1;
   let pp = null, curves = null;
   if (!opts.lowQuality) {
     pp = new B.DefaultRenderingPipeline('pp', true, scene, [cam]);
@@ -651,7 +650,7 @@ export function createView(canvas, opts = {}) {
     ip.toneMappingEnabled = true; ip.toneMappingType = B.ImageProcessingConfiguration.TONEMAPPING_ACES;
     ip.exposure = EXPOSURE; ip.contrast = CONTRAST;
     ip.vignetteEnabled = true; ip.vignetteWeight = 2.4; ip.vignetteStretch = 0.25;
-    ip.vignetteColor = ARENA ? new B.Color4(0.05, 0.02, 0, 0) : new B.Color4(0.01, 0.01, 0.04, 0); ip.vignetteCameraFov = cam.fov;
+    ip.vignetteColor = ARENA ? new B.Color4(...LOOK_AT.vignette, 0) : new B.Color4(0.01, 0.01, 0.04, 0); ip.vignetteCameraFov = cam.fov;
     // Film grade for the cinematic level: cool shadows, warm highlights
     curves = new B.ColorCurves();
     curves.globalSaturation = 2;
@@ -905,7 +904,7 @@ export function createView(canvas, opts = {}) {
     ps.emitter = new B.Vector3(side ? -4 : 4, ice ? 5 : 0.2, 2.5);
     ps.minEmitBox = new B.Vector3(-4.5, 0, -2); ps.maxEmitBox = new B.Vector3(4.5, 0, 3);
     if (ice) { ps.color1 = new B.Color4(0.8, 0.95, 1, 0.8); ps.color2 = new B.Color4(0.5, 0.8, 1, 0.5); ps.colorDead = new B.Color4(0.4, 0.6, 1, 0); }
-    else { ps.color1 = new B.Color4(1, 0.6, 0.2, 0.8); ps.color2 = new B.Color4(1, 0.35, 0.1, 0.5); ps.colorDead = new B.Color4(0.5, 0.1, 0, 0); }
+    else [ps.color1, ps.color2, ps.colorDead] = (LOOK_AT || ARENAS.temple.look).motes.map((c) => new B.Color4(...c));
     ps.minSize = 0.02; ps.maxSize = 0.06; ps.minLifeTime = 4; ps.maxLifeTime = 7;
     ps.emitRate = 9; ps.blendMode = B.ParticleSystem.BLENDMODE_ADD;
     ps.direction1 = new B.Vector3(-0.2, ice ? -1 : 1, 0); ps.direction2 = new B.Vector3(0.2, ice ? -0.6 : 1, 0.2);

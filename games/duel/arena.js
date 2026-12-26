@@ -4,7 +4,39 @@
 //  - زمین سنگی خیس: بازتاب آینه‌ای (MirrorTexture) با تاری و fresnel.
 //  - آتش منقل‌ها و مشعل‌ها با ذره ساخته می‌شه؛ دو نور نقطه‌ای فقط برای روشن کردن مبارزها.
 
-export const ARENA_DIR = '/games/duel/assets/models/arena/';
+//
+// Two arenas come this way: the Fire Temple at night, and Persepolis at sunset (scripts/blender/build_persepolis.py → models/persepolis/).
+// `look` is the light on the fighters and the air between them and the camera; the arena itself is baked.
+const MODELS = '/games/duel/assets/models/';
+export const ARENAS = {
+  temple: {
+    dir: MODELS + 'arena/', mirror: [0.24, 0.36], fresnel: [0.12, 2.2],
+    look: {
+      // Night: warm braziers in front, cold moonlight from the gate behind the fighters
+      clear: [0.04, 0.06, 0.12], fog: [0.11, 0.13, 0.21], density: 0.014,
+      hemi: [0.72, 0.74, 0.86], ground: [0.24, 0.13, 0.07],
+      keyDir: [0.25, -0.75, 0.6], key: [1, 0.78, 0.55],
+      rimDir: [-0.2, -0.3, -1], rim: [0.58, 0.72, 1], shine: [0.7, 0.82, 1],
+      // Only the fighters take these lights (the arena is baked): strong enough to read black cloth from the sofa
+      power: { hemi: 0.78, key: 1.55, rim: 2.3 },
+      exposure: 1.2, contrast: 1.18, vignette: [0.05, 0.02, 0],
+      motes: [[1, 0.6, 0.2, 0.8], [1, 0.35, 0.1, 0.5], [0.5, 0.1, 0, 0]],
+    },
+  },
+  persepolis: {
+    dir: MODELS + 'persepolis/', mirror: [0.12, 0.2], fresnel: [0.05, 2.6],
+    look: {
+      // Sunset: the low sun from the right, gold on every edge, violet sky in the shade
+      clear: [0.42, 0.34, 0.46], fog: [0.62, 0.47, 0.50], density: 0.0065,
+      hemi: [0.80, 0.72, 0.92], ground: [0.36, 0.24, 0.17],
+      keyDir: [-0.80, -0.42, 0.52], key: [1, 0.76, 0.50],
+      rimDir: [-0.55, -0.28, -0.85], rim: [1, 0.70, 0.40], shine: [1, 0.80, 0.55],
+      power: { hemi: 0.86, key: 1.9, rim: 2.1 },
+      exposure: 1.2, contrast: 1.18, vignette: [0.06, 0.02, 0.03],
+      motes: [[1, 0.80, 0.45, 0.55], [1, 0.66, 0.35, 0.35], [0.7, 0.4, 0.2, 0]],
+    },
+  },
+};
 
 // مقادیر lightmap با (خطی / lmScale) و sRGB ذخیره شدن؛ StandardMaterial در فضای گاما کار می‌کنه،
 // پس ضریب درست lmScale^(1/2.2) ـه.
@@ -15,7 +47,7 @@ const toGamma = (B, c) => new B.Color3(...c.map((v) => Math.pow(Math.max(0, v), 
 const GROUP_GAIN = { far: 0.34 };
 
 export function buildArena(scene, B, data, fx) {
-  const { meta, glb } = data;
+  const { meta, glb } = data, { dir: ARENA_DIR, mirror: SHEEN, fresnel: SLANT } = ARENAS[data.id];
   const level = gammaLevel(meta.lmScale || 4);
   const leveled = [];            // بافت‌هایی که شدتشون موقع ضربه‌ی نهایی کم می‌شه
   const wetMeshes = [];          // سنگ خیسی که کف نیست
@@ -38,10 +70,10 @@ export function buildArena(scene, B, data, fx) {
   const mirror = new B.MirrorTexture('wetFloor', { ratio: 0.5 }, scene, true);
   mirror.mirrorPlane = new B.Plane(0, -1, 0, 0.02);
   mirror.adaptiveBlurKernel = 32;
-  mirror.level = 0.24;
+  mirror.level = SHEEN[0];
   mirror.renderList = mirrorMeshes;
   const fresnel = new B.FresnelParameters();
-  fresnel.bias = 0.12; fresnel.power = 2.2;
+  [fresnel.bias, fresnel.power] = SLANT;
   fresnel.leftColor = B.Color3.White(); fresnel.rightColor = B.Color3.Black();
 
   const mats = {};
@@ -76,6 +108,7 @@ export function buildArena(scene, B, data, fx) {
       m.emissiveColor = toGamma(B, c);
       if (info.strength) m.emissiveColor.addInPlace(new B.Color3(...info.emit).scale(info.strength * 0.08));
     }
+    if (info.thin) m.backFaceCulling = false;          // cloth is seen from both sides
     m.lightmapTexture = lightmap(group);
     m.useLightmapAsShadowmap = true;
     return (mats[key] = m);
@@ -92,6 +125,19 @@ export function buildArena(scene, B, data, fx) {
     leveled.push(t);
     m.emissiveTexture = t;
     return (mats[key] = m);
+  }
+
+  // Trees and flowers: flat cards with clear parts, their light painted in
+  function cardMaterial(group) {
+    const m = new B.StandardMaterial('arena_' + group, scene);
+    m.disableLighting = true; m.backFaceCulling = false;
+    m.diffuseColor = B.Color3.Black(); m.specularColor = B.Color3.Black();
+    const t = new B.Texture(ARENA_DIR + `${group}.webp`, scene, false, false, B.Texture.TRILINEAR_SAMPLINGMODE);
+    t.hasAlpha = true; t.gain = meta.cards || 1; t.level = t.gain; t.wrapU = t.wrapV = B.Texture.CLAMP_ADDRESSMODE;
+    leveled.push(t);
+    m.diffuseTexture = t; m.useAlphaFromDiffuseTexture = true; m.transparencyMode = B.Material.MATERIAL_ALPHATEST; m.alphaCutOff = 0.42;
+    m.emissiveColor = B.Color3.White();
+    return m;
   }
 
   function coinGold() {
@@ -117,9 +163,13 @@ export function buildArena(scene, B, data, fx) {
       const old = mesh.material;
       // Real coins: shiny metal lit by the braziers instead of baked colour
       if (group === 'coins') mesh.material = coinGold();
+      else if (kind === 'cards') mesh.material = cardMaterial(group);
       else if (kind === 'full') mesh.material = bakedMaterial(group);
       else mesh.material = lmMaterial(old ? old.name : '', group);
       if (old && old !== mesh.material) old.dispose();
+      // A level floor: its reflection needs a clean way up, the model carries none
+      if (meta.materials[old?.name]?.level) mesh.setVerticesData('normal', Array.from({ length: mesh.getTotalVertices() * 3 }, (_, i) => (i % 3 === 1 ? 1 : 0)));
+      mesh.hasVertexAlpha = false;             // the tones of the slabs are solid colours
       mesh.isPickable = false;
       mesh.alwaysSelectAsActiveMesh = group === 'floor';
       // Wet stone shows the mirror itself, so it can't be drawn into it (reading and writing one texture at once)
@@ -181,7 +231,7 @@ export function buildArena(scene, B, data, fx) {
   }
   // نور مه‌آلود دروازه
   const gate = meta.gate || { z: 23.6, depth: 1.6, floor: 1.5, half: 3.7, top: 6.4 };
-  fx.halo(null, gate.half * 3, new B.Color3(0.5, 0.62, 1), 0.1, new B.Vector3(0, (gate.floor + gate.top) / 2, gate.z + gate.depth + 1));
+  if (!meta.sky) fx.halo(null, gate.half * 3, new B.Color3(0.5, 0.62, 1), 0.1, new B.Vector3(0, (gate.floor + gate.top) / 2, gate.z + gate.depth + 1));
 
   // دو منقل جلویی مبارزها رو روشن می‌کنن (فقط مبارزها؛ میدان نورش پخته شده)
   const lights = fires.filter((f) => f.k >= 1).slice(0, 2).map((f) => {
@@ -191,7 +241,7 @@ export function buildArena(scene, B, data, fx) {
     return { l, f };
   });
 
-  const night = nightSky(scene, B, mirrorMeshes, meta, gate);
+  const night = meta.sky ? openSky(scene, B, ARENA_DIR, mirrorMeshes, meta) : nightSky(scene, B, ARENA_DIR, mirrorMeshes, meta, gate);
 
   return {
     ready,
@@ -204,7 +254,7 @@ export function buildArena(scene, B, data, fx) {
       for (const m of wetMats) m.reflectionTexture = level > 0 ? mirror : null;
       mirror.adaptiveBlurKernel = level > 1 ? 32 : 16;
       // Cinematic: a wetter floor; moon shafts from medium up
-      mirror.level = level > 1 ? 0.36 : 0.24;
+      mirror.level = SHEEN[level > 1 ? 1 : 0];
       night.detail(level > 0);
     },
     unreflect(meshes) { for (const m of meshes) { const i = mirrorMeshes.indexOf(m); if (i >= 0) mirrorMeshes.splice(i, 1); } },
@@ -252,7 +302,39 @@ const unlit = (B, scene, name, tex, color, alpha, add) => {
   return m;
 };
 
-function nightSky(scene, B, mirrorMeshes, meta, gate) {
+// ---------------------------------------------------------------- Open sky
+// A painted sky all round: `sky.jpg` is a quarter of the way round and joins itself,
+// from `low` to `high` degrees; `glow` is where the sun stands and how much gold it leaves on the clouds near it.
+function openSky(scene, B, ARENA_DIR, mirrorMeshes, meta) {
+  const { low, high, span, radius, gain, glow: [sunAt, gold] } = meta.sky, D = Math.PI / 180, ACROSS = 64, UP = 10;
+  const tex = new B.Texture(ARENA_DIR + 'sky.jpg', scene, false, true, B.Texture.TRILINEAR_SAMPLINGMODE);
+  tex.wrapU = B.Texture.WRAP_ADDRESSMODE; tex.wrapV = B.Texture.CLAMP_ADDRESSMODE; tex.level = gain;
+  const mat = new B.StandardMaterial('openSkyMat', scene);
+  mat.disableLighting = true; mat.fogEnabled = false; mat.backFaceCulling = false;
+  mat.emissiveTexture = tex; mat.diffuseColor = B.Color3.Black(); mat.specularColor = B.Color3.Black();
+  const positions = [], uvs = [], indices = [], colors = [];
+  for (let j = 0; j <= UP + 1; j++) {
+    const el = (j > UP ? 89.9 : low + (high - low) * j / UP) * D;            // the last ring closes the top
+    for (let i = 0; i <= ACROSS; i++) {
+      const az = i / ACROSS * 360;
+      positions.push(Math.sin(az * D) * Math.cos(el) * radius, Math.sin(el) * radius, Math.cos(az * D) * Math.cos(el) * radius);
+      const near = gold * Math.max(0, Math.cos((az - sunAt) * D)) ** 2 * Math.max(0, 1 - el / D / 50);
+      colors.push(1 + near * 0.9, 1 + near * 0.25, 1 - near * 0.45, 1);
+      uvs.push((az + span / 2) / span, Math.min(1, j / UP));
+    }
+  }
+  for (let j = 0; j <= UP; j++) for (let i = 0; i < ACROSS; i++) {
+    const a = j * (ACROSS + 1) + i, b = a + ACROSS + 1;
+    indices.push(a, b, a + 1, a + 1, b, b + 1);
+  }
+  const sky = new B.Mesh('openSky', scene), data = new B.VertexData();
+  data.positions = positions; data.uvs = uvs; data.indices = indices; data.colors = colors; data.applyToMesh(sky);
+  sky.material = mat; sky.hasVertexAlpha = false; sky.isPickable = false; sky.freezeWorldMatrix();
+  mirrorMeshes.push(sky);
+  return { detail() {}, update(now, lightK) { tex.level = gain * (0.35 + 0.65 * lightK); } };
+}
+
+function nightSky(scene, B, ARENA_DIR, mirrorMeshes, meta, gate) {
   // The approved concept's own view through the gate (moon, temple on the cliff, mist), cut out in
   // scripts/blender/build_arena.py and placed so it fills the opening from the fight camera.
   const v = meta.vista;

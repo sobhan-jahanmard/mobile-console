@@ -11,6 +11,7 @@
 //
 // Options: --out <folder> (default C:/Projects/KombatReview/now, never inside the repository) · --gfx low|medium|high · --every n
 //          --at 12,60,120 only these frames of a grab or of `play`, large
+//          --arena persepolis   in another arena than the temple
 //          --pack <folder> files with the same name are taken from here: a new app with an older content pack
 import fs from 'node:fs';
 import path from 'node:path';
@@ -59,7 +60,7 @@ try {
     window.__seed = () => { seed = 1; };
   });
   await page.goto(`http://127.0.0.1:${port}/shots`);
-  await page.evaluate(boot, { gfx: opts.gfx });
+  await page.evaluate(boot, { gfx: opts.gfx, arena: opts.arena });
   console.log('GPU:', await page.evaluate(() => window.shots.gpu));
 
   const save = (name, url) => { const f = path.join(OUT, name); fs.writeFileSync(f, Buffer.from(url.slice(url.indexOf(',') + 1), 'base64')); console.log(f); return f; };
@@ -99,11 +100,11 @@ try {
 }
 
 // ---------------------------------------------------------------- runs in the page
-async function boot({ gfx }) {
+async function boot({ gfx, arena = 'temple' }) {
   const W = 1280, H = 720, PI = Math.PI;
   const [view$, sim$, scenes$] = await Promise.all([import('/games/duel/view.js'), import('/games/duel/sim.js'), import('/games/duel/scenes.js')]);
   const canvas = document.getElementById('c');
-  const pack = { arena: 'temple' };
+  const pack = { arena };
   await view$.preload(pack);
   const view = view$.createView(canvas, { width: W, height: H, lang: 'en', gfx, ...pack });
   await view.ready;

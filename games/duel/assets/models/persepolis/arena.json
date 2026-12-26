@@ -1,0 +1,176 @@
+{
+ "lmScale": 4.0,
+ "kind": {
+  "floor": "lm",
+  "arch": "lm",
+  "land": "lm",
+  "props": "full",
+  "statue": "full",
+  "plants": "cards"
+ },
+ "cards": 0.76,
+ "sky": {
+  "low": -6,
+  "high": 54,
+  "span": 90,
+  "glow": [
+   100,
+   0.55
+  ],
+  "radius": 82,
+  "gain": 1.0
+ },
+ "fires": [
+  {
+   "x": -3.1,
+   "y": 1.1,
+   "z": 3.2,
+   "k": 1.15
+  },
+  {
+   "x": 4.25,
+   "y": 1.1,
+   "z": 3.2,
+   "k": 1.15
+  },
+  {
+   "x": 2.052,
+   "y": 2.063,
+   "z": 11.65,
+   "k": 0.851
+  },
+  {
+   "x": 6.047,
+   "y": 2.063,
+   "z": 10.728,
+   "k": 0.851
+  }
+ ],
+ "materials": {
+  "M_Slab": {
+   "tex": "slab",
+   "scale": 4.0,
+   "tint": [
+    0.66,
+    0.625,
+    0.62
+   ],
+   "wet": true,
+   "level": true,
+   "thin": false
+  },
+  "M_Sigil": {
+   "tex": "sigil",
+   "scale": 1.0,
+   "tint": [
+    0.76,
+    0.7,
+    0.67
+   ],
+   "wet": true,
+   "level": true,
+   "thin": false
+  },
+  "M_Stone": {
+   "tex": "limestone",
+   "scale": 2.0,
+   "tint": [
+    0.7,
+    0.64,
+    0.58
+   ],
+   "wet": false,
+   "level": false,
+   "thin": false
+  },
+  "M_Trim": {
+   "tex": "limestone",
+   "scale": 1.6,
+   "tint": [
+    0.78,
+    0.71,
+    0.64
+   ],
+   "wet": false,
+   "level": false,
+   "thin": false
+  },
+  "M_Far": {
+   "tex": "limestone",
+   "scale": 2.0,
+   "tint": [
+    0.4,
+    0.33,
+    0.29
+   ],
+   "wet": false,
+   "level": false,
+   "thin": false
+  },
+  "M_Wall": {
+   "tex": "ashlar",
+   "scale": 3.2,
+   "tint": [
+    0.7,
+    0.64,
+    0.58
+   ],
+   "wet": false,
+   "level": false,
+   "thin": false
+  },
+  "M_Step": {
+   "tex": "limestone",
+   "scale": 2.4,
+   "tint": [
+    0.68,
+    0.62,
+    0.57
+   ],
+   "wet": false,
+   "level": false,
+   "thin": false
+  },
+  "M_Runner": {
+   "tex": "runner",
+   "scale": 1.0,
+   "tint": [
+    0.5,
+    0.42,
+    0.42
+   ],
+   "wet": false,
+   "level": false,
+   "thin": true
+  },
+  "M_Banner": {
+   "tex": "banner",
+   "scale": 1.0,
+   "tint": [
+    0.27,
+    0.19,
+    0.2
+   ],
+   "wet": false,
+   "level": false,
+   "thin": true
+  },
+  "M_Earth": {
+   "tex": "limestone",
+   "scale": 5.0,
+   "tint": [
+    0.55,
+    0.46,
+    0.33
+   ],
+   "wet": false,
+   "level": false,
+   "thin": false
+  }
+ },
+ "sun": [
+  0.8623722195625305,
+  0.3429889380931854,
+  -0.37238800525665283
+ ]
+}
