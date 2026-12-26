@@ -12,7 +12,7 @@ const VARIANTS = {
 const SINGLE = [
   'land', 'jump', 'throw_grab', 'fire_cast', 'fire_impact', 'fire_whoosh', 'ice_cast', 'ice_shatter',
   'ult_charge', 'ult_impact',
-  'blade_throw', 'blade_draw', 'blade_hit', 'smoke_ball', 'horse_neigh', 'horse_gallop',
+  'blade_throw', 'blade_draw', 'blade_hit', 'smoke_ball', 'horse_neigh', 'horse_gallop', 'throne_down', 'dragon_roar', 'dragon_bite',
   'ann_round1', 'ann_round2', 'ann_round3', 'ann_final_round', 'ann_fight', 'ann_ko', 'ann_flawless',
   'ann_wins', 'ann_time', 'ann_finisher',
 ];
@@ -175,6 +175,9 @@ export function createAudio({ monitor = false } = {}) {
       case 'bladeDraw': play('blade_draw', { vol: 0.9, jitter: 0.03 }); break;
       case 'neigh': play('horse_neigh', { vol: 0.95, rate: e.low ? 0.92 : 1, jitter: 0.02 }); break;
       case 'gallop': play('horse_gallop', { vol: 1, jitter: 0 }); break;
+      case 'throne': play('throne_down', { vol: 1, jitter: 0.02 }); break;      // Zahhak's throne strikes the floor behind him
+      case 'roar': play('dragon_roar', { vol: 1.05, jitter: 0 }); break;
+      case 'bite': play('dragon_bite', { vol: 1.1, jitter: 0 }); break;
       case 'blaze': play('ult_impact', { vol: 1, rate: 0.85, jitter: 0 }); play('land', { vol: 1, rate: 0.45 }); break;      // Rostam's last blow: the light goes over the whole floor
       case 'grab': play('throw_grab', { vol: 1 }); break;
       case 'tele': case 'appear':

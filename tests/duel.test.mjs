@@ -189,7 +189,7 @@ test('every move has a clip and the clip files are complete', async () => {
   });
   for (const f of ['frost.glb', 'frost_light.jpg', 'ice.jpg', 'mist.jpg', 'cold.jpg', 'cold.json']) assert.ok(fs.existsSync(new URL('assets/models/frost/' + f, dir)), f);
   for (const f of ['shadow.glb', 'shadow_grey.jpg']) assert.ok(fs.existsSync(new URL('assets/models/shadow/' + f, dir)), f);
-  for (const f of ['zahhak.glb', 'zahhak2.jpg']) assert.ok(fs.existsSync(new URL('assets/zahhak/' + f, dir)), f);
+  for (const f of ['zahhak.glb', 'zahhak2.jpg', 'court.glb']) assert.ok(fs.existsSync(new URL('assets/zahhak/' + f, dir)), f);
   for (const f of ['rostam.glb', 'rostam2.jpg', 'rakhsh.glb']) assert.ok(fs.existsSync(new URL('assets/rostam/' + f, dir)), f);
   for (const f of ['sohrab.glb', 'sohrab2.jpg']) assert.ok(fs.existsSync(new URL('assets/sohrab/' + f, dir)), f);
   for (const f of ['arash.glb', 'arash2.jpg']) assert.ok(fs.existsSync(new URL('assets/arash/' + f, dir)), f);

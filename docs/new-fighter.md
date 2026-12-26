@@ -63,7 +63,7 @@ Everybody has 100 health and gets up in 30 frames. Pay for every strength with a
 - Grab: 10–16 damage in all. Finisher: 30 damage for the full meter, 170–216 frames.
 - What reaches far or hits hard recovers slowly and can be punished when blocked. No string that cannot be escaped.
 - **Goal:** 40–60 % wins against each of the others in `scripts/duel-balance.mjs`; 35–65 % is acceptable. Give the bot a fair table for the new fighter first. Run the pairs side by side, each on its own, so it stays about a minute.
-- Known on 2026-12-24: all nine are at 46–57 % on average. Still off: Frost–Sohrab 70 %, Shadow–Zahhak 67 %, Rostam–Shadow 66 %.
+- Known on 2026-12-24: all nine are at 46–57 % on average. Still off: Frost–Sohrab 70 %, Shadow–Zahhak 67 %, Rostam–Shadow 66 %. Zahhak since 2026-12-26: 55 % on average (Sohrab 28 %, Kaveh 34 % against him, Ember 61 %).
 - Change the new fighter's numbers only. The others change when the owner asks for it.
 
 ## 5. Cinema

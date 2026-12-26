@@ -7,15 +7,23 @@ import { N, F, B, D, DF, DB, btn, fight, run, walkIn, UP, near, lost, grabRun } 
 test('zahhak: every string of the move list, and every special', () => {
   const S = (d, b) => btn(d, BTN[b]);
   const strings = [
-    [[S(N, 'FP'), S(N, 'FP'), S(N, 'BP')], ['jab', 'jab2', 'hook']],
+    [[S(N, 'FP'), S(N, 'FP'), S(N, 'BP'), S(N, 'BP')], ['jab', 'jab2', 'hook', 'lift']],
+    [[S(N, 'FP'), S(N, 'FP'), S(N, 'BK')], ['jab', 'jab2', 'round']],
     [[S(N, 'FP'), S(N, 'BP'), S(N, 'BK')], ['jab', 'cross', 'bothfangs']],
     [[S(N, 'BP'), S(N, 'FP')], ['cross', 'crossEnd']],
-    [[S(N, 'FK'), S(N, 'BK')], ['kick', 'round']],
-    [[S(B, 'FP'), S(N, 'FP')], ['fang', 'fang2']],
+    [[S(N, 'BP'), S(N, 'BP'), S(N, 'BP')], ['cross', 'cross2', 'slam']],
+    [[S(N, 'FK'), S(N, 'BK'), S(N, 'BK')], ['kick', 'round']],
+    [[S(N, 'BK'), S(N, 'BK')], ['round', 'scissor']],
+    [[S(N, 'FK'), S(N, 'FK'), S(N, 'BK')], ['kick', 'kick2', 'kickEnd']],
     [[S(B, 'FP'), S(N, 'FP'), S(N, 'BK')], ['fang', 'fang2', 'bothfangs']],
+    [[S(B, 'FP'), S(N, 'FP'), S(N, 'BP')], ['fang', 'fang2', 'coil']],
     [[S(F, 'BP'), S(N, 'BP')], ['verdict', 'verdictEnd']],
+    [[S(F, 'BP'), S(N, 'BK')], ['verdict', 'stomp']],
     [[S(F, 'FK'), S(N, 'BK')], ['stepkick', 'stepEnd']],
+    [[S(F, 'FK'), S(N, 'FK'), S(N, 'BK')], ['stepkick', 'kick2', 'kickEnd']],
     [[S(B, 'FK'), S(N, 'FP')], ['shin', 'crossEnd']],
+    [[S(B, 'FK'), S(N, 'BP')], ['shin', 'lift']],
+    [[S(D, 'FP'), S(D, 'FK'), S(D, 'BK')], ['cjab', 'lowkick', 'sweep']],
   ];
   assert.equal(strings.length, CHARS.zahhak.routes.length);
   for (const [presses, want] of strings) {
@@ -36,13 +44,21 @@ test('zahhak: a serpent bites where no fist reaches, and the crawling light must
   assert.ok(lost(at(2.5, crawl, btn(D, BTN.BLOCK))) < 2, 'low guard');
 });
 
-test('zahhak: the grab takes hold, strikes down in front, strikes down behind and spits out, 14 in all, with the rival on the other side', () => {
+test('zahhak: the grab strikes the floor with them five times and throws them over his head, 15.5 in all, with the rival on the other side', () => {
   for (const o of [{}, { index: 1 }, { wall: 1 }, { wall: -1 }]) {
     const { shots, end } = o.index ? grabRun('ember', 'zahhak', o) : grabRun('zahhak', 'ember', o), me = o.index || 0, hp = [];
     for (const s of shots) if (hp.at(-1) !== s.p[1 - me].hp) hp.push(s.p[1 - me].hp);
-    assert.deepEqual(hp, [100, 98, 93.5, 89, 86], JSON.stringify(o));
+    assert.deepEqual(hp, [100, 99, 97, 95, 93, 91, 87.5, 84.5], JSON.stringify(o));
     const first = Math.sign(shots[0].p[1 - me].x - shots[0].p[me].x), last = Math.sign(end.p[1 - me].x - end.p[me].x);
     assert.equal(last, -first, 'he throws behind himself ' + JSON.stringify(o));
+  }
+});
+
+test('zahhak: for the finisher he sits down where he is, and reaches only as far as his hand', () => {
+  for (const [x, hits] of [[0.9, true], [2.8, true], [4.2, false]]) {
+    const sim = near(fight('zahhak'), x); sim._debugMeter(0, 200); const from = sim.snapshot().p[0].x; let seen = false;
+    for (let i = 0; i < 60 && !seen; i++) { sim.step(1 / 60, { a: i < 2 ? btn(N, BTN.POWER) : N }); const s = sim.snapshot(); if (s.cin) seen = true; else assert.ok(Math.abs(s.p[0].x - from) < 0.05, 'he does not run'); }
+    assert.equal(seen, hits, 'from ' + x + ' m');
   }
 });
 

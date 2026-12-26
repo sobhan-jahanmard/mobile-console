@@ -32,7 +32,7 @@ Started on 2026-12-24 because the owner found the movements bad and too much ali
 | Fighter | Stance | Fights with |
 |---|---|---|
 | Rostam | tallest, chest out, chin up, feet planted, mace on the shoulder | wrestling, open palms, mace |
-| Zahhak | tall and still like a king, hands low and open, looks down on you | gestures; the serpents do the work |
+| Zahhak | tall and still like a king, hands low and open, looks down on you | his whole weight in open hands, and the serpents bite along; a throne whenever he sits |
 | Ghost Hashashin | stands and walks like Hashashin, guards like Hellbound Hashashin | sickles, black ghosts of himself, a black spike |
 | Ice Hashashin | upright and calm, stands and guards with the hands of Hellbound Hashashin | straight lines: knife hands, long straight kicks |
 | Arash | upright archer, side on, bow in the front hand | the bow as a staff, kicks that make room, arrows |
@@ -75,11 +75,11 @@ Started on 2026-12-24 because the owner found the movements bad and too much ali
 - He needs his own move file first: `art/moves11/kaveh.py`, `kind.own`, and his id in `PARTS` and `OWN_MOVES` of `view.js`.
 
 **Zahhak** (`zahhak`)
-- He hardly uses his fists: 1 a flick of two fingers and the left serpent bites, 2 the back of the hand, slow and full of contempt, 3 the flat sole put on the chest like on a stair, 4 a turn of the cape that hides the serpents' strike. Low: a serpent along the floor, the heel.
+- Since 2026-12-26 he strikes with his whole body (the owner found him pretty but weak): 1 the heel of the hand with a step and the left serpent bites along, 2 the back of the hand from the other shoulder, 3 the flat sole put on the chest like on a stair, 4 a turn of the cape that hides the serpents' strike. Low: from his throne, a serpent along the floor, the heel. 17 strings.
 - Throws: a serpent of red light that flies straight, winding.
 - R2: his arms stay down, the serpents cross in front of him. Counter: one serpent holds the wrist, the other strikes the face.
-- R1: he does not touch the victim. The serpents coil round arms and legs and lift; he walks under, looks up, the serpents slam left, right, and spit the victim out behind him.
-- L1: long strides that become a run, cape flying, serpents ahead of him.
+- R1: the serpents take a wrist and an ankle, slam the victim on the floor five times, on the back and on the belly in turn, and throw them over his head in a true arc to the other side; he turns round.
+- L1: he does not run. The throne comes down behind him, he sits and lifts whom his hand can reach (3 m); arms and legs apart like a cross; the serpents leave his shoulders and become a dragon that winds round the rival and eats the head; then they grow on his shoulders again.
 
 **Rostam** (`rostam`)
 - 1 open palm like a door, 2 mace out of the hips, 3 the whole sole pushed out, 4 stamp from the height of the knee. Low: grip at the ankle, mace rolled along the floor. Also a headbutt and a shoulder.

@@ -271,7 +271,7 @@ async function boot({ gfx }) {
     play({ ch, foe, script, every, at }) {
       window.__seed();
       const sim = fight(ch, foe), strip = at ? sheet(2, 1100, 620) : sheet(6, 426, 240);
-      approach(sim, 1.1); showHud(false); if (script.includes('PW')) sim._debugMeter(0, 200);      // a full bar, for L1
+      approach(sim, 1.1); showHud(false); if (script.includes('PW')) sim._debugMeter(+/\/\S*PW/.test(script), 200);      // a full bar, for L1
       let n = 0;
       for (const part of script.trim().split(/\s+/)) {
         const [len, all] = part.split(':'), [k, r] = [0, 1].map((n) => ((all || '').split('/')[n] || '').split('+').filter(Boolean));

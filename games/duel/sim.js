@@ -464,6 +464,7 @@ export function createSim({ players, lang = 'fa', practice = false, dummy = {} }
     const rel = (d.x - f.x) * f.face;
     let hit = false;
     if (mv.ult === 'call') { f.vx = 0; hit = rel > 0 && d.y < 1.1; }      // he stands where he is: whom he has called comes from behind the rival, however far away that is
+    else if (mv.ult === 'seat') { f.vx = 0; hit = rel > 0 && rel < mv.far && d.y < 1.1; }      // he sits down where he is and reaches out: only whom he can reach from there (Zahhak)
     else {
       // هجوم
       f.vx = f.face * 7;
@@ -473,7 +474,7 @@ export function createSim({ players, lang = 'fa', practice = false, dummy = {} }
     f.hitDone = true;
     f.vx = 0;
     if (blocks(d, 'mid', f.face)) {
-      applyBlock(f, d, { bs: 20, push: mv.ult === 'call' ? 0 : 1.5, chip: 8 });
+      applyBlock(f, d, { bs: 20, push: mv.ult === 'rush' ? 1.5 : 0, chip: 8 });
       addFx('block', d.x, 1.1, { ch: d.ch, o: F.indexOf(d) });
       return;
     }
@@ -822,6 +823,7 @@ export function createSim({ players, lang = 'fa', practice = false, dummy = {} }
       if (mv.rise && f.t === (mv.up || mv.s)) { f.vy = mv.vy; f.y = 0.01; }
       if (mv.sky) skyward(f, d, mv);
       if (mv.ult === 'call' && !f.hitDone) { if (f.t === 3) events.push({ type: 'neigh', id: f.id }); if (f.t === 11) events.push({ type: 'gallop', id: f.id }); }
+      if (mv.ult === 'seat' && f.t === 13) { events.push({ type: 'throne', id: f.id }); addFx('dust', f.x - f.face * 0.2, 0.05); }
       if (mv.tele) {
         f.hidden = f.t >= (mv.hide || 4) && f.t < mv.tele;
         if (f.t === mv.hide) { addFx('vanish', f.x, 1.0, { ch: f.ch }); events.push({ type: 'tele', id: f.id, ch: f.ch }); }

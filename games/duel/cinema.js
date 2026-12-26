@@ -325,7 +325,7 @@ export function createSceneFx(B, scene, fire, ice, impacts) {
       if (t > 112 && t < 128) for (let i = 0; i < 6; i++) fire.flame('shade', (i & 1 ? a.x : g), a.y + 0.9 + i * 0.2, -0.05, 0, 1, 0, 1.2, 0, 0.2, 0, T * 1.3 + i * 13, 1.2, i & 1);
       if (at(128)) { fire.smoke(v.x, 0.25, 1.4); fire.ash(v.x, 0.05, 0.3, -0.1, 34, 1.5, 2.8); impacts.slam(v.x, 1.1, [0.55, 0.56, 0.62]); }
     } else if (c.k === 'kaveh' && at(154)) impacts.slam(v.x, 1.1, [1.6, 0.6, 0.15]);
-    else if (c.k === 'zahhak') { if (at(30)) impacts.slam(v.x, 0.6, [1.5, 0.12, 0.16]); if (at(160)) impacts.slam(v.x, 1.4, [1.5, 0.14, 0.18]); }
+    else if (c.k === 'zahhak') { if (at(168)) impacts.hit(v.x, 2.3, 1.7, [1.5, 0.12, 0.16]); if (at(204)) impacts.slam(v.x, 1.0, [1.5, 0.14, 0.18]); }
     else if (c.k === 'rostam') { if (at(4)) impacts.slam(v.x, 0.6, [1.5, 0.85, 0.14]); if (at(92)) impacts.slam(v.x, 0.6, [1.5, 0.85, 0.14]); if (at(142)) { impacts.slam(v.x, 1.9, [1.5, 0.88, 0.16]); impacts.hit(a.x + f * 1.1, 0.4, 1.4, [1.5, 0.95, 0.3]); } }
     else if (c.k === 'sohrab') { if (at(106)) impacts.slam(v.x, 0.8, [0.12, 0.45, 1.6]); if (at(162)) impacts.slam(v.x, 1.2, [0.14, 0.5, 1.7]); }
     else if (c.k === 'arash') { if (at(135)) { impacts.slam(v.x, 1.9, [1.5, 0.88, 0.16]); impacts.hit(v.x, 1.2, 1.7, [1.5, 0.95, 0.3]); } if (at(164)) impacts.slam(v.x, 0.7, [1.5, 0.85, 0.14]); }

@@ -1479,7 +1479,7 @@ export function createView(canvas, opts = {}) {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   let stop = false;                                // صحنه بسته شد یا مسابقه‌ی واقعی شروع شد
   // A move that shows the fighter's own effects, and its frame
-  const WARM = { ember: ['lash', 20], frost: ['shot', 12], shadow: ['portal', 22], kaveh: ['hurl', 20], zahhak: ['crescent', 20], rostam: ['quake', 30, 'ult', 30], sohrab: ['wheel', 22], arash: ['dawn', 38], hashashin: ['vow', 24] };
+  const WARM = { ember: ['lash', 20], frost: ['shot', 12], shadow: ['portal', 22], kaveh: ['hurl', 20], zahhak: ['cjab', 6, 'ult', 24], rostam: ['quake', 30, 'ult', 30], sohrab: ['wheel', 22], arash: ['dawn', 38], hashashin: ['vow', 24] };
   const calm = () => { ice?.calm(); fire?.calm(); redlight?.calm(); bluelight?.calm(); goldlight?.calm(); moonlight?.calm(); gravelight?.calm(); earth?.calm(); wind?.calm(); };
   let warming = 0;
   async function warmUp() {

@@ -32,7 +32,7 @@ export function createSerpents(B, N, { fwd, up, gape }) {
 
   /**
    * after the pose of this frame. dt in frames · still: frozen
-   * look: { x, y, z } what they watch · acts: { l, r }: { k: 0…1 how far out, to: [x, y, z], coil: { a, b, r, turns, from } wound round the line from a to b, floor: it creeps there along the ground, draw: 0…1 drawn back, open: 0…1 jaw, rear: 0…1 risen } · limp 0…1
+   * look: { x, y, z } what they watch · acts: { l, r }: { k: 0…1 how far out, to: [x, y, z], coil: { a, b, r, turns, from } wound round the line from a to b, floor: it creeps there along the ground, draw: 0…1 drawn back, open: 0…1 jaw, rear: 0…1 risen, gone: 0…1 melted away into his shoulder } · limp 0…1
    */
   function update({ dt, still, look, acts = {}, limp = 0, f = 1 }) {
     if (!list.length) return;
@@ -97,6 +97,7 @@ export function createSerpents(B, N, { fwd, up, gape }) {
         if (!i) { b.position.set(p[0], p[1], p[2]); b.rotationQuaternion.copyFrom(c.q[0]); continue; }
         const o = c.P[i - 1]; back.copyFrom(c.q[i - 1]).conjugateInPlace(); v.set(p[0] - o[0], p[1] - o[1], p[2] - o[2]); v.rotateByQuaternionToRef(back, b.position); back.multiplyToRef(c.q[i], b.rotationQuaternion);
       }
+      c.bones[0].scaling.setAll(Math.max(0.001, 1 - (a.gone || 0)));      // the whole chain hangs from its first link
       const want = a.open ?? (0.22 + 0.10 * Math.max(0, Math.sin(time * 0.7 + ph * 4)));
       c.open = lerp(c.open, limp ? 0.5 : want, c.ready ? 1 - Math.pow(0.45, dt) : 1);
       B.Quaternion.RotationAxisToRef(v.set(c.X[0], c.X[1], c.X[2]), (c.open * 1.15 - 1) * gape * Math.PI / 180, c.jaw.rotationQuaternion);
@@ -108,6 +109,6 @@ export function createSerpents(B, N, { fwd, up, gape }) {
     update,
     /** world places of the links, for the light that runs along them */
     points: (side) => list.find((c) => c.side === side)?.W,
-    reset() { for (const c of list) c.ready = false; },
+    reset() { for (const c of list) { c.ready = false; c.bones[0].scaling.setAll(1); } },
   };
 }
