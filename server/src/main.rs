@@ -6,7 +6,7 @@
 // On Vercel it runs as a container (Dockerfile). Everything is in memory only. When Vercel runs
 // several copies of it, they connect to each other and act as one (copies.rs).
 //
-// HTTP: /  the website · /health and /api/health  {ok, players, searching, rooms, copies, instance, uptime} · /api/players
+// HTTP: /  the website · /download  the newest apps · /health and /api/health  {ok, players, searching, rooms, copies, instance, uptime} · /api/players
 //
 // WebSocket /ws protocol (JSON):
 //   client -> server: {t:'hello', name, key?, friends?, lobby?}
@@ -655,6 +655,15 @@ async fn root() -> Html<&'static str> {
     Html(include_str!("../site/index.html"))
 }
 
+/// Both apps of the newest release. The files are on GitHub (scripts/release.mjs puts them there), nothing passes through here
+async fn download() -> Html<&'static str> {
+    Html(include_str!("../site/download.html"))
+}
+
+async fn logo() -> impl IntoResponse {
+    ([(header::CONTENT_TYPE, "image/webp"), (header::CACHE_CONTROL, "public, max-age=86400")], include_bytes!("../site/orbit.webp").as_slice())
+}
+
 async fn health(State(state): State<AppState>) -> impl IntoResponse {
     let payload = {
         let lobby = state.inner.lock().unwrap();
@@ -725,6 +734,8 @@ async fn main() {
     }
     let app = Router::new()
         .route("/", get(root))
+        .route("/download", get(download))
+        .route("/orbit.webp", get(logo))
         .route("/health", get(health))
         .route("/api/health", get(health))
         .route("/api/players", get(api_players))

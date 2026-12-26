@@ -7,6 +7,7 @@
 // Updates without a new app (npm run update -- --send) add their own lines to the page of the version they belong to.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readVersion } from './version.mjs';
@@ -15,15 +16,16 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const run = (cmd, args, options = {}) => execFileSync(cmd, args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['pipe', 'pipe', 'pipe'], ...options });
 const git = args => run('git', args).trim();
 const quiet = f => { try { return f(); } catch { return null; } };
+export const APPS = { android: 'Consolak-android.apk', ios: 'Consolak-ios.ipa' };
 export const UPDATES = '## Updates inside the app';
 
 // Commit titles as a list. Titles that say nothing to a player are left out
 export const listOf = titles => titles.filter(t => t && !/^(Publish update|Version \d|Merge |Docs: )/.test(t)).map(t => '- ' + t).join('\n');
 const titles = (from, to, folders = []) => git(['log', '--format=%s', from ? `${from}..${to}` : to, '--', ...folders]).split('\n');
 
-export function notesOf(version, changes) {
-  return `**Android:** download \`Consolak-${version}-android.apk\` and open it on the phone. It installs over the older app.
-**iPhone:** \`Consolak-${version}-ios.ipa\` is not signed. Sign and install it from a computer, for example with Impactor.
+export function notesOf(changes) {
+  return `**Android:** download \`Consolak-android.apk\` and open it on the phone. It installs over the older app.
+**iPhone:** \`Consolak-ios.ipa\` is not signed. Sign and install it from a computer, for example with Impactor.
 
 ## What is new
 ${changes || '- Small fixes'}
@@ -68,7 +70,7 @@ function main() {
   // Since the release before this one, or since the version before it when there is none
   const last = quiet(() => git(['describe', '--tags', '--abbrev=0', '--match', 'v*', build.headSha]))
     || git(['log', '--format=%H', '-G', '"version":', build.headSha, '--', 'package.json']).split('\n').find(c => versionAt(c) !== version);
-  const notes = notesOf(version, listOf(titles(last, build.headSha)));
+  const notes = notesOf(listOf(titles(last, build.headSha)));
 
   const apk = path.join(ROOT, 'dist', `Consolak-${version}-android.apk`), ipa = path.join(ROOT, 'dist', `Consolak-${version}-ios.ipa`);
   if (!fs.existsSync(apk)) stop(`${path.relative(ROOT, apk)} is missing. Build it first: npm run build:mobile`);
@@ -76,8 +78,12 @@ function main() {
   if (!send) return console.log('Nothing published. To publish: npm run release -- --send');
 
   if (!fs.existsSync(ipa)) run('gh', ['run', 'download', String(build.databaseId), '--name', `Consolak-${version}-ios`, '--dir', path.dirname(ipa)], { stdio: 'inherit' });
+  // Without the version in their names, releases/latest/download/<name> is always the newest file: the site's /download uses it
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'consolak-release-'));
+  const files = [[apk, APPS.android], [ipa, APPS.ios]].map(([from, name]) => { const to = path.join(folder, name); fs.copyFileSync(from, to); return to; });
   // gh keeps it a draft until both files are up, so nobody sees a page without the apps
-  console.log(run('gh', ['release', 'create', tag, apk, ipa, '--target', build.headSha, '--title', `Consolak ${version}`, '--notes-file', '-', '--latest'], { input: notes }).trim());
+  console.log(run('gh', ['release', 'create', tag, ...files, '--target', build.headSha, '--title', `Consolak ${version}`, '--notes-file', '-', '--latest'], { input: notes }).trim());
+  fs.rmSync(folder, { recursive: true });
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

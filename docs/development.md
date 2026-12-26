@@ -6,7 +6,7 @@ More: [architecture](architecture.md) (who does what, messages, latency) · [art
 
 ## Online multiplayer
 
-Install Rust with Cargo and run `npm run server` from the repository root. This starts the Axum server: the website (`server/site/`, for now only a page with the state of the server) and the lobby. The default bind address is `0.0.0.0:8787`. Set `ONLINE_ADDR` or `PORT` to change it. The lobby is in memory and has no accounts: a username belongs to whoever is online with it first. For players outside your network it runs on Vercel ([below](#the-server-on-vercel)); its address is `PUBLIC_URLS` in `web/shared/online.js`.
+Install Rust with Cargo and run `npm run server` from the repository root. This starts the Axum server: the website (`server/site/`: the state of the server on `/`, the newest apps on `/download`) and the lobby. The default bind address is `0.0.0.0:8787`. Set `ONLINE_ADDR` or `PORT` to change it. The lobby is in memory and has no accounts: a username belongs to whoever is online with it first. For players outside your network it runs on Vercel ([below](#the-server-on-vercel)); its address is `PUBLIC_URLS` in `web/shared/online.js`.
 
 For two players on one PC, leave the server running and use two separate PowerShell terminals. Each game needs its own local host process because a local room allows one host.
 
@@ -106,6 +106,8 @@ Every version of the app has a page under [Releases](https://github.com/sobhan-j
 3. `npm run release -- --send` publishes it as `v<version>`.
 
 - The `.apk` has to be the one from this PC (`dist/`). Each GitHub Actions run signs with a new key, and Android doesn't install such a file over the app people have. Keep a copy of `%USERPROFILE%\.android\debug.keystore`: without it nobody can update without uninstalling first.
+- **Download page:** https://consolak.vercel.app/download (`server/site/download.html`). Its buttons lead straight to the files of the newest release on GitHub, so nothing passes through our server and the page needs no change for a new version. That is why the files have the same names in every release, `Consolak-android.apk` and `Consolak-ios.ipa`.
+- **Size:** GitHub allows 2 GB for each file of a release and has no limit on the total or on downloads. The files are not part of the git repository.
 - An update without a new app gets no release of its own: `npm run update -- --send` adds its changes to the page of the current version.
 
 ## Install on iPhone

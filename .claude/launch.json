@@ -8,6 +8,15 @@
         "scripts/dev-host.mjs"
       ],
       "port": 8080
+    },
+    {
+      "name": "online-server",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "server"
+      ],
+      "port": 8787
     }
   ]
 }
