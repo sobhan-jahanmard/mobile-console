@@ -64,6 +64,11 @@
   border-color:white; background:var(--chosen); box-shadow:var(--glow); color:white;
 }
 .scene .notice { position:absolute; bottom:1%; background:#340e26; border:1px solid #ff95ac; color:#ffd7df; padding:.4em 1em; border-radius:1em; z-index:2; }
+.scene .switch { display:inline-flex; align-items:center; gap:.5em; color:var(--soft); }
+.scene .switch:before { content:""; width:1.9em; height:1.05em; border-radius:1em; background:radial-gradient(circle at .53em 50%,#dcecf7 .36em,transparent .4em) #29435c; }
+.scene .switch.on { color:var(--mint); }
+.scene .switch.on:before { background:radial-gradient(circle at calc(100% - .53em) 50%,#fff .36em,transparent .4em) #1c9c74; }
+.scene .voiceHint { font-size:.8em; color:var(--soft); }
 /* Nothing went wrong: light yellow */
 .scene .notice.info { background:#fff0a8; border-color:#ffdc5c; color:#2b2408; }
 /* The version, in the corner of every menu (menu-view.js) */

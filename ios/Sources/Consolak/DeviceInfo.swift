@@ -37,6 +37,8 @@ final class DeviceInfo: NSObject {
             "memory": Int(process.physicalMemory / 1_048_576),
             "hot": process.thermalState == .serious || process.thermalState == .critical,
             "saver": process.isLowPowerModeEnabled,
+            // This app can ask for the microphone (HostWebView.swift)
+            "mic": true,
         ]
         guard let data = try? JSONSerialization.data(withJSONObject: device), let json = String(data: data, encoding: .utf8) else { return }
         webView?.evaluateJavaScript("window.__device=\(json);window.dispatchEvent(new Event('device'))", completionHandler: nil)

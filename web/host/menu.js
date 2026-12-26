@@ -225,12 +225,14 @@ export function navigate(s, p, key) {
       if (on.found) {                                        // Random found someone: both have to say yes
         if (!host) break;
         move(keys.length);
+        if (ok && item === 'voice') return 'voice';
         if (ok || back) return ok && item === 'accept' ? 'match-accept' : 'match-decline';
         break;
       }
       if (on.incoming || on.outgoing || on.peer) {
         if (!host) break;
         move(keys.length);
+        if (ok && item === 'voice') return 'voice';
         if (on.incoming) { if (ok || back) return ok && item === 'accept' ? 'online-accept' : 'online-decline'; }
         else if (ok || back) return on.outgoing ? 'online-cancel' : 'online-leave';
         break;

@@ -1,6 +1,7 @@
 // دسته‌ی منو: خود منو (همون HTML تلویزیون) روی گوشیه و با لمس انتخاب می‌شه؛ کنارش فقط تأیید و بازگشت.
 // با تلویزیون و بی تلویزیون یکیه. ظاهر: style.css و /shared/menu.css
 import { haptic, icon, ICONS, listeners, tap } from '../kit.js';
+import { voiceButton, voiceHtml } from '../voice.js';
 import { blocked, label, okLabel, tr } from '/shared/labels.js';
 import { layout, players } from '/shared/menu-view.js';
 import { qrSvg } from '/shared/qr.js';
@@ -13,7 +14,7 @@ const KEYS = {
   Enter: 'ok', Space: 'ok', KeyJ: 'ok', KeyK: 'back', Backspace: 'back', Escape: 'back', KeyP: 'pause',
 };
 
-export function mount(root, { host = false, navigate, rename, setLobbyAddress, addFriend, toggleStats }) {
+export function mount(root, { host = false, navigate, rename, setLobbyAddress, addFriend, toggleStats, voice }) {
   root.innerHTML = `
     <div id="view" hidden></div>
     <div id="nav" dir="ltr">
@@ -23,6 +24,7 @@ export function mount(root, { host = false, navigate, rename, setLobbyAddress, a
     <header>
       <button id="identity" aria-label="تغییر نام" dir="ltr"><strong id="number"></strong><span id="name" dir="auto"></span>${icon(ICONS.edit)}</button>
       <div id="tools">
+        ${voiceHtml}
         <button id="statsBtn" aria-label="نمایش FPS و تأخیر روی تلویزیون" hidden>${icon(ICONS.stats)}<span>ms</span></button>
         <button id="fs" aria-label="تمام‌صفحه"></button>
       </div>
@@ -215,6 +217,7 @@ export function mount(root, { host = false, navigate, rename, setLobbyAddress, a
   root.querySelector('#friend form').onsubmit = e => { e.preventDefault(); saveFriend(); };
 
   // ---------- ابزارها ----------
+  const showVoice = voiceButton($('voice'), voice);
   if (host && toggleStats) {
     $('statsBtn').hidden = false;
     tap($('statsBtn'), toggleStats);
@@ -275,6 +278,7 @@ export function mount(root, { host = false, navigate, rename, setLobbyAddress, a
     root.dir = s.lang === 'en' ? 'ltr' : 'rtl';
     root.dataset.screen = s.screen;
     showView(s);
+    showVoice(s);
     $('nav').hidden = busy;
     root.classList.toggle('with-help', !!help);
     $('help').hidden = !help;

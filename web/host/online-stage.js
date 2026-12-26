@@ -3,6 +3,7 @@
 
 import { RESOLUTIONS } from '/shared/rtc.js';
 import { canvasFor } from '/controllers/columns.js';
+import { soundSession } from '/shared/session.js';
 import { readViewKey, sameScene, viewKey } from '/shared/labels.js';
 
 const even = (n) => Math.floor(n / 16) * 16;
@@ -100,7 +101,7 @@ export function createGuestStage(canvasBox, picture = () => null) {
   }
   requestAnimationFrame(frame);
 
-  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* older iOS */ }
+  soundSession('playback');
 
   // The phone was turned or its window changed: the canvas gets the new shape, also while the match is paused
   function resize() {

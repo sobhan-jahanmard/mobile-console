@@ -9,6 +9,7 @@
 .phones .c-duel #pause, .phones .c-duel #statsBtn { left:50%; right:auto; width:36px; min-width:0; height:36px; margin:0 0 0 -18px; border-radius:12px; color:#fff; }
 .phones .c-duel #pause { top:calc(var(--h1)*12.5); }
 .phones .c-duel #pause svg { width:20px; filter:drop-shadow(0 0 1.5px #000); }
+.phones .c-duel #voice { left:50%; right:auto; margin:0 0 0 -16px; top:calc(var(--h1)*12.5 + 46px); width:32px; height:32px; }
 .phones .c-duel #dummy { left:50%; right:auto; transform:translateX(-50%); top:calc(var(--h1)*12.5 + 46px); }
 .phones .c-duel #dummy button { width:28px; height:28px; border-radius:9px; background:none; color:#fff; border:1.5px solid var(--line); box-shadow:0 0 0 1px var(--dark),inset 0 0 0 1px var(--dark); }
 .phones .c-duel #dummy svg { width:18px; filter:drop-shadow(0 0 1.5px #000); }

@@ -1,6 +1,6 @@
 // Multiplayer with real pages: every part has its own two consoles and runs at the same time as the others.
 //   node tests/online.mjs            all of them
-//   node tests/online.mjs local      one: local, sweep, codes, friends, random (with a whole match), copies, blocked or football
+//   node tests/online.mjs local      one: local, sweep, codes, friends, random (with a whole match), voice, copies, blocked or football
 //   LOBBY=wss://… node tests/online.mjs random     against a server that runs somewhere else
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -302,6 +302,78 @@ const parts = {
     await screen(b, 'hub');
   },
 
+  // Voice chat: the first pair turned it on before the match, the second asks for it in the middle of one. The microphone is the
+  // browser's own, which beeps
+  async voice() {
+    const lobby = 18795;
+    await lobbyAt(lobby);
+    const [a, b, c, d] = await Promise.all([['Ali', 18760], ['Sam', 18764], ['Nik', 18768], ['Mia', 18772]].map(([name, port]) => player(port, name, { lobby })));
+    await Promise.all([a, b, c, d].map(p => open(p, 1)));
+    await Promise.all([a, b, c, d].map(p => p.waitForFunction(() => __mc.S.online.status === 'ready')));
+    const shot = (page, name) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/voice-${name}.png` });
+    const look = (page, state) => page.waitForSelector(`#voice[data-state="${state}"]`);
+    // Sound that arrived in the last moments, as WebRTC itself measured it
+    const heard = page => page.evaluate(async () => {
+      const at = async () => { let e = 0; for (const r of (await __mc.line.getStats()).values()) if (r.type === 'inbound-rtp' && r.kind === 'audio') e += r.totalAudioEnergy || 0; return e; };
+      const before = await at();
+      await new Promise(r => setTimeout(r, 1500));
+      return await at() - before;
+    });
+    const live = async pages => { for (const e of await Promise.all(pages.map(heard))) assert.ok(e > 0.0001, 'sound arrives: ' + e); };
+    const quiet = async pages => { await pages[0].waitForTimeout(500); for (const e of await Promise.all(pages.map(heard))) assert.ok(e < 0.0001, 'nothing arrives: ' + e); };
+    const meet = async (x, y, name, voice) => {
+      await choose(x, 'inviteUser'); await x.fill('#friendCode', name); await x.tap('#friendAdd');
+      await y.getByText('invited you').waitFor();
+      assert.match(await y.locator('#view [data-tap="voice"]').innerText(), /Off/, 'off until somebody turns it on');
+      for (const p of voice) { await choose(p, 'voice'); await p.waitForFunction(() => __mc.S.online.voice); }
+      await shot(y, 'invited-' + voice.length); await shot(x, 'inviting-' + voice.length);
+      await choose(y, 'accept');
+      await Promise.all([screen(x, 'sides'), screen(y, 'sides')]);
+    };
+    const both = async () => {
+      await meet(a, b, 'Sam', [a, b]);
+      await Promise.all([look(a, 'on'), look(b, 'on')]);
+      await a.waitForTimeout(1000);
+      await live([a, b]);
+      await shot(a, 'sides');
+      await b.tap('#voice');
+      await Promise.all([look(a, 'alone'), look(b, 'quiet')]);
+      await quiet([a, b]);
+      await b.tap('#voice');
+      await Promise.all([look(a, 'on'), look(b, 'on')]);
+      await a.waitForTimeout(500);
+      await live([a, b]);
+      await tap(a, 'back');                                            // the line ends, and with it the voice
+      await b.waitForFunction(() => !__mc.S.online?.peer);
+      assert.equal(await b.locator('#voice').isVisible(), false);
+    };
+    const later = async () => {
+      await meet(c, d, 'Mia', [c]);                                    // only one wanted it: off for both, and nobody is asked
+      await Promise.all([look(c, 'off'), look(d, 'off')]);
+      await tap(c, 'left'); await tap(c, 'ok'); await tap(d, 'right'); await tap(d, 'ok');
+      await Promise.all([c, d].map(p => screen(p, 'characters'))); await shot(d, 'characters');
+      await Promise.all([c, d].map(p => tap(p, 'ok')));
+      await Promise.all([c, d].map(p => screen(p, 'arenas')));
+      await Promise.all([c, d].map(p => tap(p, 'ok')));
+      await Promise.all([c, d].map(p => p.waitForSelector('.c-duel #voice:not([hidden])', { timeout: 90000 })));
+      await d.waitForTimeout(4000);
+      await d.tap('#voice');
+      await Promise.all([look(d, 'asking'), look(c, 'asked')]);
+      await c.waitForTimeout(600);
+      await shot(c, 'asked'); await shot(d, 'asking');
+      await quiet([c, d]);
+      await tap(d, 'pause'); await screen(c, 'paused'); await shot(c, 'paused');
+      await tap(c, 'ok');
+      await c.waitForSelector('.c-duel #voice[data-state=asked]');
+      await c.tap('#voice');
+      await Promise.all([look(c, 'on'), look(d, 'on')]);
+      await c.waitForTimeout(1000);
+      await live([c, d]);
+      await shot(c, 'on');
+    };
+    await Promise.all([both(), later()]);
+  },
+
   // Vercel runs three copies of the server. Ali is on the first and Sam on the second, and both copies only reach the third:
   // the players find each other all the same, and their messages arrive
   async copies() {
@@ -401,7 +473,7 @@ const wanted = process.argv.slice(2).length ? process.argv.slice(2) : Object.key
 try {
   browser = await chromium.launch({
     ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : { channel: 'chrome' }),
-    args: ['--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'],
+    args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'],
   });
   const done = await Promise.allSettled(wanted.map(async name => {
     const from = performance.now();

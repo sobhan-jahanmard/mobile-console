@@ -20,6 +20,8 @@
 .c-menu #statsBtn { font:700 10px/1 system-ui; }
 .c-menu #statsBtn.on { color:var(--lime); }
 .c-menu #tools .pressed { color:#fff; }
+.c-menu #tools .voice { min-width:36px; width:36px; height:36px; color:var(--tint); }
+.c-menu #tools .voice span { left:auto; right:0; transform:none; }
 .c-menu #address {
   position:absolute; left:50%; transform:translateX(-50%); top:var(--top); line-height:44px; white-space:nowrap;
   direction:ltr; font:600 14px/44px ui-monospace,monospace; color:#dfe4ec; pointer-events:none;

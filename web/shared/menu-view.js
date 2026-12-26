@@ -111,7 +111,9 @@ function arenas(s) {
 // ---------------- Kombat's Multiplayer: this Wi-Fi, friends, or anyone ----------------
 const dashed = code => String(code || '').replace(/(.{4})(?=.)/g, '$1-');
 const button = (s, key, more = '') => `<div class="${menuKeys(s)[s.cursor] === key ? 'selected' : ''}" data-tap="${esc(key)}"><span>${label(s, key)}</span>${more ? `<em>${more}</em>` : ''}</div>`;
-const buttons = s => `<div class="choices">${menuKeys(s).map(key => button(s, key)).join('')}</div>`;
+// Voice chat says what this player picked, and under the list what it takes
+const buttons = s => { const keys = menuKeys(s), voice = keys.includes('voice'); return `<div class="choices">${keys.map(key =>
+  button(s, key, key === 'voice' ? `<span class="switch ${s.online.voice ? 'on' : ''}">${label(s, s.online.voice ? 'voiceOn' : 'voiceOff')}</span>` : '')).join('')}</div>${voice ? `<p class="voiceHint">${label(s, 'voiceHint')}</p>` : ''}`; };
 // Three rows fit. With more the list moves along with the selection, and the arrows say so
 function rows(s, list) {
   const at = list.findIndex(r => menuKeys(s)[s.cursor] === r.key), first = at < 0 ? Math.max(0, list.length - 3) : Math.max(0, Math.min(at - 1, list.length - 3));

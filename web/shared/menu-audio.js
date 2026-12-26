@@ -86,3 +86,21 @@ export function createMenuAudio() {
   }
   return { enable, play };
 }
+
+/** The opponent asks for voice chat: a small bell, also in the middle of a match, when the sounds of the menu are off */
+export function ping() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  const ctx = new AC();
+  ctx.resume().catch(() => {});
+  for (const [f, at, gain] of [[1175, 0, .2], [2350, 0, .05], [1760, .13, .2], [3520, .13, .045]]) {
+    const osc = ctx.createOscillator(), env = ctx.createGain(), t = ctx.currentTime + .02 + at;
+    osc.frequency.value = f;
+    env.gain.setValueAtTime(0, t);
+    env.gain.linearRampToValueAtTime(gain, t + .005);
+    env.gain.exponentialRampToValueAtTime(.0001, t + .7);
+    osc.connect(env).connect(ctx.destination);
+    osc.start(t); osc.stop(t + .72);
+  }
+  setTimeout(() => ctx.close().catch(() => {}), 1500);
+}

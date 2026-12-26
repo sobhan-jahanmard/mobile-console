@@ -6,7 +6,8 @@ import { changeScreen, dropPlayer, inMatch, navigate, openUpdate, resetPlayer, r
 import { cover, GRAPHICS, homeKeys, label, menuKeys, needsUpdate, sameScene, viewKey, viewOptions, tr } from '../shared/labels.js';
 import { createFit, measure, phoneName, readChoice, readFit, recommend, saveChoice } from './hardware.js';
 import { check, checkAgain, connected, current, download, needsCheck, ready, use, versions } from './updates.js';
-import { createMenuAudio } from '../shared/menu-audio.js';
+import { createMenuAudio, ping } from '../shared/menu-audio.js';
+import { soundSession } from '../shared/session.js';
 import { createGamepads, createGestureInputs, gameButtons, rumble, watchGamepads } from './gamepads.js';
 import { cleanInput, queueInput, nextInputs } from './inputs.js';
 import { createSender, drawFrameCode, RESOLUTIONS } from '/shared/rtc.js';
@@ -16,6 +17,7 @@ import { dropName, isPicked, myName, newGuest, pickName, readName, sameName } fr
 import { createLan, isPeer } from './lan.js';
 import { packCode, readInvite } from './codes.js';
 import { createGuestStage } from './online-stage.js';
+import { createSpeaker, createVoice, openMic } from './voice.js';
 import { canvasFor } from '/controllers/columns.js';
 import { createTicker, STEP } from './ticker.js';
 import { forget, recovered, remember } from './recover.js';
@@ -54,7 +56,7 @@ const S = {
 };
 const inputs = Object.create(null);
 // Online lobby session while on the online screen or in an online match; guestMode is the invited phone.
-let onlineCtl = null, guestMode = false, guestStage = null, guestUi = null;
+let onlineCtl = null, guestMode = false, guestStage = null, guestUi = null, guestShown = null;
 let guestLatest = { x: 0, y: 0, b: 0 }, guestLastSent = 0, guestTimer = null;
 // Screens on a cable (/tv?wired, opened by the app on the connected display): connId -> {key, failed}.
 // They are in S.tvs too, but draw the game themselves (web/tv/wired.js), so they get states instead of video.
@@ -65,7 +67,7 @@ const handheld = () => !S.tv;
 const mutedTvs = new Set();       // TVs whose browser does not allow sound yet (connId)
 let sim = null, loopTimer = null;
 // برای دیباگ از کنسول مرورگر
-window.__mc = { S, inputs, get sim() { return sim; }, get senders() { return senders; }, get view() { return streamView; }, get canvas() { return streamCv; }, wired, get phoneAudio() { return phoneAudio; } };
+window.__mc = { S, inputs, get sim() { return sim; }, get senders() { return senders; }, get view() { return streamView; }, get canvas() { return streamCv; }, get line() { return onlineCtl?.peer?.pc; }, wired, get phoneAudio() { return phoneAudio; } };
 
 // ---------- شبکه ----------
 const net = connect({
@@ -304,7 +306,7 @@ function syncPhoneAudio() {
   phoneAudioFor = want;
   if (phoneAudio) { phoneAudio.destroy(); phoneAudio = null; }
   // iPhone: play even when the ring/silent switch is on silent
-  try { if (navigator.audioSession) navigator.audioSession.type = want ? 'playback' : 'auto'; } catch (e) { /* older iOS */ }
+  soundSession(want ? 'playback' : 'auto');
   if (!want) return;
   import(`/games/${id}/view.js`).then((mod) => {
     if (phoneAudioFor !== want || phoneAudio || !mod.createAudio) return;
@@ -838,7 +840,7 @@ function refresh() {
       const { screen, phase, cursor, players, arena, notice, results, flip } = ui;
       to(ONLINE, { t: 'ui', gameId: S.game?.id, rules: rulesOf(S.game), screen, phase, cursor, arena, notice, results, flip,
         players: players.filter(x => x.local || x.number === p.number), number: p.number });
-    } else if (p.local) controller.update({ ...ui, number: p.number });
+    } else if (p.local) controller.update({ ...ui, number: p.number, voice: voiceLook() });
     else if (p.connId) to(p.connId, { t: 'ui', ...ui, number: p.number });
   }
   broadcastState();
@@ -975,6 +977,7 @@ function command(p, key, checked = false) {
   else if (effect === 'online-accept') onlineAccept();
   else if (effect === 'online-decline') onlineDecline();
   else if (effect === 'online-leave') { S.online.searching = false; onlineLeave(); }
+  else if (effect === 'voice') pickVoice();
   else if (effect === 'match-accept') acceptMatch();
   else if (effect === 'match-decline') leaveMatch(onlineCtl, { tell: true });
   else if (effect === 'profile') controller.editName();
@@ -1145,17 +1148,17 @@ function finishGame() {
 function publicOnline() {
   const o = S.online;
   if (!o || !['online', 'multi'].includes(S.screen)) return null;
-  const { status, id, incoming, outgoing, peer, near, friends, requests, page, searching, swap, failed, found } = o;
+  const { status, id, incoming, outgoing, peer, near, friends, requests, page, searching, swap, failed, found, voice, mic } = o;
   return {
     status, id, incoming, outgoing, peer,
-    ...(S.screen === 'multi' ? { near, friends, requests, page, searching, failed, found: found && { name: found.name, mine: found.mine }, swap: swap && { role: swap.role, making: swap.making, name: swap.name } } : {}),
+    ...(S.screen === 'multi' ? { near, friends, requests, page, searching, failed, voice, mic, found: found && { name: found.name, mine: found.mine }, swap: swap && { role: swap.role, making: swap.making, name: swap.name } } : {}),
     players: S.screen === 'online' ? o.players.map(p => ({ id: p.id, name: p.name, ping: p.ping ?? null })) : [],
   };
 }
 function ensureOnlineState() {
   if (!S.online) {
     S.online = { status: 'connecting', id: null, players: [], cursor: 0, incoming: null, outgoing: null, peer: null,
-      near: [], friends: [], requests: [], page: null, searching: false, back: null, swap: null, failed: null, found: null };
+      near: [], friends: [], requests: [], page: null, searching: false, back: null, swap: null, failed: null, found: null, voice: false, mic: false };
     fillOnline();
   }
   return S.online;
@@ -1205,6 +1208,10 @@ function syncOnline() {
     onSignal: (from, data) => onlineCtl && handleSignal(onlineCtl, from, data),
   });
   if (!onlineCtl && !guestMode && S.games.length && RESTING.includes(S.screen)) newOnlineCtl();
+  if (S.online) {
+    S.online.mic = canTalk();
+    if (!agreeing(S.online) && !S.online.peer) S.online.voice = false;             // off again for the next opponent
+  }
   const ctl = onlineCtl, o = S.online, open = S.screen === 'multi' && !guestMode;
   const eager = needsLobby();
   if (ctl && !ctl.lobby && !ctl.matched && !ctl.starting && (eager || S.server && hasServer())) startLobby(ctl);
@@ -1271,6 +1278,38 @@ function endInvitation(notice = '') {
   }
   S.notice = notice;
   refresh();
+}
+// ---------- Voice chat with the opponent (voice.js) ----------
+// The apps say if they can ask for the microphone (window.__device.mic); older ones can't, and then nothing of this shows
+const canTalk = () => !!navigator.mediaDevices?.getUserMedia && !!window.RTCPeerConnection && (S.info?.platform === 'dev' || !!window.__device?.mic);
+const agreeing = o => !!(o.found || o.incoming || o.outgoing);
+const voiceLook = () => onlineCtl?.peer?.voice?.look() || '';
+/** On or off, before the match. The phone asks for the microphone now, not in the middle of the match */
+async function pickVoice() {
+  const o = S.online;
+  if (o.voice) o.voice = false;
+  else {
+    try {
+      (await openMic()).stop();
+      if (S.online === o && agreeing(o)) o.voice = true;
+    } catch (error) {
+      console.warn('microphone', error);
+      if (S.online === o && agreeing(o)) { S.notice = 'noMic'; cue('error'); }
+    }
+  }
+  refresh();
+}
+function startVoice(peer, first, id) {
+  if (!canTalk() || !S.game?.multiplayer || /^lan-/.test(id)) return;       // not in one room, see voiceKey()
+  peer.voice = createVoice({
+    pc: peer.pc, first, want: S.online.voice, send: peer.send, mic: openMic, speaker: createSpeaker(), onPing: ping,
+    onChange() {
+      if (onlineCtl?.peer !== peer) return;
+      if (!guestMode) controller.update({ ...state(), number: me.number, voice: voiceLook() });
+      else if (guestShown) controller.update({ ...guestShown, voice: voiceLook() });
+    },
+  });
+  peer.voice.setAway(document.hidden);
 }
 // Random: the server puts two who search for the same game in a room. Who could not be reached is left out for a while.
 function syncSearch(ctl) {
@@ -1692,9 +1731,11 @@ function noDirectLine(ctl, tell = true) {
 function matchPeer(ctl, { id, who, initiator, signal, patient }) {
   const peer = createDataPeer({
     initiator, kind: 'game', localIp: S.info?.ip, signal, patient,
+    onEnd() { peer.voice?.close(); },
     onOpen() {
       if (onlineCtl !== ctl || ctl.peer !== peer) return;
       clearTimeout(ctl.timeout);
+      startVoice(peer, initiator, id);
       // ICE is connected. Drop presence, signaling and unrelated ping channels.
       ctl.matched = true;
       ctl.lobby?.close();
@@ -1713,6 +1754,7 @@ function matchPeer(ctl, { id, who, initiator, signal, patient }) {
     onMessage(msg) {
       if (onlineCtl !== ctl) return;
       if (ctl.peer !== peer || !msg) return;
+      if (msg.t === 'voice') { peer.voice?.on(msg); return; }
       if (initiator && msg.t === 'ready' && msg.phase === S.phase) {
         if (rulesOf(S.game) === (msg.rules || 1)) ctl.ready = msg.phase;
         else { onlineHostLost(ctl); S.notice = 'otherVersion'; checkAgain(); refresh(); }
@@ -1843,7 +1885,7 @@ function onlineGuestLost(ctl) {
   if (guestMode) {
     guestMode = false;
     if (streamCv) streamCv.hidden = false;
-    guestUi = null;
+    guestUi = guestShown = null;
     if (guestStage) { guestStage.destroy(); guestStage = null; }
   }
   openOnline();
@@ -1859,7 +1901,7 @@ function enterGuestMode() {
   if (streamCv) streamCv.hidden = true;
   menuAudio.enable(false);
   syncOnline();
-  guestUi = null;
+  guestUi = guestShown = null;
   guestLatest = { x: 0, y: 0, b: 0 };
   S.notice = '';
   if (!guestStage) guestStage = createGuestStage(controller.stage, controller.picture);
@@ -1881,7 +1923,8 @@ function onGuestMessage(msg) {
     if (guestUi && guestUi.phase !== msg.phase) guestLatest = { x: 0, y: 0, b: 0 };
     guestUi = msg;
     const ui = { ...msg, tv: false, dev: S.info.platform === 'dev', game: S.games.find(g => g.id === msg.gameId) || S.game || S.games[0], lang: S.lang, res: S.res, gfx: S.gfx, adapt: S.adapt };
-    controller.update(ui);
+    guestShown = ui;
+    controller.update({ ...ui, voice: voiceLook() });
     menuAudio.enable(!['loading', 'game'].includes(ui.screen) && !document.hidden, false);
     const ctl = onlineCtl;
     guestStage?.onState(ui).then(() => {
@@ -1935,6 +1978,7 @@ const controller = createController({
   host: true,
   navigate: key => guestMode ? guestNavigate(key) : command(me, key),
   input: value => guestMode ? guestInput(value) : receiveInput(me, value, performance.now()),
+  voice() { onlineCtl?.peer?.voice?.press(); },
   resized() { if (guestMode) guestStage?.resize(); else if (handheld()) syncPicture(); },
   toggleStats() {
     S.stats = !S.stats;
@@ -1971,6 +2015,7 @@ document.addEventListener('visibilitychange', () => {
   const on = away();
   for (const a of matchAudio()) a.setAway?.(on);
   guestStage?.setAway(on);
+  onlineCtl?.peer?.voice?.setAway(document.hidden);
   syncMenuAudio();
   if (guestMode && guestUi) menuAudio.enable(!['loading', 'game'].includes(guestUi.screen) && !on, false);
   if (!on) return;

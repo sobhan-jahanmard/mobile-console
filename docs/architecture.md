@@ -41,6 +41,7 @@ The app brings all files and a list of them with their hashes, `content.json`. T
 | `games/index.json`, `games/duel/` | Active game list, manifest, simulation (`sim.js`), every fighter's blows, throws, grab and finisher as data (`roster/<id>.js`), Babylon renderer (`view.js`), sound and assets. See [its guide](../games/README.md) |
 | `games/football/` | Football, eleven against eleven: match and laws (`sim.js`), what players do (`actions.js`), team mates and computer (`brain.js`), ball flight (`ball.js`), renderer (`view.js`, `squads.js`, `moves.js`, `players.js`, `stadium.js`, `camera.js`, `hud.js`). No packs: `builtIn` in its manifest |
 | `web/shared/online.js`, `web/host/lan.js`, `friends.js`, `online-stage.js` | Multiplayer: the lobby server's client and the direct line, the scan of the Wi-Fi, the friend book, and the picture on the invited phone |
+| `web/host/voice.js`, `controllers/voice.js`, `web/shared/session.js` | Voice chat with the opponent online: who hears whom, its button, and the sound mode of iOS. See [Voice chat](#voice-chat) |
 | `web/host/ticker.js`, `recover.js` | The match clock (one simulation step for each 60 Hz frame), and the way back to a running match after the phone ended the page |
 | `scripts/dev-host.mjs` | Development HTTP server and relay. The Android and Swift hosts implement the same envelope |
 
@@ -106,6 +107,17 @@ All three then use the same line:
 - Vercel ends every connection after 5 minutes and starts a new copy of the server then. So the client renews an idle connection after 4 (`renew()` in `createLobby`), and the server ends the others after 280 s (`MAX_AGE`).
 - Vercel may run several copies of the server at once, each with some of the players. The copies connect to each other (`server/src/copies.rs`): every copy with players opens a WebSocket to the public address (`/copies`), which leads to whichever copy Vercel picks. So they meet at the same one and tell each other who is there. One of them makes the matches for all, and messages for a player elsewhere are passed on. The apps notice nothing of it.
 - Without a server address (`hasServer()`) the app connects to the lobby only while a page that needs it is open. While `S.server` is off, that is only Football's list.
+
+### Voice chat
+
+With Friends and Random the two players can talk (`web/host/voice.js`, the button in `controllers/voice.js`). Not in Local, where they are in the same room, and not in Football.
+
+- **Before the match** the page that asks (invitation, waiting, opponent found) has **Voice chat**, off every time (`S.online.voice`). It starts by itself only when both turned it on. With one of them off it is off for both, and nobody is asked.
+- **In the match** the button is under pause, and at the top of the menus of an online match. Off: a press asks. The other one hears a ping and gets a golden ring for 20 s; a press there accepts. Nothing is heard before that.
+- **On:** a press silences it for both. Only who silenced it can bring it back, without asking again.
+- **Way:** one audio track on the match's own connection, agreed on over the data channel (`{t: 'voice'}`), so the server has nothing to do with it. The microphone is open only while both hear each other, and never in the background.
+- **Apps:** the microphone needs the native part (`Microphone.java`, `HostWebView.swift`, `Info.plist`). Such an app says `mic` in `window.__device`. Older apps get the same pages without the button, so `SHELL` stays as it is; a phone with voice chat shows no button when the other one has none.
+- **iOS** does not open the microphone while the page's sound is `playback`: `web/shared/session.js` switches to `play-and-record` for as long as it is open.
 
 ## The picture page before a game
 

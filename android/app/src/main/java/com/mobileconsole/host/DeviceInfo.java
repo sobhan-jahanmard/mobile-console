@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.PowerManager;
 import android.webkit.WebView;
@@ -51,6 +52,8 @@ final class DeviceInfo extends BroadcastReceiver {
             d.put("memory", m.totalMem / 1048576);
             d.put("hot", Build.VERSION.SDK_INT >= 29 && power.getCurrentThermalStatus() >= PowerManager.THERMAL_STATUS_SEVERE);
             d.put("saver", power.isPowerSaveMode());
+            // This app can ask for the microphone (Microphone.java)
+            d.put("mic", context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_MICROPHONE));
             page.evaluateJavascript("window.__device=" + d + ";window.dispatchEvent(new Event('device'))", null);
         } catch (Exception ignored) {
             // The page then goes by its own measurement

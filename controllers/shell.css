@@ -30,3 +30,19 @@ body { position:fixed; inset:0; }
 #console.phones { background:none; }
 .face { position:absolute; inset:0; }
 #overlay { display:grid; place-items:center; text-align:center; background:#000000ed; z-index:4; }
+/* Voice chat with the opponent (voice.js). The ring: golden and beating while the other one asks, green while both are heard */
+.voice { position:relative; padding:0; display:grid; place-items:center; border-radius:50%; --ring:#ffffff8c; --tint:#fff; color:var(--tint); }
+.voice[hidden] { display:none; }
+.voice:before { content:""; position:absolute; inset:0; border-radius:50%; border:1.5px solid var(--ring); box-shadow:0 0 0 1px #0000008c,inset 0 0 0 1px #0000008c; }
+.voice:after { content:""; position:absolute; inset:-7px; }
+.voice svg { position:relative; width:58%; filter:drop-shadow(0 0 1.5px #000); }
+.voice[data-state=off] svg, .voice[data-state=alone] svg { opacity:.72; }
+.voice[data-state=on] { --ring:#58e6a0; --tint:#7dffba; }
+.voice[data-state=quiet], .voice[data-state=blocked] { --ring:#ff7a7a; --tint:#ffb0b0; }
+.voice[data-state=asking]:before { border-style:dashed; animation:voice-wait 3s linear infinite; }
+.voice[data-state=asked] { --tint:#ffd766; }
+.voice[data-state=asked]:before { border:2.5px solid #ffc93c; box-shadow:0 0 10px 2px #ffc93cb3,inset 0 0 6px #ffc93c80; animation:voice-ask .9s ease-in-out infinite alternate; }
+.voice span { position:absolute; left:50%; top:calc(100% + 6px); transform:translateX(-50%); padding:5px 10px; border-radius:8px; background:#0b1220e6; color:#fff; font:600 11px/1.3 system-ui; white-space:nowrap; pointer-events:none; }
+.voice.pressed { background:#ffffff40; }
+@keyframes voice-wait { to { transform:rotate(360deg); } }
+@keyframes voice-ask { to { transform:scale(1.16); } }

@@ -21,6 +21,7 @@ import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.ConsoleMessage;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -54,6 +55,7 @@ public class MainActivity extends Activity {
     private SoundOutput soundOutput;
     private DeviceInfo deviceInfo;
     private Gamepads gamepads;
+    private final Microphone microphone = new Microphone(this);
     private WifiManager.WifiLock wifiLock;
     private final Handler main = new Handler(Looper.getMainLooper());
     private long backPressedAt = 0;
@@ -123,6 +125,16 @@ public class MainActivity extends Activity {
                 Log.i(TAG, line);
                 if (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR) addDiag(line);
                 return true;
+            }
+
+            @Override
+            public void onPermissionRequest(PermissionRequest request) {
+                microphone.ask(request);
+            }
+
+            @Override
+            public void onPermissionRequestCanceled(PermissionRequest request) {
+                microphone.cancelled(request);
             }
         });
         web.setWebViewClient(new WebViewClient() {
@@ -247,6 +259,12 @@ public class MainActivity extends Activity {
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent e) {
         return gamepads.motion(e) || super.dispatchGenericMotionEvent(e);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        microphone.answered(code, results);
     }
 
     @Override

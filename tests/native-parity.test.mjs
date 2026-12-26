@@ -153,6 +153,17 @@ test('both hosts tell the page which phone it is, for the recommended picture', 
   assert.match(fs.readFileSync(path.join(root, 'web/host/host.js'), 'utf8'), /__device/);
 });
 
+test('both apps give the microphone to their own page only, for voice chat', () => {
+  const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+  for (const src of [java, swift]) assert.match(src, /"mic"/);
+  assert.match(java, /RESOURCE_AUDIO_CAPTURE[\s\S]*"127\.0\.0\.1"\.equals\(request\.getOrigin\(\)\.getHost\(\)\)/);
+  assert.match(swift, /requestMediaCapturePermissionFor[\s\S]*type == \.microphone && origin\.host == "127\.0\.0\.1" \? \.grant : \.deny/);
+  assert.match(swift, /webView\.uiDelegate = context\.coordinator/);
+  assert.match(read('android/app/src/main/AndroidManifest.xml'), /android\.permission\.RECORD_AUDIO[\s\S]*android\.permission\.MODIFY_AUDIO_SETTINGS/);
+  assert.match(read('ios/Info.plist'), /<key>NSMicrophoneUsageDescription<\/key>/);
+  assert.match(read('web/host/host.js'), /__device\?\.mic/);
+});
+
 test('both apps are called Consolak and carry the same mark', () => {
   const read = file => fs.readFileSync(path.join(root, file), 'utf8');
   assert.match(read('android/app/src/main/AndroidManifest.xml'), /android:label="Consolak"/);

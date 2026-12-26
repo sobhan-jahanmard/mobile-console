@@ -60,6 +60,15 @@ const labels = {
   noDirectShort: ['No direct connection between the two phones.', 'اتصال مستقیم بین دو گوشی برقرار نشد.'],
   noDirectHint: ['The game runs straight from phone to phone, and one of the networks probably blocks that. Join the same Wi-Fi, or switch between Wi-Fi and mobile data.', 'بازی مستقیم بین دو گوشی اجرا می‌شود و احتمالاً یکی از شبکه‌ها جلوی آن را گرفته است. هر دو به یک وای‌فای وصل شوید، یا بین وای‌فای و اینترنت همراه جابه‌جا شوید.'],
   otherVersion: ['The two apps have different versions of this game. Update both, then play.', 'نسخه‌ی این بازی روی دو گوشی فرق دارد. هر دو برنامه را به‌روز کنید.'],
+  voice: ['Voice chat', 'گفتگوی صوتی'], voiceOn: ['On', 'روشن'], voiceOff: ['Off', 'خاموش'],
+  voiceHint: ['You hear each other only if you both turn voice chat on.', 'فقط وقتی هر دو گفتگوی صوتی را روشن کنید، صدای هم را می‌شنوید.'],
+  noMic: ['Allow the microphone in the settings of your phone.', 'دسترسی به میکروفون را در تنظیمات گوشی مجاز کنید.'],
+  'voice.off': ['Ask for voice chat', 'درخواست گفتگوی صوتی'], 'voice.asking': ['Waiting for your opponent. Press to cancel', 'در انتظار حریف. برای لغو بزنید'],
+  'voice.asked': ['Your opponent asks for voice chat. Press to accept', 'حریف گفتگوی صوتی می‌خواهد. برای پذیرفتن بزنید'],
+  'voice.on': ['Voice chat is on. Press to silence it', 'گفتگوی صوتی روشن است. برای بی‌صدا کردن بزنید'],
+  'voice.quiet': ['Voice chat is silenced. Press to turn it on', 'گفتگوی صوتی بی‌صداست. برای روشن کردن بزنید'],
+  'voice.alone': ['Your opponent silenced voice chat', 'حریف گفتگوی صوتی را بی‌صدا کرده'],
+  'voice.blocked': ['Allow the microphone in the phone’s settings', 'میکروفون را در تنظیمات گوشی مجاز کنید'],
   yes: ['Yes', 'بله'], no: ['No', 'خیر'],
   sides: ['Choose sides', 'انتخاب سمت'], characters: ['Choose fighters', 'انتخاب مبارز'], arenas: ['Vote for an arena', 'انتخاب میدان'],
   loading: ['Loading…', 'در حال بارگذاری…'], paused: ['Paused', 'توقف بازی'], results: ['Match over', 'پایان بازی'],
@@ -95,6 +104,12 @@ export const title = s => label(s, s.screen) || (s.game ? named(s, s.game) : 'Co
 export const cover = g => (g.cover || []).map(id => g.characters.find(c => c.id === id)).filter(Boolean).concat(g.characters).slice(0, 2);
 export const GRAPHICS = ['low', 'medium', 'high'];
 export const SIZES = ['480p', '720p', '1080p'];          // the keys of RESOLUTIONS (rtc.js)
+// Voice chat is picked while the match is still being agreed on. Not with somebody on the same Wi-Fi (Local): they are in the
+// same room. mic: this phone can do it (host.js)
+export const voiceKey = o => {
+  const who = o.incoming ? o.incoming.from.id : o.outgoing ? o.outgoing.to : null;
+  return o.mic && (o.found || o.incoming || o.outgoing) && !/^lan-/.test(who) ? ['voice'] : [];
+};
 // What the shared cursor goes through on each screen, top to bottom. host/menu.js acts on these names.
 export function menuKeys(s) {
   const game = s.game || s.games[s.index], choice = game && game.characters.length > 1;
@@ -105,9 +120,9 @@ export function menuKeys(s) {
     // The names of rows carry who they are, so a finger never takes the row that slid into its place
     case 'multi': {
       const o = s.online || {}, page = o.page;
-      if (o.found) return o.found.mine ? ['cancelInvite'] : ['accept', 'decline'];
-      if (o.incoming) return ['accept', 'decline'];
-      if (o.outgoing) return ['cancelInvite'];
+      if (o.found) return (o.found.mine ? ['cancelInvite'] : ['accept', 'decline']).concat(voiceKey(o));
+      if (o.incoming) return ['accept', 'decline'].concat(voiceKey(o));
+      if (o.outgoing) return ['cancelInvite'].concat(voiceKey(o));
       if (o.peer) return ['disconnect'];
       if (o.failed) return /^code-/.test(o.failed.id) ? ['back'] : ['retry', 'back'];
       if (o.swap) return o.swap.making ? [] : o.swap.role === 'host' ? ['enterReply', 'shareAgain'] : ['shareAgain'];

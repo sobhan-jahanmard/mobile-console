@@ -39,6 +39,7 @@ struct HostWebView: UIViewRepresentable {
             webView.isInspectable = true
         }
         if isPad {
+            webView.uiDelegate = context.coordinator
             context.coordinator.sound = SoundOutput(webView: webView)
             context.coordinator.device = DeviceInfo(webView: webView)
             context.coordinator.gamepads = Gamepads(webView: webView)
@@ -55,7 +56,7 @@ struct HostWebView: UIViewRepresentable {
         webView.loadHTMLString("", baseURL: nil)
     }
 
-    final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
+    final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
         private let haptics: Haptics?
         private let recovery: URL?
         var sound: SoundOutput?
@@ -94,6 +95,13 @@ struct HostWebView: UIViewRepresentable {
             sheet.popoverPresentationController?.sourceView = webView
             sheet.popoverPresentationController?.sourceRect = CGRect(x: webView.bounds.midX, y: webView.bounds.maxY - 40, width: 1, height: 1)
             root.present(sheet, animated: true)
+        }
+
+        // The microphone for voice chat in an online match (web/host/voice.js). iOS itself asks the player the first time; without
+        // this the page would ask again every time. Only the app's own page gets it. The same as Microphone.java.
+        func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo,
+                     type: WKMediaCaptureType, decisionHandler: @escaping @MainActor (WKPermissionDecision) -> Void) {
+            decisionHandler(type == .microphone && origin.host == "127.0.0.1" ? .grant : .deny)
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {

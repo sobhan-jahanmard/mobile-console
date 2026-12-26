@@ -3,6 +3,7 @@ import { haptic, icon, ICONS, listeners, tap } from '../kit.js';
 import { BUTTONS } from './buttons.js';
 import { hitPattern, pressPattern } from './haptics.js';
 import { mountPad } from './pad.js';
+import { voiceButton, voiceHtml } from '../voice.js';
 import { label, named, tr } from '/shared/labels.js';
 import { moveTabs } from '/shared/menu-view.js';
 
@@ -15,10 +16,11 @@ const DUMMY = {
   open: SHIELD + 'M9 8.5l6 6M15 8.5l-6 6',
 };
 
-export function mount(root, { host = false, navigate, input, toggleStats }) {
+export function mount(root, { host = false, navigate, input, toggleStats, voice }) {
   root.innerHTML = `
     <div id="pad" hidden></div>
     <button id="pause" aria-label="توقف بازی" data-key="pause" hidden>${icon(ICONS.pause)}</button>
+    ${voiceHtml}
     <button id="statsBtn" aria-label="نمایش FPS و تأخیر روی تلویزیون" hidden>${icon(ICONS.stats)}<span>ms</span></button>
     <div id="dummy" dir="ltr" hidden><button id="stance"></button><button id="guard"></button></div>
     <div id="live" dir="ltr"></div>
@@ -33,6 +35,7 @@ export function mount(root, { host = false, navigate, input, toggleStats }) {
     navigate('pause');
   }
   tap($('pause'), pause);
+  const showVoice = voiceButton($('voice'), voice);
   on(window, 'keydown', e => {
     if (e.code !== 'KeyP') return;
     e.preventDefault();
@@ -64,6 +67,7 @@ export function mount(root, { host = false, navigate, input, toggleStats }) {
     $('pad').hidden = !seated;
     $('pause').hidden = !(host || seated);
     $('pause').ariaLabel = label(s, 'pause');
+    showVoice(s);
     showDummy(s, !!s.dummy && (host || seated));
     $('statsBtn').ariaLabel = tr(s, 'Show FPS and latency', 'نمایش نرخ فریم و تأخیر');
     $('statsBtn').classList.toggle('on', !!s.stats);

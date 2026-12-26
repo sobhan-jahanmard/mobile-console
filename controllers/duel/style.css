@@ -26,6 +26,8 @@
   transition:transform .05s;
 }
 .c-duel #pause svg { width:24px; stroke-width:3.2; }
+/* Voice chat online, under pause too: practice has no opponent to talk to */
+.c-duel #voice { position:absolute; left:var(--mid-l); right:var(--mid-r); margin:0 auto; top:calc(max(var(--u)*16,var(--safe-top)) + 60px); width:36px; height:36px; }
 /* Practice: two small buttons for how the opponent stands and whether he guards, under pause */
 .c-duel #dummy { position:absolute; left:var(--mid-l); right:var(--mid-r); top:calc(max(var(--u)*16,var(--safe-top)) + 92px); display:flex; justify-content:center; gap:14px; pointer-events:none; }
 .c-duel #dummy button { position:relative; width:32px; height:32px; padding:0; display:grid; place-items:center; border-radius:10px; background:#1d232d; color:#e7ebf2; box-shadow:inset 0 0 0 1px #ffffff2e; pointer-events:auto; }

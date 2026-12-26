@@ -11,6 +11,10 @@
     <key>NSLocalNetworkUsageDescription</key>
     <string>To connect the TV and your friends' phones on the same Wi-Fi.</string>
 
+    <!-- Asked once by iOS, when somebody turns voice chat on in an online match (HostWebView.swift, web/host/voice.js) -->
+    <key>NSMicrophoneUsageDescription</key>
+    <string>To talk with your opponent in an online match, when you both turn voice chat on.</string>
+
     <!-- Plain HTTP is allowed only for the app's own local server (127.0.0.1 and the LAN) -->
     <key>NSAppTransportSecurity</key>
     <dict>
