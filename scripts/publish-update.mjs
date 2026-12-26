@@ -9,6 +9,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { BRANCH, commitTime, contentOf, contentText, FOLDERS, ORIGIN, PUBLISHED, ROOT, served, SERVER, source, versionsOf } from './content.mjs';
+import { addUpdate } from './release.mjs';
 import { readVersion } from './version.mjs';
 
 const git = (args, options = {}) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 30, ...options });
@@ -76,7 +77,14 @@ if (!tip || git(['rev-parse', tip + '^{tree}']).trim() !== tree) {
   const next = git(['commit-tree', tree, ...tip ? ['-p', tip] : [], '-m', `Update ${content.batch} from ${commit.slice(0, 7)}`]).trim();
   git(['push', '-q', 'origin', `${next}:refs/heads/${BRANCH}`]);
 }
-// 3. Vercel builds the server again after the push, which takes a few minutes
+// 3. The version's page on GitHub says what is new. The update is out already, so a problem here stops nothing
+if (!same) {
+  try {
+    const from = /[0-9a-f]{40}/.exec(old?.from)?.[0];
+    console.log(addUpdate({ app: content.app, title: `Consolak ${content.versions.consolak}, Kombat ${content.versions.duel}`, from, to: commit, folders: FOLDERS }));
+  } catch (error) { console.log('Not added to the release on GitHub: ' + (error.stderr || error.message)); }
+}
+// 4. Vercel builds the server again after the push, which takes a few minutes
 if (process.argv.includes('--no-wait')) { console.log('Published.'); process.exit(0); }
 console.log('Published. Waiting for the server…');
 for (const end = Date.now() + 9 * 60000; Date.now() < end; await new Promise(resolve => setTimeout(resolve, 5000))) {

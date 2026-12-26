@@ -97,6 +97,17 @@ A gamepad connected to the PC also works on `/host`.
 - A native change goes into `android/app/src/main/java/com/mobileconsole/host/` and `ios/Sources/Consolak/` in the same commit. The Android package id still uses the old `mobileconsole` name.
 - On this workstation Gradle uses the `maven.myket.ir` mirror (Google Maven is blocked from Iran). On GitHub's runners (`CI` is set) it uses Google directly.
 
+## Release page
+
+Every version of the app has a page under [Releases](https://github.com/sobhan-jahanmard/mobile-console/releases) with the `.apk`, the `.ipa` and what is new. Anyone can download from there without an account; `/releases/latest` always opens the newest.
+
+1. Build as above, wait for the `Mobile build` run and try the app on a phone.
+2. `npm run release` shows the page: the files, the commit and the list of changes (the commit titles since the last release).
+3. `npm run release -- --send` publishes it as `v<version>`.
+
+- The `.apk` has to be the one from this PC (`dist/`). Each GitHub Actions run signs with a new key, and Android doesn't install such a file over the app people have. Keep a copy of `%USERPROFILE%\.android\debug.keystore`: without it nobody can update without uninstalling first.
+- An update without a new app gets no release of its own: `npm run update -- --send` adds its changes to the page of the current version.
+
 ## Install on iPhone
 
 - On Windows, Impactor (open source, `winget install CLARATION.Impactor.GUI`) signs the `.ipa` with a free Apple ID and installs it over USB. Apple Devices from the Microsoft Store provides the iPhone driver.

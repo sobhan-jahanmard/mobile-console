@@ -46,4 +46,5 @@ When the user asks for a build or a device test:
 2. Raise the version, run the tests and commit.
 3. Push once (asking for the build is the permission to push), and build Android with `npm run build:mobile`.
 4. Download the `.ipa` from the `Mobile build` run and install it on the device the user chose.
-5. Tell the user which changes are in the build, from all sessions.
+5. Once it is installed and starts, publish the version on the GitHub Releases page: `npm run release -- --send` ([details](docs/development.md#release-page)). `npm run update -- --send` adds its changes to that page by itself.
+6. Tell the user which changes are in the build, from all sessions.

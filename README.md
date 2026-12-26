@@ -6,7 +6,7 @@
 
 ## راه‌اندازی
 
-۱. برنامه‌ی Consolak را روی گوشی میزبان نصب کن و باز کن. دسته‌ی منو بلافاصله ظاهر می‌شود. فایل اندروید بعد از ساخت در پوشه‌ی `dist/` است؛ روش نصب روی [آیفون](docs/development.md#install-on-iphone) و [اندروید](docs/development.md#install-on-android) در راهنمای توسعه آمده.
+۱. برنامه‌ی Consolak را روی گوشی میزبان نصب کن و باز کن. دسته‌ی منو بلافاصله ظاهر می‌شود. فایل‌های هر نسخه در [صفحه‌ی Releases](https://github.com/sobhan-jahanmard/mobile-console/releases/latest) است؛ روش نصب روی [آیفون](docs/development.md#install-on-iphone) و [اندروید](docs/development.md#install-on-android) در راهنمای توسعه آمده.
 
 ۲. در مرورگر تلویزیون آدرس پایین صفحه‌ی میزبان را وارد کن. آدرس به `/tv` ختم می‌شود. شماره‌ی پورت ممکن است با هر بار اجرا تغییر کند.
 
