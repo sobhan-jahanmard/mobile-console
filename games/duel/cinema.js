@@ -328,7 +328,7 @@ export function createSceneFx(B, scene, fire, ice, impacts) {
     else if (c.k === 'zahhak') { if (at(30)) impacts.slam(v.x, 0.6, [1.5, 0.12, 0.16]); if (at(160)) impacts.slam(v.x, 1.4, [1.5, 0.14, 0.18]); }
     else if (c.k === 'rostam') { if (at(4)) impacts.slam(v.x, 0.6, [1.5, 0.85, 0.14]); if (at(92)) impacts.slam(v.x, 0.6, [1.5, 0.85, 0.14]); if (at(142)) { impacts.slam(v.x, 1.9, [1.5, 0.88, 0.16]); impacts.hit(a.x + f * 1.1, 0.4, 1.4, [1.5, 0.95, 0.3]); } }
     else if (c.k === 'sohrab') { if (at(106)) impacts.slam(v.x, 0.8, [0.12, 0.45, 1.6]); if (at(162)) impacts.slam(v.x, 1.2, [0.14, 0.5, 1.7]); }
-    else if (c.k === 'arash' && at(201)) impacts.slam(v.x, 1.0, [1.5, 0.88, 0.16]);
+    else if (c.k === 'arash') { if (at(135)) { impacts.slam(v.x, 1.9, [1.5, 0.88, 0.16]); impacts.hit(v.x, 1.2, 1.7, [1.5, 0.95, 0.3]); } if (at(164)) impacts.slam(v.x, 0.7, [1.5, 0.85, 0.14]); }
     else if (c.k === 'hashashin') { if (at(61)) impacts.slam(a.x, 0.5, [0.9, 0.86, 0.7]); if (at(218)) impacts.slam(v.x, 0.6, [0.9, 0.86, 0.7]); }
     last = t;
   };

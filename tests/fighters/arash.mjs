@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BTN, CHARS, PROJ, moveData } from '../../games/duel/sim.js';
-import { N, F, B, D, DF, DB, btn, fight, run, walkIn, UP, near } from './kit.mjs';
+import { N, F, B, D, DF, DB, btn, fight, lost, run, walkIn, UP, near } from './kit.mjs';
 
 test('arash: every string of the move list, and every special', () => {
   const S = (d, b) => btn(d, BTN[b]);
@@ -72,4 +72,22 @@ test('arash: the rival becomes the arrow, 11 in all, flies across the arena and 
   assert.deepEqual(seen.map(([, hp]) => hp), [100, 98, 96, 93, 89], JSON.stringify(seen)); assert.ok(face);
   const [a, d] = sim.snapshot().p, fly = Math.abs(place[131][1] - place[112][1]);
   assert.ok(d.x < a.x, 'thrown over to the other side'); assert.ok(a.f === -1, 'he looks after them'); assert.ok(fly > 3, `flew ${fly.toFixed(2)} m`);
+});
+
+test('arash: L1 is a kick in the belly, two metres of stagger, three arrows at once, and the rival lands at the end of the arena', () => {
+  for (const [foe, side] of [['ember', 0], ['rostam', 0], ['frost', -1], ['frost', 1]]) {
+    const sim = near(fight('arash', foe), 0.95);
+    if (side) { for (let i = 0; i < 260; i++) sim.step(1 / 60, { a: { x: side, y: 0, b: 0 }, b: { x: side, y: 0, b: 0 } }); near(sim, 0.95); }
+    sim._debugMeter(0, 200);
+    const gap = {}; let scene = false, down = 0;
+    for (let i = 0; i < 420 && down < 20; i++) {
+      sim.step(1 / 60, i < 2 ? { a: btn(N, BTN.POWER) } : {});
+      const s = sim.snapshot(), [a, d] = s.p; scene ||= !!s.cin;
+      if (s.cin) gap[s.cin.t] = Math.abs(d.x - a.x); else if (scene) { down++; assert.equal(d.st, 'down'); }
+      assert.ok(s.p.every((p) => Math.abs(p.x) <= 4.61), 'nobody leaves the arena');
+    }
+    const who = `${foe}, wall ${side}`, [a, d] = sim.snapshot().p, far = gap[60] - gap[12];
+    assert.equal(lost(sim), 30, who); assert.ok(far > 1.8 && far < 3, `${who}: staggered ${far.toFixed(2)} m`);
+    assert.ok(Math.abs(d.x) > 4.5, `${who}: landed at ${d.x.toFixed(2)}`); assert.equal(Math.sign(d.x - a.x), a.f, who);
+  }
 });

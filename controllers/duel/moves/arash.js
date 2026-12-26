@@ -14,5 +14,5 @@ export default [
   M('→ 3', 'Sole under the drawn bow|کف پا زیر کمان کشیده'), M('→ 4', 'Hooked heel|پاشنه‌ی برگشتی'), M('4', 'Staff round the body|چرخ کمان'), M('↓ 2', 'Bow from the floor|کمان از زمین'), M('↓ 4', 'Slide over the floor|سُر خوردن روی زمین'),
   G('Getting up|بلند شدن'),
   M('↑ 2', 'Bow getup|برخاستن با کمان'), M('↑ 3', 'Low getup|برخاستن از پایین'),
-  ...always('The arrow of the border|تیر مرز', 'The rival is the arrow|حریف، تیر کمان'),
+  ...always('Three arrows of the border|سه تیر مرز', 'The rival is the arrow|حریف، تیر کمان'),
 ];

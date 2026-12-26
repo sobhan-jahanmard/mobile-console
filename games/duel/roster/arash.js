@@ -103,29 +103,29 @@ export const grab = {
   ],
 };
 
-// He really runs past them (36 to 72) and leaps back over their head (104 to 136): one key a frame, so the feet keep the pace of the clip
-const span = (a, b, at) => Array.from({ length: b - a + 1 }, (_, i) => [a + i, ...at(i / (b - a))]);
-const running = span(36, 71, (u) => [-1.55 + 4.15 * u, 0, -0.75 * Math.sin(Math.PI * u)]);
-const leaping = span(104, 136, (u) => [2.6 - 3.7 * u, 1.6 * 4 * u * (1 - u), 0]);
-
-// The arrow of the border: from the front, on the run and from behind, out of the leap from above, and then the whole draw with the sun rising behind him
+// Three arrows of the border: he runs in and puts his sole in the belly (12), the rival reels two metres back and cannot find his feet. Meanwhile he hops away,
+// takes three arrows out of the quiver at once (46), lays them on the string (62) and draws until they are full of golden light. All three fly together (128),
+// burst on the rival (135), and carry him off as far as the arena goes: `move.def` ends far behind the wall, and there the wall stops him.
+// The bodies: `border`, `prey` in art/moves11/arash.py. The feet of the rival are planted by the way he reels: `REEL` there holds the same numbers
+const reel = [[12, 0.55], [20, 1.15], [32, 1.85], [44, 2.35], [54, 2.55]];
 export const scene = {
-  name: { en: 'The arrow of the border', fa: 'تیر مرز' }, len: 236,
-  hits: [[35, 0.7, 5], [99, 0.8, 6], [121, 0.9, 7], [201, 1.6, 14]],
-  att: [[0, 36, 'ar_border', 0, 36, 5], [36, 72, 'ar_run', 0, 'loop', 4], [72, 236, 'ar_border', 72, 236, 0]], def: [[0, 236, 'ar_prey', 0, 236, 4]],
+  name: { en: 'Three arrows of the border', fa: 'سه تیر مرز' }, len: 210, room: [2.0, 2.4],
+  hits: [[12, 1, 8, 1.05], [135, 2, 16, 1.2]],
+  say: [[4, 'swing', 'att'], [30, 'jump', 'att'], [36, 'land', 'att'], [62, 'ult', 'att'], [128, 'cast', 'att'], [164, 'fall', 'def']],
+  att: [[0, 210, 'ar_border', 0, 210, 4]], def: [[0, 210, 'ar_prey', 0, 210, 4]],
   move: {
-    att: [[0, -0.7, 0, 0], [22, -1.5, 0, 0], [35, -1.55, 0, 0], ...running, [72, 2.6, 0, 0], ...leaping, [139, -1.1, 0, 0], [140, -2.0, 0, 0], [236, -2.05, 0, 0]],
-    def: [[0, 0.55, 0, 0], [35, 0.55, 0, 0], [44, 0.7, 0, 0], [99, 0.7, 0, 0], [112, 0.3, 0, 0], [121, 0.3, 0, 0], [130, 0.4, 0, 0], [200, 0.4, 0, 0], [206, 1.3, 0.45, 0], [222, 3.6, 0.7, 0], [236, 4.6, 0.5, 0]],
+    att: [[0, -0.62, 0, 0], [12, -0.6, 0, 0], [24, -0.6, 0, 0], [36, -1.3, 0, 0], [210, -1.3, 0, 0]],
+    def: [[0, 0.55, 0, 0], ...reel.map(([t, x]) => [t, x, 0, 0, 1]), [135, 2.55, 0, 0], [146, 4.75, 0.5, 0, 1], [154, 6.2, 0.45, 0, 1], [164, 7.7, 0, 0, 1], [182, 8.4, 0, 0], [210, 8.4, 0, 0]],
   },
-  hide: {}, turn: [72, 140],
+  hide: {}, turn: [],
   shots: [
-    { t: 0, cut: true, from: { at: [-0.4, 1.3], ang: 0.65, r: 2.9, h: 1.3 }, to: { at: [-0.45, 1.3], ang: 0.4, r: 3.2, h: 1.25 } },
-    { t: 38, cut: true, from: { at: [-0.7, 1.1], ang: -0.35, r: 3.9, h: 0.7, roll: 0.04 }, to: { at: [1.5, 1.1], ang: -0.1, r: 4.0, h: 0.75 } },
-    { t: 72, cut: true, from: { at: [1.7, 1.25], ang: -0.6, r: 3.4, h: 0.95, roll: 0.05 }, to: { at: [1.6, 1.25], ang: -0.4, r: 3.2, h: 0.9 } },
-    { t: 104, cut: true, from: { at: [1.2, 1.7], ang: 0.4, r: 5.2, h: 0.5, roll: -0.05 }, to: { at: [-0.1, 1.75], ang: 0.25, r: 5.2, h: 0.55 } },
-    { t: 140, cut: true, from: { at: [-1.75, 1.4], ang: 0.5, r: 2.7, h: 1.15 }, to: { at: [-1.7, 1.45], ang: 0.2, r: 2.2, h: 1.2 } },
-    { t: 196, from: { at: [-1.7, 1.45], ang: 0.2, r: 2.2, h: 1.2 }, to: { at: [-0.4, 1.3], ang: 0.1, r: 4.4, h: 1.0 } },
-    { t: 212, cut: true, from: { at: [-2.0, 1.4], ang: -0.45, r: 2.5, h: 1.0 }, to: { at: [-1.95, 1.4], ang: -0.3, r: 2.9, h: 1.1 } },
+    { t: 0, cut: true, from: { at: [0.0, 1.05], ang: -0.3, r: 3.2, h: 0.7 }, to: { at: [0.1, 1.05], ang: -0.15, r: 3.1, h: 0.7 } },
+    { t: 14, from: { at: [0.1, 1.05], ang: -0.15, r: 3.1, h: 0.7 }, to: { at: [0.65, 1.1], ang: 0.05, r: 4.9, h: 1.0 } },
+    { t: 46, cut: true, from: { at: [-1.15, 1.4], ang: 0.6, r: 2.7, h: 1.25 }, to: { at: [-1.05, 1.4], ang: 0.35, r: 2.4, h: 1.3 } },
+    { t: 84, cut: true, from: { at: [-0.75, 1.4], ang: 1.0, r: 2.2, h: 1.1 }, to: { at: [-0.8, 1.45], ang: 0.8, r: 1.9, h: 1.25 } },
+    { t: 110, cut: true, from: { at: [0.6, 1.2], ang: -0.75, r: 5.0, h: 1.4 }, to: { at: [0.7, 1.2], ang: -0.8, r: 4.7, h: 1.35 } },
+    { t: 135, from: { at: [0.7, 1.2], ang: -0.8, r: 4.7, h: 1.35 }, to: { at: [1.8, 1.05], ang: -0.72, r: 6.2, h: 1.8 } },
+    { t: 178, cut: true, from: { at: [-1.1, 1.3], ang: 0.45, r: 2.9, h: 1.0 }, to: { at: [-1.1, 1.3], ang: 0.3, r: 3.3, h: 1.05 } },
   ],
-  blow: { dmg: 30, kd: 'launch', push: 1 },
+  blow: { dmg: 30, kd: 'floor', push: 0 },
 };

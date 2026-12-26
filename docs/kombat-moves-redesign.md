@@ -101,7 +101,7 @@ Started on 2026-12-24 because the owner found the movements bad and too much ali
 - Throws: arrows; make sure that the straight one gets all the way.
 - R2: the bow held aslant. Counter: the string catches the arm, he draws and lets it snap, a blow of light at no distance.
 - R1: he hooks the victim into the string, walks back, draws the bow with the **victim as the arrow** and shoots them across the arena.
-- L1: an archer's run with the bow in his hand and an arrow already drawn from the quiver.
+- L1 (since 2026-12-26, the owner's wish): a kick in the belly, the victim reels two metres back; three arrows at once on the string, drawn until they are golden light; they burst on him and throw him to the end of the arena.
 
 **Hashashin** (`hashashin`)
 - Bare hands and somersaults, daggers only in specials: 1 two fingers to the throat, 2 a long step and the rear fist into the belly (since 2026-12-26; the palm out of a whole turn could not be read), 3 kick with both hands on the floor, 4 scissors in the air. Low: rolling heel, spider sweep.

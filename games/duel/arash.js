@@ -36,11 +36,12 @@ const ATK = ownTable('ar_', 'cross kick shin stepkick stepEnd heel akick sweep w
 const quick = (s) => [[Math.round(s * 0.26), Math.round(s * 0.52), s]], S = (mv) => moveData('arash', mv).s;
 const SHOTS = {
   ar_arrow: quick(S('arrow')), ar_skyshot: quick(S('skyshot')), ar_lowshot: quick(S('lowshot')), ar_rain: quick(S('rain')), ar_dawn: [[8, 15, 40]], ar_leapshot: [[7, 12, 19]],
-  ar_stoop: [[3, 6, 9], [10, 13, 16]], ar_nock: [[5, 9, 15]], ar_border: [[8, 15, 32], [75, 81, 96], [106, 111, 119], [140, 152, 198]],
+  ar_stoop: [[3, 6, 9], [10, 13, 16]], ar_nock: [[5, 9, 15]], ar_border: [[47, 62, 128]],
 };
 const TUG = { ar_intro: [22, 43], ar_riposte: [10, S('riposte')], ar_grab: [60, 112] };      // the string without an arrow: he only tries it, or an arm, or the ankles of the rival, lie on it
 // An arrow in the fist like a dagger, point down: [from, to] in frames of the clip
 const FIST = { ar_cross: [4, S('cross') + 14], ar_run: [0, 99], ar_swift: [2, S('swift') + 18], ar_ult: [4, 60] };
+const DRAWN = 62, AWAY = 128, BURST = 135, WALL = 4.55;      // L1 (roster/arash.js, scene): on the string · gone · on the rival · the end of the arena
 // What carries the light in a blow: a hand, or the end of the bow (b)
 const HANDS = { jab: 'b', cjab: 'b', apunch: 'b', jab2: 'b', cross: 'r', round: 'b', lowkick: 'b', riposte: 'b', limb: 'b', limb2: 'b', crossEnd: 'b', snare: 'b', crack: 'b', crackEnd: 'b', hook: 'b', upper: 'b', abow: 'b', wakeRise: 'b', dashatk: 'b', swift: 'b' };
 const STRONG = new Set(['round', 'riposte', 'crossEnd', 'crack', 'crackEnd', 'hook', 'upper', 'abow', 'wakeRise', 'swift', 'dashatk']);
@@ -95,8 +96,8 @@ function archerLook({ B, scene, N, outer }, light, earth, fire) {
     node.setEnabled(false); return { node, meshes };
   });
 
-  const v3 = () => new B.Vector3(), inv = new B.Matrix(), g = v3(), d = v3(), x = v3(), z = v3(), q = v3(), pinch = v3(), mid = v3(), top = v3(), low = v3(), grip = v3(), aim = v3(), kept = new B.Vector3(0, 1, 0), at = v3(), look = v3(), tip = { x: 0, y: 0, z: 0, dx: 1, dy: 0 }, UP = B.Axis.Y, OUT = B.Axis.X;
-  let held = 1, slid = 0, last = '', fresh = true, walked = [0, 0], shaken = 99, gold = 0, shots = [], stuck = [], before = [], off = {}, heat = 1, seen = 0;
+  const v3 = () => new B.Vector3(), inv = new B.Matrix(), g = v3(), d = v3(), x = v3(), z = v3(), q = v3(), pinch = v3(), mid = v3(), top = v3(), low = v3(), grip = v3(), aim = v3(), kept = new B.Vector3(0, 1, 0), at = v3(), look = v3(), tip = { x: 0, y: 0, z: 0, dx: 1, dy: 0 }, UP = B.Axis.Y, OUT = B.Axis.X, GILT = new B.Color3(1, 0.62, 0.12);
+  let held = 1, slid = 0, last = '', fresh = true, walked = [0, 0], shaken = 99, gold = 0, shots = [], stuck = [], before = [], off = {}, heat = 1, seen = 0, blast = null, gilded = [];
 
   /** Turns a node of the model so that its Y looks along `up` and its X along `out`, at `p` (world, the model may be mirrored) */
   function place(node, p, up, out) {
@@ -133,11 +134,13 @@ function archerLook({ B, scene, N, outer }, light, earth, fire) {
     B.Quaternion.RotationQuaternionFromAxisToRef(d, x, z, s.node.rotationQuaternion);
   }
   const part = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+  /** Arrows full of light: k 0…1 */
+  function gild(meshes, k) { for (const m of meshes) { m.renderOverlay = true; m.overlayColor = GILT; m.overlayAlpha = 0.75 * k; gilded.push(m); } }
   /** Light that winds round an arrow and streams back from it. o: { x, y, z, dx, dy } of its point */
-  function stream(o, n, long, wide, power, T, seed) {
+  function stream(o, n, long, wide, power, T, seed, spot = 1) {
     const bx = -o.dy, by = o.dx;
     for (let i = 0; i < n; i++) light.silk((u, q) => { const b = 1 - u, w = i * 6.283 / n + b * 4 + T * 9, r = wide * (0.25 + 1.2 * b), c = Math.cos(w) * r; q[0] = o.x - o.dx * long * b + bx * c; q[1] = o.y - o.dy * long * b + by * c; q[2] = o.z + Math.sin(w) * r; }, (u) => (0.03 + wide * 0.8) * (0.4 + 0.6 * u), power, i + seed, { fine: 1.8 });
-    light.glow(o.x, o.y, o.z - 0.05, 0.10 + wide * 1.3, power * 0.5);
+    light.glow(o.x, o.y, o.z - 0.05, 0.10 + wide * 1.3, power * 0.5 * spot);
   }
   /** Rings of light that close round the drawn arrow, k 0…1 */
   function gather(p, f, k, T, size) {
@@ -150,18 +153,19 @@ function archerLook({ B, scene, N, outer }, light, earth, fire) {
     meshes: [string.mesh, ...pool.flatMap((s) => s.meshes)],
     update({ s, opp, rival, dist, clip, hidden, frozen, dtFrames, index, pr }) {
       for (const p of pool) p.node.setEnabled(false);
+      for (const m of gilded) m.renderOverlay = false; gilded.length = 0;
       if (hidden) { string.mesh.setEnabled(false); shaft.setEnabled(false); return; }
       mane.update(dtFrames / 60, frozen); string.mesh.setEnabled(true);
       for (const n of nodes) n.computeWorldMatrix(true);
-      const id = clip?.id || '', scene_ = id === 'ar_border', own = id.startsWith('ar_') && id !== 'ar_held' && id !== 'ar_prey' && s.st !== 'getup', f = s.f, m = s.st === 'atk' ? moveData(s.ch, s.mv) : null, T = clip?.f ?? 0, t = scene_ || s.st === 'throwing' ? Math.floor(T) : s.t;
+      const id = clip?.id || '', scene_ = id === 'ar_border', own = id.startsWith('ar_') && id !== 'ar_held' && id !== 'ar_prey' && s.st !== 'getup', f = s.f, m = s.st === 'atk' ? moveData(s.ch, s.mv) : null, T = clip?.f ?? 0, t = scene_ || s.st === 'throwing' ? Math.floor(T + 1e-6) : s.t;
       const near = opp && m?.reach && !m.throw && opp.st !== 'down' && opp.st !== 'ko' && Math.abs(opp.y - s.y) < 1.4 && t > m.s * 0.4 && dist > 0 && dist < 2.0 ? opp.x - f * 0.12 : null;
       hold(own, frozen ? 0 : dtFrames, f, near);
 
       // ---- string and arrow
       N.grip_r.getWorldMatrix().getTranslationToRef(pinch);
       const shot = own && (SHOTS[id] || []).find((c) => T >= c[0] && T < c[2]), tug = own && TUG[id] && T >= TUG[id][0] && T < TUG[id][1];
-      const ready = shot ? smooth((T - shot[1] + 2) / 2) : tug ? smooth((T - TUG[id][0]) / 3) : 0, heavy = shot && (id === 'ar_dawn' || scene_ && shot[2] === 198), drawn = tug && id === 'ar_grab';
-      gold = lerp(gold, heavy ? smooth((T - shot[1]) / 22) : drawn ? smooth((T - 72) / 34) : 0, 1 - Math.pow(heavy || drawn ? 0.8 : 0.55, dtFrames));
+      const ready = shot ? smooth((T - shot[1] + 2) / 2) : tug ? smooth((T - TUG[id][0]) / 3) : 0, heavy = shot && (id === 'ar_dawn' || scene_), drawn = tug && id === 'ar_grab';
+      gold = lerp(gold, heavy ? smooth((T - shot[1]) / (scene_ ? 50 : 22)) : drawn ? smooth((T - 72) / 34) : 0, 1 - Math.pow(heavy || drawn ? 0.8 : 0.55, dtFrames));
       mid.copyFrom(top).addInPlace(low).scaleInPlace(0.5);
       if (ready > 0) { mid.x = lerp(mid.x, pinch.x, ready); mid.y = lerp(mid.y, pinch.y, ready); mid.z = lerp(mid.z, pinch.z, ready); shaken = 0; }
       else { shaken += dtFrames; const w = 0.05 * Math.exp(-shaken * 0.28) * Math.cos(shaken * 2.1); mid.addInPlace(q.copyFrom(aim).scaleInPlace(w)); }
@@ -180,7 +184,12 @@ function archerLook({ B, scene, N, outer }, light, earth, fire) {
         look.scaleInPlace(w); look.addInPlaceFromFloats(-f * 0.25 * (1 - w), -(1 - w), 0); look.normalize(); at.set(-look.y, look.x, 0.02);
         place(shaft, p, at, look);
         tip.x = p.x + look.x * LONG; tip.y = p.y + look.y * LONG; tip.z = p.z; tip.dx = look.x; tip.dy = look.y;
-        if (w > 0.6 && !frozen) { stream(tip, gold > 0.1 ? 6 : 3, 0.7, 0.03 + 0.05 * gold, 0.45 * w + 1.1 * gold, light.time, 40); if (gold > 0.05) { gather(grip, f, gold, light.time, scene_ ? 0.85 : 0.6); fire?.lamp(1, tip.x, tip.y, tip.z - 0.3, 5 * gold, 'gold'); } }
+        if (scene_) {      // three at once: a fan on the string, each with its own light
+          const lx = look.x, ly = look.y, lz = look.z, px = p.x, py = p.y, pz = p.z;
+          gild(source, gold);
+          for (const j of [-1, 1]) { const a = j * (0.035 + 0.055 * w), dx = lx - a * ly, dy = ly + a * lx, dz = lz + j * 0.02, y = py + j * 0.012; lay(pool.length - (j > 0 ? 1 : 2), px, y, pz, dx, dy, dz); gild(pool[pool.length - (j > 0 ? 1 : 2)].meshes, gold); if (w > 0.6 && !frozen) stream({ x: px + dx * LONG, y: y + dy * LONG, z: pz + dz * LONG, dx, dy }, 2 + Math.round(gold), 0.8, 0.018, 0.45 * w + 0.55 * gold, light.time, 46 + j * 5, 0.4); }
+        }
+        if (w > 0.6 && !frozen) { scene_ ? stream(tip, 3, 0.8, 0.018, 0.45 * w + 0.55 * gold, light.time, 40, 0.4) : stream(tip, gold > 0.1 ? 6 : 3, 0.7, 0.03 + 0.05 * gold, 0.45 * w + 1.1 * gold, light.time, 40); if (gold > 0.05) { gather(grip, f, gold, light.time, scene_ ? 0.85 : 0.6); fire?.lamp(1, tip.x, tip.y, tip.z - 0.3, (scene_ ? 2.6 : 5) * gold, 'gold'); } }
       }
 
       // ---- R1: the light closes round the drawn string, and behind the rival who flies off it
@@ -203,7 +212,7 @@ function archerLook({ B, scene, N, outer }, light, earth, fire) {
         // where the rain will come down
         if (p.k === 'rainarrow') { const k = smooth(p.a / 10) * smooth(y / 0.8); for (let j = 0; j < 3; j++) light.silk((u, o) => { const w = j * 2.1 + u * 2.3 + light.time * 5, r = 0.10 + 0.06 * y; o[0] = p.x + Math.cos(w) * r; o[1] = 0.05; o[2] = Math.sin(w) * r * 0.75; }, 0.07, k * 0.8, j + 70, { fine: 1.5 }); }
       }
-      for (const o of shots) if (o.t >= 0) lay(i++, o.x, o.y, o.z, o.dx, o.dy, o.dz, o.light ? 1.2 : 1), !frozen && Object.assign(tip, { x: o.x + o.dx * 0.8, y: o.y + o.dy * 0.8, z: o.z, dx: o.dx, dy: o.dy }) && (stream(tip, o.light ? 12 : 4, o.light ? 2.8 : 1.0, o.light ? 0.2 : 0.045, o.light ? 1.6 : 0.95, light.time, 60 + i * 7), fire?.lamp(1, tip.x, tip.y, -0.5, o.light ? 9 : 1.8, 'gold'));
+      for (const o of shots) if (o.t >= 0) (o.light && gild(pool[i].meshes, 1), lay(i++, o.x, o.y, o.z, o.dx, o.dy, o.dz, o.light ? 1.2 : 1)), !frozen && Object.assign(tip, { x: o.x + o.dx * 0.8, y: o.y + o.dy * 0.8, z: o.z, dx: o.dx, dy: o.dy }) && (stream(tip, o.light ? 8 : 4, o.light ? 1.9 : 1.0, o.light ? 0.10 : 0.045, o.light ? 1.4 : 0.95, light.time, 60 + i * 7), fire?.lamp(1, tip.x, tip.y, -0.5, o.light ? 9 : 1.8, 'gold'));
       for (const o of stuck) lay(i++, o.x, o.y, o.z, o.dx, o.dy, 0);
 
       // ---- once a frame of the fight, however long a blow stops the time
@@ -229,12 +238,31 @@ function archerLook({ B, scene, N, outer }, light, earth, fire) {
         if (s.mv === 'swift') { const k = smooth(part(s.t, 5, m.s)) * (1 - smooth(part(s.t, over, over + 12))); for (let j = 0; j < 8 && k > 0.02; j++) light.silk((u, o) => { const b = 1 - u, w = j * 0.8 + b * 3 + T2 * 8, r = 0.05 + 0.24 * b; o[0] = lead.x - f * b * (1.1 + 0.35 * k); o[1] = lerp(1.1, lead.y, u) + Math.sin(w) * r; o[2] = lead.z * u + Math.cos(w) * r; }, (u) => 0.13 * (0.4 + 0.6 * u), k * 1.1, j + 90, { fine: 1.8 }); }
       }
       if (scene_ && !frozen) {
-        const k = smooth(part(T, 144, 190)) * (1 - smooth(part(T, 200, 222)));
-        if (k > 0.02) { for (const [x, zz, n] of [[-0.75, 0.75, 1], [0.35, 1.0, 5]]) pillar(s.x + f * x, zz, 2.6 * k, k * 0.8, T2, n); light.glow(s.x - f * 0.2, 1.3, 1.1, 1.7 * k, 0.32 * k); }
-        const blow = part(T, 198, 201) * (1 - smooth(part(T, 204, 228))); for (let j = 0; j < 10 && blow > 0.02; j++) light.silk((u, o) => { const w = j * 0.63 + T2 * 2, r = (0.1 + 1.5 * part(T, 198, 218)) * (0.4 + 0.6 * u); o[0] = grip.x + f * (0.2 + 1.3 * u); o[1] = grip.y + Math.sin(w + u) * r; o[2] = grip.z + Math.cos(w + u) * r; }, (u) => 0.2 * (1 - 0.6 * u), blow * 1.1, j + 100, { fine: 1.7 });
-      }
+        // the light comes to him out of the floor and the air while he draws, and stands behind him in two pillars
+        const k = smooth(part(T, DRAWN, DRAWN + 46)) * (1 - smooth(part(T, AWAY, AWAY + 12)));
+        if (k > 0.02) {
+          for (const [x, zz, n] of [[-0.75, 0.75, 1], [0.35, 1.0, 5]]) pillar(s.x + f * x, zz, 2.6 * k, k * 0.7, T2, n);
+          for (let j = 0; j < 8; j++) { const c = (T2 * 0.9 + j / 8) % 1, w = j * 2.4; light.silk((u, o) => { const b = clamp(c * 1.7 - 0.7 * (1 - u), 0, 1), r = 1.5 * (1 - b) ** 1.3, a = w + b * 3; o[0] = grip.x + f * 0.15 + Math.cos(a) * r; o[1] = lerp(0.05 + 0.25 * (j % 4), grip.y, smooth(b)); o[2] = grip.z + Math.sin(a) * r * 0.7; }, (u) => 0.08 * u, k * Math.sin(PI * c) * 1.1, j + 110, { fine: 1.6 }); }
+          light.glow(s.x - f * 0.2, 1.3, 1.1, 1.7 * k, 0.32 * k);
+        }
+        // the burst: it starts where the arrows meet him, runs by the clock of the picture (also while the blow stops the time) and goes along with him
+        if (T >= BURST && T < BURST + 60 && opp) blast ||= { x: opp.x, y: 1.15, t: 0, wall: false }; else if (T < BURST) blast = null;
+        if (blast) {
+          blast.t += dtFrames; const t0 = blast.t, u0 = part(t0, 0, 46), out = 1 - (1 - u0) ** 3, fade = (1 - u0) ** 1.4, X = blast.x, Y = blast.y;
+          if (fade > 0.02) {
+            light.glow(X, Y + 0.15, -0.2, 0.8 + 0.6 * out, 1.7 * fade); light.glow(X, Y, -0.25, 0.5, 1.6 * (1 - part(t0, 0, 14)));
+            for (let j = 0; j < 14; j++) { const a = j * 2.399, e = Math.sin(j * 1.7) * 0.8, long = 1.5 + 0.9 * ((j * 37) % 11) / 11; light.silk((u, o) => { const r = long * out * (0.12 + 0.88 * u), w = a + u * 0.7 + out * 0.5; o[0] = X + Math.cos(w) * Math.cos(e) * r + f * out * u * 0.5; o[1] = Y + Math.sin(w) * Math.cos(e) * r; o[2] = Math.sin(e) * r - 0.1; }, (u) => 0.30 * (1 - 0.6 * u), 1.7 * fade, j + 120, { fine: 1.7 }); }
+            for (let j = 0; j < 8; j++) { const ring = j >> 2, r = (0.3 + (ring ? 1.9 : 1.25) * out), w0 = (j & 3) * PI / 2; light.silk((u, o) => { const w = w0 + u * 1.75; o[0] = X + f * (ring ? 0.75 : 0.1) * out; o[1] = Y + Math.sin(w) * r; o[2] = Math.cos(w) * r; }, 0.20, 1.2 * fade, j + 140, { fine: 1.5 }); }
+          }
+          // what is left of the three arrows streams behind him until he lies
+          const way = Math.abs(opp.x - X), tail = smooth(part(way, 0.2, 1)) * (1 - smooth(part(T, BURST + 25, BURST + 41))), body = rival?.pelvis?.getAbsolutePosition();
+          if (tail > 0.02 && body) for (let j = 0; j < 11; j++) light.silk((u, o) => { const b = 1 - u, w = j * 2.4 + b * (1.2 + 0.25 * (j % 4)) + T2 * 5, r = (0.10 + 0.05 * (j % 3)) * (1 + 1.6 * b) + 0.04 * Math.sin(b * 9 + j); o[0] = lerp(body.x, X, b * Math.min(1, 2.8 / Math.max(way, 0.1))); o[1] = Math.max(0.05, lerp(body.y, Y, b * 0.6) + Math.sin(w) * r); o[2] = Math.cos(w) * r; }, (u) => 0.24 * (0.35 + 0.65 * u), 1.35 * tail, j + 150, { fine: 1.7 });
+          fire?.lamp(1, lerp(X, opp.x, 0.5), 1.2, -0.7, 13 * fade + 5 * tail, 'gold');
+          if (!blast.wall && T > BURST && T < BURST + 41 && Math.abs(opp.x) >= WALL) { blast.wall = true; light.burst(opp.x, 0.5 + opp.y, 1.0, 0); for (let j = 0; j < 9; j++) earth?.puff(opp.x + (Math.random() - 0.5) * 0.5, 0.1 + Math.random() * 0.7, (Math.random() - 0.5) * 0.6, { vx: -f * Math.random(), vy: 0.4, size: 0.16, grow: 0.6, life: 34, thick: 0.4 }); }
+        }
+      } else blast = null;
       if (!now || frozen) return;
-      shots = shots.filter((o) => { o.t++; if (o.light && o.t > 4 && opp) { o.x = opp.x - f * 0.85; o.y = opp.y + 1.15; } else { o.x += o.dx * o.v; o.y += o.dy * o.v; o.z += o.dz * o.v; } return o.t < o.life; });
+      shots = shots.filter((o) => { o.t++; o.x += o.dx * o.v; o.y += o.dy * o.v; o.z += o.dz * o.v; return o.t < o.life; });
       stuck = stuck.filter((o) => --o.life > 0);
       // an arrow that met the floor stays there for a while
       for (const p of before) if (p.at.dy < -0.2 && p.at.y < 0.45 && !mine.some((n) => n.k === p.k && n.a === p.a + 1)) { stuck.push({ x: p.x - p.at.dx * 0.55 + (0.3 - p.at.y) * 0.2 * p.at.dx, y: 0.02 - p.at.dy * 0.62, z: 0.05, dx: p.at.dx, dy: p.at.dy, life: 110 }); if (stuck.length > 3) stuck.shift(); earth?.puff(p.x, 0.05, 0, { vy: 0.2, size: 0.06, grow: 0.2, life: 20, thick: 0.3 }); }
@@ -243,8 +271,9 @@ function archerLook({ B, scene, N, outer }, light, earth, fire) {
       const r = Math.random, dust = (px, n = 3, k = 1) => { for (let j = 0; j < n; j++) earth?.puff(px + (r() - 0.5) * 0.3, 0.06, (r() - 0.5) * 0.4, { vx: (r() - 0.5) * 1.6 * k, vy: 0.25, size: 0.12, grow: 0.4 * k, life: 26 + r() * 10, thick: 0.34 }); };
       const to = (y) => { const dx = opp.x - grip.x, dy = y - grip.y, l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l, l]; };
       if (scene_) {
-        for (const [n, y] of [[32, 1.35], [96, 1.3], [119, 1.1]]) if (t === n) { const [dx, dy, l] = to(y); loose(dx, dy, l / (n === 119 ? 2 : 3), n === 119 ? 3 : 4); }
-        if (t === 198) { loose(f, 0, 0.55, 40, 1); dust(s.x, 8, 1.8); }
+        if (t === 12) dust(opp.x, 3); if (t === 19 || t === 27 || t === 35 || t === 44) dust(opp.x + f * 0.2, 3, 1.2); if (t === 36) dust(s.x, 4, 1.2);
+        if (t === AWAY) { for (const y of [0.98, 1.2, 1.42]) { const [dx, dy, l] = to(y); loose(dx, dy, l / 7, 7, 0.6); } dust(s.x, 10, 2.2); }
+        if (t > BURST && t < BURST + 45 && t % 3 === 0) dust(opp.x, 3, 1.6);
         return;
       }
       if (id === 'ar_grab' && s.st === 'throwing') { if (t === 112) dust(s.x, 8, 1.8); if (t > 131 && t < 146 && t % 3 === 0) dust(opp.x, 3, 1.4); }
@@ -260,6 +289,6 @@ function archerLook({ B, scene, N, outer }, light, earth, fire) {
         case 'crack': case 'sweep': case 'snare': if (t === m.s) dust(s.x + f * 0.9, 3); break;
       }
     },
-    release() { held = 1; slid = gold = 0; last = ''; fresh = true; walked = [0, 0]; shaken = 99; shots = []; stuck = []; before = []; off = {}; heat = 1; for (const A of arms) { A.k = 0; A.past.length = 0; } end.past.length = 0; mane.reset(); string.mesh.setEnabled(false); for (const p of pool) p.node.setEnabled(false); },
+    release() { held = 1; slid = gold = 0; last = ''; fresh = true; walked = [0, 0]; shaken = 99; shots = []; stuck = []; before = []; off = {}; heat = 1; blast = null; for (const A of arms) { A.k = 0; A.past.length = 0; } end.past.length = 0; mane.reset(); string.mesh.setEnabled(false); for (const p of pool) p.node.setEnabled(false); },
   };
 }
