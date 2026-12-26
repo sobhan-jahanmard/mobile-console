@@ -219,7 +219,8 @@ function fireLook({ B, scene, N, outer, lib }, fire) {
       const live = !hidden && !frozen && s.st === 'atk', wm = live && s.mv === 'whirl' ? moveData(s.ch, s.mv) : null;
       let what = live && s.mv === 'lash' ? throwChain(s, opp, dist) : null;
       const turn = wm ? (wm.s - s.t) / WHEEL.turn * 2 * PI : 0;      // straight ahead on every hit
-      if (wm) { const k = smooth((s.t - 3) / 10) * smooth((wm.s + wm.a + 12 - s.t) / 10); if (k > 0.05) what = { k: 'wheel', turn, len: WHEEL.len, loose: k }; }
+      if (wm) { const k = smooth((s.t - 8) / 7) * smooth((wm.s + wm.a + 8 - s.t) / 7);      // it runs out behind him: no round in front before the first that hits, none after the last
+        if (k > 0.05) what = { k: 'wheel', turn, len: WHEEL.len, loose: k }; }
       const hook = !hidden && !frozen && s.st === 'throwing' ? hookChain(s, rival) : null; if (hook) what = hook;
       if (!live || s.mv !== 'lash') { reel = 0; backAt = heldAt = -1; }
       chainOn = !!what && (!!hook || s.st === 'atk' && s.mv === 'lash'); hooked = !!hook; gripping = s.st === 'throwing'; if (hook) reel = Math.max(0.3, hook.far);
@@ -235,7 +236,7 @@ function fireLook({ B, scene, N, outer, lib }, fire) {
       if (wm && what) {
         N.hand_r.computeWorldMatrix(true);
         const h = N.hand_r.getAbsolutePosition(), k = what.loose, T = fire.frame(), n = 22;
-        for (let i = 0; i < n; i++) {
+        for (let i = 0; i < n && 0.3 + i * 0.205 < (s.t - 8) / WHEEL.turn * 2 * PI; i++) {      // only where the end has been: no fire over the rival before the first round
           const a = turn + WHEEL_LAG * 0.6 + i * 0.205, g = 1 - i / n, r = WHEEL.len * k * (0.98 - 0.05 * (i & 1)), x = h.x + s.f * Math.cos(a) * r, y = h.y + Math.sin(a) * r;
           if (y > 0.05) fire.flame('torch', x, y, h.z - 0.03 + 0.05 * (i & 1), -s.f * Math.sin(a), Math.cos(a), 0, (0.24 + 0.46 * g) * k, 0, 0.06, 0, T * 1.3 + i * 7, (0.25 + 0.75 * g) * k * heat, i & 1);
         }

@@ -44,9 +44,11 @@ export const char = {
     astab:    { s: 6,  a: 7, r: 0,  dmg: 8,  reach: [0.15, 1.25], h: 'air', hs: 17, bs: 10, push: 0.9, air: true, heavy: true },
     wakeBlade:{ ...wakeHigh, dmg: 9, fire: true }, wakeLow: { ...wakeLow, dmg: 7 },
     // گام خاکستر: محو می‌شه، پشت سر حریف ظاهر می‌شه و از بالا می‌کوبه. wedge: no room behind (a rival at the wall) → he pushes himself in
-    tele:     { s: 20, a: 5, r: 18, dmg: 10, reach: [0, 1.05], h: 'mid', hs: 0, bs: 16, push: 1.2, kd: 'knock', inv: [0, 17], tele: 13, wedge: true, heavy: true },
+    // The blow does not throw him down, it leaves him reeling for one free blow, like Hashashin's out of the smoke (`daze`, see lash)
+    tele:     { s: 20, a: 5, r: 18, dmg: 5, reach: [0, 1.05], h: 'mid', hs: 21, bs: 16, push: 0.9, daze: [12, 0.6], fy: 1.5, stop: 12, zoom: 0.5, inv: [0, 17], tele: 13, wedge: true, heavy: true },
     // همون، از وسط پرش: پشت سر حریف بالای سرش درمیاد
-    airtele:  { s: 16, a: 6, r: 0, dmg: 9, reach: [0, 1.1], h: 'air', hs: 0, bs: 14, push: 1.0, kd: 'knock', inv: [0, 15], hide: 5, tele: 13, wedge: true, hang: 14, ty: 1.25, tvy: 0, air: true, fire: true, heavy: true },
+    // (its daze is longer by the twelve frames he still falls after the blow)
+    airtele:  { s: 16, a: 6, r: 0, dmg: 5, reach: [0, 1.1], h: 'air', hs: 21, bs: 14, push: 0.9, daze: [24, 0.6], stop: 12, zoom: 0.5, inv: [0, 15], hide: 5, tele: 13, wedge: true, hang: 14, ty: 1.25, tvy: 0, air: true, fire: true, heavy: true },
     // زنجیر گداخته: تقریباً تا ته میدان می‌رسه؛ کم‌کم جلو می‌ره و حریف رو می‌کشه تا دم مشت. اگه دفاع بشه یا خطا بره، برگشتش خیلی کنده
     // daze [frames, damage]: he reels until this many frames after the chain is home again, long enough for one free blow. That blow throws him down
     // and does only this share of its damage, so do all that follow in the combo; without that this one throw won 8 of 10 fights (scripts/duel-balance.mjs)
@@ -58,7 +60,8 @@ export const char = {
     // هجوم: از فریم vxFrom می‌دوه و با شمشیر می‌بره
     comet:    { s: 17, a: 6,  r: 26, dmg: 12, reach: [0.2, 1.5], h: 'mid', hs: 0,  bs: 14, push: 1.4, kd: 'knock', vx: 7, vxFrom: 7, fire: true, heavy: true },
     // چرخش زنجیر: خودش ثابت می‌ایسته و زنجیر عمودی مثل چرخ کنارش می‌چرخه؛ هر دور (۱۱ فریم) یک ضربه، از هر دو طرف
-    whirl:    { s: 18, a: 56, r: 22, dmg: 3, reach: [0, 1.6], h: 'mid', hs: 24, bs: 12, push: 0.35, around: true, hits: [29, 40, 51, 62], chip: 0.4, fire: true, heavy: true },
+    // What it touches on the screen it hits: reach and band are those of the drawn wheel, all six rounds count, and the small push keeps him in it until the last
+    whirl:    { s: 18, a: 56, r: 22, dmg: 2.5, reach: [0, 1.8], band: [0.05, 1.8], h: 'mid', hs: 24, bs: 12, push: 0.12, around: true, hits: [29, 40, 51, 62, 73], last: { push: 1.2 }, chip: 0.4, fire: true, heavy: true },
     dashatk:  { ...COMMON.dashatk, reach: [0.2, 1.4], fire: true },
     // Blade enders, and strikes out of a dash
     bladewheel:{ s: 12, a: 5, r: 24, dmg: 9, reach: [0.2, 1.6],  h: 'mid',  hs: 0,  bs: 14, push: 1.5, kd: 'knock', fire: true, heavy: true, k: BK },

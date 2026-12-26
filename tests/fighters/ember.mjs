@@ -69,7 +69,7 @@ test('the blade rush stops after the hit and stays on its own side', () => {
   assert.ok(b.hp < 100 && a.x < b.x, `a=${a.x} b=${b.x} hp=${b.hp}`);
 });
 
-test('the chain wheel hits five times and he never turns round', () => {
+test('the chain wheel hits six times and he never turns round', () => {
   const sim = near(fight(), 0.9), face = sim.snapshot().p[0].f;
   let hits = 0, hp = 100;
   for (const [inp, n] of [[D, 4], [DF, 2], [F, 2], [btn(F, BTN.BK), 2], [N, 130]]) for (let i = 0; i < n; i++) {
@@ -78,7 +78,7 @@ test('the chain wheel hits five times and he never turns round', () => {
     if (b.hp < hp) { hits++; hp = b.hp; }
     assert.equal(a.f, face);
   }
-  assert.equal(hits, 5);
+  assert.equal(hits, 6);
   assert.ok(lost(sim) > 8 && lost(sim) <= 15, 'lost ' + lost(sim));
 });
 
@@ -203,4 +203,33 @@ test('the chain leaves the rival dizzy for one free blow that throws him down, n
   assert.ok(sim.snapshot().p[1].hp < hp, 'the blow after the chain'); assert.equal(sim.snapshot().p[1].st, 'fly'); let again = 0;
   run(sim, lash, btn(N, BTN.BLOCK)); for (let i = 0; i < 80; i++) { run(sim, [[N, 1]], btn(N, BTN.BLOCK)); again += sim.snapshot().p[1].dz; }
   assert.equal(again, 0);
+});
+
+test('the chain wheel hits what it touches on the screen: six rounds, six blows, near and at its end, and a rival in the air too', () => {
+  const wheel = [[D, 3], [btn(F, BTN.BK), 2]], up = { x: 0, y: -1, b: 0 };
+  const blows = (sim, foe = () => N) => { let n = 0, hp = sim.snapshot().p[1].hp, k = 0, first = null; for (const [inp, len] of [...wheel, [N, 170]]) for (let i = 0; i < len; i++) { sim.step(1 / 60, { a: inp, b: foe(k++) }); const b = sim.snapshot().p[1]; if (b.hp < hp) { n++; hp = b.hp; first ??= b; } } return { n, first }; };
+  for (const who of ['frost', 'rostam']) for (const gap of [0.9, 1.5, 1.95]) assert.equal(blows(near(fight('ember', who), gap)).n, 6, `${who} at ${gap} m`);
+  // drawn, the chain ends 2.1 m from him: further away nothing is touched
+  assert.equal(blows(near(fight(), 2.5)).n, 0);
+  // the rival is above his head when the first round comes: the wheel goes that high
+  const { first } = blows(near(fight(), 1.3), (i) => (i >= 5 && i < 8 ? up : N));
+  assert.ok(first && first.y > 1.3, `hit in the air at ${first?.y}`);
+});
+
+test('the ash step leaves the rival reeling for one free blow, like the smoke of Hashashin, from the ground and out of the air', () => {
+  const step = [[D, 4], [DB, 2], [B, 2], [btn(B, BTN.FK), 2]];
+  for (const air of [0, 1]) for (const gap of [1, 2.5, 4.5]) {
+    const sim = fight(); if (gap < 2) near(sim, gap); else apart(sim, gap);
+    if (air) run(sim, [[{ x: 0, y: -1, b: 0 }, 2], [N, 6]]);
+    run(sim, step);
+    let free = 0, out = 0, dizzy = 0;
+    for (let i = 1; i < 160 && !out; i++) { run(sim, [[N, 1]]); const [me, v] = sim.snapshot().p; dizzy += v.dz; if (dizzy && !free && !['atk', 'land'].includes(me.st)) free = i; if (dizzy && v.st !== 'hit') out = i; }
+    assert.ok(dizzy > 30 && out - free >= 9 && out - free <= 16, `air ${air}, ${gap} m: dizzy ${dizzy}, free ${out - free}`);
+  }
+  // the free blow lands although he guards as soon as he can, and throws him down
+  const sim = near(fight(), 1); run(sim, step); run(sim, [[N, 24]]);
+  while (sim.snapshot().p[0].st === 'atk') run(sim, [[N, 1]], btn(N, BTN.BLOCK));
+  const hp = sim.snapshot().p[1].hp;
+  run(sim, [[btn(N, BTN.BP), 2], [N, 14]], btn(N, BTN.BLOCK));
+  assert.ok(sim.snapshot().p[1].hp < hp); assert.equal(sim.snapshot().p[1].st, 'fly');
 });
