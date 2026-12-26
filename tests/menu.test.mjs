@@ -439,6 +439,7 @@ test('Friends and Random wait for the check of connection and version, Local doe
 test('Kombat has one Multiplayer: local, friends and random, in reading direction', () => {
   const [s, host, guest, tap] = multiplayer();
   assert.match(layout(s), /tab0">Local<[\s\S]*tab1">Friends<[\s\S]*tab2">Random</);
+  assert.match(layout(s), /Local<\/div>[\s\S]*Friends<svg class="proSeal"[\s\S]*Random<svg class="proSeal"/, 'online is Pro, this Wi-Fi is not');
   host('right'); assert.equal(s.tab, 1);
   host('right'); assert.equal(s.tab, 2);
   host('right'); assert.equal(s.tab, 0);

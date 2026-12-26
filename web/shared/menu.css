@@ -261,6 +261,9 @@
 .proRows:before { content:''; position:absolute; inset:-.32em; border:.11em solid #f6c63c; border-radius:.55em; background:linear-gradient(#f6c63c38,#f6c63c14); box-shadow:0 0 .7em #f6b41e66; }
 .proRows .portrait.empty { border-color:#f6c63c40; background:#1a130799; }
 .proSeal { position:absolute; z-index:1; top:-1.5em; left:-1.5em; width:1.95em; height:1.95em; filter:drop-shadow(0 .08em .16em #000a); pointer-events:none; }
+.tabs>div { position:relative; }
+.tabs .proSeal { top:-.95em; left:auto; right:.1em; width:1.8em; height:1.8em; }
+.scene[dir=rtl] .tabs .proSeal { right:auto; left:.1em; }
 .proSeal text { font:900 33px system-ui; fill:#4a2905; }
 .phones .arenaList em { font-size:.6em; }
 .phones .tag { font-size:.65em; }

@@ -83,7 +83,7 @@ function lobby(s) {
     <div class="lobby">${slot(0)}<div class="queue">${waiting.map(device).join('')}</div>${slot(1)}</div>`;
 }
 
-// The seal of the Pro fighters: a golden star with twelve points and one border
+// The seal of what is Pro (fighters, and playing online with friends or anyone): a golden star with twelve points and one border
 const STAR = Array.from({ length: 24 }, (_, i) => { const r = i % 2 ? 39.5 : 46, a = i * Math.PI / 12; return `${(50 + r * Math.sin(a)).toFixed(1)},${(50 - r * Math.cos(a)).toFixed(1)}`; }).join(' ');
 const PRO = `<svg class="proSeal" viewBox="0 0 100 100"><defs><linearGradient id="proGold" x1="0" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="#fff0a6"/><stop offset=".45" stop-color="#f6c63c"/><stop offset="1" stop-color="#c98a12"/></linearGradient></defs>
   <polygon points="${STAR}" fill="url(#proGold)" stroke="#6b3f0a" stroke-width="5" stroke-linejoin="round"/><text x="50" y="62" text-anchor="middle">Pro</text></svg>`;
@@ -142,7 +142,7 @@ function multi(s) {
   }
   if (o.swap) return heading + (o.swap.making ? `<div class="radar on"><i></i><i></i><i></i></div>` + say('codeMaking') :
     `${o.swap.name ? `<h2>${esc(o.swap.name)}</h2>` : ''}<p>${label(s, o.swap.role === 'host' ? 'codeSent' : 'codeReply')}</p>${say('codeStay')}${buttons(s)}`);
-  const tabs = `<div class="tabs">${[0, 1, 2].map(i => `<div class="${i === tab ? 'open' : ''}" data-tap="tab${i}">${label(s, 'tab' + i)}</div>`).join('')}</div>`;
+  const tabs = `<div class="tabs">${[0, 1, 2].map(i => `<div class="${i === tab ? 'open' : ''}" data-tap="tab${i}">${label(s, 'tab' + i)}${i ? PRO : ''}</div>`).join('')}</div>`;
   const server = o.status === 'ready' ? '' : say(o.status === 'connecting' ? 'connecting' : 'onlineOffline');
   let body;
   if (tab && s.net) {
