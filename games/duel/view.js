@@ -696,7 +696,7 @@ export function createView(canvas, opts = {}) {
     // میدان Blender: حیاط معبد آتش با نور پخته
     arena = buildArena(scene, B, ARENA, { spark, halo, flames: !!BODIES });
     arena.ready.catch((e) => console.warn('arena load', e));
-    if (SPOTS[ARENA.id]) billboard = createBillboard(scene, B, { spot: SPOTS[ARENA.id], floor: arena, lang: opts.lang, phones });
+    if (SPOTS[ARENA.id]) billboard = createBillboard(scene, B, { spot: SPOTS[ARENA.id], floor: arena, lang: opts.lang });
   } else {
     // کف و سکو
     const floorTex = tex('floorTex', 512, (g) => {
@@ -1564,7 +1564,6 @@ export function createView(canvas, opts = {}) {
       W = o.width; H = o.height; phones = !!o.phones;
       engine.setSize(W, H);
       layoutHud();
-      billboard?.layout(phones);
     },
     quality: () => (pp ? quality : -1),
     lowerQuality: () => setQuality(quality - 1),

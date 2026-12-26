@@ -3,8 +3,8 @@
 #   blender -b --factory-startup -P scripts/blender/build_billboard.py -- games/duel/assets/billboards/neon.glb [preview.png]
 #
 # Any other billboard works the same way (games/duel/billboard.js): a GLB with one mesh called `screen`, a flat 16:9 rectangle with UVs from 0 to 1
-# that shows the ad. The rest is drawn as it is. The game makes it as large as the arena wants and puts the screen's bottom at the right height, so
-# the legs only have to be long enough to reach the ground everywhere.
+# that shows the ad. The rest is drawn as it is. The game makes the screen as wide as the arena wants and stands the lowest point of the model on the
+# floor, so the legs decide how high the screen is: its bottom at the fighters' chests, its top between their heads and the health bars.
 #
 # Blender axes as in the arenas: X = along the fight, Y = depth (away from the camera), Z = up. The origin is the middle of the screen's bottom edge.
 import bpy, bmesh, math, os, sys
@@ -14,14 +14,15 @@ OUT = os.path.abspath(argv[0])
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 W, H = 3.2, 1.8                              # the screen
+FLOOR = -1.45                                # the ground under it
 
 def material(name, color, metal=0.0, rough=0.5, glow=0.0):
     m = bpy.data.materials.new(name); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']
     b.inputs['Base Color'].default_value = (*color, 1); b.inputs['Metallic'].default_value = metal; b.inputs['Roughness'].default_value = rough
     if glow: b.inputs['Emission Color'].default_value = (*color, 1); b.inputs['Emission Strength'].default_value = glow
     return m
-STEEL = material('steel', (0.050, 0.062, 0.085), 0.55, 0.42)
-EDGE = material('edge', (0.16, 0.19, 0.24), 0.75, 0.32)
+STEEL = material('steel', (0.050, 0.062, 0.085), 0.25, 0.72)
+EDGE = material('edge', (0.13, 0.155, 0.20), 0.30, 0.74)      # dull: the light behind the fighters would make mirrors of the feet
 NEON = material('neon', (0.05, 0.62, 1.0), 0, 0.5, 1.0)
 SCREEN = material('screen', (0.02, 0.03, 0.05), 0, 0.4)
 parts = []
@@ -54,11 +55,14 @@ for s in (-1, 1):
     # light: a short strip on every clamp and one on each side
     for z in (0.16, H - 0.16): a, b = sorted((s * (X + 0.075), s * (X + 0.105))); box(a, b, z - 0.11, z + 0.11, -0.150, -0.12, NEON)
     a, b = sorted((s * (X + 0.052), s * (X + 0.074))); box(a, b, 0.52, H - 0.52, -0.112, -0.09, NEON)
-    # legs: a foot under the frame, then a post with a strip of light down to the ground
+    # legs: a collar under the frame, a post with two strips of light, and a heavy foot on the ground
     lx = s * 0.98
     solid([(lx - 0.26, -F + 0.01), (lx + 0.26, -F + 0.01), (lx + 0.15, -0.44), (lx - 0.15, -0.44)], -0.07, 0.25, EDGE, 0.012)
-    box(lx - 0.12, lx + 0.12, -5.0, -0.42, -0.02, 0.20, STEEL, 0.012)
-    box(lx - 0.085, lx - 0.055, -4.9, -0.52, -0.032, 0.0, NEON); box(lx + 0.055, lx + 0.085, -4.9, -0.52, -0.032, 0.0, NEON)
+    box(lx - 0.12, lx + 0.12, FLOOR + 0.05, -0.42, -0.02, 0.20, STEEL, 0.012)
+    box(lx - 0.085, lx - 0.055, FLOOR + 0.34, -0.52, -0.032, 0.0, NEON); box(lx + 0.055, lx + 0.085, FLOOR + 0.34, -0.52, -0.032, 0.0, NEON)
+    solid([(lx - 0.36, FLOOR), (lx + 0.36, FLOOR), (lx + 0.36, FLOOR + 0.06), (lx + 0.28, FLOOR + 0.11), (lx - 0.28, FLOOR + 0.11), (lx - 0.36, FLOOR + 0.06)], -0.34, 0.52, EDGE, 0.012)
+    solid([(lx - 0.24, FLOOR + 0.10), (lx + 0.24, FLOOR + 0.10), (lx + 0.14, FLOOR + 0.28), (lx - 0.14, FLOOR + 0.28)], -0.10, 0.28, STEEL, 0.012)
+    box(lx - 0.22, lx + 0.22, FLOOR + 0.040, FLOOR + 0.062, -0.352, -0.33, NEON)
 for x in (-0.72, 0.72):
     box(x - 0.26, x + 0.26, H + 0.055, H + 0.080, -0.112, -0.09, NEON); box(x - 0.26, x + 0.26, -0.080, -0.055, -0.112, -0.09, NEON)
 box(-0.30, 0.30, H + 0.02, H + F + 0.045, -0.125, 0.10, EDGE, 0.012)                                 # the middle of the top, with its lamp
@@ -81,7 +85,7 @@ print('BILLBOARD', os.path.getsize(OUT), 'bytes,', sum(len(p.vertices) - 2 for p
 
 if len(argv) > 1:
     cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); scene.collection.objects.link(cam); scene.camera = cam
-    cam.location = (1.6, -5.6, 1.0); cam.rotation_euler = (math.radians(88), 0, math.radians(16)); cam.data.lens = 38
+    cam.location = (1.8, -6.6, 0.6); cam.rotation_euler = (math.radians(88), 0, math.radians(16)); cam.data.lens = 38
     for loc, e, c in (((-3, -5, 5), 500, (1, 0.8, 0.6)), ((4, -4, 2), 250, (0.6, 0.7, 1))):
         l = bpy.data.objects.new('l', bpy.data.lights.new('l', 'AREA')); l.data.energy = e; l.data.color = c; l.data.size = 3; l.location = loc; scene.collection.objects.link(l)
         l.rotation_euler = (-l.location).to_track_quat('-Z', 'Y').to_euler()

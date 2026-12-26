@@ -15,7 +15,7 @@ const TEXT = {
   fa: { dir: 'rtl', name: 'کنسولک', line: 'بازی‌های چندنفره، با گوشی', play: 'هم‌اکنون بازی کن' },
   en: { dir: 'ltr', name: 'Consolak', line: 'Your phone is the console', play: 'Play now' },
 };
-// Few and large words: on the TV the billboard is a sixth of the picture wide
+// Few and large words: on the TV the billboard is about a quarter of the picture wide
 const page$ = ({ dir, name, line, play }) => `<!doctype html><meta charset="utf-8"><style>
   * { box-sizing:border-box; margin:0 } body { width:1280px; height:720px; overflow:hidden; position:relative; color:#fff; font-family:Vazirmatn,"Segoe UI",Tahoma,sans-serif;
     background:radial-gradient(circle at 76% 42%,#1d6fb8 0,#0c3566 34%,#061530 70%,#030a1a 100%) }

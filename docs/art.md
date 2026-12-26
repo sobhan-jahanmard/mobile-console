@@ -32,7 +32,7 @@ Everything is built headless in Blender 5.2 (no GUI). The outputs are committed 
 `games/duel/assets/billboards/`, since 2026-12-26, after the owner's picture. How it is chosen and drawn: [architecture.md](architecture.md#billboard).
 
 - `neon.glb`: `blender -b --factory-startup -P scripts/blender/build_billboard.py -- games/duel/assets/billboards/neon.glb [preview.png]`.
-- `consolak-fa.webp`, `consolak-en.webp`: Consolak's own ad, `node scripts/billboard-picture.mjs`. Few and large words: on the TV the billboard is about a fifth of the picture wide.
+- `consolak-fa.webp`, `consolak-en.webp`: Consolak's own ad, `node scripts/billboard-picture.mjs`. Few and large words: on the TV the billboard is about a quarter of the picture wide.
 
 ## Graphics levels
 

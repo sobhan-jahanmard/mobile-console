@@ -11,6 +11,7 @@ const film = { id: 'f', kind: 'video', src: 'https://cdn.example/f.mp4' };
 
 test('every arena has a place for it, and Consolak\'s own billboard is in the app', () => {
   assert.deepEqual(Object.keys(SPOTS), Object.keys(ARENAS));
+  for (const { z } of Object.values(SPOTS)) assert.ok(z >= 1.5 && z <= 2, 'inside the arena, a step behind the fighters');
   assert.equal(json('games/duel/manifest.json').billboard, true);
   for (const file of [HOUSE.board.model, HOUSE.ad('fa').src, HOUSE.ad('en').src]) assert.ok(fs.existsSync(at(file)), file);
   const glb = fs.readFileSync(at(HOUSE.board.model)), model = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)));

@@ -3,27 +3,34 @@
 // the one of this app with Consolak's own picture, so there is always something to see.
 //
 // A billboard is any .glb with a flat mesh called `screen` (UVs from 0 to 1) that shows the ad; the rest is drawn as it is. The arena only says
-// where the screen has to be: `x`, `y` (its bottom edge), `z` and its width `w`. Right behind the heads, below the health bars.
+// where on its floor it stands (`x`, `z`) and how wide the screen is (`w`). It is inside the arena, a step behind the fighters: what they call up
+// (horse, throne, standard) needs the first metre, and no camera ever goes past z = -1.
+import { radialTexture } from './fire.js';
+
 const DIR = '/games/duel/assets/billboards/';
 export const SPOTS = {
-  temple: { x: 0, y: 1.5, z: 8, w: 3.35 },
-  persepolis: { x: 0, y: 1.5, z: 8, w: 3.35 },
-  alamut: { x: 0, y: 1.5, z: 8, w: 3.35 },
+  temple: { x: 0, z: 1.8, w: 2.4 },
+  persepolis: { x: 0, z: 1.8, w: 2.4 },
+  alamut: { x: 0, z: 1.8, w: 2.4 },
 };
 export const HOUSE = {
   board: { id: 'neon', model: DIR + 'neon.glb' },
   ad: (lang) => ({ id: 'consolak-' + lang, kind: 'image', src: `${DIR}consolak-${lang}.webp` }),
 };
-// On phones the camera looks lower and the pause button is under the clock, so everything stands a little lower
-const PHONES = -0.25;
 const GLOW = 0.8, FILM = 1 / 31, PATIENCE = 8000, LARGEST = 2048;
 
 const inTime = (promise, what) => Promise.race([promise, new Promise((_, no) => setTimeout(() => no(new Error(what + ' took too long')), PATIENCE))]);
 
 /** scene, B: Babylon · spot: one of SPOTS · floor: { reflect(meshes), unreflect(meshes) } of the arena */
-export function createBillboard(scene, B, { spot, floor, lang = 'fa', phones = false }) {
+export function createBillboard(scene, B, { spot, floor, lang = 'fa' }) {
   const home = HOUSE.ad(lang === 'en' ? 'en' : 'fa');
   let board = null, ad = null, wanted = '', job = Promise.resolve(), turn = 0, closed = false, drawn = 0, light = 1;
+
+  // Its soft shadow: the light of the arena is baked without it
+  const shade = B.MeshBuilder.CreateGround('billboardShade', { width: spot.w * 1.45, height: 1.5 }, scene), dark = new B.StandardMaterial('billboardShade', scene);
+  dark.diffuseTexture = radialTexture(B, scene, 'billboardShade', 128, [[0, [0, 0, 0, 0.8]], [0.45, [0, 0, 0, 0.45]], [1, [0, 0, 0, 0]]]);
+  dark.useAlphaFromDiffuseTexture = true; dark.disableLighting = true; dark.emissiveColor = dark.specularColor = B.Color3.Black();
+  shade.material = dark; shade.isPickable = false; shade.position.set(spot.x, 0.025, spot.z + 0.1); shade.setEnabled(false);
 
   // ---------------------------------------------------------------- the model
   async function build({ model }) {
@@ -36,21 +43,19 @@ export function createBillboard(scene, B, { spot, floor, lang = 'fa', phones = f
     holder.setEnabled(false);
     const meshes = res.meshes.filter((m) => m.getTotalVertices() > 0), screen = meshes.find((m) => m.name === 'screen');
     const dispose = () => { floor.unreflect(meshes); holder.dispose(false, true); };
+    let foot = Infinity;
     if (!screen) { dispose(); throw new Error(model + ' has no screen'); }
-    for (const m of meshes) { m.isPickable = false; m.computeWorldMatrix(true); }
+    for (const m of meshes) { m.isPickable = false; m.computeWorldMatrix(true); foot = Math.min(foot, m.getBoundingInfo().boundingBox.minimumWorld.y); }
     const { minimumWorld: a, maximumWorld: b } = screen.getBoundingInfo().boundingBox;
     const mat = new B.StandardMaterial('billboardScreen', scene);
     mat.disableLighting = true; mat.fogEnabled = false; mat.diffuseColor = B.Color3.Black(); mat.specularColor = B.Color3.Black();
     screen.material?.dispose(); screen.material = mat;
     const lamps = [...new Set(meshes.map((m) => m.material))].filter((m) => m !== mat && m.emissiveColor?.toLuminance() > 0).map((m) => ({ m, color: m.emissiveColor.clone() }));
-    return { model, holder, meshes, screen, mat, lamps, dispose, shape: (b.x - a.x) / (b.y - a.y), from: [(a.x + b.x) / 2, a.y, a.z], size: spot.w / (b.x - a.x) };
+    return { model, holder, meshes, screen, mat, lamps, dispose, shape: (b.x - a.x) / (b.y - a.y), from: [(a.x + b.x) / 2, foot, a.z], size: spot.w / (b.x - a.x) };
   }
-  function place() {
-    if (!board) return;
-    const { holder, meshes, from, size } = board;
-    for (const m of meshes) m.unfreezeWorldMatrix();
+  function place({ holder, meshes, from, size }) {
     holder.scaling.setAll(size);
-    holder.position.set(spot.x - from[0] * size, spot.y + (phones ? PHONES : 0) - from[1] * size, spot.z - from[2] * size);
+    holder.position.set(spot.x - from[0] * size, -from[1] * size, spot.z - from[2] * size);
     holder.computeWorldMatrix(true);
     for (const m of meshes) { m.computeWorldMatrix(true); m.freezeWorldMatrix(); }      // it stands still
   }
@@ -115,12 +120,12 @@ export function createBillboard(scene, B, { spot, floor, lang = 'fa', phones = f
     old?.dispose();
     if (next === board) return;
     board?.dispose(); board = next;
-    place();
+    place(board);
     // Its shaders first, or it would appear piece by piece
     await Promise.all(next.meshes.map((m) => m.material.forceCompilationAsync(m).catch(() => {})));
     if (board !== next) return;
     floor.reflect(next.meshes);
-    next.holder.setEnabled(true);
+    next.holder.setEnabled(true); shade.setEnabled(true);
   }
 
   return {
@@ -141,7 +146,6 @@ export function createBillboard(scene, B, { spot, floor, lang = 'fa', phones = f
       for (const { m, color } of board.lamps) color.scaleToRef(light, m.emissiveColor);
       ad.update?.(now);
     },
-    layout(on) { if (on !== phones) { phones = on; place(); } },
     get state() { return { board: board?.model, shown: ad?.texture.name, video: ad?.video || null, screen: board?.screen }; },
     dispose() { closed = true; ad?.dispose(); ad = null; },      // the meshes go with the scene
   };
