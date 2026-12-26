@@ -22,8 +22,8 @@ export async function rakhshProp({ B, scene, data, body }) {
   for (const m of c.meshes) if (m.material === old) m.material = mane;
   const strands = hairLight(B, mane, scene);
   for (const m of c.materials) if (m !== old) {
-    m.maxSimultaneousLights = 7; m.environmentIntensity = m.name === 'RakhshCoat' ? 1.25 : 1.1;
-    edgeLight(B, m).edge([0.86, 0.86, 1.0], m.name === 'RakhshCoat' ? 0.5 : 0.4); veils.push(veil(B, m));
+    m.maxSimultaneousLights = 7; m.environmentIntensity = m.name === 'RakhshCoat' ? 0.95 : 1.1; if (m.name === 'RakhshCoat') m.albedoColor = new B.Color3(0.74, 0.73, 0.72);      // white, but dark enough for the light to model the muscles
+    edgeLight(B, m).edge([0.86, 0.86, 1.0], m.name === 'RakhshCoat' ? 0.34 : 0.4); veils.push(veil(B, m));
   }
   edgeLight(B, mane).edge([0.9, 0.88, 1.0], 0.12); veils.push(veil(B, mane));
   return { container: c, strands, mane, veils, dispose() { c.dispose(); mane.dispose(); } };
